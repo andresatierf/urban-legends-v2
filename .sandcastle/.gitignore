@@ -1,0 +1,12 @@
+# Session records: trace, envelopes, agent logs, quality command output. Rebuildable
+# and per-machine, so they are never committed. Everything else here is tracked —
+# the roster, the prompts, and the workflows are the product.
+sessions/
+
+# The framework's own: agent worktrees and its env file (both hardcoded to this dir).
+worktrees/
+.env
+
+# The linked sandcastle-factory package — `npm install` here, per machine (npm symlinks a
+# `file:` directory dependency).
+node_modules/

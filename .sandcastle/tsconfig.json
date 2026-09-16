@@ -1,0 +1,23 @@
+{
+  // Typecheck for the workflows — `bun run --cwd .sandcastle typecheck`. Bun strips types
+  // without checking them, so this is the only thing that catches a broken call into
+  // sandcastle-factory before a paid run does. `include` is a glob so a new workflow is
+  // covered the moment it is created.
+  "compilerOptions": {
+    "strict": true,
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "target": "es2023",
+    "lib": ["es2023"],
+    "types": ["node", "bun"],
+    "skipLibCheck": true,
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "verbatimModuleSyntax": true,
+    "forceConsistentCasingInFileNames": true
+  },
+  "include": ["workflows/**/*.mts"]
+}

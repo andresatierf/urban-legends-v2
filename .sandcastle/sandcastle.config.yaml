@@ -1,0 +1,264 @@
+# sandcastle.config.yaml — the factory's project layer. One agent, one prompt, one purpose.
+#
+# Everything in here is specific to THIS repo. The machinery is the linked
+# `sandcastle-factory` package (see package.json beside this file); it reads this file
+# through `core/types.mts` (the zod schema + loader), so a bad harness name, a missing
+# `purpose`, or a gate naming a check that does not exist fails at startup with a path —
+# before a worktree is created or a token is spent.
+#
+# What is NOT here, and why: the sandbox provider (`noSandbox()` is a function, not
+# data) — `loadProject()` in core supplies it — and the session directory, which is
+# always `sessions/` beside this file.
+#
+# FRESH INSTALL — the sections marked TODO are the ones every repo has to fill in:
+#   checks.commands   this repo's typecheck / lint / test commands, as argv lists
+#   checks.blocking   only the checks that are GREEN on the base branch today
+#   worktree          the untracked files a fresh checkout needs, and how to install it
+#   agents.documenter.writes   where this repo keeps its docs
+
+# The task-runner shortcut shown in help text, `{task}` substituted. Optional — omitted
+# here, so core prints the raw `bun .sandcastle/workflows/<task>.mts` form.
+# taskHint: "mise run sc:{task} --"
+
+# The workflows under `workflows/`. Core whitelists an untrusted `workflow` field from
+# the trace UI against this list before it can reach a spawn.
+workflows:
+  - scout
+  - quality
+  - sdlc
+  - spec
+  - triage
+
+defaults:
+  # The harness every agent runs on unless its own entry says otherwise. Only harnesses
+  # that can RESUME a session are supported (claude_code | codex | pi): envelope retries
+  # and gate corrections both work by re-prompting the same session.
+  harness: claude_code
+  # Model and effort every agent inherits unless it states its own. Model ids are
+  # harness-specific — a `codex` agent needs an OpenAI id, not a Claude one — so an
+  # agent that overrides `harness` almost always overrides `model` too.
+  model: claude-sonnet-5
+  effort: medium # low | medium | high | xhigh | max
+
+  # What an agent emits when it considers its phase done.
+  completionSignal: "<promise>COMPLETE</promise>"
+  # No output for this long and the run fails rather than hanging forever.
+  idleTimeoutSeconds: 1200
+
+  # Envelope parse failures handled INSIDE the framework: it resumes the same agent
+  # session and asks for corrected output, so a bad envelope costs one message.
+  envelopeRetries: 2
+  # Gate-violation correction rounds per agent call (also same-session).
+  maxCorrections: 2
+  # Bounded repair loop: how many times a chain hands failures back to the builder.
+  maxFixRounds: 3
+
+  # Off-limits to every agent that does not name them in its own `writes`: the machinery
+  # that grades them, plus the hooks and CI that decide whether their work is
+  # acceptable. `writes` alone cannot protect these — every agent has bash, so it can
+  # reach any path. Enforced in core/lib/agent/permissions.mts after every call.
+  #
+  # SSSF learned this the hard way: a builder handed bash ran `git checkout` over the
+  # quality check it was about to be judged by.
+  protectedFiles:
+    - .sandcastle/
+    - .github/workflows/
+
+# One entry per agent answers one question: WHO is this agent. Workflows never name a
+# model, they name an agent — that split is what lets one agent serve many call sites.
+#
+# `writes` is the write boundary, verified against the worktree AFTER every call:
+#   key omitted → unrestricted, but still barred from defaults.protectedFiles
+#   []          → read-only with respect to the repo (never mute: its own report,
+#                 envelope and logs live under sessions/, which is always writable)
+#   [a/, b/]    → only these paths. Naming a protected path is what unlocks it.
+#
+# `color` is this agent's bar colour in the trace viewers. Optional — omit it and the
+# agent takes the next categorical slot from the viewer's own palette, in roster order,
+# so it is the same colour in every run.
+#
+# `lane` groups agents that play one ROLE under one lane in the waterfall, a row each:
+# the three reviewer lenses below share `reviewer`. Optional — omit it and the agent is
+# a lane of its own.
+agents:
+  # The one job small enough for the cheapest model: read a request and name the branch.
+  # Read-only, low effort, and it runs before the worktree exists — so it works in place.
+  - name: namer
+    model: claude-haiku-4-5-20251001
+    effort: low
+    purpose: Name the branch for a request, in the words a human would recognise it by.
+    prompt: namer.md
+    writes: []
+
+  - name: scout
+    purpose: "Read-only recon: answer a question about the repo, change nothing."
+    prompt: scout.md
+    writes: []
+
+  # The other job small enough for the cheapest model, and the one meant to run daily:
+  # one issue, one verdict, the evidence behind it. Read-only like the scout — the
+  # `writes: []` is what ENFORCES "triage changes nothing", rather than promising it.
+  - name: triage
+    model: claude-haiku-4-5-20251001
+    effort: low
+    purpose: "Judge whether work can start on an issue, and show what the verdict rests on."
+    prompt: triage.md
+    writes: []
+
+  # Write boundary closed on purpose: the plan comes back in the envelope and code
+  # renders it into the builder's and every reviewer's prompt, so what they work to
+  # and are judged against cannot drift. No spec file lands in the repo.
+  - name: planner
+    effort: high
+    purpose: Plan the change in its report — no spec file — for the builder to implement as-is.
+    prompt: planner.md
+    writes: []
+
+  # No `writes` key: unrestricted, and the only agent that is. It still cannot touch
+  # defaults.protectedFiles — the builder does not get to edit its own grader.
+  - name: builder
+    model: claude-opus-5
+    effort: high
+    purpose: Implement the plan test-first and commit it.
+    prompt: builder.md
+
+  # THREE REVIEWERS, ONE LENS EACH, and they run at the same time — `sdlc` fans the
+  # review phase out over all three and merges their envelopes into one verdict
+  # (core/lib/agent/review.mts): approval is unanimous, and a blocking item raised by
+  # any lens survives naming the lens that raised it. One reviewer asked to look for
+  # everything at once reads the diff once and answers on the first thing it notices.
+  #
+  # The lens lives in each agent's own PROMPT, not in a template variable: an agent
+  # told "you are the security reviewer" in its identity file behaves like one. Each
+  # entry is `writes: []` — that is not decoration, it is the precondition
+  # `session.parallel` checks before it will run two phases side by side.
+  - name: reviewer-correctness
+    lane: reviewer
+    model: claude-opus-5
+    effort: high
+    purpose: Judge whether the change meets the acceptance criteria, and hunt logic bugs.
+    prompt: reviewer-correctness.md
+    writes: [] # a reviewer that cannot fix cannot quietly fix
+
+  - name: reviewer-security
+    lane: reviewer
+    model: claude-opus-5
+    effort: high
+    purpose: Read the change for security defects alone — injection, authz, secrets, unsafe input.
+    prompt: reviewer-security.md
+    writes: []
+
+  - name: reviewer-compat
+    lane: reviewer
+    model: claude-opus-5
+    effort: high
+    purpose: Read the change for what it does to the public API and to the callers that exist.
+    prompt: reviewer-compat.md
+    writes: []
+
+  # This repo's docs: `docs/` (agent skills, ADRs under docs/adr/), the domain model in
+  # CONTEXT.md, and the two root files — see CLAUDE.md "Domain docs".
+  - name: documenter
+    purpose: Write up what shipped, into the docs this repo mandates.
+    prompt: documenter.md
+    writes:
+      - docs/
+      - CONTEXT.md
+      - README.md
+      - CLAUDE.md
+
+# What this project pays for a model, per MILLION tokens — an override of core's own
+# `prices.yaml`, which is what prices every model by default. Optional, and omitted
+# here: a fresh project wants the published rates core already ships.
+#
+# Reach for it in two cases: a rate your account does not pay (a negotiated price, an
+# enterprise agreement), or a model core's table has never heard of — an override is
+# also how you silence the `no price for "<model>"` warning the loader prints for one.
+#
+# A row REPLACES core's row for that model, whole. It states all four rates and its own
+# `asOf` (the date you last checked it against published pricing — nothing re-checks it
+# for you), and it may hold nothing else; there is no patching a single rate, because
+# half a row from one date and half from another prices nothing anyone can check.
+#
+# pricing:
+#   claude-opus-5:
+#     input: 5.00
+#     output: 25.00
+#     cacheRead: 0.50
+#     cacheWrite: 6.25
+#     asOf: 2026-06-24
+
+# No tester agent: running the suite is a known command, so it is a `kind: "code"` phase
+# over core/lib/session/quality.mts. Failures travel back to the builder as a verifyEnvelope,
+# through the same door an agent's report would use; the repair loop cannot tell them apart.
+checks:
+  # ── ADVISORY vs BLOCKING ─────────────────────────────────────────────────────────
+  #
+  # A check ALREADY RED on the base branch must never gate a run: handed to the builder
+  # it becomes failures the change did not cause, and it burns every repair round on
+  # them. Deleting the check instead hides the breakage. So it is marked `advisory` — it
+  # still runs, still lands in the trace, still shows in the console; it just does not
+  # enter the fix loop and does not block acceptance. `note` is required with it, so the
+  # entry is visible debt rather than a silent exemption.
+  #
+  # Two rules when you add a command: an argv LIST, never a shell string (no quoting
+  # bugs, no injection), and bare binary names so they resolve as they do in your own
+  # terminal. A check must OBSERVE, never mutate — `eslint --fix` is not a check.
+  #
+  # NPM SCRIPTS ARE INVOKED THROUGH `bun run`, not `npm run`. On Windows `npm` is a
+  # `.cmd` shim, and core spawns checks with `spawnSync` and no shell (deliberately —
+  # see core/lib/session/quality.mts), which cannot launch a `.cmd`. `bun` is a real binary and
+  # `bun run <script>` runs the same package.json script.
+  #
+  # TODO (2026-09-16): this repo has no package.json yet, so there is nothing to run.
+  # Once the app skeleton lands, add its typecheck / lint / test here, run each by hand
+  # on main first, and promote the green ones to `blocking`. Until then the quality
+  # phase is a no-op that passes, and sdlc's verify gate rests on the reviewers alone.
+  #
+  # commands:
+  #   "typecheck":
+  #     argv: [bun, run, typecheck]
+  #     timeoutMs: 600000 # 10m
+  #   "test":
+  #     argv: [bun, run, test]
+  #     timeoutMs: 900000 # 15m
+  commands: {}
+
+  # What the build chains gate on: green on main, so a failure means the change. A name
+  # here must be in `commands` above and must NOT be `advisory` — the loader refuses a
+  # check that would both gate the run and be exempt from gating it.
+  blocking: []
+
+# The terminal multiplexer, and the tab an `sdlc` run opens on its worktree in it. A pane
+# declares exactly one of:
+#   types: the command is TYPED (send-text, no Enter) and you run it yourself — the
+#          default, so a finished run never launches anything behind your back.
+#   runs:  the command is RUN (Enter is sent) — for what you always want started, a dev
+#          server or a log tail. Opt in per pane, and only for commands that are safe to
+#          start unattended on a fresh worktree.
+# Entirely best-effort — no binary, a stopped server, or any failure logs `tab: skipped`
+# and the chain carries on. Delete this block if you do not use herdr.
+multiplexer:
+  kind: herdr
+  panes:
+    - types: nvim
+    - types: claude
+      split: { direction: right, ratio: 0.7, focus: false }
+    # `types`, not `runs`: no package.json yet, so there is no dev server to start
+    # unattended. Switch back to `runs:` once one exists.
+    - types: npm run dev
+      split: { direction: down, ratio: 0.8, focus: false }
+
+# TODO (2026-09-16): a fresh worktree needs nothing yet — no .env, no dependencies.
+# When the app skeleton lands, list its untracked config under `copy` and its install
+# under `onReady`.
+worktree:
+  # Untracked local config the app needs, copied into a fresh worktree.
+  copy: []
+  #  - .env
+
+  # Host commands run once after a worktree is created. Install rather than copying
+  # node_modules: on Windows that copy is hundreds of thousands of files and blows the
+  # framework's 60s copy timeout.
+  onReady: []
+  #  - { command: npm install, timeoutMs: 900000 }

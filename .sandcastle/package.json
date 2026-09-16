@@ -1,0 +1,23 @@
+{
+  "name": "sandcastle-project",
+  "private": true,
+  "description": "This repo's factory layer. The machinery is the linked `sandcastle-factory` package: `npm install` here symlinks it. `core/init.mts` rewrites the `file:` path to wherever sandcastle-factory is checked out.",
+  "type": "module",
+  "scripts": {
+    "scout": "bun workflows/scout.mts",
+    "quality": "bun workflows/quality.mts",
+    "sdlc": "bun workflows/sdlc.mts",
+    "spec": "bun workflows/spec.mts",
+    "triage": "bun workflows/triage.mts",
+    "open-pr": "bun node_modules/sandcastle-factory/core/open-pr.mts",
+    "typecheck": "tsc -p ."
+  },
+  "dependencies": {
+    "sandcastle-factory": "file:../../sandcastle-factory"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.0",
+    "@types/node": "^26.3.0",
+    "typescript": "^5.9.0"
+  }
+}
