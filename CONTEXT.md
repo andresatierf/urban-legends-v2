@@ -1,0 +1,206 @@
+# Urban Legends v2
+
+Competition platform: organizers run **Competitions** whose rules are configuration, **Teams** record **Entries** and claim **Missions**, and every point lands in one immutable **Ledger** from which standings derive.
+
+## Language
+
+### Competition and configuration
+
+**Competition**:
+A scoring competition with a scoring window, a **Registration period**, a lifecycle (`draft → registration → active → ended`) and one **Configuration**.
+_Avoid_: Tournament (v1 name), Event, contest, league, season (a season names a **Preset**, not a Competition).
+
+**Configuration**:
+The reusable rules of a **Competition**, stored on it as one object: timezone, scoring **Tiers** and **Group qualification rule**, evidence bounds, **Review modes**, **Caps** and team size bounds. Editable at any time; edits shape future approvals only and never rescore.
+_Avoid_: settings, scoringConfig, format (reserve "format" for the informal notion a **Preset** captures).
+
+**Preset**:
+A developer-shipped, named **Configuration** that a new **Competition** starts from and then owns. Keyed by season (`2025`, `2026`); later changes to a Preset never reach existing Competitions.
+_Avoid_: template, format.
+
+**Tier**:
+A named scoring level in a **Configuration** (today: base, advanced) with an individual and a group point amount. An **Entry** names exactly one Tier by key.
+_Avoid_: level, category, difficulty.
+
+**Group qualification rule**:
+The per-**Competition** rule deciding whether an approved **Entry** earns group rather than individual **Tier** points: by ratio of the **Team** fulfilled, or by head count.
+_Avoid_: team exercise threshold (v1), participation rate.
+
+**Review mode**:
+Per source (**Entries**, **MissionClaims**), whether approval needs a human (`manual`) or happens on submission (`auto`).
+
+**Cap**:
+A per-**Competition** limit on **Entries** counted per **Team** or per **User** within a day or ISO week, optionally restricted to group Entries; enforced at the moment a count could rise, never bypassed.
+_Avoid_: rate limit, quota, maxActivitiesPerDay (v1).
+
+**Registration period**:
+The **Competition** phase in which **Teams** may be created and rosters grown; opened and closed by a **Competition manager**, with published open and close dates.
+_Avoid_: sign-up window, enrolment.
+
+### Teams and membership
+
+**Team**:
+A group of **Users** competing together in exactly one **Competition**, with one **Captain** and a **JoinPolicy**. Named uniquely within its Competition.
+_Avoid_: squad, group.
+
+**TeamMember**:
+A **User**'s membership of a **Team**, with a team-internal role (`captain` or `member`), a join instant and an optional leave instant. Leaving never rewrites history.
+_Avoid_: participant, player record.
+
+**Captain**:
+The one **TeamMember** per **Team** who manages its roster; captaincy moves only by explicit transfer.
+_Avoid_: team leader, team admin (conflicts with the **Admin** System role).
+
+**JoinPolicy**:
+A **Team** attribute (`open` or `closed`) that gates **User**-initiated **JoinRequests** only. It never conceals a Team or its roster (ADR-0003 of v1).
+_Avoid_: visibility, public/private.
+
+**JoinRequest**:
+An outstanding intent for a **User** to become a **TeamMember** of a **Team**, initiated by the User (`request`) or by the Team (`invite`); one row shape, resolved by accept, reject, cancel or expiry.
+_Avoid_: invitation, application, membership offer.
+
+### Entries
+
+**Entry**:
+A scoring effort a **Team** records at an instant, declared by one **TeamMember** with a roster of one or more TeamMembers, and reviewed as one unit. "Group" is a derived notion, never a stored type.
+_Avoid_: Activity (v1 name), Submission, effort.
+
+**Participation**:
+A **User**'s declared spot on an **Entry**'s roster and, once confirmed, their fulfilment record, carrying their own **Evidence**.
+_Avoid_: contribution, member submission.
+
+**Evidence**:
+An item of proof of a configured kind (today: image) attached to a **Participation** or a **MissionClaim**.
+_Avoid_: photo, attachment, proof.
+
+**Fulfilment**:
+A roster member confirming their **Participation**, with the **Evidence** the **Configuration** requires. An **Entry** becomes reviewable when every declared Participation is fulfilled.
+_Avoid_: upload, submit.
+
+### Missions
+
+**Mission**:
+A **Competition manager**-defined, Competition-wide scoring opportunity with a window, a free-text criterion, organizer-set points and a per-**Team** completion limit, open to every Team while `open`.
+_Avoid_: Challenge (v1 name), Event, Bonus.
+
+**MissionClaim**:
+A **Team**'s assertion that it completed a **Mission**, initiated by a **TeamMember** (born pending) or recorded by a **Reviewer** (born approved), optionally linking the Team's **Entries** and its own **Evidence**; reviewed as one unit.
+_Avoid_: submission, completion request.
+
+**Completion**:
+An approved **MissionClaim**.
+
+### Ledger and standings
+
+**Ledger**:
+The append-only record of every point **Award** and **Reversal** in a **Competition**; the sole truth for standings. Nothing else stores points.
+_Avoid_: points table, score log, team points.
+
+**Award**:
+A positive **Ledger** row attributed to a **Team** and optionally a **User**, produced by approving an **Entry** (one per fulfilled **Participation**), approving a **MissionClaim** (one, Team-level) or an **Adjustment**.
+
+**Reversal**:
+A negative **Ledger** row that undoes exactly one earlier row and is the only way points leave the Ledger. Approved scores are never edited.
+_Avoid_: void, delete, revoke (as a row state), rescore.
+
+**Adjustment**:
+A **Competition manager**-authored **Award** with a mandatory reason, tied to no **Entry** or **Mission**.
+_Avoid_: bonus, penalty (an Adjustment may be either), correction.
+
+**Basis**:
+The snapshot of scoring inputs a **Ledger** row was computed from; written once for audit, never read for scoring.
+
+**Live source**:
+An **Entry**, **MissionClaim** or **Adjustment** whose **Ledger** rows sum to a non-zero amount.
+
+**Standings**:
+The ranked sum of the **Ledger** per **Team**, and per **User** within a Team, for a **Competition**. Always derived, never stored as truth.
+_Avoid_: leaderboard (UI term), points, rank (as a stored field).
+
+### Roles and authorization
+
+Roles split on two axes: where they are stored, and the kind of authority they grant. **Captain** and **Player** are derived, never stored as roles.
+
+**System role**:
+A platform-wide grant stored per **User**. Values: **Admin**, **Organizer**.
+_Avoid_: global role, dev (removed in v2).
+
+**Admin**:
+A **System role** granting every permission platform-wide.
+
+**Organizer**:
+A **System role** whose only privilege is creating **Competitions**; becomes **Competition manager** of what they create, and nothing over Competitions they did not create.
+_Avoid_: creator, host, and lowercase "organizer" for whoever runs a Competition (that is the **Competition manager** or **Reviewer**).
+
+**Competition role**:
+A grant scoped to exactly one **Competition**, one per **User** per Competition, holding the highest of a linear pair: **Competition manager** > **Reviewer**.
+_Avoid_: tournament role, scoped role.
+
+**Competition manager**:
+A **Competition role** that runs one **Competition**: edits its **Configuration**, moves its lifecycle, creates **Missions**, writes **Adjustments**, soft-deletes **Teams**, grants Reviewer and Competition manager within it, and inherits **Reviewer**.
+_Avoid_: tournament manager, organizer.
+
+**Reviewer**:
+A **Competition role** that may approve or reject **Entries** and **MissionClaims** in that Competition, and record Reviewer-initiated MissionClaims, except for their own **Team**.
+_Avoid_: judge, moderator.
+
+**Player**:
+A **User** with a **TeamMember** in any **Team** of a **Competition**. Derived, never stored.
+_Avoid_: participant.
+
+**Authority**:
+The module that answers permission questions by composing **System role**, **Competition role** and **TeamMember** state.
+_Avoid_: ACL, permissions, auth (reserved for Clerk authentication).
+
+## Rules
+
+### Authority composition
+
+1. **System axis**: **Admin** grants every permission. **Organizer** grants only "create a Competition".
+2. **Competition axis**, linear: **Competition manager** > **Reviewer**, scoped to one **Competition**.
+3. **Team axis**: **Captain**, read from the **TeamMember**.
+4. A role holder may also be a **Player**; a **Reviewer** or **Competition manager** may not review an **Entry** or **MissionClaim** of their own **Team**. **Admin** is exempt.
+5. **Caps** bind everyone; no role bypasses them.
+
+### JoinRequest rules (unchanged from v1)
+
+1. Asymmetric rejection lockout: a rejected `request` blocks further `request`s for the same (User, Team); `invite` is not blocked.
+2. Expiry after seven days in either direction.
+3. Pre-accept capacity against the **Configuration**'s maximum team size.
+4. Pre-accept uniqueness: one **Team** per **User** per **Competition**.
+5. Cascade on accept: every other pending **JoinRequest** of that User in the Competition is cancelled.
+6. (v2) Closing the **Registration period** cancels every pending JoinRequest in the Competition.
+
+### Ledger principle
+
+Every point award is an immutable **Ledger** row. **Standings** derive from the Ledger. Approved **Entries** and **MissionClaims** are immutable; corrections are **Reversals** followed by re-approval. **Configuration** edits never rescore.
+
+## Relationships
+
+- A **Competition** has one **Configuration**, many **Teams**, many **Missions**, and one **Ledger**.
+- A **Team** has many **TeamMembers**, exactly one of whom is its **Captain**; many **Entries**; many **MissionClaims**.
+- An **Entry** has one **Participation** per declared roster member; each Participation belongs to one **User** and has zero or more **Evidence**.
+- A **MissionClaim** belongs to one **Mission** and one **Team**, links zero or more of that Team's **Entries**, and has zero or more **Evidence**.
+- A **JoinRequest** links a **User** to a **Team**; accepting it produces a **TeamMember**.
+- A **User** has zero or more **System roles** and at most one **Competition role** per **Competition**.
+- Approving an **Entry** or **MissionClaim** produces **Awards**; rejecting an approved one produces **Reversals**.
+
+## Example dialogue
+
+> **Dev:** "A Team's Entry was approved last week and now a Reviewer spots a fake photo. Do we edit the score?"
+> **Domain expert:** "No. The Reviewer rejects it, which writes a **Reversal** for every **Award** the approval produced. If they fix it and re-approve, fresh Awards land. The **Ledger** shows plus, minus, plus."
+>
+> **Dev:** "This year's 'two team entries per week' rule: is that a new field on the Competition?"
+> **Domain expert:** "It's a **Cap** in the **Configuration**: scope Team, window week, max two, counting group Entries only. Last year's daily limit is another Cap in the same list."
+>
+> **Dev:** "The organizer wants to mark 'Estreia no Urban Sports' done for a Team that brought a newcomer."
+> **Domain expert:** "Which organizer? A **Reviewer** or **Competition manager** records a Reviewer-initiated **MissionClaim**, born approved, which writes one Team-level **Award**. An **Organizer** in our vocabulary only creates Competitions."
+>
+> **Dev:** "Someone left their Team mid-Competition. Do we drop their points?"
+> **Domain expert:** "Never. Their **TeamMember** gets a leave instant, their **Participations** and **Awards** stay, and the Team's **Standings** are unchanged."
+
+## Flagged ambiguities
+
+- "Organizer" in everyday speech means whoever runs the Competition. In this glossary that is the **Competition manager** (or **Reviewer** for review acts); **Organizer** is reserved for the System role.
+- "Group" describes an approved **Entry** that met the **Group qualification rule**; it is derived from the roster at approval and is never a stored Entry type.
+- Authentication (Clerk identity) and **Authority** (permission decisions) are distinct; never collapse them under "auth".
