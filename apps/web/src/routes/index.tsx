@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "convex/react";
 import { api } from "@urban-legends/backend/api";
+import { Badge } from "~/components/ui/badge";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "~/components/ui/card";
 
 export const Route = createFileRoute("/")({
   component: Home,
@@ -9,17 +11,33 @@ export const Route = createFileRoute("/")({
 function Home() {
   const competitions = useQuery(api.competitions.list);
   return (
-    <main style={{ fontFamily: "system-ui", padding: 24 }}>
-      <h1>Urban Legends</h1>
+    <main className="mx-auto flex max-w-3xl flex-col gap-6 p-6">
+      <header className="flex flex-col gap-1">
+        <h1 className="font-heading text-3xl font-semibold tracking-tight">Urban Legends</h1>
+        <p className="text-muted-foreground">Competitions</p>
+      </header>
+
       {competitions === undefined ? (
-        <p>Loading…</p>
+        <p className="text-muted-foreground">Loading…</p>
       ) : competitions.length === 0 ? (
-        <p>No competitions yet.</p>
+        <Card>
+          <CardHeader>
+            <CardTitle>No competitions yet</CardTitle>
+            <CardDescription>Create one from the Convex dashboard to see it here.</CardDescription>
+          </CardHeader>
+        </Card>
       ) : (
-        <ul>
+        <ul className="grid gap-4 sm:grid-cols-2">
           {competitions.map((c) => (
             <li key={c._id}>
-              {c.name} · {c.status}
+              <Card>
+                <CardHeader>
+                  <CardTitle>{c.name}</CardTitle>
+                </CardHeader>
+                <CardContent>
+                  <Badge variant={c.status === "active" ? "default" : "secondary"}>{c.status}</Badge>
+                </CardContent>
+              </Card>
             </li>
           ))}
         </ul>
