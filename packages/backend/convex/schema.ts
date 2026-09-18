@@ -183,4 +183,80 @@ export default defineSchema({
     .index("by_user_and_status", ["userId", "status"])
     .index("by_competition_and_status", ["competitionId", "status"])
     .index("by_createdBy_and_status", ["createdBy", "status"]),
+
+  // Aggregate root of a scoring effort, one per declared activity. `tier` is a
+  // plain string: it must match a `config.scoring.tiers[].key` at write time,
+  // but that is a lifecycle-module check against the Competition's live config,
+  // not something a validator can see. `reviewedBy` absent means
+  // `review.entries: auto` approved it; `deletedBy` absent means a cascade
+  // deleted it. v1 `activities`' `type`, `pointsEarned`, `participantCount`,
+  // `totalTeamMembers`, `participationRate`, `isTeamExercise`, `date` and
+  // `managedBy` are deliberately absent (docs/storage-schema.md): counts and
+  // points derive from the roster and the ledger. The state machine, the Caps
+  // re-check and the every-Participation-fulfilled approval rule are lifecycle
+  // invariants, not validator rules.
+  entries: defineTable({
+    teamId: v.id("teams"),
+    competitionId: v.id("competitions"),
+    tier: v.string(),
+    // When the effort happened, chosen by the member; within the Competition's
+    // scoring window. Editable while `incomplete`/`pending`.
+    occurredAt: v.number(),
+    // Free text, the only label: there is no sport or time-of-day field.
+    description: v.optional(v.string()),
+    status: v.union(
+      v.literal("incomplete"),
+      v.literal("pending"),
+      v.literal("approved"),
+      v.literal("rejected"),
+      v.literal("deleted"),
+    ),
+    reviewedAt: v.optional(v.number()),
+    reviewedBy: v.optional(v.id("users")),
+    // Copied into the ledger reversals' `reason`.
+    rejectionReason: v.optional(v.string()),
+    deletedAt: v.optional(v.number()),
+    deletedBy: v.optional(v.id("users")),
+    // The declaring member.
+    createdBy: v.id("users"),
+    updatedAt: v.number(),
+  })
+    .index("by_team", ["teamId"])
+    .index("by_team_and_status", ["teamId", "status"])
+    // The reviewer queue, read on `pending`.
+    .index("by_competition_and_status", ["competitionId", "status"])
+    // Team-scope Caps.
+    .index("by_team_and_occurredAt", ["teamId", "occurredAt"])
+    .index("by_competition_and_occurredAt", ["competitionId", "occurredAt"])
+    .index("by_creator", ["createdBy"]),
+
+  // One row per declared roster member of an Entry. `teamId`/`competitionId` are
+  // denormalised from the parent Entry for user-scope Caps and per-User queries;
+  // nothing here cross-checks them against it. `fulfilledAt` is set when the
+  // member confirms, which is also when their Evidence count is checked. v1's
+  // `evidenceStorageIds[]` (now `evidence` rows) and `pointsEarned` (the ledger)
+  // are deliberately absent. `_creationTime` order is the roster declaration
+  // order the largest-remainder points split uses.
+  participations: defineTable({
+    entryId: v.id("entries"),
+    userId: v.id("users"),
+    teamId: v.id("teams"),
+    competitionId: v.id("competitions"),
+    fulfilledAt: v.optional(v.number()),
+    createdBy: v.id("users"),
+    updatedAt: v.number(),
+  })
+    .index("by_entry", ["entryId"])
+    .index("by_entry_and_user", ["entryId", "userId"])
+    .index("by_user", ["userId"])
+    .index("by_user_and_competition", ["userId", "competitionId"]),
+
+  // Housekeeping, carried from v1 unchanged: storage ids uploaded but not yet
+  // attached as Evidence, so an orphan sweep can delete them. The one table with
+  // no audit pair (docs/storage-schema.md): `userId` is the only actor there is
+  // and `_creationTime` is what the sweep reads.
+  pendingUploads: defineTable({
+    storageId: v.id("_storage"),
+    userId: v.id("users"),
+  }).index("by_user", ["userId"]),
 });
