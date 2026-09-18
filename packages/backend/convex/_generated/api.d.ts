@@ -8,7 +8,9 @@
  * @module
  */
 
+import type * as competitionConfig from "../competitionConfig.js";
 import type * as competitions from "../competitions.js";
+import type * as presets from "../presets.js";
 
 import type {
   ApiFromModules,
@@ -17,7 +19,9 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  competitionConfig: typeof competitionConfig;
   competitions: typeof competitions;
+  presets: typeof presets;
 }>;
 
 /**

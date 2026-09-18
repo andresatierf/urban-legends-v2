@@ -1,6 +1,7 @@
 import { convexTest, type TestConvex } from "convex-test";
 import { expect, test } from "vitest";
 
+import { PRESETS } from "./presets";
 import schema from "./schema";
 
 // Vite provides `import.meta.glob`; typing it here keeps the Convex tsconfig
@@ -15,30 +16,59 @@ declare global {
 // does not resolve under Bun's package store, so hand it this directory instead.
 const modules = import.meta.glob("./**/*.*s");
 
+// Every `competitions` field except `createdBy`, which needs a User row. The
+// `config` shape itself is covered in presets.test.ts.
+const competitionFields = {
+  name: "Urban Legends 2026",
+  description: "The annual run.",
+  status: "draft" as const,
+  startsAt: 1_700_000_000_000,
+  endsAt: 1_700_600_000_000,
+  registrationOpensAt: 1_699_000_000_000,
+  registrationClosesAt: 1_699_900_000_000,
+  config: PRESETS["2026"].config,
+  configVersion: 1,
+  updatedAt: 1_700_000_000_000,
+};
+
 test("a competition round-trips through the schema", async () => {
   const t = convexTest(schema, modules);
 
-  const id = await t.run((ctx) =>
-    ctx.db.insert("competitions", { name: "Urban Legends 2026", status: "draft" }),
-  );
+  const id = await t.run(async (ctx) => {
+    const actorId = await ctx.db.insert("users", {
+      clerkUserId: "user_creator",
+      clerkUpdatedAt: 1_700_000_000_000,
+      updatedAt: 1_700_000_000_000,
+    });
+
+    return ctx.db.insert("competitions", { ...competitionFields, createdBy: actorId });
+  });
 
   const competition = await t.run((ctx) => ctx.db.get(id));
 
   expect(competition?.name).toBe("Urban Legends 2026");
   expect(competition?.status).toBe("draft");
+  expect(competition?.presetKey).toBeUndefined();
 });
 
 test("a status outside the union is rejected", async () => {
   const t = convexTest(schema, modules);
 
   await expect(
-    t.run((ctx) =>
-      ctx.db.insert("competitions", {
-        name: "Urban Legends 2026",
+    t.run(async (ctx) => {
+      const actorId = await ctx.db.insert("users", {
+        clerkUserId: "user_creator",
+        clerkUpdatedAt: 1_700_000_000_000,
+        updatedAt: 1_700_000_000_000,
+      });
+
+      return ctx.db.insert("competitions", {
+        ...competitionFields,
+        createdBy: actorId,
         // @ts-expect-error -- deliberately outside the v.union of status literals
         status: "not-a-real-status",
-      }),
-    ),
+      });
+    }),
   ).rejects.toThrow(/Validator error/);
 });
 
@@ -52,8 +82,8 @@ async function seedActors(t: TestConvex<typeof schema>) {
       updatedAt: 1_700_000_000_000,
     });
     const competitionId = await ctx.db.insert("competitions", {
-      name: "Urban Legends 2026",
-      status: "draft",
+      ...competitionFields,
+      createdBy: actorId,
     });
 
     return { actorId, competitionId };
