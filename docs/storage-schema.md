@@ -1,6 +1,6 @@
 # v2 storage schema
 
-Specification of every Convex table in Urban Legends v2, assembled from the decisions on the [v2 data model map](https://github.com/andresatierf/urban-legends-v2/issues/1) and the [v2 data model gaps map](https://github.com/andresatierf/urban-legends-v2/issues/11) (identity, notifications, history). Vocabulary is defined in [`CONTEXT.md`](../CONTEXT.md). This document is a spec; `packages/backend/convex/schema.ts` implements `users`, `systemRoles`, `competitionRoles`, `competitions` and `competitionConfigVersions` so far, with the `config` validator itself in `packages/backend/convex/competitionConfig.ts` and the two presets in `packages/backend/convex/presets.ts` — the rest of this document remains ahead of the code.
+Specification of every Convex table in Urban Legends v2, assembled from the decisions on the [v2 data model map](https://github.com/andresatierf/urban-legends-v2/issues/1) and the [v2 data model gaps map](https://github.com/andresatierf/urban-legends-v2/issues/11) (identity, notifications, history). Vocabulary is defined in [`CONTEXT.md`](../CONTEXT.md). This document is a spec; `packages/backend/convex/schema.ts` implements `users`, `systemRoles`, `competitionRoles`, `competitions`, `competitionConfigVersions`, `teams`, `teamMembers` and `joinRequests` so far, with the `config` validator itself in `packages/backend/convex/competitionConfig.ts` and the two presets in `packages/backend/convex/presets.ts` — the rest of this document remains ahead of the code.
 
 Decision tickets referenced throughout:
 
