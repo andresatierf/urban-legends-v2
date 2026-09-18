@@ -98,4 +98,89 @@ export default defineSchema({
     .index("by_competition_and_user", ["competitionId", "userId"])
     .index("by_user", ["userId"])
     .index("by_competition_and_role", ["competitionId", "role"]),
+
+  // Per-Competition Team. No state machine beyond existing, so soft delete is
+  // `deletedAt`/`deletedBy` alone; `deletedBy` absent means the User deletion
+  // cascade disbanded it (solo Captain deleted). `joinPolicy` gates
+  // user-initiated JoinRequests only. v1's `points`, `lastActivityAt` and
+  // `recentActivity` are gone with the ledger principle, `maxMembers` was never
+  // needed (team size lives in `config.teamSize`). Exactly one Captain, the
+  // zero-members-implies-deleted rule and registration gating are lifecycle
+  // invariants, not validator rules.
+  teams: defineTable({
+    competitionId: v.id("competitions"),
+    // Unique within the Competition; enforced in the lifecycle module.
+    name: v.string(),
+    joinPolicy: v.union(v.literal("open"), v.literal("closed")),
+    deletedAt: v.optional(v.number()),
+    deletedBy: v.optional(v.id("users")),
+    createdBy: v.id("users"),
+    updatedAt: v.number(),
+  })
+    .index("by_competition", ["competitionId"])
+    .index("by_competition_and_name", ["competitionId", "name"]),
+
+  // Membership history, one row per stint. An ended stint sets `leftAt` and is
+  // kept: Captain is derived from `role` on a row with `leftAt` absent, never
+  // from a role row. `competitionId` is denormalised for the
+  // one-Team-per-Competition check. At most one live row per (`userId`,
+  // `competitionId`) is a lifecycle invariant; rejoining inserts a new row.
+  teamMembers: defineTable({
+    teamId: v.id("teams"),
+    userId: v.id("users"),
+    competitionId: v.id("competitions"),
+    role: v.union(v.literal("captain"), v.literal("member")),
+    joinedAt: v.number(),
+    // Set on leave or removal.
+    leftAt: v.optional(v.number()),
+    createdBy: v.id("users"),
+    updatedAt: v.number(),
+  })
+    .index("by_team", ["teamId"])
+    .index("by_user", ["userId"])
+    .index("by_team_and_user", ["teamId", "userId"])
+    .index("by_user_and_competition", ["userId", "competitionId"]),
+
+  // Unified request/invite row: `initiator` says which direction it travelled.
+  // `competitionId` is denormalised for the cascades and the registration-close
+  // bulk cancel. `respondedBy` absent means the system resolved it, in which
+  // case `resolutionReason` names which cascade. The state machine itself
+  // (expiry, rejected-blocks-reinitiation, the accept refusals and the four
+  // cascade triggers) lives in the lifecycle module, not here.
+  joinRequests: defineTable({
+    teamId: v.id("teams"),
+    // The prospective member, who is not `createdBy` on a team-initiated invite.
+    userId: v.id("users"),
+    competitionId: v.id("competitions"),
+    initiator: v.union(v.literal("user"), v.literal("team")),
+    status: v.union(
+      v.literal("pending"),
+      v.literal("accepted"),
+      v.literal("rejected"),
+      v.literal("cancelled"),
+      v.literal("expired"),
+    ),
+    message: v.optional(v.string()),
+    // Creation + 7 days; the 7 days is a code constant.
+    expiresAt: v.number(),
+    respondedAt: v.optional(v.number()),
+    respondedBy: v.optional(v.id("users")),
+    // Present only on system-initiated cancellations.
+    resolutionReason: v.optional(
+      v.union(
+        v.literal("registrationClosed"),
+        v.literal("acceptedElsewhere"),
+        v.literal("teamDeleted"),
+        v.literal("userDeleted"),
+      ),
+    ),
+    createdBy: v.id("users"),
+    updatedAt: v.number(),
+  })
+    .index("by_team", ["teamId"])
+    .index("by_user", ["userId"])
+    .index("by_team_and_user_and_status", ["teamId", "userId", "status"])
+    .index("by_user_and_status", ["userId", "status"])
+    .index("by_competition_and_status", ["competitionId", "status"])
+    .index("by_createdBy_and_status", ["createdBy", "status"]),
 });

@@ -73,7 +73,9 @@ test("a status outside the union is rejected", async () => {
 });
 
 // Identity tables need a live User to point audit fields at, and a live
-// Competition for `competitionRoles.competitionId`.
+// Competition for `competitionRoles.competitionId`. Team-scoped tables also
+// need a live Team, so the seed carries one plus the Captain stint that every
+// non-deleted Team has, which doubles as the fixture for the membership tests.
 async function seedActors(t: TestConvex<typeof schema>) {
   return t.run(async (ctx) => {
     const actorId = await ctx.db.insert("users", {
@@ -85,8 +87,24 @@ async function seedActors(t: TestConvex<typeof schema>) {
       ...competitionFields,
       createdBy: actorId,
     });
+    const teamId = await ctx.db.insert("teams", {
+      competitionId,
+      name: "Night Owls",
+      joinPolicy: "open",
+      createdBy: actorId,
+      updatedAt: 1_700_000_000_000,
+    });
+    const captainId = await ctx.db.insert("teamMembers", {
+      teamId,
+      userId: actorId,
+      competitionId,
+      role: "captain",
+      joinedAt: 1_700_000_000_000,
+      createdBy: actorId,
+      updatedAt: 1_700_000_000_000,
+    });
 
-    return { actorId, competitionId };
+    return { actorId, competitionId, teamId, captainId };
   });
 }
 
@@ -405,4 +423,419 @@ test("all three competitionRoles indexes find the grant", async () => {
   expect(byCompetitionAndUser?._id).toBe(id);
   expect(byUser?._id).toBe(id);
   expect(byCompetitionAndRole?._id).toBe(id);
+});
+
+test("a Team and its live Captain stint round-trip through the schema", async () => {
+  const t = convexTest(schema, modules);
+  const { actorId, competitionId, teamId, captainId } = await seedActors(t);
+
+  const [team, captain] = await t.run(async (ctx) => [
+    await ctx.db.get(teamId),
+    await ctx.db.get(captainId),
+  ]);
+
+  expect(team).toMatchObject({
+    competitionId,
+    name: "Night Owls",
+    joinPolicy: "open",
+    createdBy: actorId,
+  });
+  expect(team?.deletedAt).toBeUndefined();
+  expect(team?.deletedBy).toBeUndefined();
+
+  expect(captain).toMatchObject({
+    teamId,
+    userId: actorId,
+    competitionId,
+    role: "captain",
+    joinedAt: 1_700_000_000_000,
+  });
+  // The live stint: an ended one sets `leftAt`, it is never deleted.
+  expect(captain?.leftAt).toBeUndefined();
+});
+
+test("an ended membership stint round-trips with leftAt set", async () => {
+  const t = convexTest(schema, modules);
+  const { actorId, competitionId, teamId } = await seedActors(t);
+
+  const id = await t.run(async (ctx) => {
+    const leaverId = await ctx.db.insert("users", {
+      clerkUserId: "user_leaver",
+      clerkUpdatedAt: 1_700_000_000_000,
+      updatedAt: 1_700_000_000_000,
+    });
+
+    return ctx.db.insert("teamMembers", {
+      teamId,
+      userId: leaverId,
+      competitionId,
+      role: "member",
+      joinedAt: 1_700_000_000_000,
+      leftAt: 1_700_000_000_010,
+      createdBy: actorId,
+      updatedAt: 1_700_000_000_010,
+    });
+  });
+
+  const member = await t.run((ctx) => ctx.db.get(id));
+
+  expect(member?.role).toBe("member");
+  expect(member?.leftAt).toBe(1_700_000_000_010);
+});
+
+test("a Team soft-deleted by the cascade round-trips with deletedBy absent", async () => {
+  const t = convexTest(schema, modules);
+  const { actorId, competitionId } = await seedActors(t);
+
+  const id = await t.run((ctx) =>
+    ctx.db.insert("teams", {
+      competitionId,
+      name: "Disbanded",
+      joinPolicy: "closed",
+      deletedAt: 1_700_000_000_011,
+      createdBy: actorId,
+      updatedAt: 1_700_000_000_011,
+    }),
+  );
+
+  const team = await t.run((ctx) => ctx.db.get(id));
+
+  expect(team?.joinPolicy).toBe("closed");
+  expect(team?.deletedAt).toBe(1_700_000_000_011);
+  // Absent actor = system: the solo Captain's User deletion disbanded it.
+  expect(team?.deletedBy).toBeUndefined();
+});
+
+// v1's `points`, `lastActivityAt` and `recentActivity` are gone with the ledger
+// principle, `maxMembers` was never needed. Each case below is an otherwise-valid
+// Team plus exactly one extra key, so the rejection can only come from that key.
+const teamFields = {
+  name: "Team With Extra Field",
+  joinPolicy: "open" as const,
+  updatedAt: 1_700_000_000_000,
+};
+
+test("a Team carrying an extra points field is rejected", async () => {
+  const t = convexTest(schema, modules);
+  const { actorId, competitionId } = await seedActors(t);
+
+  await expect(
+    t.run((ctx) =>
+      ctx.db.insert("teams", {
+        ...teamFields,
+        competitionId,
+        createdBy: actorId,
+        // @ts-expect-error -- nothing stores a point total; standings derive from the ledger
+        points: 0,
+      }),
+    ),
+  ).rejects.toThrow(/Validator error/);
+});
+
+test("a Team carrying an extra lastActivityAt field is rejected", async () => {
+  const t = convexTest(schema, modules);
+  const { actorId, competitionId } = await seedActors(t);
+
+  await expect(
+    t.run((ctx) =>
+      ctx.db.insert("teams", {
+        ...teamFields,
+        competitionId,
+        createdBy: actorId,
+        // @ts-expect-error -- derived from the ledger, never stored
+        lastActivityAt: 1_700_000_000_000,
+      }),
+    ),
+  ).rejects.toThrow(/Validator error/);
+});
+
+test("a Team carrying an extra recentActivity field is rejected", async () => {
+  const t = convexTest(schema, modules);
+  const { actorId, competitionId } = await seedActors(t);
+
+  await expect(
+    t.run((ctx) =>
+      ctx.db.insert("teams", {
+        ...teamFields,
+        competitionId,
+        createdBy: actorId,
+        // @ts-expect-error -- derived from the ledger, never stored
+        recentActivity: [],
+      }),
+    ),
+  ).rejects.toThrow(/Validator error/);
+});
+
+test("a Team carrying an extra maxMembers field is rejected", async () => {
+  const t = convexTest(schema, modules);
+  const { actorId, competitionId } = await seedActors(t);
+
+  await expect(
+    t.run((ctx) =>
+      ctx.db.insert("teams", {
+        ...teamFields,
+        competitionId,
+        createdBy: actorId,
+        // @ts-expect-error -- team size lives in config.teamSize, not on the Team
+        maxMembers: 5,
+      }),
+    ),
+  ).rejects.toThrow(/Validator error/);
+});
+
+test("a pending user-initiated join request round-trips through the schema", async () => {
+  const t = convexTest(schema, modules);
+  const { actorId, competitionId, teamId } = await seedActors(t);
+
+  const id = await t.run((ctx) =>
+    ctx.db.insert("joinRequests", {
+      teamId,
+      userId: actorId,
+      competitionId,
+      initiator: "user",
+      status: "pending",
+      message: "Let me in?",
+      expiresAt: 1_700_604_800_000,
+      createdBy: actorId,
+      updatedAt: 1_700_000_000_000,
+    }),
+  );
+
+  const request = await t.run((ctx) => ctx.db.get(id));
+
+  expect(request).toMatchObject({
+    teamId,
+    userId: actorId,
+    competitionId,
+    initiator: "user",
+    status: "pending",
+    message: "Let me in?",
+    expiresAt: 1_700_604_800_000,
+  });
+  expect(request?.respondedAt).toBeUndefined();
+  expect(request?.respondedBy).toBeUndefined();
+  expect(request?.resolutionReason).toBeUndefined();
+});
+
+test("a pending team-initiated invite round-trips with no message", async () => {
+  const t = convexTest(schema, modules);
+  const { actorId, competitionId, teamId } = await seedActors(t);
+
+  const id = await t.run(async (ctx) => {
+    const inviteeId = await ctx.db.insert("users", {
+      clerkUserId: "user_invitee",
+      clerkUpdatedAt: 1_700_000_000_000,
+      updatedAt: 1_700_000_000_000,
+    });
+
+    return ctx.db.insert("joinRequests", {
+      teamId,
+      userId: inviteeId,
+      competitionId,
+      initiator: "team",
+      status: "pending",
+      expiresAt: 1_700_604_800_000,
+      // The Captain sent it, so `createdBy` and `userId` differ.
+      createdBy: actorId,
+      updatedAt: 1_700_000_000_000,
+    });
+  });
+
+  const request = await t.run((ctx) => ctx.db.get(id));
+
+  expect(request?.initiator).toBe("team");
+  expect(request?.createdBy).toBe(actorId);
+  expect(request?.userId).not.toBe(actorId);
+  expect(request?.message).toBeUndefined();
+});
+
+test("a request cancelled by the User deletion cascade round-trips with respondedBy absent", async () => {
+  const t = convexTest(schema, modules);
+  const { actorId, competitionId, teamId } = await seedActors(t);
+
+  const id = await t.run((ctx) =>
+    ctx.db.insert("joinRequests", {
+      teamId,
+      userId: actorId,
+      competitionId,
+      initiator: "user",
+      status: "cancelled",
+      expiresAt: 1_700_604_800_000,
+      respondedAt: 1_700_000_000_012,
+      resolutionReason: "userDeleted",
+      createdBy: actorId,
+      updatedAt: 1_700_000_000_012,
+    }),
+  );
+
+  const request = await t.run((ctx) => ctx.db.get(id));
+
+  expect(request?.status).toBe("cancelled");
+  expect(request?.resolutionReason).toBe("userDeleted");
+  expect(request?.respondedAt).toBe(1_700_000_000_012);
+  // Absent actor = system: the cascade cancelled it silently.
+  expect(request?.respondedBy).toBeUndefined();
+});
+
+test("a resolutionReason outside the four system literals is rejected", async () => {
+  const t = convexTest(schema, modules);
+  const { actorId, competitionId, teamId } = await seedActors(t);
+
+  await expect(
+    t.run((ctx) =>
+      ctx.db.insert("joinRequests", {
+        teamId,
+        userId: actorId,
+        competitionId,
+        initiator: "user",
+        status: "cancelled",
+        expiresAt: 1_700_604_800_000,
+        // @ts-expect-error -- only the four system-initiated cancellations are stored
+        resolutionReason: "changedTheirMind",
+        createdBy: actorId,
+        updatedAt: 1_700_000_000_000,
+      }),
+    ),
+  ).rejects.toThrow(/Validator error/);
+});
+
+test("both teams indexes find the Team", async () => {
+  const t = convexTest(schema, modules);
+  const { competitionId, teamId } = await seedActors(t);
+
+  const [byCompetition, byCompetitionAndName] = await t.run(async (ctx) => [
+    await ctx.db
+      .query("teams")
+      .withIndex("by_competition", (q) => q.eq("competitionId", competitionId))
+      .unique(),
+    await ctx.db
+      .query("teams")
+      .withIndex("by_competition_and_name", (q) =>
+        q.eq("competitionId", competitionId).eq("name", "Night Owls"),
+      )
+      .unique(),
+  ]);
+
+  expect(byCompetition?._id).toBe(teamId);
+  expect(byCompetitionAndName?._id).toBe(teamId);
+});
+
+test("all four teamMembers indexes find the stint", async () => {
+  const t = convexTest(schema, modules);
+  const { actorId, competitionId, teamId } = await seedActors(t);
+
+  // A second member, so the queries keyed on a User cannot accidentally match
+  // the seeded Captain row.
+  const { memberUserId, id } = await t.run(async (ctx) => {
+    const memberUserId = await ctx.db.insert("users", {
+      clerkUserId: "user_member",
+      clerkUpdatedAt: 1_700_000_000_000,
+      updatedAt: 1_700_000_000_000,
+    });
+
+    return {
+      memberUserId,
+      id: await ctx.db.insert("teamMembers", {
+        teamId,
+        userId: memberUserId,
+        competitionId,
+        role: "member",
+        joinedAt: 1_700_000_000_000,
+        createdBy: actorId,
+        updatedAt: 1_700_000_000_000,
+      }),
+    };
+  });
+
+  const [byTeam, byUser, byTeamAndUser, byUserAndCompetition] = await t.run(async (ctx) => [
+    await ctx.db
+      .query("teamMembers")
+      .withIndex("by_team", (q) => q.eq("teamId", teamId))
+      .collect(),
+    await ctx.db
+      .query("teamMembers")
+      .withIndex("by_user", (q) => q.eq("userId", memberUserId))
+      .unique(),
+    await ctx.db
+      .query("teamMembers")
+      .withIndex("by_team_and_user", (q) => q.eq("teamId", teamId).eq("userId", memberUserId))
+      .unique(),
+    await ctx.db
+      .query("teamMembers")
+      .withIndex("by_user_and_competition", (q) =>
+        q.eq("userId", memberUserId).eq("competitionId", competitionId),
+      )
+      .unique(),
+  ]);
+
+  // `by_team` is the whole roster, Captain stint included.
+  expect(byTeam.map((row) => row._id)).toContain(id);
+  expect(byUser?._id).toBe(id);
+  expect(byTeamAndUser?._id).toBe(id);
+  expect(byUserAndCompetition?._id).toBe(id);
+});
+
+test("all six joinRequests indexes find the request", async () => {
+  const t = convexTest(schema, modules);
+  const { actorId, competitionId, teamId } = await seedActors(t);
+
+  const id = await t.run((ctx) =>
+    ctx.db.insert("joinRequests", {
+      teamId,
+      userId: actorId,
+      competitionId,
+      initiator: "user",
+      status: "pending",
+      expiresAt: 1_700_604_800_000,
+      createdBy: actorId,
+      updatedAt: 1_700_000_000_000,
+    }),
+  );
+
+  const [
+    byTeam,
+    byUser,
+    byTeamAndUserAndStatus,
+    byUserAndStatus,
+    byCompetitionAndStatus,
+    byCreatedByAndStatus,
+  ] = await t.run(async (ctx) => [
+    await ctx.db
+      .query("joinRequests")
+      .withIndex("by_team", (q) => q.eq("teamId", teamId))
+      .unique(),
+    await ctx.db
+      .query("joinRequests")
+      .withIndex("by_user", (q) => q.eq("userId", actorId))
+      .unique(),
+    await ctx.db
+      .query("joinRequests")
+      .withIndex("by_team_and_user_and_status", (q) =>
+        q.eq("teamId", teamId).eq("userId", actorId).eq("status", "pending"),
+      )
+      .unique(),
+    await ctx.db
+      .query("joinRequests")
+      .withIndex("by_user_and_status", (q) => q.eq("userId", actorId).eq("status", "pending"))
+      .unique(),
+    await ctx.db
+      .query("joinRequests")
+      .withIndex("by_competition_and_status", (q) =>
+        q.eq("competitionId", competitionId).eq("status", "pending"),
+      )
+      .unique(),
+    await ctx.db
+      .query("joinRequests")
+      .withIndex("by_createdBy_and_status", (q) =>
+        q.eq("createdBy", actorId).eq("status", "pending"),
+      )
+      .unique(),
+  ]);
+
+  expect(byTeam?._id).toBe(id);
+  expect(byUser?._id).toBe(id);
+  expect(byTeamAndUserAndStatus?._id).toBe(id);
+  expect(byUserAndStatus?._id).toBe(id);
+  expect(byCompetitionAndStatus?._id).toBe(id);
+  expect(byCreatedByAndStatus?._id).toBe(id);
 });
