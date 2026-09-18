@@ -345,6 +345,80 @@ export default defineSchema({
     .index("by_competition_and_status", ["competitionId", "status"])
     .index("by_team", ["teamId"]),
 
+  // Append-only, the sole truth for points
+  // ([ADR-0001](../../../docs/adr/0001-points-ledger-as-sole-truth.md)): rows
+  // never change, so no `updatedAt`, no soft delete and no voiding — undoing a
+  // source appends one negated row per original, linked by `reversalOf`. `source`
+  // is the discriminated union of the three writers; `basis` is the snapshot of
+  // what the amount was computed from, three structurally distinct shapes with no
+  // discriminant (Entry, MissionClaim, and the empty object an adjustment has),
+  // written for the audit trail and never read for scoring
+  // ([ADR-0003](../../../docs/adr/0003-integer-per-participation-award-split.md)).
+  // The two `@convex-dev/aggregate` TableAggregates that serve standings, and the
+  // convex-helpers Triggers that maintain them, are not installed here; the
+  // indexes only leave room for them, which is why none leads with
+  // `_creationTime`. One-row-per-fulfilled-Participation, the non-zero integer
+  // amount, reverse-at-most-once and who may adjust are lifecycle invariants, not
+  // validator rules.
+  ledger: defineTable({
+    competitionId: v.id("competitions"),
+    // Every row is attributed to a Team.
+    teamId: v.id("teams"),
+    // Set on per-Participation awards and User-targeted adjustments; absent on
+    // Team-level awards.
+    userId: v.optional(v.id("users")),
+    // Non-zero integer; negative on reversals and penalty adjustments.
+    amount: v.number(),
+    source: v.union(
+      v.object({
+        kind: v.literal("entry"),
+        entryId: v.id("entries"),
+        participationId: v.id("participations"),
+      }),
+      v.object({
+        kind: v.literal("missionClaim"),
+        missionClaimId: v.id("missionClaims"),
+      }),
+      v.object({ kind: v.literal("adjustment"), reason: v.string() }),
+    ),
+    // Present exactly when the row is a reversal, which copies the reversed row's
+    // `source`, `teamId`, `userId`, `occurredAt` and `basis` and negates `amount`.
+    reversalOf: v.optional(v.id("ledger")),
+    // Required on reversals: the copied `rejectionReason`, or the manager's words.
+    reason: v.optional(v.string()),
+    basis: v.union(
+      // Entry: `configVersion` names the `competitionConfigVersions` row in force
+      // at approval, `shareIndex` the row's place in the largest-remainder split.
+      v.object({
+        configVersion: v.number(),
+        tierKey: v.string(),
+        tierPoints: v.number(),
+        groupQualified: v.boolean(),
+        fulfilledCount: v.number(),
+        teamSize: v.number(),
+        shareIndex: v.number(),
+      }),
+      // MissionClaim: the Mission's own points, not anything from the config.
+      v.object({ missionPoints: v.number() }),
+      // Adjustment: nothing was computed, so there is nothing to snapshot.
+      v.object({}),
+    ),
+    // Entry rows copy `entries.occurredAt`, MissionClaim rows the approval
+    // instant, reversals the reversed row's value.
+    occurredAt: v.number(),
+    // The User whose act caused the write: the reviewer who approved or rejected,
+    // the manager who adjusted, or under `auto` review the member whose
+    // fulfilment or claim triggered approval.
+    createdBy: v.id("users"),
+  })
+    .index("by_competition_and_team", ["competitionId", "teamId"])
+    .index("by_competition_and_user", ["competitionId", "userId"])
+    // The source indexes read straight through the union, as `evidence.owner`
+    // does: a row of another variant simply has no value at that path.
+    .index("by_entry", ["source.entryId"])
+    .index("by_mission_claim", ["source.missionClaimId"])
+    .index("by_reversal_of", ["reversalOf"]),
+
   // Housekeeping, carried from v1 unchanged: storage ids uploaded but not yet
   // attached as Evidence, so an orphan sweep can delete them. The one table with
   // no audit pair (docs/storage-schema.md): `userId` is the only actor there is
