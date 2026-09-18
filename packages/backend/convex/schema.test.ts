@@ -1640,3 +1640,352 @@ test("all three evidence indexes find the row for each owner variant", async () 
   expect(found.byMissionClaim?._id).toBe(seeded.claimEvidenceId);
   expect(found.byStorage?._id).toBe(seeded.claimEvidenceId);
 });
+
+// Entry-sourced ledger rows carry the full award snapshot; every field is the
+// value the split was computed from, not something scoring reads back
+// ([ADR-0003](../../../docs/adr/0003-integer-per-participation-award-split.md)).
+// The seeded roster is two fulfilled members, so a 10-point tier splits 5/5 and
+// `shareIndex` is the roster declaration order `participations` was inserted in.
+const entryBasis = {
+  configVersion: 1,
+  tierKey: "base",
+  tierPoints: 10,
+  groupQualified: false,
+  fulfilledCount: 2,
+  teamSize: 2,
+};
+
+test("Entry approval's two per-Participation ledger rows round-trip", async () => {
+  const t = convexTest(schema, modules);
+  const { actorId, competitionId, teamId, teammateId, entryId, participationIds } =
+    await seedEntry(t, {
+      entry: { status: "approved", reviewedAt: 1_700_300_001_000 },
+      participation: { fulfilledAt: 1_700_300_000_500 },
+    });
+
+  const ids = await t.run(async (ctx) =>
+    Promise.all(
+      participationIds.map((participationId, shareIndex) =>
+        ctx.db.insert("ledger", {
+          competitionId,
+          teamId,
+          userId: shareIndex === 0 ? actorId : teammateId,
+          amount: 5,
+          source: { kind: "entry", entryId, participationId },
+          basis: { ...entryBasis, shareIndex },
+          occurredAt: 1_700_300_000_000,
+          createdBy: actorId,
+        }),
+      ),
+    ),
+  );
+
+  const rows = await t.run((ctx) => Promise.all(ids.map((id) => ctx.db.get(id))));
+
+  expect(rows.map((row) => row?.userId)).toEqual([actorId, teammateId]);
+  rows.forEach((row, shareIndex) => {
+    expect(row).toMatchObject({
+      competitionId,
+      teamId,
+      amount: 5,
+      source: { kind: "entry", entryId, participationId: participationIds[shareIndex] },
+      basis: { ...entryBasis, shareIndex },
+      // Copied from the Entry, not the approval instant.
+      occurredAt: 1_700_300_000_000,
+      createdBy: actorId,
+    });
+    // Not a reversal, and only reversals carry a reason.
+    expect(row?.reversalOf).toBeUndefined();
+    expect(row?.reason).toBeUndefined();
+  });
+});
+
+test("MissionClaim approval's single Team-level ledger row round-trips", async () => {
+  const t = convexTest(schema, modules);
+  const { actorId, competitionId, teamId, missionClaimId, reviewerId } = await seedMissionClaim(t, {
+    claim: { status: "approved" },
+    reviewedAt: 1_700_400_500_000,
+  });
+
+  const id = await t.run((ctx) =>
+    ctx.db.insert("ledger", {
+      competitionId,
+      teamId,
+      amount: 50,
+      source: { kind: "missionClaim", missionClaimId },
+      // The Mission's own points, not anything the config says.
+      basis: { missionPoints: 50 },
+      occurredAt: 1_700_400_500_000,
+      createdBy: reviewerId,
+    }),
+  );
+
+  const row = await t.run((ctx) => ctx.db.get(id));
+
+  expect(row).toMatchObject({
+    competitionId,
+    teamId,
+    amount: 50,
+    source: { kind: "missionClaim", missionClaimId },
+    basis: { missionPoints: 50 },
+    occurredAt: 1_700_400_500_000,
+    createdBy: reviewerId,
+  });
+  // Team-level award: nobody's personal total moves.
+  expect(row?.userId).toBeUndefined();
+  expect(actorId).not.toBe(reviewerId);
+});
+
+test("a reversal of an award round-trips with the award's fields negated", async () => {
+  const t = convexTest(schema, modules);
+  const { actorId, competitionId, teamId, missionClaimId, reviewerId } = await seedMissionClaim(t, {
+    claim: { status: "rejected", rejectionReason: "The photo is of another Team." },
+    reviewedAt: 1_700_400_600_000,
+  });
+
+  const { awardId, reversalId } = await t.run(async (ctx) => {
+    const awardId = await ctx.db.insert("ledger", {
+      competitionId,
+      teamId,
+      amount: 50,
+      source: { kind: "missionClaim", missionClaimId },
+      basis: { missionPoints: 50 },
+      occurredAt: 1_700_400_500_000,
+      createdBy: actorId,
+    });
+
+    return {
+      awardId,
+      // Source, teamId, occurredAt and basis are copied; only `amount` flips.
+      reversalId: await ctx.db.insert("ledger", {
+        competitionId,
+        teamId,
+        amount: -50,
+        source: { kind: "missionClaim", missionClaimId },
+        reversalOf: awardId,
+        reason: "The photo is of another Team.",
+        basis: { missionPoints: 50 },
+        occurredAt: 1_700_400_500_000,
+        createdBy: reviewerId,
+      }),
+    };
+  });
+
+  const reversal = await t.run((ctx) => ctx.db.get(reversalId));
+
+  expect(reversal).toMatchObject({
+    amount: -50,
+    reversalOf: awardId,
+    reason: "The photo is of another Team.",
+    source: { kind: "missionClaim", missionClaimId },
+    basis: { missionPoints: 50 },
+    occurredAt: 1_700_400_500_000,
+    createdBy: reviewerId,
+  });
+});
+
+test("a manual adjustment round-trips with its reason and an empty basis", async () => {
+  const t = convexTest(schema, modules);
+  const { actorId, competitionId, teamId } = await seedActors(t);
+
+  const id = await t.run((ctx) =>
+    ctx.db.insert("ledger", {
+      competitionId,
+      teamId,
+      userId: actorId,
+      amount: -25,
+      source: { kind: "adjustment", reason: "Penalty: unsafe route." },
+      // Nothing was computed, so there is nothing to snapshot.
+      basis: {},
+      occurredAt: 1_700_500_000_000,
+      createdBy: actorId,
+    }),
+  );
+
+  const row = await t.run((ctx) => ctx.db.get(id));
+
+  expect(row).toMatchObject({
+    userId: actorId,
+    amount: -25,
+    source: { kind: "adjustment", reason: "Penalty: unsafe route." },
+    basis: {},
+    createdBy: actorId,
+  });
+});
+
+test("a ledger row carrying an extra updatedAt field is rejected", async () => {
+  const t = convexTest(schema, modules);
+  const { actorId, competitionId, teamId } = await seedActors(t);
+
+  await expect(
+    t.run((ctx) =>
+      ctx.db.insert("ledger", {
+        competitionId,
+        teamId,
+        amount: 10,
+        source: { kind: "adjustment", reason: "Goodwill." },
+        basis: {},
+        occurredAt: 1_700_500_000_000,
+        createdBy: actorId,
+        // @ts-expect-error -- append-only: a row is never updated, so never stamped
+        updatedAt: 1_700_500_000_000,
+      }),
+    ),
+  ).rejects.toThrow(/Validator error/);
+});
+
+test("a ledger row whose source carries no kind is rejected", async () => {
+  const t = convexTest(schema, modules);
+  const { actorId, competitionId, teamId, entryId, participationIds } = await seedEntry(t);
+  const [participationId] = participationIds;
+  if (participationId === undefined) throw new Error("the seeded roster is empty");
+
+  await expect(
+    t.run((ctx) =>
+      ctx.db.insert("ledger", {
+        competitionId,
+        teamId,
+        userId: actorId,
+        amount: 5,
+        // @ts-expect-error -- the discriminant is what names the writer
+        source: { entryId, participationId },
+        basis: { ...entryBasis, shareIndex: 0 },
+        occurredAt: 1_700_300_000_000,
+        createdBy: actorId,
+      }),
+    ),
+  ).rejects.toThrow(/Validator error/);
+});
+
+test("a ledger row omitting createdBy is rejected", async () => {
+  const t = convexTest(schema, modules);
+  const { competitionId, teamId } = await seedActors(t);
+
+  await expect(
+    t.run((ctx) =>
+      // @ts-expect-error -- every row names the User whose act caused the write
+      ctx.db.insert("ledger", {
+        competitionId,
+        teamId,
+        amount: 10,
+        source: { kind: "adjustment", reason: "Goodwill." },
+        basis: {},
+        occurredAt: 1_700_500_000_000,
+      }),
+    ),
+  ).rejects.toThrow(/Validator error/);
+});
+
+test("a ledger row omitting basis is rejected", async () => {
+  const t = convexTest(schema, modules);
+  const { actorId, competitionId, teamId } = await seedActors(t);
+
+  await expect(
+    t.run((ctx) =>
+      // @ts-expect-error -- the adjustment snapshot is `{}`, never an absent field
+      ctx.db.insert("ledger", {
+        competitionId,
+        teamId,
+        amount: 10,
+        source: { kind: "adjustment", reason: "Goodwill." },
+        occurredAt: 1_700_500_000_000,
+        createdBy: actorId,
+      }),
+    ),
+  ).rejects.toThrow(/Validator error/);
+});
+
+test("all five ledger indexes find the row for each source variant", async () => {
+  const t = convexTest(schema, modules);
+  // Two Competitions in one database: the Entry award lands in the first, the
+  // MissionClaim award, an adjustment and that adjustment's reversal in the
+  // second, so each index has to skip rows of the other source variants to pass.
+  const entrySeed = await seedEntry(t, {
+    entry: { status: "approved", reviewedAt: 1_700_300_001_000 },
+    participation: { fulfilledAt: 1_700_300_000_500 },
+  });
+  const [participationId] = entrySeed.participationIds;
+  if (participationId === undefined) throw new Error("the seeded roster is empty");
+  const claimSeed = await seedMissionClaim(t, { claim: { status: "approved" } });
+
+  const seeded = await t.run(async (ctx) => {
+    const adjustmentId = await ctx.db.insert("ledger", {
+      competitionId: claimSeed.competitionId,
+      teamId: claimSeed.teamId,
+      amount: 5,
+      source: { kind: "adjustment", reason: "Goodwill." },
+      basis: {},
+      occurredAt: 1_700_500_000_000,
+      createdBy: claimSeed.actorId,
+    });
+
+    return {
+      adjustmentId,
+      entryLedgerId: await ctx.db.insert("ledger", {
+        competitionId: entrySeed.competitionId,
+        teamId: entrySeed.teamId,
+        userId: entrySeed.actorId,
+        amount: 5,
+        source: { kind: "entry", entryId: entrySeed.entryId, participationId },
+        basis: { ...entryBasis, shareIndex: 0 },
+        occurredAt: 1_700_300_000_000,
+        createdBy: entrySeed.actorId,
+      }),
+      claimLedgerId: await ctx.db.insert("ledger", {
+        competitionId: claimSeed.competitionId,
+        teamId: claimSeed.teamId,
+        amount: 50,
+        source: { kind: "missionClaim", missionClaimId: claimSeed.missionClaimId },
+        basis: { missionPoints: 50 },
+        occurredAt: 1_700_400_500_000,
+        createdBy: claimSeed.actorId,
+      }),
+      reversalId: await ctx.db.insert("ledger", {
+        competitionId: claimSeed.competitionId,
+        teamId: claimSeed.teamId,
+        amount: -5,
+        source: { kind: "adjustment", reason: "Goodwill." },
+        reversalOf: adjustmentId,
+        reason: "Awarded to the wrong Team.",
+        basis: {},
+        occurredAt: 1_700_500_000_000,
+        createdBy: claimSeed.actorId,
+      }),
+    };
+  });
+
+  const found = await t.run(async (ctx) => ({
+    byCompetitionAndTeam: await ctx.db
+      .query("ledger")
+      .withIndex("by_competition_and_team", (q) =>
+        q.eq("competitionId", entrySeed.competitionId).eq("teamId", entrySeed.teamId),
+      )
+      .unique(),
+    byCompetitionAndUser: await ctx.db
+      .query("ledger")
+      .withIndex("by_competition_and_user", (q) =>
+        q.eq("competitionId", entrySeed.competitionId).eq("userId", entrySeed.actorId),
+      )
+      .unique(),
+    byEntry: await ctx.db
+      .query("ledger")
+      .withIndex("by_entry", (q) => q.eq("source.entryId", entrySeed.entryId))
+      .unique(),
+    byMissionClaim: await ctx.db
+      .query("ledger")
+      .withIndex("by_mission_claim", (q) =>
+        q.eq("source.missionClaimId", claimSeed.missionClaimId),
+      )
+      .unique(),
+    byReversalOf: await ctx.db
+      .query("ledger")
+      .withIndex("by_reversal_of", (q) => q.eq("reversalOf", seeded.adjustmentId))
+      .unique(),
+  }));
+
+  expect(found.byCompetitionAndTeam?._id).toBe(seeded.entryLedgerId);
+  expect(found.byCompetitionAndUser?._id).toBe(seeded.entryLedgerId);
+  expect(found.byEntry?._id).toBe(seeded.entryLedgerId);
+  expect(found.byMissionClaim?._id).toBe(seeded.claimLedgerId);
+  expect(found.byReversalOf?._id).toBe(seeded.reversalId);
+});
