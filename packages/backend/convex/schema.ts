@@ -1,17 +1,52 @@
 import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
-// Skeleton only. Tables follow CONTEXT.md; flesh out per ADR as features land.
+import { configValidator } from "./competitionConfig";
+
+// Partial. Tables follow CONTEXT.md; flesh out per ADR as features land.
 export default defineSchema({
+  // One row per Competition: instance fields plus the live embedded `config`
+  // ([ADR-0002](../../../docs/adr/0002-competition-rules-as-configuration.md)).
+  // v1's `winnerId` (a stored standing), `completedAt` (now `status: "ended"`)
+  // and `teamMinSize`/`teamMaxSize`/`maxActivitiesPerDay`/`scoringConfig`
+  // (folded into `config`) are deliberately absent.
   competitions: defineTable({
     name: v.string(),
+    description: v.string(),
     status: v.union(
       v.literal("draft"),
       v.literal("registration"),
       v.literal("active"),
       v.literal("ended"),
     ),
-  }),
+    // Scoring window; bounds `entries.occurredAt`.
+    startsAt: v.number(),
+    endsAt: v.number(),
+    // Published dates; `status` is the gate, these are information.
+    registrationOpensAt: v.number(),
+    registrationClosesAt: v.number(),
+    // Provenance and display only; absent when built from scratch.
+    presetKey: v.optional(v.string()),
+    config: configValidator,
+    // The highest `competitionConfigVersions.version` for this Competition.
+    configVersion: v.number(),
+    createdBy: v.id("users"),
+    updatedAt: v.number(),
+  })
+    .index("by_status", ["status"])
+    .index("by_name", ["name"]),
+
+  // Append-only, full-snapshot history of a Competition's `config`, so every
+  // ledger `basis.configVersion` resolves. Rows never change: no `updatedAt`, no
+  // soft delete, `_creationTime` is "when". Same validator as
+  // `competitions.config`, which stays the live copy.
+  competitionConfigVersions: defineTable({
+    competitionId: v.id("competitions"),
+    // Per-Competition integer sequence, 1-based.
+    version: v.number(),
+    config: configValidator,
+    createdBy: v.id("users"),
+  }).index("by_competition_and_version", ["competitionId", "version"]),
 
   // One row per Clerk identity. Clerk fields are mirrored read-only and are all
   // optional: Clerk allows phone/OAuth-only users, and the phased scrub blanks

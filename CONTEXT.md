@@ -23,7 +23,7 @@ A developer-shipped, named **Configuration** that a new **Competition** starts f
 _Avoid_: template, format.
 
 **Tier**:
-A named scoring level in a **Configuration** (today: base, advanced) with an individual and a group point amount. An **Entry** names exactly one Tier by key.
+A named scoring level in a **Configuration** (today: regular, urban sports) with an individual and a group point amount. An **Entry** names exactly one Tier by key.
 _Avoid_: level, category, difficulty.
 
 **Group qualification rule**:

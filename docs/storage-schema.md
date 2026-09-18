@@ -1,6 +1,6 @@
 # v2 storage schema
 
-Specification of every Convex table in Urban Legends v2, assembled from the decisions on the [v2 data model map](https://github.com/andresatierf/urban-legends-v2/issues/1) and the [v2 data model gaps map](https://github.com/andresatierf/urban-legends-v2/issues/11) (identity, notifications, history). Vocabulary is defined in [`CONTEXT.md`](../CONTEXT.md). This document is a spec; `packages/backend/convex/schema.ts` implements `users`, `systemRoles` and `competitionRoles` so far, with `competitions` still the pre-`config` skeleton — the rest of this document remains ahead of the code.
+Specification of every Convex table in Urban Legends v2, assembled from the decisions on the [v2 data model map](https://github.com/andresatierf/urban-legends-v2/issues/1) and the [v2 data model gaps map](https://github.com/andresatierf/urban-legends-v2/issues/11) (identity, notifications, history). Vocabulary is defined in [`CONTEXT.md`](../CONTEXT.md). This document is a spec; `packages/backend/convex/schema.ts` implements `users`, `systemRoles`, `competitionRoles`, `competitions` and `competitionConfigVersions` so far, with the `config` validator itself in `packages/backend/convex/competitionConfig.ts` and the two presets in `packages/backend/convex/presets.ts` — the rest of this document remains ahead of the code.
 
 Decision tickets referenced throughout:
 
@@ -622,12 +622,12 @@ Out of scope for v2's data model (see the maps): v1 data migration, UI read-mode
 | | 2025 preset | 2026 preset |
 |---|---|---|
 | `timezone` | Europe/Lisbon | Europe/Lisbon |
-| `scoring.tiers` | base, advanced | same points |
+| `scoring.tiers` | regular 2/20, urban sports 3/30 | same points |
 | `scoring.groupRule` | `{ ratio, min: 0.5 }` | `{ count, min: 2 }` |
 | `entry.evidencePerParticipation` | `{ 1, 5 }` | `{ 1, 5 }` |
 | `review` | manual / manual | manual / manual |
-| `caps` | `[{ team, day, N, all }]` | `[{ user, day, 1, all }, { team, week, 2, group }]` |
-| `teamSize` | 2025 bounds | 2026 bounds |
+| `caps` | `[{ user, day, 1, all }]` | `[{ user, day, 1, all }, { team, week, 2, group }]` |
+| `teamSize` | `{ 3, 5 }` | `{ 3, 5 }` |
 | `missions` | none | six rows, `maxCompletionsPerTeam: 1`, created on the Competition |
 
 Every table and field above is used by at least one of the two; no field exists for a hypothetical format. Identity, notification and history tables are grounded instead on "one Convex deployment serving web and Expo, with Clerk for identity": one token per User, in-app plus push only, a `users` row per Clerk identity.
