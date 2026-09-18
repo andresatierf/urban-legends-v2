@@ -251,6 +251,100 @@ export default defineSchema({
     .index("by_user", ["userId"])
     .index("by_user_and_competition", ["userId", "competitionId"]),
 
+  // One row per item of proof, owned by a Participation or a MissionClaim. The
+  // `owner` discriminated union is what makes exactly one parent true by
+  // construction, and the owner indexes read straight through it: a row of the
+  // other variant simply has no value at that path. No soft delete and no
+  // `deletedAt`/`deletedBy` (docs/storage-schema.md): removing Evidence follows
+  // the owner's editability, frozen once the owner is approved, so it is a
+  // deletion rather than a stored state. Per-Participation counts against
+  // `config.entry.evidencePerParticipation` are a lifecycle-module check;
+  // MissionClaim-owned Evidence is uncapped.
+  evidence: defineTable({
+    owner: v.union(
+      v.object({
+        kind: v.literal("participation"),
+        participationId: v.id("participations"),
+      }),
+      v.object({
+        kind: v.literal("missionClaim"),
+        missionClaimId: v.id("missionClaims"),
+      }),
+    ),
+    competitionId: v.id("competitions"),
+    // Sole value today; the union grows when a non-image format is grounded.
+    kind: v.literal("image"),
+    // The payload for `kind: "image"`.
+    storageId: v.id("_storage"),
+    createdBy: v.id("users"),
+    updatedAt: v.number(),
+  })
+    .index("by_participation", ["owner.participationId"])
+    .index("by_mission_claim", ["owner.missionClaimId"])
+    .index("by_storage", ["storageId"]),
+
+  // Competition-wide scoring opportunity, claimed by whole Teams. No `kind`
+  // (observable/judged/external), no individual amount and no participation
+  // threshold: v1's `challengeRosterEntries` has no successor. The window is
+  // information; `status` is the gate, and only a Competition manager moves it.
+  // Completion counts per Team derive from approved `missionClaims`.
+  missions: defineTable({
+    competitionId: v.id("competitions"),
+    title: v.string(),
+    // The judging criterion, free text.
+    description: v.string(),
+    startsAt: v.number(),
+    endsAt: v.number(),
+    // Non-zero integer, awarded Team-level.
+    points: v.number(),
+    // `null` is unlimited, an explicit value rather than an absent field; this
+    // year every Mission is 1.
+    maxCompletionsPerTeam: v.union(v.number(), v.null()),
+    // Teams see and claim only while `open`.
+    status: v.union(v.literal("draft"), v.literal("open"), v.literal("closed")),
+    createdBy: v.id("users"),
+    updatedAt: v.number(),
+  })
+    .index("by_competition", ["competitionId"])
+    .index("by_competition_and_status", ["competitionId", "status"]),
+
+  // A Team's assertion that it completed a Mission. `initiator` says which
+  // direction it travelled: `team` claims are born `pending` (or `approved`
+  // under `review.missionClaims: auto`), `reviewer` claims are recorded already
+  // `approved`. No `incomplete` status: it is one member's act, with no roster
+  // to fulfil. `reviewedBy` absent means `auto` approved it. `linkedEntryIds` is
+  // required and defaults to the empty list, never absent; that the Entries are
+  // non-deleted and of the same Team is judged by the reviewer and checked in
+  // the lifecycle module. The Cap on approved claims per Team, the
+  // one-pending-claim rule, the `open`-window restriction on Team-initiated
+  // claims and the immutability of approved claims are lifecycle invariants, not
+  // validator rules.
+  missionClaims: defineTable({
+    missionId: v.id("missions"),
+    teamId: v.id("teams"),
+    competitionId: v.id("competitions"),
+    initiator: v.union(v.literal("team"), v.literal("reviewer")),
+    status: v.union(
+      v.literal("pending"),
+      v.literal("approved"),
+      v.literal("rejected"),
+      v.literal("withdrawn"),
+    ),
+    note: v.optional(v.string()),
+    linkedEntryIds: v.array(v.id("entries")),
+    reviewedAt: v.optional(v.number()),
+    reviewedBy: v.optional(v.id("users")),
+    // Copied into the ledger reversal's `reason`.
+    rejectionReason: v.optional(v.string()),
+    createdBy: v.id("users"),
+    updatedAt: v.number(),
+  })
+    .index("by_mission_and_team", ["missionId", "teamId"])
+    .index("by_mission_and_status", ["missionId", "status"])
+    // The reviewer queue, read on `pending`.
+    .index("by_competition_and_status", ["competitionId", "status"])
+    .index("by_team", ["teamId"]),
+
   // Housekeeping, carried from v1 unchanged: storage ids uploaded but not yet
   // attached as Evidence, so an orphan sweep can delete them. The one table with
   // no audit pair (docs/storage-schema.md): `userId` is the only actor there is
