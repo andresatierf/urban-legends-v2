@@ -1,0 +1,13 @@
+node_modules/
+dist/
+build/
+.turbo/
+.output/
+.nitro/
+.tanstack/
+.expo/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store

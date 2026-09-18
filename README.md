@@ -1,0 +1,34 @@
+# Urban Legends v2
+
+Bun workspace. Domain vocabulary in [`CONTEXT.md`](CONTEXT.md), decisions in [`docs/adr/`](docs/adr).
+
+```
+apps/web           TanStack Start (Vite)        @urban-legends/web
+apps/mobile        Expo / React Native          @urban-legends/mobile
+packages/backend   Convex schema + functions    @urban-legends/backend
+packages/domain    pure TS rules, bun:test      @urban-legends/domain
+```
+
+## Setup
+
+```sh
+bun install
+bun run dev:backend        # first run: `convex dev` logs in / creates the deployment
+cp apps/web/.env.example apps/web/.env.local
+cp apps/mobile/.env.example apps/mobile/.env.local
+```
+
+Put the deployment URL from `packages/backend/.env.local` into both app env files.
+
+## Commands
+
+```sh
+bun run dev:web            # http://localhost:3000
+bun run dev:mobile         # Expo dev server
+bun run dev:backend        # convex dev, watches packages/backend/convex
+bun run typecheck          # turbo: codegen -> typecheck in every package
+bun run test               # turbo: bun test in packages/domain
+bun run build              # turbo: web production build to apps/web/dist
+```
+
+Generated Convex types (`packages/backend/convex/_generated/`) are committed; `bun run codegen` refreshes them.

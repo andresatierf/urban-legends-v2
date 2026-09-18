@@ -1,0 +1,28 @@
+{
+  "name": "@urban-legends/web",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite dev --port 3000",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@tanstack/react-router": "^1.170.38",
+    "@tanstack/react-start": "^1.168.56",
+    "@urban-legends/backend": "workspace:*",
+    "@urban-legends/domain": "workspace:*",
+    "convex": "catalog:",
+    "react": "catalog:",
+    "react-dom": "catalog:"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:",
+    "@types/react-dom": "~19.2.0",
+    "@vitejs/plugin-react": "^6.1.0",
+    "typescript": "catalog:",
+    "vite": "^8.3.0"
+  }
+}

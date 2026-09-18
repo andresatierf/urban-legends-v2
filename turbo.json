@@ -1,0 +1,23 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "ui": "tui",
+  "tasks": {
+    "codegen": {
+      "outputs": ["convex/_generated/**"]
+    },
+    "build": {
+      "dependsOn": ["^build", "^codegen"],
+      "outputs": ["dist/**"]
+    },
+    "typecheck": {
+      "dependsOn": ["^codegen", "^build"]
+    },
+    "test": {
+      "dependsOn": ["^codegen"]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true
+    }
+  }
+}

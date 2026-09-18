@@ -1,0 +1,27 @@
+{
+  "name": "@urban-legends/mobile",
+  "version": "0.0.0",
+  "private": true,
+  "main": "index.ts",
+  "scripts": {
+    "dev": "expo start",
+    "start": "expo start",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "web": "expo start --web",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@urban-legends/backend": "workspace:*",
+    "@urban-legends/domain": "workspace:*",
+    "convex": "catalog:",
+    "expo": "~57.0.23",
+    "expo-status-bar": "~57.0.1",
+    "react": "catalog:",
+    "react-native": "0.86.3"
+  },
+  "devDependencies": {
+    "@types/react": "catalog:",
+    "typescript": "catalog:"
+  }
+}

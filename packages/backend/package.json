@@ -1,0 +1,23 @@
+{
+  "name": "@urban-legends/backend",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./api": "./convex/_generated/api.js",
+    "./dataModel": "./convex/_generated/dataModel.d.ts"
+  },
+  "scripts": {
+    "dev": "convex dev",
+    "codegen": "convex codegen",
+    "deploy": "convex deploy",
+    "typecheck": "tsc --noEmit -p convex"
+  },
+  "dependencies": {
+    "@urban-legends/domain": "workspace:*",
+    "convex": "catalog:"
+  },
+  "devDependencies": {
+    "typescript": "catalog:"
+  }
+}
