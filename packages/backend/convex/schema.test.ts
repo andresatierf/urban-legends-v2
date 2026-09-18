@@ -1,6 +1,7 @@
 import { convexTest, type TestConvex } from "convex-test";
 import { expect, test } from "vitest";
 
+import { CATEGORY_BY_KIND, DEFAULT_PREFERENCES, type NotificationEvent } from "./notifications";
 import { PRESETS } from "./presets";
 import schema from "./schema";
 
@@ -1988,4 +1989,473 @@ test("all five ledger indexes find the row for each source variant", async () =>
   expect(found.byEntry?._id).toBe(seeded.entryLedgerId);
   expect(found.byMissionClaim?._id).toBe(seeded.claimLedgerId);
   expect(found.byReversalOf?._id).toBe(seeded.reversalId);
+});
+
+// Every payload id the Catalogue names, on one Competition: the MissionClaim
+// seed brings the Team, the Mission, the MissionClaim and one linked Entry, and
+// this adds the JoinRequest and the ledger row the remaining kinds point at.
+async function seedNotificationTargets(t: TestConvex<typeof schema>) {
+  const seeded = await seedMissionClaim(t, { linkedEntries: 1 });
+  const [entryId] = seeded.linkedEntryIds;
+  if (entryId === undefined) throw new Error("the seeded claim has no linked Entry");
+
+  const targets = await t.run(async (ctx) => ({
+    joinRequestId: await ctx.db.insert("joinRequests", {
+      teamId: seeded.teamId,
+      userId: seeded.reviewerId,
+      competitionId: seeded.competitionId,
+      initiator: "user" as const,
+      status: "pending" as const,
+      expiresAt: 1_700_600_000_000,
+      createdBy: seeded.reviewerId,
+      updatedAt: 1_700_000_000_000,
+    }),
+    ledgerId: await ctx.db.insert("ledger", {
+      competitionId: seeded.competitionId,
+      teamId: seeded.teamId,
+      amount: -25,
+      source: { kind: "adjustment" as const, reason: "Penalty: unsafe route." },
+      basis: {},
+      occurredAt: 1_700_500_000_000,
+      createdBy: seeded.actorId,
+    }),
+  }));
+
+  return { ...seeded, entryId, ...targets };
+}
+
+// One event per row of the Catalogue table in docs/storage-schema.md, in its
+// order. Typed as the union, so a payload field the validator does not have —
+// or one it requires and this omits — fails typecheck rather than the run.
+function catalogueEvents(
+  seeded: Awaited<ReturnType<typeof seedNotificationTargets>>,
+): NotificationEvent[] {
+  const { joinRequestId, teamId, reviewerId, entryId, missionClaimId, missionId, ledgerId } =
+    seeded;
+
+  return [
+    { kind: "joinRequestReceived", joinRequestId, teamId, userId: reviewerId },
+    { kind: "inviteReceived", joinRequestId, teamId },
+    { kind: "joinRequestAccepted", teamId },
+    { kind: "joinRequestRejected", teamId },
+    { kind: "inviteAccepted", teamId, userId: reviewerId },
+    { kind: "memberJoined", teamId, userId: reviewerId },
+    { kind: "memberLeft", teamId, userId: reviewerId },
+    { kind: "memberRemoved", teamId },
+    { kind: "captaincyTransferred", teamId },
+    { kind: "teamDeleted", teamId },
+    { kind: "participationRequested", entryId, teamId },
+    { kind: "entryApproved", entryId, teamId, amount: 5, teamAmount: 15, groupQualified: true },
+    {
+      kind: "entryRejected",
+      entryId,
+      teamId,
+      reason: "The photo is of another Team.",
+      reversed: true,
+    },
+    { kind: "missionClaimApproved", missionClaimId, missionId, teamId, amount: 50 },
+    {
+      kind: "missionClaimRejected",
+      missionClaimId,
+      missionId,
+      teamId,
+      reason: "The trig point is outside the route.",
+      reversed: false,
+    },
+    {
+      kind: "adjustmentPosted",
+      ledgerId,
+      teamId,
+      amount: -25,
+      reason: "Penalty: unsafe route.",
+      reversal: false,
+    },
+    { kind: "missionOpened", missionId },
+    { kind: "competitionStarted" },
+    { kind: "competitionEnded", teamId, rank: 2, teamTotal: 310 },
+    // System scope: the one case with no Competition.
+    { kind: "roleGranted", grant: { scope: "system", role: "organizer" } },
+    { kind: "roleRevoked", grant: { scope: "competition", role: "reviewer" } },
+  ];
+}
+
+test("one notifications row per catalogue kind round-trips through the schema", async () => {
+  const t = convexTest(schema, modules);
+  const seeded = await seedNotificationTargets(t);
+  const events = catalogueEvents(seeded);
+
+  // The catalogue is 21 kinds, and this list is exactly it — `CATEGORY_BY_KIND`
+  // is exhaustive over the union, so comparing against its keys catches both a
+  // kind this test forgot and one the validator grew without a category.
+  expect(events).toHaveLength(21);
+  expect(events.map((event) => event.kind).sort()).toEqual(Object.keys(CATEGORY_BY_KIND).sort());
+
+  const ids = await t.run(async (ctx) =>
+    Promise.all(
+      events.map((event) =>
+        ctx.db.insert("notifications", {
+          userId: seeded.actorId,
+          event,
+          updatedAt: 1_700_600_000_000,
+          // A `scope: "system"` role event has no Competition, and this one is
+          // the deletion cascade's, which has no actor either.
+          ...(event.kind === "roleGranted"
+            ? {}
+            : { competitionId: seeded.competitionId, actorId: seeded.reviewerId }),
+        }),
+      ),
+    ),
+  );
+
+  const rows = await t.run((ctx) => Promise.all(ids.map((id) => ctx.db.get(id))));
+
+  expect(rows.map((row) => row?.event)).toEqual(events);
+  expect(rows.every((row) => row?.userId === seeded.actorId)).toBe(true);
+});
+
+test("a system-scope roleGranted round-trips with competitionId and actorId absent", async () => {
+  const t = convexTest(schema, modules);
+  const { actorId } = await seedActors(t);
+
+  const id = await t.run((ctx) =>
+    ctx.db.insert("notifications", {
+      userId: actorId,
+      event: { kind: "roleGranted", grant: { scope: "system", role: "admin" } },
+      updatedAt: 1_700_600_000_000,
+    }),
+  );
+
+  const row = await t.run((ctx) => ctx.db.get(id));
+
+  expect(row?.event).toEqual({ kind: "roleGranted", grant: { scope: "system", role: "admin" } });
+  // Platform-wide grant, system-triggered: neither optional id is written.
+  expect(row?.competitionId).toBeUndefined();
+  expect(row?.actorId).toBeUndefined();
+  expect(row?.readAt).toBeUndefined();
+});
+
+test("an entryApproved row round-trips with the recipient's Award and the Entry total", async () => {
+  const t = convexTest(schema, modules);
+  const seeded = await seedNotificationTargets(t);
+
+  const id = await t.run((ctx) =>
+    ctx.db.insert("notifications", {
+      userId: seeded.actorId,
+      competitionId: seeded.competitionId,
+      actorId: seeded.reviewerId,
+      event: {
+        kind: "entryApproved",
+        entryId: seeded.entryId,
+        teamId: seeded.teamId,
+        // The recipient's own share, then the Entry total, then whether the
+        // Entry satisfied `scoring.groupRule`.
+        amount: 5,
+        teamAmount: 15,
+        groupQualified: true,
+      },
+      readAt: 1_700_600_100_000,
+      updatedAt: 1_700_600_100_000,
+    }),
+  );
+
+  const row = await t.run((ctx) => ctx.db.get(id));
+
+  expect(row).toMatchObject({
+    userId: seeded.actorId,
+    competitionId: seeded.competitionId,
+    actorId: seeded.reviewerId,
+    event: {
+      kind: "entryApproved",
+      entryId: seeded.entryId,
+      teamId: seeded.teamId,
+      amount: 5,
+      teamAmount: 15,
+      groupQualified: true,
+    },
+    readAt: 1_700_600_100_000,
+  });
+});
+
+test("a notifications row whose event kind is outside the catalogue is rejected", async () => {
+  const t = convexTest(schema, modules);
+  const { actorId, competitionId, teamId } = await seedActors(t);
+
+  await expect(
+    t.run((ctx) =>
+      ctx.db.insert("notifications", {
+        userId: actorId,
+        competitionId,
+        // @ts-expect-error -- v1's 21 names are all replaced; `kind` is the type
+        event: { kind: "activity_approved", teamId },
+        updatedAt: 1_700_600_000_000,
+      }),
+    ),
+  ).rejects.toThrow(/Validator error/);
+});
+
+test("a notifications row carrying an extra deletedAt field is rejected", async () => {
+  const t = convexTest(schema, modules);
+  const { actorId, competitionId, teamId } = await seedActors(t);
+
+  await expect(
+    t.run((ctx) =>
+      ctx.db.insert("notifications", {
+        userId: actorId,
+        competitionId,
+        event: { kind: "captaincyTransferred", teamId },
+        updatedAt: 1_700_600_000_000,
+        // @ts-expect-error -- `readAt` is the only state; dismissing marks read
+        deletedAt: 1_700_600_000_000,
+      }),
+    ),
+  ).rejects.toThrow(/Validator error/);
+});
+
+test("a notifications row carrying an extra title field is rejected", async () => {
+  const t = convexTest(schema, modules);
+  const { actorId, competitionId, teamId } = await seedActors(t);
+
+  await expect(
+    t.run((ctx) =>
+      ctx.db.insert("notifications", {
+        userId: actorId,
+        competitionId,
+        event: { kind: "captaincyTransferred", teamId },
+        updatedAt: 1_700_600_000_000,
+        // @ts-expect-error -- text is rendered from `event` in the recipient's locale
+        title: "You are the Captain",
+      }),
+    ),
+  ).rejects.toThrow(/Validator error/);
+});
+
+test("a notifications row carrying an extra createdBy field is rejected", async () => {
+  const t = convexTest(schema, modules);
+  const { actorId, competitionId, teamId } = await seedActors(t);
+
+  await expect(
+    t.run((ctx) =>
+      ctx.db.insert("notifications", {
+        userId: actorId,
+        competitionId,
+        event: { kind: "captaincyTransferred", teamId },
+        updatedAt: 1_700_600_000_000,
+        // @ts-expect-error -- `actorId` replaces it, and is absent for system events
+        createdBy: actorId,
+      }),
+    ),
+  ).rejects.toThrow(/Validator error/);
+});
+
+test("a notifications row carrying an extra actionUrl field is rejected", async () => {
+  const t = convexTest(schema, modules);
+  const { actorId, competitionId, teamId } = await seedActors(t);
+
+  await expect(
+    t.run((ctx) =>
+      ctx.db.insert("notifications", {
+        userId: actorId,
+        competitionId,
+        event: { kind: "captaincyTransferred", teamId },
+        updatedAt: 1_700_600_000_000,
+        // @ts-expect-error -- the client routes from `kind` plus the ids
+        actionUrl: "/teams/night-owls",
+      }),
+    ),
+  ).rejects.toThrow(/Validator error/);
+});
+
+test("all three notifications indexes find the row", async () => {
+  const t = convexTest(schema, modules);
+  // Two Competitions in one database, every row for the same recipient, so each
+  // index has to skip rows the others match.
+  const first = await seedActors(t);
+  const second = await seedActors(t);
+
+  const seeded = await t.run(async (ctx) => ({
+    unreadId: await ctx.db.insert("notifications", {
+      userId: first.actorId,
+      competitionId: first.competitionId,
+      event: { kind: "captaincyTransferred", teamId: first.teamId },
+      updatedAt: 1_700_600_000_000,
+    }),
+    readId: await ctx.db.insert("notifications", {
+      userId: first.actorId,
+      competitionId: first.competitionId,
+      event: { kind: "joinRequestAccepted", teamId: first.teamId },
+      readAt: 1_700_600_200_000,
+      updatedAt: 1_700_600_200_000,
+    }),
+    otherCompetitionId: await ctx.db.insert("notifications", {
+      userId: first.actorId,
+      competitionId: second.competitionId,
+      event: { kind: "memberRemoved", teamId: second.teamId },
+      readAt: 1_700_600_300_000,
+      updatedAt: 1_700_600_300_000,
+    }),
+  }));
+
+  const found = await t.run(async (ctx) => ({
+    byUser: await ctx.db
+      .query("notifications")
+      .withIndex("by_user", (q) => q.eq("userId", first.actorId))
+      .collect(),
+    // The unread count reads exactly this: recipient plus a missing `readAt`.
+    byUserAndReadAt: await ctx.db
+      .query("notifications")
+      .withIndex("by_user_and_readAt", (q) =>
+        q.eq("userId", first.actorId).eq("readAt", undefined),
+      )
+      .unique(),
+    byUserAndCompetition: await ctx.db
+      .query("notifications")
+      .withIndex("by_user_and_competition", (q) =>
+        q.eq("userId", first.actorId).eq("competitionId", second.competitionId),
+      )
+      .unique(),
+  }));
+
+  expect(found.byUser.map((row) => row._id).sort()).toEqual(
+    [seeded.unreadId, seeded.readId, seeded.otherCompetitionId].sort(),
+  );
+  expect(found.byUserAndReadAt?._id).toBe(seeded.unreadId);
+  expect(found.byUserAndCompetition?._id).toBe(seeded.otherCompetitionId);
+});
+
+test("a notificationPreferences row with all four categories set round-trips", async () => {
+  const t = convexTest(schema, modules);
+  const { actorId } = await seedActors(t);
+
+  const id = await t.run((ctx) =>
+    ctx.db.insert("notificationPreferences", {
+      userId: actorId,
+      // A UI master switch writes all four; there is no global mute flag.
+      categories: {
+        team: { push: false },
+        review: { push: true },
+        competition: { push: false },
+        roles: { push: true },
+      },
+      updatedAt: 1_700_700_000_000,
+    }),
+  );
+
+  const row = await t.run((ctx) => ctx.db.get(id));
+
+  expect(row).toMatchObject({
+    userId: actorId,
+    categories: {
+      team: { push: false },
+      review: { push: true },
+      competition: { push: false },
+      roles: { push: true },
+    },
+    updatedAt: 1_700_700_000_000,
+  });
+});
+
+test("a notificationPreferences row muting one category round-trips with the rest absent", async () => {
+  const t = convexTest(schema, modules);
+  const { actorId } = await seedActors(t);
+
+  const id = await t.run((ctx) =>
+    ctx.db.insert("notificationPreferences", {
+      userId: actorId,
+      categories: { review: { push: false } },
+      updatedAt: 1_700_700_000_000,
+    }),
+  );
+
+  const row = await t.run((ctx) => ctx.db.get(id));
+
+  // An absent key means the default, exactly as an absent row does.
+  expect(row?.categories).toEqual({ review: { push: false } });
+  expect(row?.categories.team).toBeUndefined();
+  expect(row?.categories.competition).toBeUndefined();
+  expect(row?.categories.roles).toBeUndefined();
+  expect(DEFAULT_PREFERENCES.review.push).toBe(true);
+});
+
+test("a notificationPreferences row with an empty categories object round-trips", async () => {
+  const t = convexTest(schema, modules);
+  const { actorId } = await seedActors(t);
+
+  const id = await t.run((ctx) =>
+    ctx.db.insert("notificationPreferences", {
+      userId: actorId,
+      // Every key optional: `{}` is a row that has not overridden anything.
+      categories: {},
+      updatedAt: 1_700_700_000_000,
+    }),
+  );
+
+  const row = await t.run((ctx) => ctx.db.get(id));
+
+  expect(row?.categories).toEqual({});
+});
+
+test("a notificationPreferences row carrying an unknown category is rejected", async () => {
+  const t = convexTest(schema, modules);
+  const { actorId } = await seedActors(t);
+
+  await expect(
+    t.run((ctx) =>
+      ctx.db.insert("notificationPreferences", {
+        userId: actorId,
+        // @ts-expect-error -- the four categories are the whole vocabulary
+        categories: { missions: { push: true } },
+        updatedAt: 1_700_700_000_000,
+      }),
+    ),
+  ).rejects.toThrow(/Validator error/);
+});
+
+test("a notificationPreferences row carrying an extra createdBy field is rejected", async () => {
+  const t = convexTest(schema, modules);
+  const { actorId } = await seedActors(t);
+
+  await expect(
+    t.run((ctx) =>
+      ctx.db.insert("notificationPreferences", {
+        userId: actorId,
+        categories: { roles: { push: false } },
+        updatedAt: 1_700_700_000_000,
+        // @ts-expect-error -- the only writer is the User this row is about
+        createdBy: actorId,
+      }),
+    ),
+  ).rejects.toThrow(/Validator error/);
+});
+
+test("notificationPreferences.by_user finds the row", async () => {
+  const t = convexTest(schema, modules);
+  const { actorId } = await seedActors(t);
+
+  const seeded = await t.run(async (ctx) => {
+    const otherUserId = await ctx.db.insert("users", {
+      clerkUserId: "user_other",
+      clerkUpdatedAt: 1_700_000_000_000,
+      updatedAt: 1_700_000_000_000,
+    });
+    await ctx.db.insert("notificationPreferences", {
+      userId: otherUserId,
+      categories: { team: { push: false } },
+      updatedAt: 1_700_700_000_000,
+    });
+
+    return ctx.db.insert("notificationPreferences", {
+      userId: actorId,
+      categories: { competition: { push: false } },
+      updatedAt: 1_700_700_000_000,
+    });
+  });
+
+  const found = await t.run((ctx) =>
+    ctx.db
+      .query("notificationPreferences")
+      .withIndex("by_user", (q) => q.eq("userId", actorId))
+      .unique(),
+  );
+
+  expect(found?._id).toBe(seeded);
 });
