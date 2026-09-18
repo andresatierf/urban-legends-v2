@@ -11,13 +11,17 @@
     "dev": "convex dev",
     "codegen": "convex codegen",
     "deploy": "convex deploy",
-    "typecheck": "tsc --noEmit -p convex"
+    "typecheck": "tsc --noEmit -p convex",
+    "test": "vitest run"
   },
   "dependencies": {
     "@urban-legends/domain": "workspace:*",
     "convex": "catalog:"
   },
   "devDependencies": {
-    "typescript": "catalog:"
+    "@edge-runtime/vm": "^5.0.0",
+    "convex-test": "^0.0.59",
+    "typescript": "catalog:",
+    "vitest": "^5.0.1"
   }
 }
