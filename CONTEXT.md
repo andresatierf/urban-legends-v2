@@ -172,6 +172,10 @@ _Avoid_: judge, moderator.
 A **User** with a **TeamMember** in any **Team** of a **Competition**. Derived, never stored.
 _Avoid_: participant.
 
+**Spectator**:
+A signed-in **User** with no live **TeamMember** in a **Competition**. Sees what the public sees plus their own inbox and profile, and may create or join a **Team** during the **Registration period**. Derived, never stored; a **Reviewer** or **Competition manager** with no Team is a Spectator on the player surface.
+_Avoid_: guest, visitor, bystander, non-member.
+
 **Authority**:
 The module that answers permission questions by composing **System role**, **Competition role** and **TeamMember** state.
 _Avoid_: ACL, permissions, auth (reserved for Clerk authentication).
