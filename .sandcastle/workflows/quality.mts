@@ -2,7 +2,7 @@
 //
 // Phases: request (engineer) → quality (code)
 //
-// Here to make one point concretely: `npm run test` is not a judgement call, so
+// Here to make one point concretely: `bun run test` is not a judgement call, so
 // nothing here needs a model. It also demonstrates the phase/session split that the
 // rest of the system depends on — the phase SUCCEEDS (the runner ran, and
 // reported honestly) while the SESSION is not accepted (the suite was red). A harness

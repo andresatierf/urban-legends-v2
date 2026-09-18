@@ -7,6 +7,6 @@ sessions/
 worktrees/
 .env
 
-# The linked sandcastle-factory package — `npm install` here, per machine (npm symlinks a
-# `file:` directory dependency).
+# The linked sandcastle-factory package — `bun install` here, per machine (bun symlinks a
+# `link:` dependency).
 node_modules/

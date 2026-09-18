@@ -43,7 +43,7 @@ const request = issue ? issueText(issue) : args.request;
 const session = newSession(project, "triage", args.adwId);
 
 // No worktree: nothing is written, so there is nothing to isolate — and skipping
-// worktree creation skips a multi-minute npm install.
+// worktree creation skips a multi-minute bun install.
 session.workspace = inPlace(project);
 
 await session.phase(

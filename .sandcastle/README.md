@@ -8,7 +8,7 @@ This repo's factory layer — what makes `sandcastle-factory` (the machinery) ru
 ├── sandcastle.config.yaml  roster, deterministic checks, protected paths, worktree hooks
 ├── prompts/<agent>.md      each agent's identity + output contract
 ├── workflows/*.mts         the chains: scout, quality, sdlc, triage, spec — import core from the linked package
-├── package.json            `file:` dep on sandcastle-factory (npm symlinks it); scripts for typecheck/open-pr
+├── package.json            `link:` dep on sandcastle-factory (bun symlinks it); scripts for typecheck/open-pr
 ├── sessions/               trace records (gitignored)
 └── worktrees/ .env         the framework's own (gitignored)
 ```
@@ -16,13 +16,14 @@ This repo's factory layer — what makes `sandcastle-factory` (the machinery) ru
 ## Set up (once per machine)
 
 ```bash
-cd <sandcastle-factory> && bun install       # the core project is the only bun user
-cd <this repo>/.sandcastle && npm install    # symlinks sandcastle-factory
+cd <sandcastle-factory> && bun install && bun link   # registers the package by name on this machine
+cd <this repo>/.sandcastle && bun install            # `link:sandcastle-factory` resolves to that checkout
 ```
 
-The `file:` path in `package.json` is relative to this directory. It was written by
-`core/init.mts` for the machine that created it; on another machine, point it at that
-machine's checkout and `npm install` again.
+`package.json` depends on `link:sandcastle-factory`, a name in Bun's per-machine link
+registry rather than a path, so the checkout can live anywhere. If `bun install` says the
+link failed to resolve, run `bun link` in the sandcastle-factory checkout first. (Bun's
+`file:` protocol copies a directory instead of symlinking it, which is why it is not used.)
 
 ## First run — fill in the TODOs
 

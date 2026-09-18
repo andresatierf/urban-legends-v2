@@ -210,24 +210,22 @@ checks:
   # see core/lib/session/quality.mts), which cannot launch a `.cmd`. `bun` is a real binary and
   # `bun run <script>` runs the same package.json script.
   #
-  # TODO (2026-09-16): this repo has no package.json yet, so there is nothing to run.
-  # Once the app skeleton lands, add its typecheck / lint / test here, run each by hand
-  # on main first, and promote the green ones to `blocking`. Until then the quality
-  # phase is a no-op that passes, and sdlc's verify gate rests on the reviewers alone.
-  #
-  # commands:
-  #   "typecheck":
-  #     argv: [bun, run, typecheck]
-  #     timeoutMs: 600000 # 10m
-  #   "test":
-  #     argv: [bun, run, test]
-  #     timeoutMs: 900000 # 15m
-  commands: {}
+  # Both run through Turborepo from the root package.json (Bun workspace): `typecheck`
+  # runs Convex codegen first, then `tsc --noEmit` in every package; `test` runs
+  # `bun test` in packages/domain. Both green on main as of 2026-09-16. Add `lint`
+  # here once a linter is configured.
+  commands:
+    "typecheck":
+      argv: [bun, run, typecheck]
+      timeoutMs: 600000 # 10m
+    "test":
+      argv: [bun, run, test]
+      timeoutMs: 900000 # 15m
 
   # What the build chains gate on: green on main, so a failure means the change. A name
   # here must be in `commands` above and must NOT be `advisory` — the loader refuses a
   # check that would both gate the run and be exempt from gating it.
-  blocking: []
+  blocking: [typecheck, test]
 
 # The terminal multiplexer, and the tab an `sdlc` run opens on its worktree in it. A pane
 # declares exactly one of:
@@ -244,21 +242,24 @@ multiplexer:
     - types: nvim
     - types: claude
       split: { direction: right, ratio: 0.7, focus: false }
-    # `types`, not `runs`: no package.json yet, so there is no dev server to start
-    # unattended. Switch back to `runs:` once one exists.
-    - types: npm run dev
+    # `types`, not `runs`: `bun run dev` starts web, mobile AND convex dev through turbo,
+    # too much to launch unattended on every worktree. Pick the one you need and press
+    # Enter: `bun run dev:web`, `bun run dev:mobile`, `bun run dev:backend`.
+    - types: bun run dev:web
       split: { direction: down, ratio: 0.8, focus: false }
 
-# TODO (2026-09-16): a fresh worktree needs nothing yet — no .env, no dependencies.
-# When the app skeleton lands, list its untracked config under `copy` and its install
-# under `onReady`.
 worktree:
-  # Untracked local config the app needs, copied into a fresh worktree.
-  copy: []
-  #  - .env
+  # Untracked local config the app needs, copied into a fresh worktree. The Convex
+  # deployment selection is required: `bun run typecheck` runs `convex codegen`, which
+  # refuses to start without CONVEX_DEPLOYMENT. The app env files are only needed to
+  # run a dev server, not to pass the checks.
+  copy:
+    - packages/backend/.env.local
+    - apps/web/.env.local
+    - apps/mobile/.env.local
 
   # Host commands run once after a worktree is created. Install rather than copying
   # node_modules: on Windows that copy is hundreds of thousands of files and blows the
   # framework's 60s copy timeout.
-  onReady: []
-  #  - { command: npm install, timeoutMs: 900000 }
+  onReady:
+    - { command: bun install, timeoutMs: 900000 }

@@ -25,7 +25,7 @@ const args = parseCliArgs(project, "scout");
 const session = newSession(project, "scout", args.adwId, args.replay);
 
 // No worktree: a read-only pass has nothing to isolate, and skipping worktree
-// creation skips a multi-minute npm install.
+// creation skips a multi-minute bun install.
 session.workspace = inPlace(project);
 
 await session.phase(
