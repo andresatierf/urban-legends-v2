@@ -1201,3 +1201,442 @@ test("pendingUploads.by_user finds the row", async () => {
 
   expect(found?._id).toBe(id);
 });
+
+// A Mission hangs off the Competition alone, so `seedActors`' Competition and
+// actor are all it needs. Overrides are spread rather than assigned for the same
+// reason as above, and `maxCompletionsPerTeam` is always set: `null` is the
+// unlimited case, absent is not a value the table has.
+async function seedMission(
+  t: TestConvex<typeof schema>,
+  overrides: {
+    status?: "draft" | "open" | "closed";
+    points?: number;
+    maxCompletionsPerTeam?: number | null;
+  } = {},
+) {
+  const actors = await seedActors(t);
+
+  const missionId = await t.run((ctx) =>
+    ctx.db.insert("missions", {
+      competitionId: actors.competitionId,
+      title: "Summit selfie",
+      description: "Photograph the whole Team at the trig point.",
+      startsAt: 1_700_100_000_000,
+      endsAt: 1_700_500_000_000,
+      points: 50,
+      maxCompletionsPerTeam: 1,
+      status: "open",
+      createdBy: actors.actorId,
+      updatedAt: 1_700_100_000_000,
+      ...overrides,
+    }),
+  );
+
+  return { ...actors, missionId };
+}
+
+test("a Mission capped at one completion per Team round-trips", async () => {
+  const t = convexTest(schema, modules);
+  const { actorId, competitionId, missionId } = await seedMission(t);
+
+  const mission = await t.run((ctx) => ctx.db.get(missionId));
+
+  expect(mission).toMatchObject({
+    competitionId,
+    title: "Summit selfie",
+    description: "Photograph the whole Team at the trig point.",
+    startsAt: 1_700_100_000_000,
+    endsAt: 1_700_500_000_000,
+    points: 50,
+    maxCompletionsPerTeam: 1,
+    status: "open",
+    createdBy: actorId,
+  });
+});
+
+test("a Mission open to unlimited completions round-trips with a null cap", async () => {
+  const t = convexTest(schema, modules);
+  const { missionId } = await seedMission(t, { maxCompletionsPerTeam: null });
+
+  const mission = await t.run((ctx) => ctx.db.get(missionId));
+
+  // `null` is the stored unlimited value, not a missing field.
+  expect(mission?.maxCompletionsPerTeam).toBeNull();
+});
+
+test("a Mission with maxCompletionsPerTeam omitted is rejected", async () => {
+  const t = convexTest(schema, modules);
+  const { actorId, competitionId } = await seedMission(t);
+
+  await expect(
+    t.run((ctx) =>
+      // @ts-expect-error -- unlimited is `null`; the field is never absent
+      ctx.db.insert("missions", {
+        competitionId,
+        title: "Bridge crossing",
+        description: "Cross every bridge in the old town.",
+        startsAt: 1_700_100_000_000,
+        endsAt: 1_700_500_000_000,
+        points: 25,
+        status: "open",
+        createdBy: actorId,
+        updatedAt: 1_700_100_000_000,
+      }),
+    ),
+  ).rejects.toThrow(/Validator error/);
+});
+
+// A MissionClaim hangs off a Mission plus the Team `seedActors` seeds.
+// `linkedEntries` says how many Entries of that Team to seed and link: the
+// default 0 leaves `linkedEntryIds` the empty array the convention asks for
+// rather than an absent field. `reviewedAt` records the review as the seeded
+// Reviewer; left out, both review fields stay absent, which is what
+// `review.missionClaims: auto` writes.
+async function seedMissionClaim(
+  t: TestConvex<typeof schema>,
+  overrides: {
+    mission?: { status?: "draft" | "open" | "closed"; maxCompletionsPerTeam?: number | null };
+    claim?: {
+      initiator?: "team" | "reviewer";
+      status?: "pending" | "approved" | "rejected" | "withdrawn";
+      note?: string;
+      rejectionReason?: string;
+    };
+    linkedEntries?: number;
+    reviewedAt?: number;
+  } = {},
+) {
+  const seeded = await seedMission(t, overrides.mission);
+
+  const claim = await t.run(async (ctx) => {
+    const reviewerId = await ctx.db.insert("users", {
+      clerkUserId: "user_reviewer",
+      clerkUpdatedAt: 1_700_000_000_000,
+      updatedAt: 1_700_000_000_000,
+    });
+
+    const linkedEntryIds = [];
+    for (let i = 0; i < (overrides.linkedEntries ?? 0); i += 1) {
+      linkedEntryIds.push(
+        await ctx.db.insert("entries", {
+          teamId: seeded.teamId,
+          competitionId: seeded.competitionId,
+          tier: "base",
+          occurredAt: 1_700_300_000_000 + i,
+          status: "approved",
+          createdBy: seeded.actorId,
+          updatedAt: 1_700_300_000_000,
+        }),
+      );
+    }
+
+    const missionClaimId = await ctx.db.insert("missionClaims", {
+      missionId: seeded.missionId,
+      teamId: seeded.teamId,
+      competitionId: seeded.competitionId,
+      initiator: "team",
+      status: "pending",
+      note: "We tagged the trig point at dawn.",
+      linkedEntryIds,
+      createdBy: seeded.actorId,
+      updatedAt: 1_700_400_000_000,
+      ...overrides.claim,
+      ...(overrides.reviewedAt === undefined
+        ? {}
+        : { reviewedAt: overrides.reviewedAt, reviewedBy: reviewerId }),
+    });
+
+    return { reviewerId, missionClaimId, linkedEntryIds };
+  });
+
+  return { ...seeded, ...claim };
+}
+
+test("a team-initiated pending MissionClaim round-trips", async () => {
+  const t = convexTest(schema, modules);
+  const { actorId, competitionId, teamId, missionId, missionClaimId } = await seedMissionClaim(t);
+
+  const claim = await t.run((ctx) => ctx.db.get(missionClaimId));
+
+  expect(claim).toMatchObject({
+    missionId,
+    teamId,
+    competitionId,
+    initiator: "team",
+    status: "pending",
+    note: "We tagged the trig point at dawn.",
+    // Nothing linked yet: an empty list, never an absent field.
+    linkedEntryIds: [],
+    createdBy: actorId,
+  });
+  expect(claim?.reviewedAt).toBeUndefined();
+  expect(claim?.reviewedBy).toBeUndefined();
+  expect(claim?.rejectionReason).toBeUndefined();
+});
+
+test("a reviewer-recorded approved MissionClaim round-trips with its linked Entries", async () => {
+  const t = convexTest(schema, modules);
+  const { missionClaimId, linkedEntryIds, reviewerId } = await seedMissionClaim(t, {
+    claim: { initiator: "reviewer", status: "approved" },
+    linkedEntries: 2,
+    reviewedAt: 1_700_400_500_000,
+  });
+
+  const claim = await t.run((ctx) => ctx.db.get(missionClaimId));
+
+  expect(linkedEntryIds).toHaveLength(2);
+  expect(claim).toMatchObject({
+    // Recorded by a Reviewer, so it is born `approved` rather than `pending`.
+    initiator: "reviewer",
+    status: "approved",
+    reviewedAt: 1_700_400_500_000,
+    reviewedBy: reviewerId,
+  });
+  expect(claim?.linkedEntryIds).toEqual(linkedEntryIds);
+});
+
+test("a MissionClaim withdrawn by the claiming Team round-trips", async () => {
+  const t = convexTest(schema, modules);
+  const { missionClaimId } = await seedMissionClaim(t, { claim: { status: "withdrawn" } });
+
+  const claim = await t.run((ctx) => ctx.db.get(missionClaimId));
+
+  expect(claim?.status).toBe("withdrawn");
+  // Withdrawal is the Team's own act, so no review was ever recorded.
+  expect(claim?.reviewedAt).toBeUndefined();
+  expect(claim?.reviewedBy).toBeUndefined();
+});
+
+test("a MissionClaim initiated by an organizer is rejected", async () => {
+  const t = convexTest(schema, modules);
+  const { actorId, competitionId, teamId, missionId } = await seedMission(t);
+
+  await expect(
+    t.run((ctx) =>
+      ctx.db.insert("missionClaims", {
+        missionId,
+        teamId,
+        competitionId,
+        // @ts-expect-error -- renamed to `reviewer` in T10; `organizer` is gone
+        initiator: "organizer",
+        status: "approved",
+        linkedEntryIds: [],
+        createdBy: actorId,
+        updatedAt: 1_700_400_000_000,
+      }),
+    ),
+  ).rejects.toThrow(/Validator error/);
+});
+
+test("Evidence owned by a Participation round-trips", async () => {
+  const t = convexTest(schema, modules);
+  const { actorId, competitionId, participationIds } = await seedEntry(t);
+  const [participationId] = participationIds;
+  if (participationId === undefined) throw new Error("the seeded roster is empty");
+
+  const { id, storageId } = await t.run(async (ctx) => {
+    const storageId = await ctx.storage.store(new Blob(["proof"]));
+
+    return {
+      storageId,
+      id: await ctx.db.insert("evidence", {
+        owner: { kind: "participation", participationId },
+        competitionId,
+        kind: "image",
+        storageId,
+        createdBy: actorId,
+        updatedAt: 1_700_300_000_000,
+      }),
+    };
+  });
+
+  const evidence = await t.run((ctx) => ctx.db.get(id));
+
+  expect(evidence).toMatchObject({
+    owner: { kind: "participation", participationId },
+    competitionId,
+    kind: "image",
+    storageId,
+    createdBy: actorId,
+  });
+});
+
+test("Evidence owned by a MissionClaim round-trips", async () => {
+  const t = convexTest(schema, modules);
+  const { actorId, competitionId, missionClaimId } = await seedMissionClaim(t);
+
+  const { id, storageId } = await t.run(async (ctx) => {
+    const storageId = await ctx.storage.store(new Blob(["proof"]));
+
+    return {
+      storageId,
+      id: await ctx.db.insert("evidence", {
+        owner: { kind: "missionClaim", missionClaimId },
+        competitionId,
+        kind: "image",
+        storageId,
+        createdBy: actorId,
+        updatedAt: 1_700_400_000_000,
+      }),
+    };
+  });
+
+  const evidence = await t.run((ctx) => ctx.db.get(id));
+
+  expect(evidence).toMatchObject({
+    owner: { kind: "missionClaim", missionClaimId },
+    competitionId,
+    kind: "image",
+    storageId,
+    createdBy: actorId,
+  });
+});
+
+test("Evidence whose owner carries no kind is rejected", async () => {
+  const t = convexTest(schema, modules);
+  const { actorId, competitionId, participationIds } = await seedEntry(t);
+  const [participationId] = participationIds;
+  if (participationId === undefined) throw new Error("the seeded roster is empty");
+
+  await expect(
+    t.run(async (ctx) =>
+      ctx.db.insert("evidence", {
+        // @ts-expect-error -- the discriminant is what makes one parent true
+        owner: { participationId },
+        competitionId,
+        kind: "image",
+        storageId: await ctx.storage.store(new Blob(["proof"])),
+        createdBy: actorId,
+        updatedAt: 1_700_300_000_000,
+      }),
+    ),
+  ).rejects.toThrow(/Validator error/);
+});
+
+test("Evidence of a kind outside image is rejected", async () => {
+  const t = convexTest(schema, modules);
+  const { actorId, competitionId, participationIds } = await seedEntry(t);
+  const [participationId] = participationIds;
+  if (participationId === undefined) throw new Error("the seeded roster is empty");
+
+  await expect(
+    t.run(async (ctx) =>
+      ctx.db.insert("evidence", {
+        owner: { kind: "participation", participationId },
+        competitionId,
+        // @ts-expect-error -- `image` is the only grounded format today
+        kind: "video",
+        storageId: await ctx.storage.store(new Blob(["proof"])),
+        createdBy: actorId,
+        updatedAt: 1_700_300_000_000,
+      }),
+    ),
+  ).rejects.toThrow(/Validator error/);
+});
+
+test("both missions indexes find the Mission", async () => {
+  const t = convexTest(schema, modules);
+  const { competitionId, missionId } = await seedMission(t);
+
+  const found = await t.run(async (ctx) => ({
+    byCompetition: await ctx.db
+      .query("missions")
+      .withIndex("by_competition", (q) => q.eq("competitionId", competitionId))
+      .unique(),
+    byCompetitionAndStatus: await ctx.db
+      .query("missions")
+      .withIndex("by_competition_and_status", (q) =>
+        q.eq("competitionId", competitionId).eq("status", "open"),
+      )
+      .unique(),
+  }));
+
+  for (const row of Object.values(found)) {
+    expect(row?._id).toBe(missionId);
+  }
+});
+
+test("all four missionClaims indexes find the MissionClaim", async () => {
+  const t = convexTest(schema, modules);
+  const { competitionId, teamId, missionId, missionClaimId } = await seedMissionClaim(t);
+
+  const found = await t.run(async (ctx) => ({
+    byMissionAndTeam: await ctx.db
+      .query("missionClaims")
+      .withIndex("by_mission_and_team", (q) => q.eq("missionId", missionId).eq("teamId", teamId))
+      .unique(),
+    byMissionAndStatus: await ctx.db
+      .query("missionClaims")
+      .withIndex("by_mission_and_status", (q) =>
+        q.eq("missionId", missionId).eq("status", "pending"),
+      )
+      .unique(),
+    byCompetitionAndStatus: await ctx.db
+      .query("missionClaims")
+      .withIndex("by_competition_and_status", (q) =>
+        q.eq("competitionId", competitionId).eq("status", "pending"),
+      )
+      .unique(),
+    byTeam: await ctx.db
+      .query("missionClaims")
+      .withIndex("by_team", (q) => q.eq("teamId", teamId))
+      .unique(),
+  }));
+
+  for (const row of Object.values(found)) {
+    expect(row?._id).toBe(missionClaimId);
+  }
+});
+
+test("all three evidence indexes find the row for each owner variant", async () => {
+  const t = convexTest(schema, modules);
+  // Two Competitions in one database, one Evidence row hanging off each owner
+  // variant, so each owner index has to skip the other variant's row to pass.
+  const entrySeed = await seedEntry(t);
+  const [participationId] = entrySeed.participationIds;
+  if (participationId === undefined) throw new Error("the seeded roster is empty");
+  const claimSeed = await seedMissionClaim(t);
+
+  const seeded = await t.run(async (ctx) => {
+    const claimStorageId = await ctx.storage.store(new Blob(["mission proof"]));
+
+    return {
+      claimStorageId,
+      participationEvidenceId: await ctx.db.insert("evidence", {
+        owner: { kind: "participation", participationId },
+        competitionId: entrySeed.competitionId,
+        kind: "image",
+        storageId: await ctx.storage.store(new Blob(["entry proof"])),
+        createdBy: entrySeed.actorId,
+        updatedAt: 1_700_300_000_000,
+      }),
+      claimEvidenceId: await ctx.db.insert("evidence", {
+        owner: { kind: "missionClaim", missionClaimId: claimSeed.missionClaimId },
+        competitionId: claimSeed.competitionId,
+        kind: "image",
+        storageId: claimStorageId,
+        createdBy: claimSeed.actorId,
+        updatedAt: 1_700_400_000_000,
+      }),
+    };
+  });
+
+  const found = await t.run(async (ctx) => ({
+    byParticipation: await ctx.db
+      .query("evidence")
+      .withIndex("by_participation", (q) => q.eq("owner.participationId", participationId))
+      .unique(),
+    byMissionClaim: await ctx.db
+      .query("evidence")
+      .withIndex("by_mission_claim", (q) => q.eq("owner.missionClaimId", claimSeed.missionClaimId))
+      .unique(),
+    byStorage: await ctx.db
+      .query("evidence")
+      .withIndex("by_storage", (q) => q.eq("storageId", seeded.claimStorageId))
+      .unique(),
+  }));
+
+  expect(found.byParticipation?._id).toBe(seeded.participationEvidenceId);
+  expect(found.byMissionClaim?._id).toBe(seeded.claimEvidenceId);
+  expect(found.byStorage?._id).toBe(seeded.claimEvidenceId);
+});
