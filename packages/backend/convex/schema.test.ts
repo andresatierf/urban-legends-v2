@@ -839,3 +839,365 @@ test("all six joinRequests indexes find the request", async () => {
   expect(byCompetitionAndStatus?._id).toBe(id);
   expect(byCreatedByAndStatus?._id).toBe(id);
 });
+
+// Entry-scoped tables all hang off a live Entry, which needs the Team,
+// Competition and User `seedActors` already seeds. The roster is two members, so
+// the `incomplete`/`pending` distinction has something to hang on. Each
+// `participations` row reads its denormalised `teamId`/`competitionId` back off
+// the inserted Entry: no validator cross-checks them, so retyping them here is
+// how a mismatched fixture would pass unnoticed.
+// Overrides are spread rather than assigned: `exactOptionalPropertyTypes` makes
+// `reviewedAt: undefined` a type error where the field is `v.optional`.
+async function seedEntry(
+  t: TestConvex<typeof schema>,
+  overrides: {
+    entry?: {
+      status?: "incomplete" | "pending" | "approved" | "rejected" | "deleted";
+      reviewedAt?: number;
+      deletedAt?: number;
+    };
+    participation?: { fulfilledAt?: number };
+  } = {},
+) {
+  const actors = await seedActors(t);
+
+  const seeded = await t.run(async (ctx) => {
+    const teammateId = await ctx.db.insert("users", {
+      clerkUserId: "user_teammate",
+      clerkUpdatedAt: 1_700_000_000_000,
+      updatedAt: 1_700_000_000_000,
+    });
+    const entryId = await ctx.db.insert("entries", {
+      teamId: actors.teamId,
+      competitionId: actors.competitionId,
+      tier: "base",
+      occurredAt: 1_700_300_000_000,
+      description: "Sunrise 5k",
+      status: "incomplete",
+      createdBy: actors.actorId,
+      updatedAt: 1_700_300_000_000,
+      ...overrides.entry,
+    });
+
+    const entry = await ctx.db.get(entryId);
+    if (entry === null) throw new Error("the seeded Entry disappeared");
+
+    const participationIds = [];
+    for (const userId of [actors.actorId, teammateId]) {
+      participationIds.push(
+        await ctx.db.insert("participations", {
+          entryId,
+          userId,
+          teamId: entry.teamId,
+          competitionId: entry.competitionId,
+          createdBy: actors.actorId,
+          updatedAt: 1_700_300_000_000,
+          ...overrides.participation,
+        }),
+      );
+    }
+
+    return { teammateId, entryId, participationIds };
+  });
+
+  return { ...actors, ...seeded };
+}
+
+test("an incomplete Entry with two unfulfilled Participations round-trips", async () => {
+  const t = convexTest(schema, modules);
+  const { actorId, competitionId, teamId, teammateId, entryId, participationIds } =
+    await seedEntry(t);
+
+  const entry = await t.run((ctx) => ctx.db.get(entryId));
+  const participations = await t.run((ctx) =>
+    Promise.all(participationIds.map((id) => ctx.db.get(id))),
+  );
+
+  expect(entry).toMatchObject({
+    teamId,
+    competitionId,
+    tier: "base",
+    occurredAt: 1_700_300_000_000,
+    description: "Sunrise 5k",
+    status: "incomplete",
+    createdBy: actorId,
+  });
+  expect(entry?.reviewedAt).toBeUndefined();
+  expect(entry?.rejectionReason).toBeUndefined();
+
+  expect(participations.map((row) => row?.userId)).toEqual([actorId, teammateId]);
+  // Nobody has confirmed yet, which is what keeps the Entry `incomplete`.
+  for (const participation of participations) {
+    expect(participation).toMatchObject({ entryId, teamId, competitionId });
+    expect(participation?.fulfilledAt).toBeUndefined();
+  }
+});
+
+test("a pending Entry whose whole roster is fulfilled round-trips", async () => {
+  const t = convexTest(schema, modules);
+  const { entryId, participationIds } = await seedEntry(t, {
+    entry: { status: "pending" },
+    participation: { fulfilledAt: 1_700_300_000_500 },
+  });
+
+  const entry = await t.run((ctx) => ctx.db.get(entryId));
+  const participations = await t.run((ctx) =>
+    Promise.all(participationIds.map((id) => ctx.db.get(id))),
+  );
+
+  expect(entry?.status).toBe("pending");
+  for (const participation of participations) {
+    expect(participation?.fulfilledAt).toBe(1_700_300_000_500);
+  }
+});
+
+test("an auto-approved Entry round-trips with reviewedBy absent", async () => {
+  const t = convexTest(schema, modules);
+  const { entryId } = await seedEntry(t, {
+    entry: { status: "approved", reviewedAt: 1_700_300_001_000 },
+    participation: { fulfilledAt: 1_700_300_000_500 },
+  });
+
+  const entry = await t.run((ctx) => ctx.db.get(entryId));
+
+  expect(entry?.status).toBe("approved");
+  expect(entry?.reviewedAt).toBe(1_700_300_001_000);
+  // Absent actor = system: `review.entries: auto` approved it.
+  expect(entry?.reviewedBy).toBeUndefined();
+});
+
+test("an Entry deleted by the cascade round-trips with deletedBy absent", async () => {
+  const t = convexTest(schema, modules);
+  const { entryId } = await seedEntry(t, {
+    entry: { status: "deleted", deletedAt: 1_700_300_002_000 },
+  });
+
+  const entry = await t.run((ctx) => ctx.db.get(entryId));
+
+  expect(entry?.status).toBe("deleted");
+  expect(entry?.deletedAt).toBe(1_700_300_002_000);
+  // Absent actor = system: the last roster member's removal emptied the Entry.
+  expect(entry?.deletedBy).toBeUndefined();
+});
+
+test("an Entry status outside the five literals is rejected", async () => {
+  const t = convexTest(schema, modules);
+  const { actorId, competitionId, teamId } = await seedActors(t);
+
+  await expect(
+    t.run((ctx) =>
+      ctx.db.insert("entries", {
+        teamId,
+        competitionId,
+        tier: "base",
+        occurredAt: 1_700_300_000_000,
+        // @ts-expect-error -- deliberately outside the v.union of status literals
+        status: "submitted",
+        createdBy: actorId,
+        updatedAt: 1_700_300_000_000,
+      }),
+    ),
+  ).rejects.toThrow(/Validator error/);
+});
+
+// `pointsEarned` is dropped from v1 `activities` and from v1 participations
+// alike: nothing stores a point total, standings derive from the ledger. Each
+// case below is an otherwise-valid document plus exactly one extra key, so the
+// rejection can only come from that key.
+const entryFields = {
+  tier: "base",
+  occurredAt: 1_700_300_000_000,
+  status: "incomplete" as const,
+  updatedAt: 1_700_300_000_000,
+};
+
+test("an Entry carrying an extra pointsEarned field is rejected", async () => {
+  const t = convexTest(schema, modules);
+  const { actorId, competitionId, teamId } = await seedActors(t);
+
+  await expect(
+    t.run((ctx) =>
+      ctx.db.insert("entries", {
+        ...entryFields,
+        teamId,
+        competitionId,
+        createdBy: actorId,
+        // @ts-expect-error -- points live in the ledger, never on the Entry
+        pointsEarned: 10,
+      }),
+    ),
+  ).rejects.toThrow(/Validator error/);
+});
+
+test("a Participation carrying an extra pointsEarned field is rejected", async () => {
+  const t = convexTest(schema, modules);
+  const { actorId, competitionId, teamId, entryId } = await seedEntry(t);
+
+  await expect(
+    t.run((ctx) =>
+      ctx.db.insert("participations", {
+        entryId,
+        userId: actorId,
+        teamId,
+        competitionId,
+        createdBy: actorId,
+        updatedAt: 1_700_300_000_000,
+        // @ts-expect-error -- a member's share of the points is a ledger row
+        pointsEarned: 5,
+      }),
+    ),
+  ).rejects.toThrow(/Validator error/);
+});
+
+test("a Participation carrying an extra evidenceStorageIds field is rejected", async () => {
+  const t = convexTest(schema, modules);
+  const { actorId, competitionId, teamId, entryId } = await seedEntry(t);
+
+  await expect(
+    t.run((ctx) =>
+      ctx.db.insert("participations", {
+        entryId,
+        userId: actorId,
+        teamId,
+        competitionId,
+        createdBy: actorId,
+        updatedAt: 1_700_300_000_000,
+        // @ts-expect-error -- proof lives in `evidence` rows, not an id array
+        evidenceStorageIds: [],
+      }),
+    ),
+  ).rejects.toThrow(/Validator error/);
+});
+
+test("a pendingUpload round-trips with only its storage id and owner", async () => {
+  const t = convexTest(schema, modules);
+  const { actorId } = await seedActors(t);
+
+  const { id, storageId } = await t.run(async (ctx) => {
+    const storageId = await ctx.storage.store(new Blob(["evidence"]));
+
+    return { storageId, id: await ctx.db.insert("pendingUploads", { storageId, userId: actorId }) };
+  });
+
+  const pendingUpload = await t.run((ctx) => ctx.db.get(id));
+
+  expect(pendingUpload).toMatchObject({ storageId, userId: actorId });
+});
+
+test("a pendingUpload carrying an extra createdBy field is rejected", async () => {
+  const t = convexTest(schema, modules);
+  const { actorId } = await seedActors(t);
+
+  await expect(
+    t.run(async (ctx) => {
+      const storageId = await ctx.storage.store(new Blob(["evidence"]));
+
+      return ctx.db.insert("pendingUploads", {
+        storageId,
+        userId: actorId,
+        // @ts-expect-error -- housekeeping rows carry no audit pair
+        createdBy: actorId,
+      });
+    }),
+  ).rejects.toThrow(/Validator error/);
+});
+
+test("all six entries indexes find the Entry", async () => {
+  const t = convexTest(schema, modules);
+  const { actorId, competitionId, teamId, entryId } = await seedEntry(t, {
+    entry: { status: "pending" },
+  });
+
+  const found = await t.run(async (ctx) => ({
+    byTeam: await ctx.db
+      .query("entries")
+      .withIndex("by_team", (q) => q.eq("teamId", teamId))
+      .unique(),
+    byTeamAndStatus: await ctx.db
+      .query("entries")
+      .withIndex("by_team_and_status", (q) => q.eq("teamId", teamId).eq("status", "pending"))
+      .unique(),
+    byCompetitionAndStatus: await ctx.db
+      .query("entries")
+      .withIndex("by_competition_and_status", (q) =>
+        q.eq("competitionId", competitionId).eq("status", "pending"),
+      )
+      .unique(),
+    byTeamAndOccurredAt: await ctx.db
+      .query("entries")
+      .withIndex("by_team_and_occurredAt", (q) =>
+        q.eq("teamId", teamId).eq("occurredAt", 1_700_300_000_000),
+      )
+      .unique(),
+    byCompetitionAndOccurredAt: await ctx.db
+      .query("entries")
+      .withIndex("by_competition_and_occurredAt", (q) =>
+        q.eq("competitionId", competitionId).eq("occurredAt", 1_700_300_000_000),
+      )
+      .unique(),
+    byCreator: await ctx.db
+      .query("entries")
+      .withIndex("by_creator", (q) => q.eq("createdBy", actorId))
+      .unique(),
+  }));
+
+  for (const row of Object.values(found)) {
+    expect(row?._id).toBe(entryId);
+  }
+});
+
+test("all four participations indexes find the Participation", async () => {
+  const t = convexTest(schema, modules);
+  // The seeded roster's second member, so the User-keyed queries cannot
+  // accidentally match the creator's own row.
+  const { competitionId, teammateId, entryId, participationIds } = await seedEntry(t);
+  const id = participationIds[1];
+
+  const found = await t.run(async (ctx) => ({
+    byEntry: await ctx.db
+      .query("participations")
+      .withIndex("by_entry", (q) => q.eq("entryId", entryId))
+      .collect(),
+    byEntryAndUser: await ctx.db
+      .query("participations")
+      .withIndex("by_entry_and_user", (q) => q.eq("entryId", entryId).eq("userId", teammateId))
+      .unique(),
+    byUser: await ctx.db
+      .query("participations")
+      .withIndex("by_user", (q) => q.eq("userId", teammateId))
+      .unique(),
+    byUserAndCompetition: await ctx.db
+      .query("participations")
+      .withIndex("by_user_and_competition", (q) =>
+        q.eq("userId", teammateId).eq("competitionId", competitionId),
+      )
+      .unique(),
+  }));
+
+  // `by_entry` is the whole roster, the creator's own Participation included.
+  expect(found.byEntry.map((row) => row._id)).toEqual(participationIds);
+  expect(found.byEntryAndUser?._id).toBe(id);
+  expect(found.byUser?._id).toBe(id);
+  expect(found.byUserAndCompetition?._id).toBe(id);
+});
+
+test("pendingUploads.by_user finds the row", async () => {
+  const t = convexTest(schema, modules);
+  const { actorId } = await seedActors(t);
+
+  const id = await t.run(async (ctx) =>
+    ctx.db.insert("pendingUploads", {
+      storageId: await ctx.storage.store(new Blob(["evidence"])),
+      userId: actorId,
+    }),
+  );
+
+  const found = await t.run((ctx) =>
+    ctx.db
+      .query("pendingUploads")
+      .withIndex("by_user", (q) => q.eq("userId", actorId))
+      .unique(),
+  );
+
+  expect(found?._id).toBe(id);
+});
