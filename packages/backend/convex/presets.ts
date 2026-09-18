@@ -7,18 +7,17 @@ import type { Configuration } from "./competitionConfig";
 // row, which then owns it — editing a preset here never touches a live
 // Competition. The creation mutation itself is a separate issue.
 //
-// PLACEHOLDERS — the v1 source is not in this repo and docs/storage-schema.md's
-// grounding table leaves these ungrounded (it shows the 2025 team cap as "N" and
-// team size as "2025 bounds" / "2026 bounds"). Every value below marked
-// "placeholder" is a small non-zero integer standing in for a real number and is
-// expected to be replaced once the 2025/2026 rules are to hand. Everything else
-// is taken straight from that table.
+// Values are taken from docs/storage-schema.md's grounding table.
 
 // Identical in both presets, per the grounding table's "same points" note for
-// the 2026 column. Point amounts are placeholders.
+// the 2026 column.
 const TIERS: Configuration["scoring"]["tiers"] = [
-  { key: "base", label: "Base", points: { individual: 1, group: 2 } },
-  { key: "advanced", label: "Advanced", points: { individual: 3, group: 5 } },
+  { key: "regular", label: "Regular", points: { individual: 2, group: 20 } },
+  {
+    key: "urbanSports",
+    label: "Urban Sports",
+    points: { individual: 3, group: 30 },
+  },
 ];
 
 export const PRESETS: Record<
@@ -28,7 +27,7 @@ export const PRESETS: Record<
   "2025": {
     label: "Urban Legends 2025",
     description:
-      "Last year's format: a ratio group rule and a single daily cap on team entries.",
+      "Last year's format: a ratio group rule and one entry per person per day.",
     config: {
       timezone: "Europe/Lisbon",
       scoring: {
@@ -42,10 +41,8 @@ export const PRESETS: Record<
         entries: "manual",
         missionClaims: "manual",
       },
-      // `max` is a placeholder: the grounding table shows this cap as "N".
-      caps: [{ scope: "team", window: "day", max: 3, counts: "all" }],
-      // Placeholder bounds.
-      teamSize: { min: 2, max: 5 },
+      caps: [{ scope: "user", window: "day", max: 1, counts: "all" }],
+      teamSize: { min: 3, max: 5 },
     },
   },
 
@@ -66,12 +63,12 @@ export const PRESETS: Record<
         entries: "manual",
         missionClaims: "manual",
       },
+      // The 2025 daily cap stays; the weekly group cap is added on top of it.
       caps: [
         { scope: "user", window: "day", max: 1, counts: "all" },
         { scope: "team", window: "week", max: 2, counts: "group" },
       ],
-      // Placeholder bounds.
-      teamSize: { min: 2, max: 4 },
+      teamSize: { min: 3, max: 5 },
     },
   },
 };

@@ -622,12 +622,12 @@ Out of scope for v2's data model (see the maps): v1 data migration, UI read-mode
 | | 2025 preset | 2026 preset |
 |---|---|---|
 | `timezone` | Europe/Lisbon | Europe/Lisbon |
-| `scoring.tiers` | base, advanced | same points |
+| `scoring.tiers` | regular 2/20, urban sports 3/30 | same points |
 | `scoring.groupRule` | `{ ratio, min: 0.5 }` | `{ count, min: 2 }` |
 | `entry.evidencePerParticipation` | `{ 1, 5 }` | `{ 1, 5 }` |
 | `review` | manual / manual | manual / manual |
-| `caps` | `[{ team, day, N, all }]` | `[{ user, day, 1, all }, { team, week, 2, group }]` |
-| `teamSize` | 2025 bounds | 2026 bounds |
+| `caps` | `[{ user, day, 1, all }]` | `[{ user, day, 1, all }, { team, week, 2, group }]` |
+| `teamSize` | `{ 3, 5 }` | `{ 3, 5 }` |
 | `missions` | none | six rows, `maxCompletionsPerTeam: 1`, created on the Competition |
 
 Every table and field above is used by at least one of the two; no field exists for a hypothetical format. Identity, notification and history tables are grounded instead on "one Convex deployment serving web and Expo, with Clerk for identity": one token per User, in-app plus push only, a `users` row per Clerk identity.
