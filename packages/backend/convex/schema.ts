@@ -2,6 +2,10 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
 import { configValidator } from "./competitionConfig";
+import {
+  notificationEventValidator,
+  notificationPreferencesCategoriesValidator,
+} from "./notifications";
 
 // Partial. Tables follow CONTEXT.md; flesh out per ADR as features land.
 export default defineSchema({
@@ -418,6 +422,51 @@ export default defineSchema({
     .index("by_entry", ["source.entryId"])
     .index("by_mission_claim", ["source.missionClaimId"])
     .index("by_reversal_of", ["reversalOf"]),
+
+  // One row per recipient per domain transition that concerns them, the in-app
+  // inbox record. `event` is the `kind`-discriminated union of the 21 catalogue
+  // entries, which lives in notifications.ts beside the Category map the
+  // preferences read; `kind` is the type, so there is no stored `title`/`body`
+  // (rendered in code from `event` in the recipient's locale), no `actionUrl`
+  // (the client routes from `kind` plus the ids) and no
+  // `relatedEntityType`/`relatedEntityId` (the union types the related entity).
+  // Convention exceptions (docs/storage-schema.md): no `createdBy` — `actorId`
+  // replaces it and is absent on system-triggered events — and no `deletedAt`,
+  // since `readAt` is the only state a row has and dismissing maps to marking
+  // read. Rows are written in the same mutation as the transition; fan-out,
+  // recipient rules and retention are not validator rules. No dedupe index:
+  // repeats (reject → fix → re-approve) are real events.
+  notifications: defineTable({
+    userId: v.id("users"),
+    // Absent only for `scope: "system"` role events.
+    competitionId: v.optional(v.id("competitions")),
+    // The acting User; absent for system-triggered events (auto review, the
+    // User deletion cascade).
+    actorId: v.optional(v.id("users")),
+    event: notificationEventValidator,
+    readAt: v.optional(v.number()),
+    // Present because `readAt` mutates the row.
+    updatedAt: v.number(),
+  })
+    // The feed, newest first via `_creationTime`.
+    .index("by_user", ["userId"])
+    // Unread count and mark-all-read.
+    .index("by_user_and_readAt", ["userId", "readAt"])
+    .index("by_user_and_competition", ["userId", "competitionId"]),
+
+  // One row per User, global: no season ran two Competitions at once, and
+  // `scope: "system"` role events have no Competition to scope to. Created
+  // lazily on the User's first edit, so an absent row means `DEFAULT_PREFERENCES`
+  // and the Clerk webhook writes nothing here. Push is the only mutable Channel
+  // — the in-app row is the domain record and is always written — and every key
+  // is optional, so adding a Channel is an added key rather than a reshape.
+  // Convention exception (docs/storage-schema.md): no `createdBy`, since the
+  // only writer is the User named by `userId`.
+  notificationPreferences: defineTable({
+    userId: v.id("users"),
+    categories: notificationPreferencesCategoriesValidator,
+    updatedAt: v.number(),
+  }).index("by_user", ["userId"]),
 
   // Housekeeping, carried from v1 unchanged: storage ids uploaded but not yet
   // attached as Evidence, so an orphan sweep can delete them. The one table with
