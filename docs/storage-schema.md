@@ -1,11 +1,21 @@
 # v2 storage schema
 
-Specification of every Convex table in Urban Legends v2, assembled from the decisions on the [v2 data model map](https://github.com/andresatierf/urban-legends-v2/issues/1). Vocabulary is defined in [`CONTEXT.md`](../CONTEXT.md). This document is a spec; no schema code exists yet.
+Specification of every Convex table in Urban Legends v2, assembled from the decisions on the [v2 data model map](https://github.com/andresatierf/urban-legends-v2/issues/1) and the [v2 data model gaps map](https://github.com/andresatierf/urban-legends-v2/issues/11) (identity, notifications, history). Vocabulary is defined in [`CONTEXT.md`](../CONTEXT.md). This document is a spec; no schema code exists yet.
 
 Decision tickets referenced throughout:
 
 | Ref | Ticket |
 |---|---|
+| [T12](https://github.com/andresatierf/urban-legends-v2/issues/12) | Research: Convex Expo push notifications component ([notes](research/convex-expo-push-notifications.md)) |
+| [T13](https://github.com/andresatierf/urban-legends-v2/issues/13) | Research: Clerk and Convex identity sync guidance ([notes](research/clerk-convex-identity-sync.md)) |
+| [T14](https://github.com/andresatierf/urban-legends-v2/issues/14) | User identity, sync and deletion |
+| [T15](https://github.com/andresatierf/urban-legends-v2/issues/15) | Notification catalogue and payload shapes |
+| [T16](https://github.com/andresatierf/urban-legends-v2/issues/16) | Delivery channels and device tokens |
+| [T17](https://github.com/andresatierf/urban-legends-v2/issues/17) | Notification preferences |
+| [T18](https://github.com/andresatierf/urban-legends-v2/issues/18) | Competition config history |
+| [T19](https://github.com/andresatierf/urban-legends-v2/issues/19) | Role grant and revoke history |
+| [T20](https://github.com/andresatierf/urban-legends-v2/issues/20) | Amend the v2 spec with identity, notifications and history |
+| [T21](https://github.com/andresatierf/urban-legends-v2/issues/21) | User deletion cascade |
 | [T2](https://github.com/andresatierf/urban-legends-v2/issues/2) | Entry and Evidence model |
 | [T3](https://github.com/andresatierf/urban-legends-v2/issues/3) | Mission completion model |
 | [T4](https://github.com/andresatierf/urban-legends-v2/issues/4) | Roles and authorization storage |
@@ -21,8 +31,10 @@ Decision tickets referenced throughout:
 These apply to every table unless a table says otherwise.
 
 - **Instants are `v.number()`** (ms since epoch). Day and week bucketing converts at the edge using the Competition's IANA `config.timezone`; Temporal is the implementation vehicle. Convex's `_creationTime` is the "created at" instant; **no table stores `createdAt`**. [T2, T10]
-- **Audit fields**: `createdBy: v.id("users")` and `updatedAt: v.number()` on every mutable row. Append-only rows (`ledger`) omit `updatedAt`. [T2, T8, T10]
+- **Audit fields**: `createdBy: v.id("users")` and `updatedAt: v.number()` on every mutable row. Append-only rows (`ledger`, `competitionConfigVersions`) omit `updatedAt`. Two tables omit `createdBy` because their only writer is the User the row is about, or the Clerk webhook: `users` and `notificationPreferences`; `notifications` carries `actorId` instead. Each exception is noted on its table. [T2, T8, T10, T14, T15, T17]
 - **Soft delete**: where a table has a state machine, deletion is a `status` literal plus `deletedAt`/`deletedBy` for audit; where it has none, `deletedAt`/`deletedBy` alone. [T2, T5, T10]
+- **Ended stints are not deletions**: a `teamMembers` row ends with `leftAt`, a role row with `revokedAt`/`revokedBy`. "Deleted" keeps meaning "gone from the product"; a stint that ended is a historical fact still in it. [T5, T19]
+- **Absent actor = system**: `deletedBy`, `respondedBy`, `revokedBy`, `reviewedBy` and `actorId` absent mean the write was system-initiated (auto review, registration close, the User deletion cascade). There is no system User row. [T5, T9, T14, T19, T21]
 - **Denormalised `competitionId`** on every Competition-scoped row, so per-Competition indexes and invariant checks are single lookups. [T5, T7, T10]
 - **Discriminated unions with a `kind` field** wherever a shape varies (`groupRule`, `caps[]`, ledger `source`, evidence `owner`). No optional feature flags; an inapplicable section is an empty list, never an absent field. [T9, T10]
 - **Literal unions instead of lookup tables** for roles and statuses; display names live in code. [T4]
@@ -36,18 +48,55 @@ Column legend: **S** stored, **D** derived (never stored; computed from other ro
 
 ## `users`
 
-**Provisional.** Identity mapping from Clerk and stored profile data are in the map's *Not yet specified*. Carried from v1 as the minimal row the other tables need to reference. [T10]
+One row per Clerk identity, keyed on the Clerk user id. Clerk fields are mirrored read-only; the app owns only `timezone` and `locale`. Deletion is a soft delete that keeps every reference ([ADR-0006](adr/0006-soft-delete-users-on-clerk-deletion.md)). [T13, T14, T21]
 
-| Field | Type | S/D | Notes |
-|---|---|---|---|
-| `externalId` | `string` | S | Clerk user id |
-| `email` | `string` | S | |
-| `name` | `string` | S | |
-| `imageUrl` | `string?` | S | |
+| Field | Type | S/D | Owner | Notes |
+|---|---|---|---|---|
+| `clerkUserId` | `string` | S | Clerk | `sub` / `identity.subject` / webhook `data.id`, identical across web and Expo. Never changes, survives deletion. Renamed from v1 `externalId`: Clerk's `external_id` means the reverse mapping. [T13] |
+| `email` | `string?` | S | Clerk, read-only | Primary address. Optional: Clerk allows phone/OAuth-only users, and the phased scrub blanks it. |
+| `firstName`, `lastName` | `string?` | S | Clerk, read-only | Stored as Clerk sends them. Display name is composed in code (`first last` trimmed, then the email local part, then a placeholder); no stored `name`. |
+| `imageUrl` | `string?` | S | Clerk, read-only | |
+| `timezone` | `string?` | S | User | IANA zone, display only; absent = device value. Cap bucketing uses `competitions.config.timezone`, never this. |
+| `locale` | `string?` | S | User | BCP 47 tag; absent = device value. Notification text renders in it. |
+| `clerkUpdatedAt` | `number` | S | Clerk | Mirror of `data.updated_at`. Out-of-order guard: a `user.*` event carrying an older value is ignored. `0` on a tombstone. |
+| `updatedAt` | `number` | S | app | |
+| `deletedAt` | `number?` | S | app | Set on `user.deleted`. Never unset, even by a late `user.updated`. |
+| `deletedBy` | `id("users")?` | S | app | Absent = deleted via Clerk (today the only path). Exists so an Admin-initiated path has a home. |
 
-Indexes: `by_external_id [externalId]`, `by_email [email]`.
+**Convention exceptions**: no `createdBy` (rows are created by the webhook or by the person themselves) and no `status` literal (`deletedAt` alone; there is no other state machine).
 
-Derived: Player status (from `teamMembers`), any standings.
+Not mirrored: `username`, `banned`/`locked`, `lastSignInAt`, `external_id`. No 2025/2026 flow reads them; a banned Clerk user gets no session anyway.
+
+Indexes: `by_clerk_user_id [clerkUserId]` (unique). v1's `by_email` is dropped: no v2 flow finds a User by address; people search for invites is a read-model concern.
+
+### Sync
+
+- The Clerk webhook (`user.created`, `user.updated`, verified via Svix headers over the raw body, `svix-id` as the idempotency key) is the writer of record. [T13]
+- The lazy upsert on the first authenticated call is the same idempotent upsert fed from `identity` (`subject`, `email`, `name`, `pictureUrl`). It exists because webhook delivery is eventually consistent and unordered. [T13]
+- Both key on `clerkUserId`, both skip when the stored `clerkUpdatedAt` is newer, both refuse to touch `deletedAt`, `timezone` and `locale`. Only the User writes `timezone`/`locale`.
+- A Clerk-side re-signup is a new `clerkUserId` and a new row.
+
+### Deletion and the phased scrub
+
+`user.deleted` sets `deletedAt` and, in the first shipped handler, nothing else on the row. The decided scrub, implemented as a later change, blanks `email`, `firstName`, `lastName`, `imageUrl`, `timezone`, `locale` and keeps `clerkUserId`, `clerkUpdatedAt`, `deletedAt`, `deletedBy`. No email hash. The schema is identical either way (hence the optional fields); only handler behaviour differs. [T14]
+
+A **Deleted User** renders as a fixed placeholder ("Deleted user", no avatar) wherever a `userId`, `createdBy`, `reviewedBy` or `actorId` resolves to a row with `deletedAt` set. The placeholder keys on `deletedAt`, not on whether data was blanked. Points stay attributed to the `_id`; Team totals never move.
+
+### User deletion cascade
+
+Runs **once**, on the `deletedAt` absent → set transition, inside the webhook mutation. It reuses the existing transitions with the actor absent (leave Team, roster removal, JoinRequest cancel, Team soft-delete, role revoke), adds no states and inserts no rows needing `createdBy`. [T21]
+
+- **Idempotency**: a `user.deleted` for a row already carrying `deletedAt` (Svix retry, duplicate) is a no-op; a partially applied cascade cannot exist.
+- **Tombstone**: `user.deleted` for a Clerk id with no row inserts `{ clerkUserId, clerkUpdatedAt: 0, deletedAt, updatedAt }` and nothing else, so a reordered `user.created` or a lazy upsert hits the tombstone and stops instead of creating a live User for a dead identity.
+- **Competition status**: roster, Entry and JoinRequest parts apply in `registration` and `active` and are skipped in `ended` Competitions (history is frozen; the placeholder covers rendering). Role revocation runs in every status.
+- **TeamMember**: the live `teamMembers` row gets `leftAt` = deletion instant; `memberLeft` fires to the Captain with `actorId` absent. A Captain with other live members hands captaincy to the longest-tenured live member (earliest `joinedAt`, tie on `_creationTime`), firing `captaincyTransferred` with `actorId` absent. A solo Captain's Team is soft-deleted, `deletedBy` absent.
+- **JoinRequests**: every `pending` row with `userId` = the Deleted User, either direction, is cancelled with `resolutionReason: "userDeleted"`, `respondedBy` absent, silent. Pending invites they sent as Captain to other people are kept as the Team's intent.
+- **Open Entries**: for every `incomplete`/`pending` Entry holding a Participation of theirs, the Participation is dropped via the roster-removal path: the `participations` row, its `evidence` rows and their `_storage` objects are deleted. If they were the last unfulfilled member the Entry moves to `pending`; if they were the sole roster member it becomes `status: deleted`, `deletedBy` absent. Approved Participations are untouched. `pending` MissionClaims they initiated are kept (a Team act with no roster).
+- **Storage**: their `pendingUploads` rows and objects are deleted. Evidence on their approved Participations and on MissionClaims is kept; its fate is decided with the phased scrub.
+- **Roles**: every live `competitionRoles` and `systemRoles` row gets `revokedAt` = deletion instant, `revokedBy` absent, in every Competition status. No last-manager guard. `roleRevoked` has only the Deleted User as recipient, who is skipped, so nothing fires.
+- **Notifications and push**: the same mutation calls the push component's `removeToken` and `deleteNotificationsForUser` and deletes the `notificationPreferences` row. Their `notifications` rows stay (retention is not yet specified). No special-cased notifications: reused transitions emit what they emit with `actorId` absent.
+
+Derived: display name, Player status (from `teamMembers`), any standings, Deleted User (from `deletedAt`).
 
 ---
 
@@ -63,7 +112,8 @@ One row per Competition: instance fields plus one embedded `config`. [T9, T5]
 | `startsAt`, `endsAt` | `number` | S | Scoring window; bounds `entries.occurredAt` |
 | `registrationOpensAt`, `registrationClosesAt` | `number` | S | Published dates; `status` is the gate, dates are information. [T5] |
 | `presetKey` | `string?` | S | Provenance and display only; nothing reads it for behaviour. Absent when built from scratch. [T9] |
-| `config` | object, below | S | Copied from a preset or authored; owned by the row. [T9] |
+| `config` | object, below | S | Copied from a preset or authored; owned by the row. The live copy; every past value is a `competitionConfigVersions` row. [T9, T18] |
+| `configVersion` | `number` | S | Current version number; equals the highest `competitionConfigVersions.version` for this Competition. [T18] |
 | `createdBy`, `updatedAt` | audit | S | |
 
 Dropped from v1: `winnerId` (a stored standing), `completedAt` (replaced by `status: ended`), `teamMinSize`/`teamMaxSize`/`maxActivitiesPerDay`/`scoringConfig` (folded into `config`). [T9]
@@ -107,51 +157,83 @@ Invariants:
 - Tier keys unique and non-empty; `min ≤ max` on `evidencePerParticipation` and `teamSize`; `groupRule.min` in range; every `caps[].max ≥ 1`. [T9]
 - A tier `key` referenced by any non-deleted Entry cannot be removed; its label and points may change. [T9]
 - `config` is editable at any `status`; edits never rescore (ledger rows hold amounts at approval). [T9]
+- Every `config` write also appends a `competitionConfigVersions` row in the same mutation and bumps `configVersion`; creation writes version 1. A save whose config deep-equals the current one writes nothing. The edit mutation takes the `expectedVersion` the client loaded and refuses when it differs from `configVersion`. Revert to version N is an ordinary edit that submits N's config as a new version. [T18]
 - `registration → active` cancels every pending JoinRequest in the Competition with `resolutionReason: "registrationClosed"` in the same mutation. [T5]
 - `teamSize.max` is enforced; `teamSize.min` is reported only. [T5]
 
-Derived: standings, winner, whether registration is open (from `status`), day/week buckets.
+Derived: standings, winner, whether registration is open (from `status`), day/week buckets, config history (from `competitionConfigVersions`).
 
 Authority: create requires Organizer or Admin (creator becomes Competition manager); edit `config`, change `status` require Competition manager. [T4]
 
 ---
 
+## `competitionConfigVersions`
+
+Append-only, full-snapshot history of a Competition's `config`. `competitions.config` stays the live copy; this table holds every Configuration the Competition ever had, so every ledger `basis.configVersion` resolves. [T18]
+
+| Field | Type | S/D | Notes |
+|---|---|---|---|
+| `competitionId` | `id("competitions")` | S | |
+| `version` | `number` | S | Per-Competition integer sequence, 1-based; `max + 1` is safe under Convex's serialisable mutations |
+| `config` | config validator | S | Full snapshot of the whole `config` object, same validator as `competitions.config` |
+| `createdBy` | `id("users")` | S | The Competition manager (or creator) whose write produced it |
+
+No `updatedAt`, no soft delete: rows never change; `_creationTime` is "when". No change-summary field.
+
+Index: `by_competition_and_version [competitionId, version]`.
+
+Invariants:
+- Version 1 is written in the Competition's creation mutation (the preset copy or the authored config).
+- `competitions.config` deep-equals the row `(competitionId, configVersion)`, and `configVersion` is the highest `version` for that Competition.
+- Scope is `config` only. Instance fields (`name`, `description`, `status`, the four dates) are not versioned.
+- History is linear: no branching, no first-class revert.
+- Writers: Competition creation and the `config` edit mutation. Nothing else inserts.
+
+Rejected: reading the latest row instead of `competitions.config` (one more read on every Entry, Cap check and JoinRequest accept); a `currentConfigVersionId` pointer (two-hop read); versioning dates (hypothetical need). [T18]
+
+---
+
 ## `systemRoles`
 
-Platform-wide grants. [T4]
+Platform-wide grants, one row per stint like `teamMembers`. [T4, T19]
 
-| Field | Type | S/D |
-|---|---|---|
-| `userId` | `id("users")` | S |
-| `role` | `"admin" \| "organizer"` | S |
-| `createdBy`, `updatedAt` | audit | S |
+| Field | Type | S/D | Notes |
+|---|---|---|---|
+| `userId` | `id("users")` | S | |
+| `role` | `"admin" \| "organizer"` | S | |
+| `revokedAt`, `revokedBy` | `number?`, `id("users")?` | S | Per-table exception to `deletedAt`/`deletedBy`: a revoked grant is history, not a deletion. `revokedBy` absent = system (User deletion cascade) |
+| `createdBy`, `updatedAt` | audit | S | |
 
-Indexes: `by_user [userId]`, `by_role [role]`.
+Indexes: `by_user [userId]`, `by_role [role]`. Callers filter `revokedAt` absent for the live grant; a User holds a handful of rows over the platform's life, so no index change.
 
-Invariants: at most one row per (`userId`, `role`). Revocation is a hard delete. Only Admin grants system roles. `dev` no longer exists.
+Invariants: at most one row with `revokedAt` absent per (`userId`, `role`). Re-grant is a new row; revocation is never a hard delete; rows mutate only when revoked. Only Admin grants and revokes. `dev` no longer exists. v1 hard-deleted on revoke, so "who held what when" was unrecoverable. [T19]
 
 ---
 
 ## `competitionRoles`
 
-Competition-scoped grants. [T4]
+Competition-scoped grants, one row per stint like `teamMembers`. [T4, T19]
 
-| Field | Type | S/D |
-|---|---|---|
-| `userId` | `id("users")` | S |
-| `competitionId` | `id("competitions")` | S |
-| `role` | `"competition_manager" \| "reviewer"` | S |
-| `createdBy`, `updatedAt` | audit | S |
+| Field | Type | S/D | Notes |
+|---|---|---|---|
+| `userId` | `id("users")` | S | |
+| `competitionId` | `id("competitions")` | S | |
+| `role` | `"competition_manager" \| "reviewer"` | S | Never patched; a role change is a new row |
+| `revokedAt`, `revokedBy` | `number?`, `id("users")?` | S | Per-table exception to `deletedAt`/`deletedBy`, as `leftAt` is on `teamMembers`. `revokedBy` absent = system (User deletion cascade) |
+| `createdBy`, `updatedAt` | audit | S | |
 
-Indexes: `by_competition_and_user [competitionId, userId]` (uniqueness), `by_user [userId]`, `by_competition_and_role [competitionId, role]`.
+Indexes: `by_competition_and_user [competitionId, userId]`, `by_user [userId]`, `by_competition_and_role [competitionId, role]`. Callers filter `revokedAt` absent for the live grant, as `teamMembers.by_team` callers filter `leftAt`.
 
 Invariants:
-- At most one row per (User, Competition), holding the highest role; promotion and demotion update the row, revocation deletes it.
-- Creating a Competition inserts a `competition_manager` row for the creator.
-- A Competition manager grants and revokes both roles within their Competition; Admin grants anything; nobody else grants.
+- At most one row with `revokedAt` absent per (User, Competition), holding the User's current role. Promotion, demotion and re-grant revoke the live row and insert a new one; rows mutate only when revoked.
+- Creating a Competition inserts a `competition_manager` row for the creator, `createdBy` = the creator.
+- A Competition manager grants and revokes both roles within their Competition; Admin grants anything; nobody else grants. Allowed in any Competition `status`: an ended Competition may still need a manager handed over.
+- No last-manager guard: a manager may revoke or demote themselves and leave zero live managers; Admin is the backstop.
 - A role holder may also be a Player in the same Competition. Authority (not storage) forbids reviewing their own Team's Entries or MissionClaims; Admin exempt.
 
-Derived: Captain (from `teamMembers.role`), Player (from `teamMembers`).
+Authority reads roles as live rows (`revokedAt` absent). "Who could review on day X" is answered by rows with `_creationTime ≤ X` and `revokedAt` absent or `> X`, the same derivation `teamMembers` uses for team size at an instant. Nothing stores a role history separately. [T19]
+
+Derived: Captain (from `teamMembers.role`), Player (from `teamMembers`), role history (from the rows themselves).
 
 ---
 
@@ -176,6 +258,8 @@ Invariants:
 - Zero current members ⇒ soft-deleted. A solo Captain leaving disbands the Team.
 - Creation only while the Competition is in `registration` (user path); creator becomes Captain.
 - Competition managers may soft-delete any Team. Deletion never touches the Team's ledger rows.
+- Team soft-delete, whether by a Competition manager or by disbanding, cancels every `pending` JoinRequest of that Team with `resolutionReason: "teamDeleted"`, `respondedBy` absent, silently, in the same mutation. [T21]
+- A Team soft-deleted by the User deletion cascade (solo Captain deleted) has `deletedBy` absent. [T21]
 
 Derived: member count, points, rank, recent activity.
 
@@ -221,7 +305,7 @@ Unified request/invite row, carried from v1 with one addition. [T5]
 | `message` | `string?` | S | |
 | `expiresAt` | `number` | S | Creation + 7 days; the 7 days is a code constant |
 | `respondedAt`, `respondedBy` | `number?`, `id("users")?` | S | Absent on system-initiated resolutions |
-| `resolutionReason` | `"registrationClosed" \| "acceptedElsewhere"?` | S | Present only on system-initiated cancellations [T5, T10] |
+| `resolutionReason` | `"registrationClosed" \| "acceptedElsewhere" \| "teamDeleted" \| "userDeleted"?` | S | Present only on system-initiated cancellations [T5, T10, T21] |
 | `createdBy`, `updatedAt` | audit | S | |
 
 Indexes: `by_team [teamId]`, `by_user [userId]`, `by_team_and_user_and_status [teamId, userId, status]`, `by_user_and_status [userId, status]`, `by_competition_and_status [competitionId, status]`, `by_createdBy_and_status [createdBy, status]`.
@@ -234,6 +318,7 @@ Invariants (the five v1 rules plus registration gating):
 5. Accept cancels every other `pending` row for that User in the Competition with `resolutionReason: "acceptedElsewhere"`.
 6. Create (either direction) and accept only while the Competition is in `registration` on the user path; `registration → active` cancels all `pending` rows with `resolutionReason: "registrationClosed"`.
 7. `joinPolicy: closed` refuses `initiator: user` creation only.
+8. Team soft-delete cancels all `pending` rows of the Team with `resolutionReason: "teamDeleted"`; User deletion cancels all `pending` rows where `userId` is the Deleted User, either direction, with `resolutionReason: "userDeleted"`. Both silent, `respondedBy` absent. Pending invites a Deleted User sent as Captain (`createdBy` = them, `userId` = someone else) are kept. [T21]
 
 ---
 
@@ -383,7 +468,7 @@ Append-only. The sole truth for points. [T8, T6]
 | `source` | `{ kind: "entry", entryId, participationId } \| { kind: "missionClaim", missionClaimId } \| { kind: "adjustment", reason: string }` | S | |
 | `reversalOf` | `id("ledger")?` | S | Present ⇔ the row is a reversal; copies `source`, `teamId`, `userId`, `occurredAt` from the reversed row and negates `amount` |
 | `reason` | `string?` | S | Required on reversals (copied `rejectionReason`, or typed by the manager) |
-| `basis` | object | S | Snapshot, never read for scoring. Entry: `{ tierKey, tierPoints, groupQualified, fulfilledCount, teamSize, shareIndex }`. MissionClaim: `{ missionPoints }`. Adjustment: none |
+| `basis` | object | S | Snapshot, never read for scoring. Entry: `{ configVersion, tierKey, tierPoints, groupQualified, fulfilledCount, teamSize, shareIndex }` (`configVersion` names the `competitionConfigVersions` row in force at approval [T18]). MissionClaim: `{ missionPoints }` (reads the Mission's points, not the config). Adjustment: none. Reversals copy `basis` as they copy `source` |
 | `occurredAt` | `number` | S | Entry rows copy `entries.occurredAt`; MissionClaim rows the approval instant; reversals the reversed row's value |
 | `createdBy` | `id("users")` | S | Required. The User whose act caused the write: the reviewer who approved or rejected, the manager who adjusted, or under `auto` review the member whose fulfilment or claim triggered approval [T8, T9, T10] |
 
@@ -410,6 +495,102 @@ Standings are served by two `@convex-dev/aggregate` `TableAggregate`s over `ledg
 
 ---
 
+## `notifications`
+
+One row per recipient per domain transition that concerns them; the in-app inbox record. Rederived from v2 transitions: of v1's 21 string types only 12 were ever sent, and all 21 names are replaced. [T15]
+
+| Field | Type | S/D | Notes |
+|---|---|---|---|
+| `userId` | `id("users")` | S | Recipient |
+| `competitionId` | `id("competitions")?` | S | Absent only for `scope: "system"` role events |
+| `actorId` | `id("users")?` | S | The acting User; absent for system-triggered events (auto review, User deletion cascade). Replaces `createdBy`, which this table omits |
+| `event` | `{ kind, ...payload }` | S | `kind`-discriminated union of the 21 literals below; `kind` is the type |
+| `readAt` | `number?` | S | The only state; dismissing maps to marking read |
+| `updatedAt` | `number` | S | Present because `readAt` mutates the row |
+
+No `deletedAt`, no stored `title`/`body`, no `actionUrl` (the client routes from `kind` plus ids), no `relatedEntityType`/`relatedEntityId` (the union types the related entity).
+
+Indexes: `by_user [userId]` (feed, newest first via `_creationTime`), `by_user_and_readAt [userId, readAt]` (unread count, mark-all-read), `by_user_and_competition [userId, competitionId]`. No dedupe index: repeats (reject → fix → re-approve) are real events.
+
+### Catalogue
+
+Category is a code-level exhaustive `Record<Kind, Category>`, not a stored field; preferences are per category. "Roster" means the live TeamMembers of the Team at the instant of the transition.
+
+| Category | `kind` | Recipients | Payload beyond `kind` |
+|---|---|---|---|
+| `team` | `joinRequestReceived` | Captain | `joinRequestId, teamId, userId` |
+| `team` | `inviteReceived` | invited User | `joinRequestId, teamId` |
+| `team` | `joinRequestAccepted` | the User | `teamId` |
+| `team` | `joinRequestRejected` | the User | `teamId` |
+| `team` | `inviteAccepted` | Captain | `teamId, userId` |
+| `team` | `memberJoined` | roster minus joiner | `teamId, userId` |
+| `team` | `memberLeft` | Captain | `teamId, userId` |
+| `team` | `memberRemoved` | removed User | `teamId` |
+| `team` | `captaincyTransferred` | new Captain | `teamId` |
+| `team` | `teamDeleted` (by a Competition manager) | roster | `teamId` |
+| `review` | `participationRequested` | declared members minus creator | `entryId, teamId` |
+| `review` | `entryApproved` | roster | `entryId, teamId, amount` (recipient's own Award), `teamAmount` (Entry total), `groupQualified` |
+| `review` | `entryRejected` | roster | `entryId, teamId, reason, reversed: boolean` |
+| `review` | `missionClaimApproved` | roster (incl. Reviewer-recorded claims) | `missionClaimId, missionId, teamId, amount` |
+| `review` | `missionClaimRejected` | roster | `missionClaimId, missionId, teamId, reason, reversed: boolean` |
+| `review` | `adjustmentPosted` | targeted User when `userId` set, else roster | `ledgerId, teamId, amount` (signed), `reason, reversal: boolean` |
+| `competition` | `missionOpened` (`draft → open`) | all Players | `missionId` |
+| `competition` | `competitionStarted` (`registration → active`) | all Players | none |
+| `competition` | `competitionEnded` | all Players | `teamId, rank, teamTotal` (snapshot at ending, not a stored standing) |
+| `roles` | `roleGranted` (incl. promotion/demotion) | the User | `{ scope: "system", role } \| { scope: "competition", role }` |
+| `roles` | `roleRevoked` | the User | same shape |
+
+**Silent transitions** (decided, not forgotten): invite declined; every JoinRequest cancellation or expiry (`registrationClosed`, `acceptedElsewhere`, `teamDeleted`, `userDeleted`, 7-day expiry); roster member removed from an Entry; Entry `deleted`; Entry reaching `pending` (the Reviewer queue is a screen, not a ping); MissionClaim withdrawn; Cap refusals (synchronous error to the actor); `draft → registration`; 24h reminders; a separate "winner announced" (folded into `competitionEnded`). Gone from v1: `pending_items_digest`, `tournament_starting_24h`, `tournament_ending_24h`, `tournament_winner_announced`, `captain_role_transferred_from`, and all `activity_*` naming.
+
+**Payload principle**: ids plus values of the moment (amounts, reasons, rank, role). Never display names: Team name, display name and Mission title are joined at read time so renames stay consistent and a Deleted User renders as the placeholder. Text is rendered in code from `event` in the recipient's `locale`.
+
+Writing rules:
+1. Rows are inserted in the same mutation as the state transition, never by a scheduled follow-up. Only push delivery leaves the mutation.
+2. The actor is never a recipient of their own act.
+3. A User with `deletedAt` set is skipped as a recipient; no row is written.
+4. Fan-out is one row per recipient; audiences are tens to low hundreds.
+
+### Push delivery
+
+The host schema stores nothing for push. `@convex-dev/expo-push-notifications` is the token store: exactly one Expo token per User, last device wins; no `pushDevices` table, no `platform`/`lastSeenAt`/`revokedAt`. Neither season has a Player on two phones. Revisit only on a real multi-device complaint (an additive `pushDevices` table plus synthetic component ids, as the research describes). [T12, T16]
+
+No per-channel delivery state lives on `notifications`: the component's returned push id is not stored, and a "delivered" flag would lie because the component never fetches Expo receipts. Push state is observable through the component's own log for debugging.
+
+A push is derived in the same mutation as the transition. After inserting each recipient's row, the mutation:
+1. filters recipients by `notificationPreferences` for the row's category on the `push` Channel: `(row?.categories[category]?.push ?? DEFAULT) && hasToken`, the single decision point;
+2. renders `title` and `body` in code from `event` in the recipient's `locale` (device default when absent), with names resolved inside the mutation (a push cannot be re-rendered; the Deleted User placeholder applies; names are read for the push string and never written anywhere);
+3. calls the component's `sendPushNotificationBatch` with `allowUnregisteredTokens: true`, so a User without a token gets no push and no error.
+
+The enqueue is itself a mutation, so a push is transactional with its row. Push `data` is `{ notificationId, kind, competitionId? }`; the client routes from it as it routes from the inbox. No `badge`, default sound, no per-kind sound or Android channel id. Payload stays under Expo's 4 KiB.
+
+Token lifecycle: `recordToken` on every app launch while signed in and permission granted (idempotent, self-heals a stale token); `removeToken` on explicit sign-out and inside the `user.deleted` mutation together with `deleteNotificationsForUser`. No `DeviceNotRegistered` sweep. The component's `notificationsPaused` flag is never used: preferences decide before enqueue, and a paused send is dropped, not deferred.
+
+---
+
+## `notificationPreferences`
+
+One row per User, global (no season ran two Competitions at once, and `scope: "system"` role events have no Competition). Created lazily on the User's first edit; an absent row means defaults, so the Clerk webhook writes nothing here. v1 defined this table but no v1 code ever read it. [T17]
+
+| Field | Type | S/D | Notes |
+|---|---|---|---|
+| `userId` | `id("users")` | S | At most one row per User; the only writer is this User |
+| `categories` | `{ team?, review?, competition?, roles?: { push: boolean } }` | S | Every key optional; absent = default |
+| `updatedAt` | `number` | S | |
+
+No `createdBy` (the only writer is the owner named by `userId`).
+
+Index: `by_user [userId]`.
+
+Invariants:
+- **Push is the only mutable channel.** The in-app row is the domain record and is always written; muting it would delete history. The per-category object shape (`{ push: boolean }`) is kept so a future Channel is an added key, not a reshape.
+- **Defaults**: every category push-on (opt-out, not opt-in). A `DEFAULT_PREFERENCES` constant typed against the `Category` union is the single storage-side source of the category list.
+- **No mandatory categories**: every category may be muted for push, including `roles` and `competition`; the inbox is the guarantee.
+- **No global mute flag**: four toggles are the whole state; a UI master switch writes all four.
+- **Evolution**: adding a category needs a validator key and a default, never a backfill. Removing one leaves dead keys the validator drops on next write.
+- Deleted in the `user.deleted` mutation (nothing references it; no audit value).
+
+---
+
 ## `pendingUploads`
 
 Housekeeping, carried from v1 unchanged: tracks storage ids uploaded but not yet attached as Evidence so an orphan sweep can delete them. [T10]
@@ -419,22 +600,22 @@ Housekeeping, carried from v1 unchanged: tracks storage ids uploaded but not yet
 | `storageId` | `id("_storage")` | S |
 | `userId` | `id("users")` | S |
 
-Indexes: `by_user [userId]`. Sweep by `_creationTime`.
+Indexes: `by_user [userId]`. Sweep by `_creationTime`. A Deleted User's rows and objects are deleted by the User deletion cascade. [T21]
 
 ---
 
 ## Not modelled here
 
-Listed so the inventory reads as complete. Each is on the map as *Not yet specified* and gets its own decision before any schema code touches it.
+Listed so the inventory reads as complete. Each is *Not yet specified* on the gaps map and gets its own decision before any schema code touches it.
 
-- **Notifications and notification preferences** (v1 `notifications`, `notificationPreferences`; stringly typed).
-- **User identity and profile**: how Clerk identities map to `users` rows, what profile data is stored (the `users` table above is provisional).
-- **Config edit history** and a cross-entity audit trail of transitions; only current values and the audit fields above are stored.
+- **Notification retention**: whether and when read `notifications` rows are purged, whether the push component's delivery log (which nothing prunes today) is GC'd, and who owns that job.
+- **Phased profile scrub** for Deleted Users: when the field blanking on `users` ships, and whether Evidence storage objects on their approved Participations and MissionClaims are purged with it (kept for now).
+- **A generic cross-entity audit-event table**: ruled unnecessary; per-row audit fields, `competitionConfigVersions` and role stint rows answer every question raised so far. Revisit only if a ticket surfaces one they cannot.
 - **Timeline structure** beyond the registration period and one scoring window.
 - **Non-image Evidence kinds** and numeric self-reported Entries.
 - **Auto-detecting observable Missions** from Entries (would insert the same `missionClaims` row).
 
-Out of scope for v2's data model (see the map): v1 data migration, UI read-models (`convex/views/`), alternative persistence, implementation.
+Out of scope for v2's data model (see the maps): v1 data migration, UI read-models (`convex/views/`), alternative persistence, email as a Channel, quiet hours and digests, implementation.
 
 ## Grounding check
 
@@ -449,4 +630,4 @@ Out of scope for v2's data model (see the map): v1 data migration, UI read-model
 | `teamSize` | 2025 bounds | 2026 bounds |
 | `missions` | none | six rows, `maxCompletionsPerTeam: 1`, created on the Competition |
 
-Every table and field above is used by at least one of the two; no field exists for a hypothetical format.
+Every table and field above is used by at least one of the two; no field exists for a hypothetical format. Identity, notification and history tables are grounded instead on "one Convex deployment serving web and Expo, with Clerk for identity": one token per User, in-app plus push only, a `users` row per Clerk identity.

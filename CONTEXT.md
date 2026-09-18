@@ -14,6 +14,10 @@ _Avoid_: Tournament (v1 name), Event, contest, league, season (a season names a 
 The reusable rules of a **Competition**, stored on it as one object: timezone, scoring **Tiers** and **Group qualification rule**, evidence bounds, **Review modes**, **Caps** and team size bounds. Editable at any time; edits shape future approvals only and never rescore.
 _Avoid_: settings, scoringConfig, format (reserve "format" for the informal notion a **Preset** captures).
 
+**Configuration version**:
+One immutable snapshot of a **Competition**'s **Configuration**, numbered per Competition from 1; every edit adds one and the Competition always holds the latest. Reverting is a new version, never a rewrite.
+_Avoid_: config history entry, revision, rollback (as an operation).
+
 **Preset**:
 A developer-shipped, named **Configuration** that a new **Competition** starts from and then owns. Keyed by season (`2025`, `2026`); later changes to a Preset never reach existing Competitions.
 _Avoid_: template, format.
@@ -36,6 +40,16 @@ _Avoid_: rate limit, quota, maxActivitiesPerDay (v1).
 **Registration period**:
 The **Competition** phase in which **Teams** may be created and rosters grown; opened and closed by a **Competition manager**, with published open and close dates.
 _Avoid_: sign-up window, enrolment.
+
+### Users and identity
+
+**User**:
+A person with a Clerk identity, mirrored as one row keyed by their Clerk user id and carrying a display profile (timezone, locale). Clerk fields are read-only in the app.
+_Avoid_: account, member (a **TeamMember** is a User's stint in a Team), profile (the app-owned part of a User).
+
+**Deleted User**:
+A **User** whose Clerk identity no longer exists. The row and every reference to it stay; it renders as a placeholder wherever it appears. Their live memberships, requests and grants end at deletion; their history stays.
+_Avoid_: scrubbed, deactivated, removed.
 
 ### Teams and membership
 
@@ -117,12 +131,22 @@ An **Entry**, **MissionClaim** or **Adjustment** whose **Ledger** rows sum to a 
 The ranked sum of the **Ledger** per **Team**, and per **User** within a Team, for a **Competition**. Always derived, never stored as truth.
 _Avoid_: leaderboard (UI term), points, rank (as a stored field).
 
+### Notifications
+
+**Notification**:
+A per-**User** record of a domain transition that concerns them, typed by kind and rendered at read time from ids and the values of the moment. Written with the transition itself; the actor never receives their own.
+_Avoid_: alert, message, push (the **Channel**, not the record).
+
+**Channel**:
+A way a **Notification** reaches a **User**. Today `inApp` (the inbox; always written) and `push` (Expo mobile push; sent when the User has a token and their preference allows).
+_Avoid_: medium, transport, delivery method.
+
 ### Roles and authorization
 
 Roles split on two axes: where they are stored, and the kind of authority they grant. **Captain** and **Player** are derived, never stored as roles.
 
 **System role**:
-A platform-wide grant stored per **User**. Values: **Admin**, **Organizer**.
+A platform-wide grant stored per **User**, kept when revoked. Values: **Admin**, **Organizer**.
 _Avoid_: global role, dev (removed in v2).
 
 **Admin**:
@@ -133,7 +157,7 @@ A **System role** whose only privilege is creating **Competitions**; becomes **C
 _Avoid_: creator, host, and lowercase "organizer" for whoever runs a Competition (that is the **Competition manager** or **Reviewer**).
 
 **Competition role**:
-A grant scoped to exactly one **Competition**, one per **User** per Competition, holding the highest of a linear pair: **Competition manager** > **Reviewer**.
+A grant scoped to exactly one **Competition**, at most one in force per **User** per Competition, holding the highest of a linear pair: **Competition manager** > **Reviewer**. Revoked grants are kept; a role change is a revoke plus a new grant.
 _Avoid_: tournament role, scoped role.
 
 **Competition manager**:
@@ -170,6 +194,11 @@ _Avoid_: ACL, permissions, auth (reserved for Clerk authentication).
 4. Pre-accept uniqueness: one **Team** per **User** per **Competition**.
 5. Cascade on accept: every other pending **JoinRequest** of that User in the Competition is cancelled.
 6. (v2) Closing the **Registration period** cancels every pending JoinRequest in the Competition.
+7. (v2) Deleting a **Team** cancels its pending JoinRequests; a **User** becoming a **Deleted User** cancels the pending JoinRequests to and from them. Invites they sent as **Captain** stay as the Team's intent.
+
+### Deleted User
+
+A **User** deletion ends what is live (their **TeamMember**, their pending **JoinRequests**, their spots on unapproved **Entries**, their **System roles** and **Competition roles**) and touches nothing approved: **Participations**, **Awards** and closed requests stay attributed to them. A departing **Captain** hands captaincy to the longest-tenured member; a solo Captain's Team disbands. Ended **Competitions** are frozen and untouched apart from role revocation.
 
 ### Ledger principle
 
@@ -177,12 +206,13 @@ Every point award is an immutable **Ledger** row. **Standings** derive from the 
 
 ## Relationships
 
-- A **Competition** has one **Configuration**, many **Teams**, many **Missions**, and one **Ledger**.
+- A **Competition** has one **Configuration** and its **Configuration versions**, many **Teams**, many **Missions**, and one **Ledger**.
+- A **User** has many **Notifications**, each reaching them through one or more **Channels**.
 - A **Team** has many **TeamMembers**, exactly one of whom is its **Captain**; many **Entries**; many **MissionClaims**.
 - An **Entry** has one **Participation** per declared roster member; each Participation belongs to one **User** and has zero or more **Evidence**.
 - A **MissionClaim** belongs to one **Mission** and one **Team**, links zero or more of that Team's **Entries**, and has zero or more **Evidence**.
 - A **JoinRequest** links a **User** to a **Team**; accepting it produces a **TeamMember**.
-- A **User** has zero or more **System roles** and at most one **Competition role** per **Competition**.
+- A **User** has zero or more **System roles** and at most one **Competition role** in force per **Competition**.
 - Approving an **Entry** or **MissionClaim** produces **Awards**; rejecting an approved one produces **Reversals**.
 
 ## Example dialogue
@@ -198,9 +228,17 @@ Every point award is an immutable **Ledger** row. **Standings** derive from the 
 >
 > **Dev:** "Someone left their Team mid-Competition. Do we drop their points?"
 > **Domain expert:** "Never. Their **TeamMember** gets a leave instant, their **Participations** and **Awards** stay, and the Team's **Standings** are unchanged."
+>
+> **Dev:** "A Captain deleted their Clerk account. Do we remove them from the database?"
+> **Domain expert:** "They become a **Deleted User**. Their stint ends, captaincy passes to the longest-tenured member, their pending requests are cancelled, and every **Award** still points at them. Everywhere they appear, they render as a placeholder."
+>
+> **Dev:** "The manager changed the group rule last night. Do old Entries need re-checking?"
+> **Domain expert:** "No. That edit is a new **Configuration version**; every **Award** already records which version it was computed under, and nothing rescores."
 
 ## Flagged ambiguities
 
 - "Organizer" in everyday speech means whoever runs the Competition. In this glossary that is the **Competition manager** (or **Reviewer** for review acts); **Organizer** is reserved for the System role.
 - "Group" describes an approved **Entry** that met the **Group qualification rule**; it is derived from the roster at approval and is never a stored Entry type.
 - Authentication (Clerk identity) and **Authority** (permission decisions) are distinct; never collapse them under "auth".
+- "Push" names a **Channel**, never the **Notification** itself; a Notification exists in the inbox whether or not a push was sent.
+- "Revoked" (a role grant that ended, kept as history) and "deleted" (gone from the product) are different states; a **Deleted User**'s grants are revoked, not deleted.
