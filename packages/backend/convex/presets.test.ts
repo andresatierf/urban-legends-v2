@@ -113,6 +113,34 @@ test("competitionConfigVersions.by_competition_and_version finds the snapshot", 
   expect(found?._id).toBe(versionId);
 });
 
+test("both competitions indexes find the Competition by status and by name", async () => {
+  const t = convexTest(schema, modules);
+  const actorId = await seedActor(t);
+  const { config } = PRESETS["2026"];
+
+  const competitionId = await t.run((ctx) =>
+    ctx.db.insert("competitions", {
+      ...instanceFields,
+      config,
+      createdBy: actorId,
+    }),
+  );
+
+  const [byStatus, byName] = await t.run(async (ctx) => [
+    await ctx.db
+      .query("competitions")
+      .withIndex("by_status", (q) => q.eq("status", instanceFields.status))
+      .unique(),
+    await ctx.db
+      .query("competitions")
+      .withIndex("by_name", (q) => q.eq("name", instanceFields.name))
+      .unique(),
+  ]);
+
+  expect(byStatus?._id).toBe(competitionId);
+  expect(byName?._id).toBe(competitionId);
+});
+
 // The shape checks the validator owns. Each case is the 2026 config with exactly
 // one field replaced, so the rejection can only come from that field.
 const baseConfig = PRESETS["2026"].config;
