@@ -1,0 +1,20 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "appName": "Urban Legends",
+  "pushEntryApproved": "A tua entrada para {mission} foi aprovada",
+  "teamMemberCount": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} membro",
+        "countPlural=other": "{count} membros"
+      }
+    }
+  ]
+}

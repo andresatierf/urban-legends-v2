@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@urban-legends/domain": "workspace:*",
+    "@urban-legends/i18n": "workspace:*",
     "convex": "catalog:"
   },
   "devDependencies": {

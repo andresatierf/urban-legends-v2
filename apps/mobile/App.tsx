@@ -1,5 +1,6 @@
 import { ConvexProvider, ConvexReactClient, useQuery } from "convex/react";
 import { api } from "@urban-legends/backend/api";
+import { m, type Locale } from "@urban-legends/i18n";
 import { StatusBar } from "expo-status-bar";
 import { StyleSheet, Text, View } from "react-native";
 
@@ -22,11 +23,34 @@ function Competitions() {
   );
 }
 
+// Spike #55: prove the shared catalogue renders on Hermes, including a pt plural
+// that can only work once the Intl.PluralRules polyfill in index.ts has loaded.
+function I18nProbe() {
+  const rows: Array<[Locale, number]> = [
+    ["en", 1],
+    ["en", 4],
+    ["pt", 1],
+    ["pt", 4],
+  ];
+  return (
+    <>
+      <Text>{m.pushEntryApproved({ mission: "Rooftop" }, { locale: "pt" })}</Text>
+      {rows.map(([locale, count]) => (
+        <Text key={`${locale}-${count}`}>
+          {locale}: {m.teamMemberCount({ count }, { locale })}
+        </Text>
+      ))}
+      <Text>typeof Intl.PluralRules: {typeof Intl.PluralRules}</Text>
+    </>
+  );
+}
+
 export default function App() {
   return (
     <ConvexProvider client={convex}>
       <View style={styles.container}>
-        <Text style={styles.title}>Urban Legends</Text>
+        <Text style={styles.title}>{m.appName()}</Text>
+        <I18nProbe />
         <Competitions />
         <StatusBar style="auto" />
       </View>

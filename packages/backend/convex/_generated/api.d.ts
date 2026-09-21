@@ -10,6 +10,7 @@
 
 import type * as competitionConfig from "../competitionConfig.js";
 import type * as competitions from "../competitions.js";
+import type * as i18nSmoke from "../i18nSmoke.js";
 import type * as notifications from "../notifications.js";
 import type * as presets from "../presets.js";
 
@@ -22,6 +23,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   competitionConfig: typeof competitionConfig;
   competitions: typeof competitions;
+  i18nSmoke: typeof i18nSmoke;
   notifications: typeof notifications;
   presets: typeof presets;
 }>;

@@ -12,8 +12,10 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@formatjs/intl-pluralrules": "^6.3.15",
     "@urban-legends/backend": "workspace:*",
     "@urban-legends/domain": "workspace:*",
+    "@urban-legends/i18n": "workspace:*",
     "convex": "catalog:",
     "expo": "~57.0.23",
     "expo-status-bar": "~57.0.1",
