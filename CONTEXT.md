@@ -246,3 +246,4 @@ Every point award is an immutable **Ledger** row. **Standings** derive from the 
 - Authentication (Clerk identity) and **Authority** (permission decisions) are distinct; never collapse them under "auth".
 - "Push" names a **Channel**, never the **Notification** itself; a Notification exists in the inbox whether or not a push was sent.
 - "Revoked" (a role grant that ended, kept as history) and "deleted" (gone from the product) are different states; a **Deleted User**'s grants are revoked, not deleted.
+- A **Competition**'s configured timezone, never the viewer's, defines what a "day" and a "week" mean: **Caps**, the **Registration period**, **Mission** windows and the scoring window are all measured in it.
