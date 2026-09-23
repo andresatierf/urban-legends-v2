@@ -1,0 +1,202 @@
+# Mobile layout spec
+
+The screen tree, shell and navigation states of `apps/mobile` (Expo SDK 57, React Native 0.86, Expo Router, Uniwind). The mobile app serves **Players, Captains and Spectators** in **one selected Competition at a time**. There is no review or manage surface on mobile; those live on the web. This spec names screens and where they sit; it does not design their flows or their queries.
+
+Terms follow `CONTEXT.md`. "Home", "Inbox", "Profile", "Settings", "tab bar" and "header" are UI names, not domain terms.
+
+Decided on the [app layouts map](https://github.com/andresatierf/urban-legends-v2/issues/32); each section links the ticket that holds the reasoning. The web counterpart is [`web.md`](web.md). Tooling decisions: [ADR-0007](../adr/0007-expo-router-for-mobile-navigation.md) (navigation), [ADR-0008](../adr/0008-tailwind-v4-uniwind-and-shared-tokens.md) (styling and tokens), [ADR-0009](../adr/0009-paraglide-i18n-and-locale-contract.md) (i18n).
+
+## 1. Navigation state
+
+([Navigation states and gating across both apps](https://github.com/andresatierf/urban-legends-v2/issues/36))
+
+State is **composed from three axes**, evaluated against the selected Competition. It is never a flat enum.
+
+| Axis | Values | Source |
+|---|---|---|
+| **Session** | `signedOut`, `provisioning`, `signedIn` | Clerk session plus the `users` row |
+| **Membership** in the selected Competition | **Spectator**, **Player**, **Captain** | the User's live TeamMember (`teamMembers`) |
+| **Roles** overlay | Reviewer, Competition manager, Organizer, Admin | the role grants; on mobile they only add one line to Home |
+
+- **Captain** is a Membership value, not a separate shell: same tabs, with Captain actions on the Team screen.
+- **Competition `status`** gates write affordances. On `ended` the tab set does not change; the write actions disappear.
+
+### Per state
+
+| State | What the app shows |
+|---|---|
+| `signedOut` | **Sign in** only. Nothing is browsable signed out. |
+| `provisioning` (Clerk signed in, no `users` row yet) | A loading screen until the lazy upsert lands. No screen renders with a null User. |
+| Signed in, no Competition to select | **No Competition open**: an empty state with Switch Competition and Profile. |
+| **Spectator** | Four tabs: Home, Missions (read-only), Teams, Standings. During `registration`: the create-or-join path on Home, join and request actions on Teams, Create Team. |
+| **Player** | Five tabs: Home, Entries, Missions, My Team, Standings. Mission claiming, Recording Entries, Fulfilment. |
+| **Captain** | Player tabs; Captain actions on the My Team screen. |
+| Role holder | Their Membership's tabs, plus one line on Home: "You review this Competition on the web", with a link. |
+| Deleted mid-session | The first authenticated query that finds `deletedAt` set forces sign-out to **Account no longer exists**. |
+
+A Spectator gains the Entries tab and My Team the moment a live TeamMember exists.
+
+### Selected Competition
+
+- The selected Competition is **app state**, not a path segment: every screen reads it from one provider in the signed-in layout.
+- **Default**, in order:
+  1. the remembered Competition (device storage);
+  2. an `active`/`registration` Competition with a live TeamMember;
+  3. the most recent Competition in `registration`;
+  4. none: the **No Competition open** state.
+- `draft` Competitions never appear. `registration` and `active` appear in Switch Competition; `ended` appears under **Past**, read-only.
+- **Switch Competition** is a full screen reached from Profile. Switching resets every tab's stack to its root.
+
+## 2. Shell
+
+([Prototype: mobile shell and tab structure](https://github.com/andresatierf/urban-legends-v2/issues/43); prototype on branch `prototype/43-mobile-shell`, not for merge)
+
+- **Tab bar**, five section tabs in this order: **Home**, **Entries**, **Missions**, **My Team**, **Standings**. Spectators get **Home**, **Missions**, **Teams**, **Standings**.
+- **Header** on every section screen, right side: the **Inbox bell** with the unread count, then the **Profile avatar**. Neither is a tab.
+- **Detail and modal screens push above the tab bar** from the signed-in stack, so back returns to whichever tab was open.
+- The tab bar maps onto the shared `card`, `border` and `primary` tokens.
+
+## 3. Screens
+
+([Mobile screen inventory and tab structure](https://github.com/andresatierf/urban-legends-v2/issues/38))
+
+### Tabs
+
+| Tab | Screen | Content |
+|---|---|---|
+| Home | **Home** | Status and dates; my Team's rank and points; what needs me (unfulfilled Participations; pending JoinRequests for Captains); the role-holder line. Spectator: the same overview, with create-or-join during `registration`. |
+| Entries | **Entries** | The Team's Entries, with a "needs me" filter for Participations I still have to fulfil. Rejected Entries stay listed with their reason. |
+| Missions | **Missions** | `open` Missions first, then `closed`. |
+| My Team | **My Team** | Roster with the Captain marked, JoinPolicy, the Team's **Ledger** (Awards and Reversals), Leave Team. Captain only: pending JoinRequests (accept, reject), send invite, Edit Team, Transfer captaincy, remove member. |
+| Teams (Spectator) | **Teams** | Team list with join/request actions during `registration`, and Create Team. |
+| Standings | **Standings** | Teams ranked. A row pushes that Team's public **Team** screen. No separate per-User standings screen; other Teams are reached only through Standings. |
+
+### Pushed above the tab bar
+
+| Screen | Presentation | From | Content |
+|---|---|---|---|
+| **Entry** | card | Entries, Home, Inbox | Roster, Participations, Evidence, review status |
+| **Record Entry** | modal | Entries | Tier and roster |
+| **Fulfil Participation** | modal | Entry, Home, Inbox | Evidence upload |
+| **Mission** | card | Missions | Criterion, window, points, my Team's MissionClaims and remaining completions |
+| **Claim Mission** | modal | Mission (Players only) | Link Entries, add Evidence |
+| **MissionClaim** | card | Mission, Inbox | Detail with status |
+| **Team** | card | Standings, Teams | Public roster and per-User points breakdown |
+| **Create Team** | modal | Teams, Home (Spectator, `registration`) | Name, JoinPolicy |
+| **Edit Team** | modal | My Team (Captain) | Name, JoinPolicy |
+| **Evidence viewer** | modal | Entry, MissionClaim, Participation | One item of Evidence |
+| **Inbox** | card | header bell | The Notification inbox across every Competition |
+| **Profile** | card | header avatar | Clerk identity (read-only), display timezone; links to Settings and Switch Competition; Sign out |
+| **Settings** | card | Profile | Theme (light/dark/system), language (EN/PT), Notification preferences per Category with the push toggle |
+| **Switch Competition** | card | Profile, No Competition open | `registration`/`active` Competitions, `ended` under Past |
+
+Single-decision writes (accept, reject, join, leave, transfer captaincy, remove member) are actions or confirmation sheets on the owning screen, not screens.
+
+### Outside the shell
+
+**Sign in** (Clerk, sign-up included), **Provisioning**, **No Competition open**, **Account no longer exists**, **Not found**.
+
+There are **no deep-link-only screens**: every push lands on a screen reachable by navigation.
+
+## 4. Route tree
+
+([Research: Expo Router on SDK 57 and push deep links](https://github.com/andresatierf/urban-legends-v2/issues/34), [ADR-0007](../adr/0007-expo-router-for-mobile-navigation.md))
+
+Routes live in `src/app/`; `App.tsx` goes away. `package.json` `main` points at a small `index.ts` entry that imports, in this order, the plural polyfill (section 6), `./global.css` (section 7), then `expo-router/entry`. Nothing else lives in it. This is Expo's custom-entry pattern; a bare `"main": "expo-router/entry"` would leave no place that is guaranteed to run before the first route module.
+
+File names below are the intended shape; the skeleton may rename a file but not move a screen between the tab bar and the stack.
+
+```text
+src/app/
+  _layout.tsx                        providers (Clerk, Convex, theme, i18n), splash, root Stack with Stack.Protected guards
+  sign-in.tsx                        guard: signed out
+  account-deleted.tsx                guard: signed out, reached by forced sign-out
+  +not-found.tsx
+  (app)/_layout.tsx                  guard: signed in; provisioning gate; selected-Competition provider; push bridge; Stack
+  (app)/no-competition.tsx           guard: no selected Competition
+  (app)/(tabs)/_layout.tsx           tab bar; every tab screen declared, hidden per Membership
+  (app)/(tabs)/index.tsx             Home
+  (app)/(tabs)/entries.tsx           Entries           (Player, Captain)
+  (app)/(tabs)/missions.tsx          Missions
+  (app)/(tabs)/team.tsx              My Team           (Player, Captain)
+  (app)/(tabs)/teams.tsx             Teams             (Spectator)
+  (app)/(tabs)/standings.tsx         Standings
+  (app)/entries/[entryId].tsx        Entry
+  (app)/entries/new.tsx              Record Entry          (modal)
+  (app)/participations/[participationId]/fulfil.tsx   Fulfil Participation (modal)
+  (app)/missions/[missionId].tsx     Mission
+  (app)/missions/[missionId]/claim.tsx                Claim Mission (modal)
+  (app)/claims/[claimId].tsx         MissionClaim
+  (app)/teams/[teamId].tsx           Team
+  (app)/teams/new.tsx                Create Team           (modal)
+  (app)/team/edit.tsx                Edit Team             (modal)
+  (app)/evidence/[evidenceId].tsx    Evidence viewer       (modal)
+  (app)/inbox.tsx                    Inbox
+  (app)/profile.tsx                  Profile
+  (app)/settings.tsx                 Settings
+  (app)/switch-competition.tsx       Switch Competition
+```
+
+- **Guards** use `<Stack.Protected guard>`, never `Redirect` in a layout. The root guard waits for Clerk's `isLoaded` with the splash screen up. The root layout always renders a navigator on first render; the provisioning loading view lives in `(app)/_layout.tsx`, never in the root.
+- `(app)/_layout.tsx` sets `unstable_settings = { anchor: "(tabs)" }` so a deep-linked detail screen has the tab bar beneath it.
+- **Hiding tabs**: every tab screen stays declared; Membership hides Entries and My Team for Spectators and Teams for Players (`href: null` on JS `Tabs`, the hidden option on native tabs). Whether the bar is `NativeTabs` or JS `Tabs` is the skeleton's call, as long as each section screen gets the header with bell and avatar.
+- **Typed routes** on (`experiments.typedRoutes: true`); CI generates the route types before `tsc --noEmit`. Dynamic hrefs are objects: `{ pathname: "/entries/[entryId]", params: { entryId } }`.
+- Import navigation from `expo-router/*` only; `@react-navigation/*` imports fail the SDK 57 bundler. Section 6 of the [Expo Router research note](../research/expo-router-sdk57.md) lists the traps older docs lead into.
+
+## 5. Push taps and Inbox taps
+
+- **One pure function** maps `{ kind, competitionId, ...ids }` to a typed `Href`. Push taps and Inbox taps both use it.
+- If the payload's Competition differs from the selected one, **switch the selected Competition first**, then navigate.
+- Anything unmappable falls back to the Inbox.
+- **The bridge** lives in `(app)/_layout.tsx`, under the auth guard, so a signed-out cold start that bounces to Sign in does not consume the tap:
+  1. On mount, read `Notifications.getLastNotificationResponse()` (cold start).
+  2. Subscribe with `Notifications.addNotificationResponseReceivedListener` (warm and foreground).
+  3. Act only on `DEFAULT_ACTION_IDENTIFIER`.
+  4. Call `router.push(href, { withAnchor: true })` using `useRouter()`.
+  5. Call `Notifications.clearLastNotificationResponse()`.
+
+  Expo Router's linking never reads notification responses, so nothing else does this.
+- SDK 57 hides foreground notifications unless `setNotificationHandler` says otherwise. Push needs a development build, not Expo Go. `app.json` sets a `scheme`.
+
+All 21 kinds:
+
+| Kinds | Lands on |
+|---|---|
+| `joinRequestReceived`, `joinRequestAccepted`, `inviteAccepted`, `memberJoined`, `memberLeft`, `memberRemoved`, `captaincyTransferred` | My Team |
+| `inviteReceived`, `joinRequestRejected`, `teamDeleted` | Teams, with the invite highlighted |
+| `participationRequested` | Fulfil Participation for that Entry |
+| `entryApproved`, `entryRejected` | Entry |
+| `missionClaimApproved`, `missionClaimRejected` | MissionClaim |
+| `adjustmentPosted` | My Team, scrolled to the Ledger |
+| `missionOpened` | Mission |
+| `competitionStarted` | Home |
+| `competitionEnded` | Standings |
+| `roleGranted`, `roleRevoked` | Inbox (there is no role surface on mobile) |
+
+"Highlighted" and "scrolled to" are search params on the tab route (`/teams?invite=<joinRequestId>`, `/team?focus=ledger`), so the target stays a normal, typed `Href`.
+
+## 6. Language
+
+([i18n approach and language switch placement](https://github.com/andresatierf/urban-legends-v2/issues/41), [Task: confirm Paraglide plurals on a real Hermes device build](https://github.com/andresatierf/urban-legends-v2/issues/56); contract in [ADR-0009](../adr/0009-paraglide-i18n-and-locale-contract.md))
+
+- Two locales, bare tags `en` and `pt`. English is the base locale.
+- **Resolution order**: `User.locale` (once signed in) → the device-storage mirror → `Localization.getLocales()` → `en`. `User.locale` is the truth; the mirror lets the first frame render in the right language before Convex resolves. The switch writes both.
+- **Switch** in Settings, beside theme.
+- **Re-rendering is mobile's job**: Paraglide's `setLocale()` has no React binding, so the i18n provider in the root layout holds the locale in React state and re-renders the tree when it changes.
+- **The plural polyfill is required.** Hermes has no `Intl.PluralRules`, and without it the first plural throws at render time, which no type check catches. The `index.ts` entry (section 4) imports `@formatjs/intl-pluralrules/polyfill-force.js` and `@formatjs/intl-pluralrules/locale-data/en.js` / `pt.js` **first**, before anything imports `@urban-legends/i18n`, **never lazily**. The `.js` extensions are needed.
+- **Push text** is rendered by Convex at send time in `user.locale ?? "en"` and frozen in the payload; the Inbox re-renders in the current language. After a language switch, the tray and the Inbox can disagree. This is accepted, not a bug.
+- **Translated** vs **never translated**, clocks and the `pt`-zero plural: as in [`web.md` section 7](web.md#7-language).
+
+## 7. Theme, tokens and fonts
+
+([Design tokens shared between web and mobile](https://github.com/andresatierf/urban-legends-v2/issues/40), [Spike: shared tokens.css](https://github.com/andresatierf/urban-legends-v2/issues/54); decision in [ADR-0008](../adr/0008-tailwind-v4-uniwind-and-shared-tokens.md))
+
+- **Light / dark / system**, default `system`, one toggle in Settings.
+- The preference is **device-local**, in on-device storage, restored at launch before `Uniwind.setTheme(...)`. Not stored on the User. `app.json` `userInterfaceStyle` becomes `automatic`.
+- `global.css`: `@import "tailwindcss"; @import "uniwind"; @import "@urban-legends/tokens/tokens.css";` then mobile's own `@theme inline` mapping and font tokens. No `sidebar-*` or `chart-*`.
+- **Fonts**: same token names as web (`--font-sans` IBM Plex Sans, `--font-heading` Space Grotesk), values per platform. Static weights from `@expo-google-fonts/space-grotesk` and `@expo-google-fonts/ibm-plex-sans`, embedded at build time by the `expo-font` config plugin. No runtime `useFonts`, no variable TTFs.
+- Three Uniwind traps from the spike:
+  - `cssEntryFile` in `metro.config.js` must be **project-relative** (`"./global.css"`). An absolute path bundles without error and every className silently resolves to nothing.
+  - `global.css` is imported from the `index.ts` entry; the Metro config alone does not pull it in.
+  - `apps/mobile` has a `uniwind-env.d.ts` with `/// <reference types="uniwind/types" />` and `declare module "*.css";`.
+- Avoid `ios:` / `android:` variants until Uniwind #668 is fixed.

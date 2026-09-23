@@ -1,0 +1,176 @@
+# Web layout spec
+
+The route tree, shell and navigation states of `apps/web` (TanStack Start, Tailwind v4 + shadcn). The web app serves **every** role: Player, Captain, Spectator, Reviewer, Competition manager, Organizer, Admin. This spec names screens and where they sit; it does not design their flows or their queries.
+
+Terms follow `CONTEXT.md`. "Overview", "home", "inbox", "profile", "shell", "rail" and "drawer" are UI names, not domain terms.
+
+Decided on the [app layouts map](https://github.com/andresatierf/urban-legends-v2/issues/32); each section links the ticket that holds the reasoning. The mobile counterpart is [`mobile.md`](mobile.md). Tooling decisions: [ADR-0008](../adr/0008-tailwind-v4-uniwind-and-shared-tokens.md) (styling and tokens), [ADR-0009](../adr/0009-paraglide-i18n-and-locale-contract.md) (i18n).
+
+## 1. Navigation state
+
+([Navigation states and gating across both apps](https://github.com/andresatierf/urban-legends-v2/issues/36))
+
+State is **composed from three axes**, evaluated against the selected Competition. It is never a flat enum.
+
+| Axis | Values | Source |
+|---|---|---|
+| **Session** | `signedOut`, `provisioning`, `signedIn` | Clerk session plus the `users` row |
+| **Membership** in the selected Competition | **Spectator**, **Player**, **Captain** | the User's live TeamMember (`teamMembers`) |
+| **Roles** overlay | Reviewer, Competition manager (Competition role); Organizer, Admin (System role) | the role grants |
+
+- **Captain** is a Membership value, not a separate shell: same sections, with roster, JoinRequest and captaincy actions on the Team pages.
+- **Role sections** (Review, Manage) are extra section groups in the same shell. There is **no mode toggle**. A role holder who is also a Player sees Entries plus their role sections.
+- **Admin** sees Review and Manage in every Competition, drafts included, without a grant.
+- **Competition `status`** gates write affordances on top of the axes. On `ended` nothing about the axes changes; the write actions disappear.
+
+### Per state
+
+| State | What the shell shows |
+|---|---|
+| `signedOut` | The Competitions home and, per Competition, the public view: Overview, Standings, Teams, Missions. Anything that writes or shows Evidence redirects to `/sign-in?redirect=<path>`. The header carries the language toggle (section 7). |
+| `provisioning` (Clerk signed in, no `users` row yet) | A full-page loading screen until the lazy upsert lands. No shell renders with a null User. |
+| **Spectator** | The public view plus inbox and profile. During `registration`: a create-or-join-a-Team path on the Overview and join actions on the Teams list. In `active`/`ended`: read-only, no Entries section, no Mission claiming. |
+| **Player** | Full Player surface: Entries, Mission claiming, the "My Team" shortcut. |
+| **Captain** | Player surface plus roster, JoinRequest, invite and captaincy actions on the Team pages. |
+| Role holder | Their Review and/or Manage groups, whatever their Membership. |
+| Deleted mid-session | The first authenticated query that finds `deletedAt` set forces sign-out to an "this account no longer exists" page. |
+
+### Competition lifecycle visibility
+
+| `status` | Where it appears |
+|---|---|
+| `draft` | Only for its Competition manager and Admin: the **Drafts** group on the home and the switcher. Everyone else gets not-found. |
+| `registration`, `active` | **Open** group on the home and the switcher. |
+| `ended` | **Past** group on the home and the switcher, read-only. |
+
+## 2. URL principles
+
+([Web screen inventory and route tree](https://github.com/andresatierf/urban-legends-v2/issues/37))
+
+- **Convex ids everywhere**, no slugs. Ids never cross Competitions.
+- **One URL per resource.** Review and manage actions appear on the canonical detail route when the User holds the role. No role-specific copies of a detail page.
+- **Routes only for multi-field forms.** Single-decision writes (join, accept, reject, fulfil, approve, transfer captaincy, soft-delete, grant a role, post an Adjustment) are actions or dialogs on the page that owns the resource. Entry editing while `incomplete`/`pending` is inline on the Entry detail.
+- **Nested detail routes**, bookmarkable and deep-linkable, rather than in-page tabs.
+- **No locale in the URL**: no prefix, no `?lang=` (section 7).
+
+## 3. Route tree
+
+### Outside a Competition
+
+| Route | Who | Content |
+|---|---|---|
+| `/` | everyone | **Competitions home**: Open, Past and (for its managers and Admin) Drafts groups; "New competition" for Organizer and Admin. Signed-in Users are redirected away from it (section 5), so they reach it through the switcher's "All competitions". No `/competitions` alias. |
+| `/competitions/new` | Organizer, Admin | Create a Competition from a Preset. |
+| `/admin/users` | Admin | One list with search and inline grant/revoke of System roles. No per-User detail route. |
+| `/inbox` | signed in | The Notification inbox across every Competition. Each item links into its Competition (section 6). |
+| `/profile` | signed in | The app-owned part of the User: display timezone, language, theme, Notification preferences per Category. Not `/settings`. |
+| `/sign-in`, `/sign-up` | signed out | Own routes rendering Clerk components, taking a `redirect` search param. |
+
+There is no dedicated admin area beyond `/admin/users`.
+
+### Inside a Competition: `/c/:competitionId`
+
+The `/c/:competitionId` layout route hosts the shell (section 4). Sections, in shell order:
+
+| Section | Who | Routes |
+|---|---|---|
+| **Overview** | public | `/c/:id`: name, description, dates, status. Spectator in `registration`: create-or-join path. Player: their Team card. Spectator in `active`/`ended`: a read-only line. The switcher's fallback target. |
+| **Standings** | public | `standings`: per-Team totals. |
+| **Teams** | public | `teams`: list, join actions for Spectators in `registration`.<br>`teams/new`: Create Team (Spectator, `registration`).<br>`teams/:teamId`: roster, per-User totals, summary. Captain: remove member, transfer captaincy. Competition manager: soft-delete.<br>`teams/:teamId/entries`: the Team's approved Entries (no Evidence) publicly; its Ledger rows, Reversal reasons included, for signed-in Users.<br>`teams/:teamId/requests`: Captain only; invites and pending JoinRequests. |
+| **Missions** | public | `missions`: list.<br>`missions/:missionId`: detail; "Claim" for Players while `open`; the Player's Team's MissionClaims.<br>`missions/:missionId/claims/new`: Claim Mission (Player).<br>`missions/:missionId/claims/:claimId`: MissionClaim detail; review actions for Reviewer and up. |
+| **Entries** | Player, Captain | `entries`: the own Team's Entries with a status filter.<br>`entries/new`: Record Entry.<br>`entries/:entryId`: detail, inline edit, Fulfilment for roster members, review actions for Reviewer and up. |
+| **Review** | Reviewer, Competition manager, Admin | `review` redirects to `review/entries`.<br>`review/entries`, `review/claims`: the two pending queues. Opening an item goes to its canonical detail route. |
+| **Manage** | Competition manager, Admin | `manage`: lifecycle (open registration, start, end).<br>`manage/configuration`: edit, plus the read-only Configuration version list.<br>`manage/missions`, `manage/missions/new`, `manage/missions/:missionId`: create, edit, open, close.<br>`manage/roles`: grant/revoke Reviewer and Competition manager.<br>`manage/ledger`: the full Ledger and Adjustment authoring. |
+
+**"My Team"** is a pinned shortcut in the shell to the Player's own `teams/:teamId`, not a section of its own.
+
+**Evidence** renders only for the Team's own members, Reviewers, Competition managers and Admin. Public pages never show it.
+
+### Errors and gating
+
+| Case | Result |
+|---|---|
+| Unknown Competition, or a `draft` the User may not see | **not-found** (drafts do not leak) |
+| Role-gated section in a visible Competition | **forbidden** page, not a 404 |
+| Spectator on `entries` by URL | redirect to the Overview |
+| Soft-deleted Team | not-found, except for Competition manager and Admin, who see it flagged as deleted |
+| Signed out on a gated page | `/sign-in?redirect=<path>` |
+
+## 4. Shell
+
+([Prototype: web shell, sidebar vs top nav](https://github.com/andresatierf/urban-legends-v2/issues/39); prototype on branch `prototype/39-web-shell`, not for merge)
+
+A **left sidebar**. The collapse point is the `lg` breakpoint (1024px).
+
+### Desktop (`lg` and up)
+
+- A fixed left **rail**, about 240px wide:
+  - **Top**: the Competition switcher (name and status; menu grouped Open / Past / Drafts; "All competitions" leads to `/`).
+  - **Middle**: the section list, grouped:
+    1. The public four (Overview, Standings, Teams, Missions), no heading.
+    2. **Your team**: My Team, Entries. Players and Captains only.
+    3. **Review**: Entries, Claims.
+    4. **Manage**: Lifecycle, Configuration, Missions, Roles, Ledger.
+
+    Sub-sections render nested under their group and expand while that group is active. There is no secondary header row.
+  - **Footer**: the User avatar (links to `/profile`), or "Sign in" when signed out, and the **inbox bell** with the unread count.
+- The main column scrolls independently of the rail.
+
+### Phones (below `lg`)
+
+- **Header**: hamburger, a compact Competition switcher (name and chevron, same menu as the rail's), bell, avatar. Signed out: the language toggle and "Sign in" take the bell and avatar's place.
+- **Bottom nav**: the first four public/player sections as tabs, plus **More**, which opens the full rail as a left drawer (switcher, every group including Review and Manage, footer). The hamburger opens the same drawer.
+- Role sections never take a bottom tab; they live in the drawer only.
+
+### Outside a Competition
+
+`/`, `/competitions/new`, `/admin/users`, `/inbox` and `/profile` render in the same shell with the switcher showing "All competitions" and no section list. `/sign-in`, `/sign-up`, the provisioning screen and the account-deleted page render with no shell.
+
+## 5. Landing and the Competition switcher
+
+- **`/` signed out**: the Competitions home.
+- **`/` signed in**: redirect, server-side during SSR, to:
+  1. the **remembered Competition**, if the User may still see it; else
+  2. a Competition where the User holds a live TeamMember or a Competition role; else
+  3. the Competitions home.
+- **Remembered Competition** is a **cookie** set on every `/c/:competitionId` visit, per device, so the redirect happens without a flash. Theme uses the same cookie approach.
+- **Switching Competition** keeps the current section when the User may see it in the target (`/c/A/review/claims` to `/c/B/review/claims`), else falls back to the target's Overview. Detail routes fall back to their section root, since ids never cross Competitions.
+
+## 6. Notifications
+
+- The **inbox** is a top-level destination: the bell in the rail footer (desktop) or header (phones) with the unread count, opening `/inbox`.
+- An inbox item links into its Competition by `kind`. All 21 kinds:
+
+| Kinds | Route |
+|---|---|
+| `joinRequestReceived` | `/c/:id/teams/:teamId/requests` |
+| `inviteReceived`, `joinRequestAccepted`, `joinRequestRejected`, `inviteAccepted`, `memberJoined`, `memberLeft`, `memberRemoved`, `captaincyTransferred`, `adjustmentPosted` | `/c/:id/teams/:teamId` |
+| `teamDeleted` | `/c/:id/teams` |
+| `participationRequested`, `entryApproved`, `entryRejected` | `/c/:id/entries/:entryId` |
+| `missionClaimApproved`, `missionClaimRejected` | `/c/:id/missions/:missionId/claims/:claimId` |
+| `missionOpened` | `/c/:id/missions/:missionId` |
+| `competitionStarted`, `competitionEnded`, `roleGranted` / `roleRevoked` with Competition scope | `/c/:id` |
+| `roleGranted` / `roleRevoked` with System scope | `/` |
+
+The mapping is one pure function from the Notification's `kind` and ids to a route. Push is mobile-only; the web receives Notifications through the inbox Channel alone.
+
+## 7. Language
+
+([i18n approach and language switch placement](https://github.com/andresatierf/urban-legends-v2/issues/41); contract in [ADR-0009](../adr/0009-paraglide-i18n-and-locale-contract.md))
+
+- Two locales, bare tags `en` and `pt`. English is the base locale.
+- **Resolution order**: `User.locale` (signed in) → the `locale` cookie → `Accept-Language` → `en`. `User.locale` is the truth; the cookie mirrors it so SSR renders the right language before Convex resolves. Paraglide strategy `["cookie", "preferredLanguage", "baseLocale"]`, with the signed-in value written into the cookie.
+- **Switch placement**: signed in, `/profile` beside the theme toggle. Signed out, a compact toggle in the shell header (and on `/sign-in`); it disappears once signed in so there is one switch per session state.
+- `<html lang>` comes from `getLocale()`; `paraglideMiddleware` runs in `server.ts`.
+- **Translated**: every UI string, including lifecycle labels, role names, Notification kinds, validation and error text. **Never translated**: Competition, Team and Mission names, Mission criteria, Adjustment reasons, Evidence, Tier and Preset names (authored data).
+- **Clocks**: scoring-relevant instants (Caps, the Registration period, Mission windows, the scoring window) render in the **Competition's configured timezone** with the zone shown; personal timestamps ("2h ago", an Entry's recorded-at) render in the viewer's zone.
+- `pt` selects the plural category `one` for zero, so zero renders with the singular form ("0 membro"). This is correct CLDR, not a bug.
+
+## 8. Theme and tokens
+
+([Design tokens shared between web and mobile](https://github.com/andresatierf/urban-legends-v2/issues/40), [Spike: shared tokens.css](https://github.com/andresatierf/urban-legends-v2/issues/54); decision in [ADR-0008](../adr/0008-tailwind-v4-uniwind-and-shared-tokens.md))
+
+- **Light / dark / system**, default `system`, one toggle on `/profile`, never in the header.
+- The preference is **device-local**: a `theme` cookie, read during SSR to render `<html class="dark">` with no flash. Not stored on the User.
+- `apps/web/src/styles.css` imports `@urban-legends/tokens/tokens.css` for the shared semantic colours and `--radius`, and keeps its own `@theme inline` mapping, `sidebar-*`, `chart-*`, fonts (`--font-sans` IBM Plex Sans, `--font-heading` Space Grotesk), `tw-animate-css`, the shadcn imports and `@layer base`.
+- The dark variant is `@custom-variant dark (&:where(.dark, .dark *));`. The previous `(&:is(.dark *))` never matches the `<html>` element carrying the class and silently breaks the shared tokens.
