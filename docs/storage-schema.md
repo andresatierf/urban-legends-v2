@@ -87,6 +87,8 @@ A **Deleted User** renders as a fixed placeholder ("Deleted user", no avatar) wh
 
 Runs **once**, on the `deletedAt` absent → set transition, inside the webhook mutation. It reuses the existing transitions with the actor absent (leave Team, roster removal, JoinRequest cancel, Team soft-delete, role revoke), adds no states and inserts no rows needing `createdBy`. [T21]
 
+Shipped so far: `users.deleteFromClerk` takes the deletion instant once and calls `users.onUserDeleted`, which today runs only the Roles leg. The instant is used for `deletedAt`, `updatedAt` and every revoked role's `revokedAt`/`updatedAt`. The tombstone insert runs the same cascade, which does nothing for a User who never had a row. Later legs are appended to `onUserDeleted` as explicit awaited calls: Teams (TeamMember, JoinRequests), then Entries and Storage, then Notifications. There is no handler registry.
+
 - **Idempotency**: a `user.deleted` for a row already carrying `deletedAt` (Svix retry, duplicate) is a no-op; a partially applied cascade cannot exist.
 - **Tombstone**: `user.deleted` for a Clerk id with no row inserts `{ clerkUserId, clerkUpdatedAt: 0, deletedAt, updatedAt }` and nothing else, so a reordered `user.created` or a lazy upsert hits the tombstone and stops instead of creating a live User for a dead identity.
 - **Competition status**: roster, Entry and JoinRequest parts apply in `registration` and `active` and are skipped in `ended` Competitions (history is frozen; the placeholder covers rendering). Role revocation runs in every status.
