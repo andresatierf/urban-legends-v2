@@ -56,8 +56,8 @@ One row per Clerk identity, keyed on the Clerk user id. Clerk fields are mirrore
 | `email` | `string?` | S | Clerk, read-only | Primary address. Optional: Clerk allows phone/OAuth-only users, and the phased scrub blanks it. |
 | `firstName`, `lastName` | `string?` | S | Clerk, read-only | Stored as Clerk sends them. Display name is composed in code (`first last` trimmed, then the email local part, then a placeholder); no stored `name`. |
 | `imageUrl` | `string?` | S | Clerk, read-only | |
-| `timezone` | `string?` | S | User | IANA zone, display only; absent = device value. Cap bucketing uses `competitions.config.timezone`, never this. |
-| `locale` | `string?` | S | User | BCP 47 tag; absent = device value. Notification text renders in it. |
+| `timezone` | `string?` | S | User | IANA zone, display only; absent = device value. Written only by `users.updateProfile`; validated as an IANA zone. Cap bucketing uses `competitions.config.timezone`, never this. |
+| `locale` | `string?` | S | User | `en` \| `pt` ([ADR-0009](adr/0009-paraglide-i18n-and-locale-contract.md)); absent = device value. Written only by `users.updateProfile`. Notification text renders in it. |
 | `clerkUpdatedAt` | `number` | S | Clerk | Mirror of `data.updated_at`. Out-of-order guard: a `user.*` event carrying an older value is ignored. `0` on a tombstone. |
 | `updatedAt` | `number` | S | app | |
 | `deletedAt` | `number?` | S | app | Set on `user.deleted`. Never unset, even by a late `user.updated`. |
@@ -75,13 +75,14 @@ Indexes: `by_clerk_user_id [clerkUserId]` (unique). v1's `by_email` is dropped: 
 - The lazy upsert (`users.ensureCurrent`) is the same idempotent upsert fed from `identity`: `subject`, `email`, `givenName`, `familyName`, `pictureUrl`. It exists because webhook delivery is eventually consistent and unordered. It always passes `clerkUpdatedAt: 0` and never reads the JWT's `updated_at`, which is in seconds where the webhook's is in milliseconds, so a lazy write can create a row or fill one still at `0` but never overwrites a webhook write. [T13]
 - Both key on `clerkUserId`. Both return a row with `deletedAt` set untouched, and they check this before comparing timestamps, because a tombstone's `clerkUpdatedAt` is `0`. Both skip when the stored `clerkUpdatedAt` is strictly newer; an equal value is applied. Neither touches `deletedAt`, `deletedBy`, `timezone` or `locale`. Only the User writes `timezone`/`locale`.
 - Reads never insert. An identity with no row yet is *provisioning*: `viewer` reports it and returns no profile, and `requireUser` refuses it with `notProvisioned`. A row with `deletedAt` set is refused with `userDeleted`.
+- `users.updateProfile` is the User's write: `requireUser` first, then an unknown zone is refused with `invalidTimezone` before anything is written. `locale` is checked by the arg validator, not a refusal. Only the fields passed are patched, with `updatedAt`; an empty call writes nothing. The zone is stored exactly as given.
 - A Clerk-side re-signup is a new `clerkUserId` and a new row.
 
 ### Deletion and the phased scrub
 
 `user.deleted` sets `deletedAt` and, in the first shipped handler, nothing else on the row. The decided scrub, implemented as a later change, blanks `email`, `firstName`, `lastName`, `imageUrl`, `timezone`, `locale` and keeps `clerkUserId`, `clerkUpdatedAt`, `deletedAt`, `deletedBy`. No email hash. The schema is identical either way (hence the optional fields); only handler behaviour differs. [T14]
 
-A **Deleted User** renders as a fixed placeholder ("Deleted user", no avatar) wherever a `userId`, `createdBy`, `reviewedBy` or `actorId` resolves to a row with `deletedAt` set. The placeholder keys on `deletedAt`, not on whether data was blanked. Points stay attributed to the `_id`; Team totals never move.
+A **Deleted User** renders as a fixed placeholder ("Deleted user", no avatar) wherever a `userId`, `createdBy`, `reviewedBy` or `actorId` resolves to a row with `deletedAt` set. The placeholder keys on `deletedAt`, not on whether data was blanked. `viewer` follows the same rule: a deleted session returns only `{ _id, displayName }`, never a profile field, even while the row still holds them. Points stay attributed to the `_id`; Team totals never move.
 
 ### User deletion cascade
 

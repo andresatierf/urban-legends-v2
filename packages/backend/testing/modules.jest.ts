@@ -3,6 +3,7 @@ export const modules: Record<string, () => Promise<unknown>> = {
   "../convex/_generated/api.js": async () => require("../convex/_generated/api.js"),
   "../convex/_generated/server.js": async () => require("../convex/_generated/server.js"),
   "../convex/auth.config.ts": async () => require("../convex/auth.config.ts"),
+  "../convex/authority.ts": async () => require("../convex/authority.ts"),
   "../convex/competitionConfig.ts": async () => require("../convex/competitionConfig.ts"),
   "../convex/competitions.ts": async () => require("../convex/competitions.ts"),
   "../convex/http.ts": async () => require("../convex/http.ts"),
@@ -10,5 +11,6 @@ export const modules: Record<string, () => Promise<unknown>> = {
   "../convex/presets.ts": async () => require("../convex/presets.ts"),
   "../convex/refusals.ts": async () => require("../convex/refusals.ts"),
   "../convex/schema.ts": async () => require("../convex/schema.ts"),
+  "../convex/systemRoles.ts": async () => require("../convex/systemRoles.ts"),
   "../convex/users.ts": async () => require("../convex/users.ts"),
 };

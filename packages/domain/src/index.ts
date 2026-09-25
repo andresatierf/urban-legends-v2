@@ -23,6 +23,7 @@ export const REFUSAL_CODES = [
   "userDeleted",
   "forbidden",
   "notFound",
+  "invalidTimezone",
 ] as const;
 
 export type RefusalCode = (typeof REFUSAL_CODES)[number];
@@ -33,3 +34,24 @@ export type RefusalCode = (typeof REFUSAL_CODES)[number];
 export type Refusal = { code: RefusalCode };
 
 export * from "./authority";
+
+export const DELETED_USER_NAME = "Deleted user";
+export const UNNAMED_USER_NAME = "Unnamed user";
+
+// How a User is named wherever one is shown. A deleted User is always the
+// placeholder, even before the scrub blanks their fields. Otherwise the trimmed
+// `first last`, then the email local part, then the unnamed placeholder.
+export function displayName(user: {
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  deletedAt?: number;
+}): string {
+  if (user.deletedAt !== undefined) return DELETED_USER_NAME;
+
+  const name = [user.firstName?.trim(), user.lastName?.trim()].filter(Boolean).join(" ");
+  if (name !== "") return name;
+
+  const local = user.email?.split("@")[0]?.trim();
+  return local ? local : UNNAMED_USER_NAME;
+}

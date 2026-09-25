@@ -1,4 +1,4 @@
-import type { TeamRole } from "@urban-legends/domain";
+import { displayName, type TeamRole } from "@urban-legends/domain";
 import { type Infer, v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
@@ -189,21 +189,39 @@ export type Membership = "spectator" | "player" | "captain";
 
 const MEMBERSHIP: Record<TeamRole, Membership> = { member: "player", captain: "captain" };
 
-// The client's view of who is signed in. `user` is set only when signed in and
-// leaves out the bookkeeping fields. A signed-in caller also gets their live
+// The client's view of who is signed in. `user` is set when signed in, leaving
+// out the bookkeeping fields, and when deleted, as the placeholder name alone so
+// no profile field outlives the deletion. A signed-in caller also gets their live
 // `grants`, so the client can ask `can` itself; with a `competitionId` they are
 // scoped to it and name the caller's Membership there.
 export const viewer = query({
   args: { competitionId: v.optional(v.id("competitions")) },
   handler: async (ctx, { competitionId }) => {
     const session = await getSession(ctx);
-    if (session.kind !== "signedIn") return { session: session.kind, user: null };
+    if (session.kind === "signedOut" || session.kind === "provisioning") {
+      return { session: session.kind, user: null };
+    }
+    if (session.kind === "deleted") {
+      return {
+        session: session.kind,
+        user: { _id: session.user._id, displayName: displayName(session.user) },
+      };
+    }
 
     const { _id, email, firstName, lastName, imageUrl, timezone, locale } = session.user;
     const grants = await loadGrants(ctx.db, _id, competitionId);
     const view = {
       session: session.kind,
-      user: { _id, email, firstName, lastName, imageUrl, timezone, locale },
+      user: {
+        _id,
+        email,
+        firstName,
+        lastName,
+        imageUrl,
+        timezone,
+        locale,
+        displayName: displayName(session.user),
+      },
       systemRoles: grants.systemRoles,
       grants,
     };
@@ -218,5 +236,40 @@ export const viewer = query({
       ...(teamMember !== undefined && { teamId: teamMember.teamId }),
       ...(competitionRole !== undefined && { competitionRole }),
     };
+  },
+});
+
+// Whether `zone` names an IANA zone. V8's Intl also accepts UTC offsets such as
+// "+01:00", so those are rejected by hand. Intl is guarded per ADR-0009.
+function isTimeZone(zone: string): boolean {
+  if (typeof Intl === "undefined") return false;
+  try {
+    const resolved = new Intl.DateTimeFormat("en-US", { timeZone: zone }).resolvedOptions()
+      .timeZone;
+    return !resolved.startsWith("+") && !resolved.startsWith("-");
+  } catch (error) {
+    if (error instanceof RangeError) return false;
+    throw error;
+  }
+}
+
+// The only writer of `timezone` and `locale`. Omitted args are left as they are;
+// the timezone is stored exactly as given.
+export const updateProfile = mutation({
+  args: {
+    timezone: v.optional(v.string()),
+    locale: v.optional(v.union(v.literal("en"), v.literal("pt"))),
+  },
+  handler: async (ctx, { timezone, locale }) => {
+    const user = await requireUser(ctx);
+    if (timezone !== undefined && !isTimeZone(timezone)) return refuse("invalidTimezone");
+
+    const patch = {
+      ...(timezone !== undefined && { timezone }),
+      ...(locale !== undefined && { locale }),
+    };
+    if (Object.keys(patch).length === 0) return;
+
+    await ctx.db.patch(user._id, { ...patch, updatedAt: Date.now() });
   },
 });

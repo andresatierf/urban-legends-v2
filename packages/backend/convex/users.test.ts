@@ -323,13 +323,28 @@ describe("viewer", () => {
     });
   });
 
-  test("is deleted for a deleted row", async () => {
+  test.each([
+    ["a scrubbed tombstone", tombstone],
+    [
+      "a deleted row that still has profile fields",
+      {
+        ...tombstone,
+        email: "dead@x.com",
+        firstName: "Dead",
+        lastName: "User",
+        imageUrl: "https://img.example/dead.png",
+        timezone: "Europe/Lisbon",
+        locale: "pt",
+      },
+    ],
+  ])("is deleted with only the placeholder name for %s", async (_, seeded) => {
     const t = convexTest(schema, modules);
-    await t.run((ctx) => ctx.db.insert("users", tombstone));
+    const id = await t.run((ctx) => ctx.db.insert("users", seeded));
 
+    // `toEqual` rejects any extra key, so no profile field leaks past deletion.
     expect(await t.withIdentity({ subject: "user_dead" }).query(api.users.viewer, {})).toEqual({
       session: "deleted",
-      user: null,
+      user: { _id: id, displayName: "Deleted user" },
     });
   });
 
@@ -349,6 +364,7 @@ describe("viewer", () => {
         imageUrl: "https://img.example/live.png",
         timezone: "Europe/Lisbon",
         locale: "pt",
+        displayName: "Live User",
       },
       systemRoles: [],
       grants: { systemRoles: [] },
@@ -374,6 +390,131 @@ describe("viewer", () => {
     expect(await asLive.query(api.users.viewer, { competitionId })).toEqual({
       ...expected,
       membership: "spectator",
+    });
+  });
+});
+
+describe("updateProfile", () => {
+  async function liveRow(t: TestConvex<typeof schema>) {
+    return (await rowsFor(t, "user_live"))[0];
+  }
+
+  test("stores the timezone and locale and bumps updatedAt", async () => {
+    const t = convexTest(schema, modules);
+    await seedLive(t);
+
+    await t
+      .withIdentity({ subject: "user_live" })
+      .mutation(api.users.updateProfile, { timezone: "America/New_York", locale: "en" });
+
+    const row = await liveRow(t);
+    expect(row).toMatchObject({ timezone: "America/New_York", locale: "en" });
+    expect(row?.updatedAt).toBeGreaterThan(1000);
+  });
+
+  test.each(["Mars/Olympus", "+01:00", ""])(
+    "refuses the timezone %j and writes nothing",
+    async (timezone) => {
+      const t = convexTest(schema, modules);
+      await seedLive(t);
+      const before = await liveRow(t);
+
+      expect(
+        await refusalCode(
+          t.withIdentity({ subject: "user_live" }).mutation(api.users.updateProfile, { timezone }),
+        ),
+      ).toBe("invalidTimezone");
+      expect(await liveRow(t)).toEqual(before);
+      expect(before).toMatchObject({ timezone: "Europe/Lisbon", locale: "pt" });
+    },
+  );
+
+  test.each(["fr", "pt-BR", "EN"])("rejects the locale %j", async (locale) => {
+    const t = convexTest(schema, modules);
+    await seedLive(t);
+
+    await expect(
+      t
+        .withIdentity({ subject: "user_live" })
+        .mutation(api.users.updateProfile, { locale: locale as never }),
+    ).rejects.toThrow("Validator error");
+    expect((await liveRow(t))?.locale).toBe("pt");
+  });
+
+  test("refuses without an identity", async () => {
+    const t = convexTest(schema, modules);
+
+    expect(await refusalCode(t.mutation(api.users.updateProfile, { locale: "en" }))).toBe(
+      "unauthenticated",
+    );
+  });
+
+  test("refuses an identity with no row and does not insert one", async () => {
+    const t = convexTest(schema, modules);
+
+    expect(
+      await refusalCode(
+        t.withIdentity({ subject: "user_new" }).mutation(api.users.updateProfile, { locale: "en" }),
+      ),
+    ).toBe("notProvisioned");
+    expect(await t.run((ctx) => ctx.db.query("users").collect())).toEqual([]);
+  });
+
+  test("refuses a deleted row and leaves it untouched", async () => {
+    const t = convexTest(schema, modules);
+    await t.run((ctx) => ctx.db.insert("users", tombstone));
+    const before = await rowsFor(t, "user_dead");
+
+    expect(
+      await refusalCode(
+        t
+          .withIdentity({ subject: "user_dead" })
+          .mutation(api.users.updateProfile, { timezone: "Asia/Tokyo", locale: "en" }),
+      ),
+    ).toBe("userDeleted");
+    expect(await rowsFor(t, "user_dead")).toEqual(before);
+  });
+
+  test("writes only the fields it is given", async () => {
+    const t = convexTest(schema, modules);
+    await seedLive(t);
+    const asLive = t.withIdentity({ subject: "user_live" });
+
+    await asLive.mutation(api.users.updateProfile, { locale: "en" });
+    expect(await liveRow(t)).toMatchObject({ timezone: "Europe/Lisbon", locale: "en" });
+
+    await asLive.mutation(api.users.updateProfile, { locale: "pt" });
+    await asLive.mutation(api.users.updateProfile, { timezone: "Asia/Tokyo" });
+    expect(await liveRow(t)).toMatchObject({ timezone: "Asia/Tokyo", locale: "pt" });
+  });
+
+  test("writes nothing when given no fields", async () => {
+    const t = convexTest(schema, modules);
+    await seedLive(t);
+    const before = await liveRow(t);
+
+    await t.withIdentity({ subject: "user_live" }).mutation(api.users.updateProfile, {});
+
+    expect(await liveRow(t)).toEqual(before);
+  });
+
+  test("survives a newer Clerk upsert and ensureCurrent", async () => {
+    const t = convexTest(schema, modules);
+    await seedLive(t);
+    const asLive = t.withIdentity({ subject: "user_live" });
+
+    await asLive.mutation(api.users.updateProfile, { timezone: "Asia/Tokyo", locale: "en" });
+    await t.mutation(internal.users.upsertFromClerk, {
+      clerkUserId: "user_live",
+      email: "moved@x.com",
+      clerkUpdatedAt: 2000,
+    });
+    await asLive.mutation(api.users.ensureCurrent);
+
+    expect(await liveRow(t)).toMatchObject({
+      email: "moved@x.com",
+      timezone: "Asia/Tokyo",
+      locale: "en",
     });
   });
 });
