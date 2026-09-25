@@ -22,9 +22,9 @@ export const baseLocale = "en";
  */
 export const locales = /** @type {const} */ (["en","pt"]);
 /** @type {string} */
-export const cookieName = "PARAGLIDE_LOCALE";
+export const cookieName = "locale";
 /** @type {number} */
-export const cookieMaxAge = 34560000;
+export const cookieMaxAge = 31536000;
 /** @type {string} */
 export const cookieDomain = "";
 /** @type {string} */
