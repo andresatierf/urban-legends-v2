@@ -1,0 +1,177 @@
+import { convexTest, type TestConvex } from "convex-test";
+import { ConvexError } from "convex/values";
+import { afterEach, expect, test, vi } from "vitest";
+
+import { internal } from "./_generated/api";
+import type { TableNames } from "./_generated/dataModel";
+import { SEASON_FIXTURE_FILES } from "./devTools";
+import schema from "./schema";
+
+// Vite provides `import.meta.glob`; typing it here keeps the Convex tsconfig
+// untouched.
+declare global {
+  interface ImportMeta {
+    glob: (pattern: string) => Record<string, () => Promise<unknown>>;
+  }
+}
+
+// convex-test's default module glob is relative to its own dist directory, which
+// does not resolve under Bun's package store, so hand it this directory instead.
+const modules = import.meta.glob("./**/*.*s");
+
+const TABLE_NAMES = Object.keys(schema.tables) as TableNames[];
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+async function refusalCode(promise: Promise<unknown>) {
+  try {
+    await promise;
+  } catch (error) {
+    expect(error).toBeInstanceOf(ConvexError);
+    return (error as ConvexError<{ code: string }>).data.code;
+  }
+  throw new Error("expected a refusal");
+}
+
+// Row count per table, so a refused or skipped run can be shown to have
+// written nothing anywhere, not just in the tables a test happens to name.
+function rowCounts(t: TestConvex<typeof schema>) {
+  return t.run(async (ctx) => {
+    const counts: Partial<Record<TableNames, number>> = {};
+    for (const table of TABLE_NAMES) {
+      counts[table] = (await ctx.db.query(table).collect()).length;
+    }
+    return counts;
+  });
+}
+
+function storedFileCount(t: TestConvex<typeof schema>) {
+  return t.run(async (ctx) => (await ctx.db.system.query("_storage").collect()).length);
+}
+
+function allowDestructiveDevTools() {
+  vi.stubEnv("ALLOW_DESTRUCTIVE_DEV_TOOLS", "true");
+}
+
+test("seed refuses forbidden while the variable is unset and writes nothing", async () => {
+  const t = convexTest(schema, modules);
+  vi.stubEnv("ALLOW_DESTRUCTIVE_DEV_TOOLS", undefined);
+
+  expect(await refusalCode(t.action(internal.devTools.seed, {}))).toBe("forbidden");
+
+  const counts = await rowCounts(t);
+  expect(counts.users).toBe(0);
+  expect(counts.competitions).toBe(0);
+  expect(counts.evidence).toBe(0);
+  expect(Object.values(counts).every((count) => count === 0)).toBe(true);
+  // Refused before storing anything, so no orphan blobs either.
+  expect(await storedFileCount(t)).toBe(0);
+});
+
+test.each([[undefined], [""], ["false"], ["1"], ["TRUE"]])(
+  "seedSeason refuses forbidden when the variable is %j and writes nothing",
+  async (value) => {
+    const t = convexTest(schema, modules);
+    vi.stubEnv("ALLOW_DESTRUCTIVE_DEV_TOOLS", value);
+
+    expect(
+      await refusalCode(
+        t.mutation(internal.devTools.seedSeason, { presetKey: "2026", storageIds: [] }),
+      ),
+    ).toBe("forbidden");
+    expect(Object.values(await rowCounts(t)).every((count) => count === 0)).toBe(true);
+  },
+);
+
+test("seed loads both Presets' seasons once the variable is exactly true", async () => {
+  const t = convexTest(schema, modules);
+  allowDestructiveDevTools();
+
+  expect(await t.action(internal.devTools.seed, {})).toEqual({
+    seeded: ["2025", "2026"],
+    skipped: [],
+  });
+
+  const tables = await t.run(async (ctx) => ({
+    competitions: await ctx.db.query("competitions").collect(),
+    users: await ctx.db.query("users").collect(),
+    evidence: await ctx.db.query("evidence").collect(),
+    pendingUploads: await ctx.db.query("pendingUploads").collect(),
+    missions: await ctx.db.query("missions").collect(),
+  }));
+
+  expect(tables.competitions.map((row) => row.presetKey).sort()).toEqual(["2025", "2026"]);
+  const clerkUserIds = tables.users.map((row) => row.clerkUserId);
+  expect(clerkUserIds).toContain("user_2025_creator");
+  expect(clerkUserIds).toContain("user_2026_creator");
+  expect(tables.evidence).toHaveLength(4);
+  expect(tables.pendingUploads).toHaveLength(2);
+
+  const competitionOf = (presetKey: string) =>
+    tables.competitions.find((row) => row.presetKey === presetKey)?._id;
+  expect(tables.missions.map((row) => row.competitionId)).toEqual([competitionOf("2026")]);
+
+  // Every Evidence and pending upload points at a blob the action stored.
+  const storageIds = [...tables.evidence, ...tables.pendingUploads].map((row) => row.storageId);
+  expect(new Set(storageIds).size).toBe(storageIds.length);
+  const urls = await t.run((ctx) => Promise.all(storageIds.map((id) => ctx.storage.getUrl(id))));
+  expect(urls.every((url) => url !== null)).toBe(true);
+});
+
+test("a second seed skips both Presets and changes no table", async () => {
+  const t = convexTest(schema, modules);
+  allowDestructiveDevTools();
+  await t.action(internal.devTools.seed, {});
+  const before = await rowCounts(t);
+
+  expect(await t.action(internal.devTools.seed, {})).toEqual({
+    seeded: [],
+    skipped: ["2025", "2026"],
+  });
+  expect(await rowCounts(t)).toEqual(before);
+  // The blobs stored for the skipped Presets are deleted again.
+  expect(await storedFileCount(t)).toBe(2 * SEASON_FIXTURE_FILES);
+});
+
+test.each([
+  ["too few", SEASON_FIXTURE_FILES - 1, /wants more than/],
+  ["too many", SEASON_FIXTURE_FILES + 1, /left 1 of .* files unused/],
+])(
+  "seedSeason throws on %s files for the fixture and writes nothing",
+  async (_, fileCount, message) => {
+    const t = convexTest(schema, modules);
+    allowDestructiveDevTools();
+    const storageIds = await t.run((ctx) =>
+      Promise.all(
+        Array.from({ length: fileCount }, () => ctx.storage.store(new Blob(["seed"]))),
+      ),
+    );
+
+    await expect(
+      t.mutation(internal.devTools.seedSeason, { presetKey: "2026", storageIds }),
+    ).rejects.toThrow(message);
+    expect(Object.values(await rowCounts(t)).every((count) => count === 0)).toBe(true);
+  },
+);
+
+test("the seed grants no Admin, so bootstrapAdmin still works for a live User", async () => {
+  const t = convexTest(schema, modules);
+  allowDestructiveDevTools();
+  await t.action(internal.devTools.seed, {});
+  const userId = await t.run((ctx) =>
+    ctx.db.insert("users", { clerkUserId: "user_me", clerkUpdatedAt: 1000, updatedAt: 1000 }),
+  );
+
+  await t.mutation(internal.systemRoles.bootstrapAdmin, { clerkUserId: "user_me" });
+
+  const admins = await t.run((ctx) =>
+    ctx.db
+      .query("systemRoles")
+      .withIndex("by_role", (q) => q.eq("role", "admin"))
+      .collect(),
+  );
+  expect(admins).toHaveLength(1);
+  expect(admins[0]).toMatchObject({ userId, createdBy: userId });
+});
