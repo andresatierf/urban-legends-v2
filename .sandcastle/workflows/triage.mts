@@ -21,7 +21,7 @@
 
 import { requireAgents } from "sandcastle-factory/core/lib/agent/agents.mts";
 import { parseCliArgs } from "sandcastle-factory/core/lib/session/cli.mts";
-import { triageEnvelope } from "sandcastle-factory/core/lib/agent/envelopes.mts";
+import { triageEnvelope, type TriageOutput } from "sandcastle-factory/core/lib/agent/envelopes.mts";
 import {
   statusIsSuccess,
   triageVerdictSupported,
@@ -40,56 +40,95 @@ const args = parseCliArgs(project, "triage");
 const issue = args.issue ? fetchIssue(args.issue) : undefined;
 const request = issue ? issueText(issue) : args.request;
 
-const session = newSession(project, "triage", args.adwId);
+const session = newSession(project, "triage", args.adwId, false, args.until);
 
 // No worktree: nothing is written, so there is nothing to isolate — and skipping
-// worktree creation skips a multi-minute bun install.
+// worktree creation skips a multi-minute npm install.
 session.workspace = inPlace(project);
 
-await session.phase(
-  {
-    name: "request",
-    kind: "engineer",
-    owner: "engineer",
-    description: "Record what was asked about, verbatim, as the run's origin.",
-  },
-  async (ph) => ph.log({ issue: issue?.number ?? "none", request }),
-);
+// Hoisted above the try so the `--until` branch can read whatever the run got as far as:
+// a stop after `request` has no verdict, and that is an answer rather than a failure.
+let found: TriageOutput | undefined;
 
-const found = await session.phase(
-  {
-    name: "triage",
-    kind: "agent",
-    owner: "triage",
-    description: "Read the repo and judge whether work can start, with the evidence behind it.",
-  },
-  (ph) =>
-    ph.call({
-      agent: "triage",
-      outputType: triageEnvelope,
-      task: request,
-      gates: [statusIsSuccess, triageVerdictSupported],
-    }),
-);
+// One guard around the whole chain, the same shape sdlc uses: `--until` raises a stop
+// from inside session.phase, and a throw that escaped would leave the trace at RUNNING
+// with a stack trace where the banner should be.
+try {
+  await session.phase(
+    {
+      name: "request",
+      kind: "engineer",
+      owner: "engineer",
+      description: "Record what was asked about, verbatim, as the run's origin.",
+    },
+    async (ph) => ph.log({ issue: issue?.number ?? "none", request }),
+  );
 
-// A one-phase run is not worth opening the viewer for: the verdict, what it rests on,
-// and whatever the verdict itself promised, on the console.
-const supporting: Record<string, string[]> = {
-  "needs-info": found.openQuestions,
-  duplicate: found.duplicateOf ? [`duplicate of ${found.duplicateOf}`] : [],
-  "already-fixed": found.fixReference ? [`fixed by ${found.fixReference}`] : [],
-};
+  // Assigned INSIDE the body, not out of the await: `--until triage` raises its stop from
+  // session.phase itself, after the body has returned and the phase is recorded a success
+  // — so the outer assignment never runs, and the catch below would be left reporting a
+  // phase that passed as having reached no verdict.
+  const verdict = await session.phase(
+    {
+      name: "triage",
+      kind: "agent",
+      owner: "triage",
+      description: "Read the repo and judge whether work can start, with the evidence behind it.",
+    },
+    async (ph) => {
+      found = await ph.call({
+        agent: "triage",
+        outputType: triageEnvelope,
+        task: request,
+        gates: [statusIsSuccess, triageVerdictSupported],
+      });
+      return found;
+    },
+  );
 
-console.log("");
-console.log(`  ${found.verdict} — ${found.summary}`);
-for (const evidence of found.evidence) console.log(`  • ${evidence}`);
-for (const line of supporting[found.verdict] ?? []) console.log(`  → ${line}`);
+  // A one-phase run is not worth opening the viewer for: the verdict, what it rests on,
+  // and whatever the verdict itself promised, on the console.
+  const supporting: Record<string, string[]> = {
+    "needs-info": verdict.openQuestions,
+    duplicate: verdict.duplicateOf ? [`duplicate of ${verdict.duplicateOf}`] : [],
+    "already-fixed": verdict.fixReference ? [`fixed by ${verdict.fixReference}`] : [],
+  };
 
-// Acceptance is not "the agent finished", and it is not a second opinion either: the
-// chain accepts exactly what the gate accepted. The gate reads the envelope alone, so
-// the context it is handed here carries nothing — there is no diff to look at.
-const unsupported = triageVerdictSupported(found, {
-  path: session.workspace.path,
-  touched: [],
-}).violations;
-session.finish(unsupported.length === 0, `the verdict is not supported: ${unsupported.join("; ")}`);
+  console.log("");
+  console.log(`  ${verdict.verdict} — ${verdict.summary}`);
+  for (const evidence of verdict.evidence) console.log(`  • ${evidence}`);
+  for (const line of supporting[verdict.verdict] ?? []) console.log(`  → ${line}`);
+
+  // Acceptance is not "the agent finished", and it is not a second opinion either: the
+  // chain accepts exactly what the gate accepted. The gate reads the envelope alone, so
+  // the context it is handed here carries nothing — there is no diff to look at.
+  const unsupported = triageVerdictSupported(verdict, {
+    path: session.workspace.path,
+    touched: [],
+  }).violations;
+  session.finish(
+    unsupported.length === 0,
+    `the verdict is not supported: ${unsupported.join("; ")}`,
+  );
+} catch (error) {
+  if (session.isStop(error)) {
+    // Not a failure — the chain was asked to go this far. The same acceptance question
+    // as the real path asks, of whatever verdict the run earned before the stop.
+    session.finish(
+      found !== undefined &&
+        triageVerdictSupported(found, { path: session.workspace.path, touched: [] }).violations
+          .length === 0,
+      `stopped at --until ${error.phase}`,
+    );
+  } else {
+    const failed = session.phases.filter((p) => p.status === "fail");
+    session.finish(
+      false,
+      failed.length > 0
+        ? failed
+            .map((p) => `phase "${p.params.name}" failed: ${p.error ?? "no error recorded"}`)
+            .join("; ")
+        : String(error),
+    );
+  }
+}

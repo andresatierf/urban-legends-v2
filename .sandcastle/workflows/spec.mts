@@ -113,9 +113,20 @@ for (const s of subIssues) {
     if (!states.has(b.number)) states.set(b.number, observe(b.number, b.state));
 }
 
-const session = newSession(project, "spec", args.adwId);
+const session = newSession(project, "spec", args.adwId, false, args.until);
 // Nothing is written here — the children make their own worktrees.
 session.workspace = inPlace(project);
+
+/**
+ * Where every ticket stands right now. THE ONE acceptance question — `allDone(frontier())`
+ * — asked by the real path and by the `--until` branch alike, so naming the chain's last
+ * phase answers exactly as not naming it does.
+ *
+ * It needs no second condition to refuse a stop half way down the spec: a ticket the pool
+ * never reached is not `done`, so the same call that accepts a finished run refuses a
+ * truncated one.
+ */
+const frontier = (): Decision[] => decide(tickets, { states, root });
 
 const row = (d: Decision): Record<string, unknown> => ({
   ticket: `#${d.number}`,
@@ -208,7 +219,12 @@ try {
           say.note(`#${number} ✓ ${url}`);
         },
       );
-    } catch {
+    } catch (error) {
+      // A `--until` stop is NOT a ticket that failed, and this catch would happily
+      // swallow it: the ticket that just stopped the run would be marked `failed`, its
+      // dependents held, and the pool would launch every remaining ticket. Out it goes,
+      // to the chain's own guard at the bottom of the file.
+      if (session.isStop(error)) throw error;
       // The phase already recorded the failure; the frontier records the consequence.
       states.set(number, { kind: "failed" });
       say.warn(`#${number} ✗ not accepted — its dependents are held`);
@@ -228,7 +244,7 @@ try {
     await Promise.race(running.values());
   }
 
-  const final = decide(tickets, { states, root });
+  const final = frontier();
   if (!settled(final)) throw new Error("the pool stopped with work still launchable");
 
   console.log("");
@@ -243,9 +259,17 @@ try {
       : "",
   );
 } catch (error) {
-  const failed = session.phases.find((p) => p.status === "fail");
-  session.finish(
-    false,
-    `phase "${failed?.params.name ?? "?"}" failed: ${failed?.error ?? String(error)}`,
-  );
+  if (session.isStop(error)) {
+    // `--until` reached its phase. Not a failure, and not a verdict of its own either:
+    // the same question the real path asks, asked of what the run got as far as. A stop
+    // AFTER the last ticket therefore answers exactly as no `--until` would, and a stop
+    // with tickets still to run is refused by that very same call.
+    session.finish(allDone(frontier()), `stopped at --until ${error.phase}`);
+  } else {
+    const failed = session.phases.find((p) => p.status === "fail");
+    session.finish(
+      false,
+      `phase "${failed?.params.name ?? "?"}" failed: ${failed?.error ?? String(error)}`,
+    );
+  }
 }

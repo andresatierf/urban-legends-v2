@@ -46,6 +46,12 @@
 //   bun .sandcastle/workflows/sdlc.mts --issue 142 --base staging
 //   bun .sandcastle/workflows/sdlc.mts "add a /health endpoint"
 //   bun .sandcastle/workflows/sdlc.mts --issue 142 --adw-id 3f9c1a02 --replay
+//   bun .sandcastle/workflows/sdlc.mts --issue 142 --until plan      # stop after plan
+//
+// `--until <phase>` runs the chain up to and including the phase of that name and stops
+// there: the phase is recorded a success, the trace is closed, and nothing after it runs
+// — so `--until document` on a green run never pushes and never opens a PR. A name no
+// phase in the run answers to is refused at the end, naming the phases that did run.
 //
 // `--replay` resumes a run that died partway: each phase the recorded trace already got
 // an envelope out of is handed straight back instead of being called again, and the
@@ -189,7 +195,14 @@ const issue = args.issue ? fetchIssue(args.issue) : undefined;
 const request = issue ? issueText(issue) : args.request;
 const base = args.base ?? "main";
 
-const session = newSession(project, "sdlc", args.adwId, args.replay);
+const session = newSession(project, "sdlc", args.adwId, args.replay, args.until);
+
+// Hoisted above the try so the `--until` branch in the catch can ask the same acceptance
+// question the real path asks, of whatever the run earned before it stopped. Every use
+// on the real path still comes after its assignment.
+let quality: QualityResult | undefined;
+let review: ReviewOutput | undefined;
+let reJudged = false;
 
 // One guard around the whole phase chain. A required commit that finds nothing to
 // commit throws (commit-build, below) — the right call, a no-op phase has failed — but
@@ -273,9 +286,10 @@ try {
       // say nothing at all until it was over.
       const opened = await worktree(project, branch, args.base, ph.log);
       // The tab is an affordance of opening the worktree, not a step of its own, so
-      // it rides this phase's log. Its layout is the config's `multiplexer.panes` and
-      // it is entirely best-effort — see core/lib/repo/multiplexer.mts.
-      const tab = openTab(project.config.multiplexer, opened.path, opened.branch);
+      // it rides this phase's log. Its layout is the config's `multiplexer.panes`, it
+      // lands in the PROJECT's workspace (not whichever one is focused by now) and it
+      // is entirely best-effort — see core/lib/repo/multiplexer.mts.
+      const tab = openTab(project.config.multiplexer, opened.path, opened.branch, project.root);
       ph.log({
         branch: opened.branch,
         path: opened.path,
@@ -404,14 +418,19 @@ try {
         // The blocking set: the checks that are green on main, so a failure here
         // means this change caused it. The red-on-main ones are declared advisory in
         // the config and never enter the fix loop.
-        const quality = runQuality(session, ws, blockingChecks, ph.phase.phaseId);
+        const result = runQuality(session, ws, blockingChecks, ph.phase.phaseId);
         ph.log({
-          passed: quality.passed,
-          failed: quality.failures.length,
-          advisory: quality.advisories.length,
+          passed: result.passed,
+          failed: result.failures.length,
+          advisory: result.advisories.length,
         });
-        for (const advisory of quality.advisories) say.warn(advisory);
-        return quality;
+        for (const advisory of result.advisories) say.warn(advisory);
+        // Assigned HERE rather than at each `quality = await verify(...)` call site: a
+        // `--until verify-final` raises its stop from session.phase after this body has
+        // returned, so the call site's assignment never runs and the catch would judge a
+        // green run on a `quality` that is still undefined.
+        quality = result;
+        return result;
       },
     );
 
@@ -479,7 +498,7 @@ try {
   // narrative once it knows more; the newest non-empty answer is the one that ships.
   builds.push(build);
 
-  let quality = await verify("verify");
+  quality = await verify("verify");
   for (let round = 1; !quality.passed && round <= defaults.maxFixRounds; round++) {
     const fix = await session.phase(
       {
@@ -544,10 +563,10 @@ try {
           }),
       })),
     );
-    return mergeReviews(reviews.map((review, i) => ({ agent: REVIEWERS[i]!.agent, review })));
+    return mergeReviews(reviews.map((one, i) => ({ agent: REVIEWERS[i]!.agent, review: one })));
   };
 
-  let review = await reviewPhase("review");
+  review = await reviewPhase("review");
   let revised = false;
   for (let round = 1; !review.approved && round <= defaults.maxFixRounds; round++) {
     const problems = problemsIn(review);
@@ -648,7 +667,6 @@ try {
   // verify it rather than count it, so a documenter that forgot the field (an older
   // prompt: it defaults to `[]`) costs nothing, and one that overstates gets refused.
 
-  let reJudged = false;
   if (outstanding.length > 0 && quality.passed) {
     const judge = await session.phase(
       {
@@ -759,20 +777,32 @@ try {
       : "the deterministic checks never went green",
   );
 } catch (error) {
-  // EVERY failed phase, not the last one pushed. The review phase fans out (three
-  // reviewers at once), so "the last phase pushed" is no longer necessarily the one
-  // that threw — two lenses can fail in the same round, and reporting one of them
-  // sends the reader hunting for a failure the banner never named. session.phase
-  // already recorded each phase's name and truncated error before re-throwing, so the
-  // list is right here for the reading. This closes the trace and prints NOT ACCEPTED
-  // instead of letting the throw escape session.finish.
-  const failed = session.phases.filter((p) => p.status === "fail");
-  session.finish(
-    false,
-    failed.length > 0
-      ? failed
-          .map((p) => `phase "${p.params.name}" failed: ${p.error ?? "no error recorded"}`)
-          .join("; ")
-      : String(error),
-  );
+  if (session.isStop(error)) {
+    // `--until` reached its phase. Not a failure: the phase it names is recorded a
+    // success and the trace is closed here exactly as a finished run's is. Acceptance is
+    // the SAME question the real path asks — `review.approved && quality.passed` — asked
+    // of whatever the run got as far as, so `--until open-pr` on a green run closes
+    // accepted and `--until plan` closes not accepted, having no verdict to accept with.
+    session.finish(
+      Boolean(review?.approved) && Boolean(quality?.passed),
+      `stopped at --until ${error.phase}`,
+    );
+  } else {
+    // EVERY failed phase, not the last one pushed. The review phase fans out (three
+    // reviewers at once), so "the last phase pushed" is no longer necessarily the one
+    // that threw — two lenses can fail in the same round, and reporting one of them
+    // sends the reader hunting for a failure the banner never named. session.phase
+    // already recorded each phase's name and truncated error before re-throwing, so the
+    // list is right here for the reading. This closes the trace and prints NOT ACCEPTED
+    // instead of letting the throw escape session.finish.
+    const failed = session.phases.filter((p) => p.status === "fail");
+    session.finish(
+      false,
+      failed.length > 0
+        ? failed
+            .map((p) => `phase "${p.params.name}" failed: ${p.error ?? "no error recorded"}`)
+            .join("; ")
+        : String(error),
+    );
+  }
 }

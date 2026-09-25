@@ -37,7 +37,7 @@ defaults:
   # Model and effort every agent inherits unless it states its own. Model ids are
   # harness-specific — a `codex` agent needs an OpenAI id, not a Claude one — so an
   # agent that overrides `harness` almost always overrides `model` too.
-  model: claude-sonnet-5
+  model: claude-opus-5-5
   effort: medium # low | medium | high | xhigh | max
 
   # What an agent emits when it considers its phase done.
@@ -51,7 +51,7 @@ defaults:
   # Gate-violation correction rounds per agent call (also same-session).
   maxCorrections: 2
   # Bounded repair loop: how many times a chain hands failures back to the builder.
-  maxFixRounds: 3
+  maxFixRounds: 5
 
   # Off-limits to every agent that does not name them in its own `writes`: the machinery
   # that grades them, plus the hooks and CI that decide whether their work is
@@ -117,7 +117,7 @@ agents:
   # No `writes` key: unrestricted, and the only agent that is. It still cannot touch
   # defaults.protectedFiles — the builder does not get to edit its own grader.
   - name: builder
-    model: claude-opus-5
+    model: claude-opus-5-5
     effort: high
     purpose: Implement the plan test-first and commit it.
     prompt: builder.md
@@ -134,7 +134,7 @@ agents:
   # `session.parallel` checks before it will run two phases side by side.
   - name: reviewer-correctness
     lane: reviewer
-    model: claude-opus-5
+    model: claude-opus-5-5
     effort: high
     purpose: Judge whether the change meets the acceptance criteria, and hunt logic bugs.
     prompt: reviewer-correctness.md
@@ -142,7 +142,7 @@ agents:
 
   - name: reviewer-security
     lane: reviewer
-    model: claude-opus-5
+    model: claude-opus-5-5
     effort: high
     purpose: Read the change for security defects alone — injection, authz, secrets, unsafe input.
     prompt: reviewer-security.md
@@ -150,7 +150,7 @@ agents:
 
   - name: reviewer-compat
     lane: reviewer
-    model: claude-opus-5
+    model: claude-opus-5-5
     effort: high
     purpose: Read the change for what it does to the public API and to the callers that exist.
     prompt: reviewer-compat.md
@@ -239,8 +239,8 @@ checks:
 multiplexer:
   kind: herdr
   panes:
-    - types: nvim
-    - types: claude
+    - runs: nvim .
+    - runs: claude
       split: { direction: right, ratio: 0.7, focus: false }
     # `types`, not `runs`: `bun run dev` starts web, mobile AND convex dev through turbo,
     # too much to launch unattended on every worktree. Pick the one you need and press
