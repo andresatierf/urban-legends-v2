@@ -8,7 +8,7 @@ Both apps style with **Tailwind v4 class names**; on mobile the classes are reso
 
 **ADR-0005 stands**: `packages/tokens` holds CSS variables only, never components.
 
-Dark mode is a **light / dark / system** choice on both apps, default `system`, stored **per device** and not on the User: a cookie on web so SSR renders `<html class="dark">` without a flash, on-device storage on mobile restored before `Uniwind.setTheme`. The one shared `@variant dark` block compiles to `:root:where(.dark, .dark *)` on web and to Uniwind's `dark` theme on mobile (Uniwind 1.12 accepts both the class and `prefers-color-scheme`), so the token file needs no per-platform version.
+Dark mode is a **light / dark / system** choice on both apps, default `system`, stored **per device** and not on the User: `localStorage` on web, applied to `<html>` by a blocking script in the shell's `<head>` before first paint (the web renders client-side only, ADR-0010), on-device storage on mobile restored before `Uniwind.setTheme`. The one shared `@variant dark` block compiles to `:root:where(.dark, .dark *)` on web and to Uniwind's `dark` theme on mobile (Uniwind 1.12 accepts both the class and `prefers-color-scheme`), so the token file needs no per-platform version.
 
 Decided in [Design tokens shared between web and mobile](https://github.com/andresatierf/urban-legends-v2/issues/40) on the findings of [Research: Uniwind vs NativeWind on Expo SDK 57](https://github.com/andresatierf/urban-legends-v2/issues/33) ([note](../research/mobile-tailwind-styling.md)); the file shape was proven by [Spike: shared tokens.css under class-based dark on web and Uniwind on mobile](https://github.com/andresatierf/urban-legends-v2/issues/54) (branch `spike/54-shared-tokens`).
 

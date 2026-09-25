@@ -129,11 +129,11 @@ A **left sidebar**. The collapse point is the `lg` breakpoint (1024px).
 ## 5. Landing and the Competition switcher
 
 - **`/` signed out**: the Competitions home.
-- **`/` signed in**: redirect, server-side during SSR, to:
+- **`/` signed in**: redirect, client-side in the route's `beforeLoad` (the web renders client-side only, [ADR-0010](../adr/0010-web-renders-client-side-only.md)), to:
   1. the **remembered Competition**, if the User may still see it; else
   2. a Competition where the User holds a live TeamMember or a Competition role; else
   3. the Competitions home.
-- **Remembered Competition** is a **cookie** set on every `/c/:competitionId` visit, per device, so the redirect happens without a flash. Theme uses the same cookie approach.
+- **Remembered Competition** is kept in **`localStorage`**, set on every `/c/:competitionId` visit, per device, and read before `/` renders so the redirect happens without a flash.
 - **Switching Competition** keeps the current section when the User may see it in the target (`/c/A/review/claims` to `/c/B/review/claims`), else falls back to the target's Overview. Detail routes fall back to their section root, since ids never cross Competitions.
 
 ## 6. Notifications
@@ -159,9 +159,9 @@ The mapping is one pure function from the Notification's `kind` and ids to a rou
 ([i18n approach and language switch placement](https://github.com/andresatierf/urban-legends-v2/issues/41); contract in [ADR-0009](../adr/0009-paraglide-i18n-and-locale-contract.md))
 
 - Two locales, bare tags `en` and `pt`. English is the base locale.
-- **Resolution order**: `User.locale` (signed in) → the `locale` cookie → `Accept-Language` → `en`. `User.locale` is the truth; the cookie mirrors it so SSR renders the right language before Convex resolves. Paraglide strategy `["cookie", "preferredLanguage", "baseLocale"]`, with the signed-in value written into the cookie.
+- **Resolution order**: `User.locale` (signed in) → the `locale` cookie → `navigator.languages` → `en`. `User.locale` is the truth; the cookie mirrors it so the first client render is in the right language before Convex resolves. The shared Paraglide strategy is `["cookie", "preferredLanguage", "globalVariable", "baseLocale"]` ([ADR-0009](../adr/0009-paraglide-i18n-and-locale-contract.md)), with the signed-in value written into the cookie. A switch reloads the page.
 - **Switch placement**: signed in, `/profile` beside the theme toggle. Signed out, a compact toggle in the shell header (and on `/sign-in`); it disappears once signed in so there is one switch per session state.
-- `<html lang>` comes from `getLocale()`; `paraglideMiddleware` runs in `server.ts`.
+- `<html lang>` is set from `getLocale()` on the client at boot. There is no `paraglideMiddleware` and no `server.ts` ([ADR-0010](../adr/0010-web-renders-client-side-only.md)).
 - **Translated**: every UI string, including lifecycle labels, role names, Notification kinds, validation and error text. **Never translated**: Competition, Team and Mission names, Mission criteria, Adjustment reasons, Evidence, Tier and Preset names (authored data).
 - **Clocks**: scoring-relevant instants (Caps, the Registration period, Mission windows, the scoring window) render in the **Competition's configured timezone** with the zone shown; personal timestamps ("2h ago", an Entry's recorded-at) render in the viewer's zone.
 - `pt` selects the plural category `one` for zero, so zero renders with the singular form ("0 membro"). This is correct CLDR, not a bug.
@@ -171,6 +171,6 @@ The mapping is one pure function from the Notification's `kind` and ids to a rou
 ([Design tokens shared between web and mobile](https://github.com/andresatierf/urban-legends-v2/issues/40), [Spike: shared tokens.css](https://github.com/andresatierf/urban-legends-v2/issues/54); decision in [ADR-0008](../adr/0008-tailwind-v4-uniwind-and-shared-tokens.md))
 
 - **Light / dark / system**, default `system`, one toggle on `/profile`, never in the header.
-- The preference is **device-local**: a `theme` cookie, read during SSR to render `<html class="dark">` with no flash. Not stored on the User.
+- The preference is **device-local**, in `localStorage`. A blocking script in the shell's `<head>` sets `dark` on `<html>` before first paint, following `prefers-color-scheme` while the setting is `system` ([ADR-0010](../adr/0010-web-renders-client-side-only.md)). Not stored on the User.
 - `apps/web/src/styles.css` imports `@urban-legends/tokens/tokens.css` for the shared semantic colours and `--radius`, and keeps its own `@theme inline` mapping, `sidebar-*`, `chart-*`, fonts (`--font-sans` IBM Plex Sans, `--font-heading` Space Grotesk), `tw-animate-css`, the shadcn imports and `@layer base`.
 - The dark variant is `@custom-variant dark (&:where(.dark, .dark *));`. The previous `(&:is(.dark *))` never matches the `<html>` element carrying the class and silently breaks the shared tokens.
