@@ -8,12 +8,14 @@
  * @module
  */
 
+import type * as authority from "../authority.js";
 import type * as competitionConfig from "../competitionConfig.js";
 import type * as competitions from "../competitions.js";
 import type * as http from "../http.js";
 import type * as notifications from "../notifications.js";
 import type * as presets from "../presets.js";
 import type * as refusals from "../refusals.js";
+import type * as systemRoles from "../systemRoles.js";
 import type * as users from "../users.js";
 
 import type {
@@ -23,12 +25,14 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  authority: typeof authority;
   competitionConfig: typeof competitionConfig;
   competitions: typeof competitions;
   http: typeof http;
   notifications: typeof notifications;
   presets: typeof presets;
   refusals: typeof refusals;
+  systemRoles: typeof systemRoles;
   users: typeof users;
 }>;
 

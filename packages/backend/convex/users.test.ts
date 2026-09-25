@@ -350,6 +350,8 @@ describe("viewer", () => {
         timezone: "Europe/Lisbon",
         locale: "pt",
       },
+      systemRoles: [],
+      grants: { systemRoles: [] },
     };
     const asLive = t.withIdentity({ subject: "user_live" });
     expect(await asLive.query(api.users.viewer, {})).toEqual(expected);
@@ -369,6 +371,9 @@ describe("viewer", () => {
         updatedAt: 1_700_000_000_000,
       }),
     );
-    expect(await asLive.query(api.users.viewer, { competitionId })).toEqual(expected);
+    expect(await asLive.query(api.users.viewer, { competitionId })).toEqual({
+      ...expected,
+      membership: "spectator",
+    });
   });
 });
