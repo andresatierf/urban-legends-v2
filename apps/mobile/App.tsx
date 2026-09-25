@@ -1,7 +1,8 @@
 import { ConvexProvider, ConvexReactClient, useQuery } from "convex/react";
 import { api } from "@urban-legends/backend/api";
 import { StatusBar } from "expo-status-bar";
-import { StyleSheet, Text, View } from "react-native";
+import { Text, View } from "react-native";
+import { ThemeProvider } from "./src/theme/ThemeProvider";
 
 const convex = new ConvexReactClient(process.env.EXPO_PUBLIC_CONVEX_URL ?? "", {
   unsavedChangesWarning: false,
@@ -9,32 +10,29 @@ const convex = new ConvexReactClient(process.env.EXPO_PUBLIC_CONVEX_URL ?? "", {
 
 function Competitions() {
   const competitions = useQuery(api.competitions.list);
-  if (competitions === undefined) return <Text>Loading…</Text>;
-  if (competitions.length === 0) return <Text>No competitions yet.</Text>;
+  if (competitions === undefined) return <Text className="font-sans text-muted-foreground">Loading…</Text>;
+  if (competitions.length === 0) return <Text className="font-sans text-muted-foreground">No competitions yet.</Text>;
   return (
-    <>
+    <View className="rounded-lg border border-border bg-card p-4">
       {competitions.map((c) => (
-        <Text key={c._id}>
+        <Text key={c._id} className="font-sans text-card-foreground">
           {c.name} · {c.status}
         </Text>
       ))}
-    </>
+    </View>
   );
 }
 
 export default function App() {
   return (
-    <ConvexProvider client={convex}>
-      <View style={styles.container}>
-        <Text style={styles.title}>Urban Legends</Text>
-        <Competitions />
-        <StatusBar style="auto" />
-      </View>
-    </ConvexProvider>
+    <ThemeProvider>
+      <ConvexProvider client={convex}>
+        <View className="flex-1 items-center justify-center gap-2 bg-background p-4">
+          <Text className="font-heading text-2xl font-semibold text-foreground">Urban Legends</Text>
+          <Competitions />
+          <StatusBar style="auto" />
+        </View>
+      </ConvexProvider>
+    </ThemeProvider>
   );
 }
-
-const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#fff", alignItems: "center", justifyContent: "center", gap: 8 },
-  title: { fontSize: 24, fontWeight: "600" },
-});
