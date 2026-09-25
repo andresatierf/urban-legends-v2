@@ -38,3 +38,5 @@ bun run build              # turbo: web production build to apps/web/dist
 ```
 
 Generated Convex types (`packages/backend/convex/_generated/`) are committed; `bun run codegen` refreshes them.
+
+The convex-test module map for Jest (`packages/backend/testing/modules.jest.ts`) is committed too. `bun run codegen` regenerates it after `convex codegen`. If you add or remove a Convex file, rerun that, or run `bun run codegen:jest-modules` in `packages/backend` when there is no deployment access. Otherwise `testing/modules.test.ts` fails because the map no longer matches the Vite glob.

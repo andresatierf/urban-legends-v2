@@ -5,13 +5,17 @@
   "type": "module",
   "exports": {
     "./api": "./convex/_generated/api.js",
-    "./dataModel": "./convex/_generated/dataModel.d.ts"
+    "./dataModel": "./convex/_generated/dataModel.d.ts",
+    "./testing": "./testing/index.ts",
+    "./testing/modules.vite": "./testing/modules.vite.ts",
+    "./testing/modules.jest": "./testing/modules.jest.ts"
   },
   "scripts": {
     "dev": "convex dev",
-    "codegen": "convex codegen",
+    "codegen": "convex codegen && bun run codegen:jest-modules",
+    "codegen:jest-modules": "bun scripts/generate-jest-modules.ts",
     "deploy": "convex deploy",
-    "typecheck": "tsc --noEmit -p convex",
+    "typecheck": "tsc --noEmit -p convex && tsc --noEmit -p testing",
     "test": "vitest run"
   },
   "dependencies": {
@@ -21,8 +25,14 @@
   },
   "devDependencies": {
     "@edge-runtime/vm": "^5.0.0",
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
     "@types/node": "^22.20.3",
+    "@types/react": "catalog:",
     "convex-test": "^0.0.59",
+    "jsdom": "^30.1.1",
+    "react": "catalog:",
+    "react-dom": "catalog:",
     "standardwebhooks": "^1",
     "typescript": "catalog:",
     "vitest": "^5.0.1"
