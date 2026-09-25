@@ -1,12 +1,15 @@
-import { createRootRoute, HeadContent, Outlet, Scripts, ScriptOnce } from "@tanstack/react-router";
-import type { ReactNode } from "react";
+import { createRootRouteWithContext, HeadContent, Outlet, Scripts, ScriptOnce } from "@tanstack/react-router";
+import type { ComponentType, ReactNode } from "react";
 import { getLocale, m } from "@urban-legends/i18n";
-import { ConvexClientProvider } from "~/convex";
 import { useThemeSync } from "~/lib/theme";
 import { THEME_INIT_SCRIPT } from "~/lib/themeInitScript";
 import appCss from "~/styles.css?url";
 
-export const Route = createRootRoute({
+// The providers every route renders under. Production passes Clerk and Convex
+// (router.tsx); screen tests pass the same session providers over convex-test.
+export type RouterContext = { Providers: ComponentType<{ children: ReactNode }> };
+
+export const Route = createRootRouteWithContext<RouterContext>()({
   head: () => ({
     meta: [
       { charSet: "utf-8" },
@@ -16,12 +19,17 @@ export const Route = createRootRoute({
     links: [{ rel: "stylesheet", href: appCss }],
   }),
   shellComponent: RootDocument,
-  component: () => (
-    <ConvexClientProvider>
-      <Outlet />
-    </ConvexClientProvider>
-  ),
+  component: RootComponent,
 });
+
+function RootComponent() {
+  const { Providers } = Route.useRouteContext();
+  return (
+    <Providers>
+      <Outlet />
+    </Providers>
+  );
+}
 
 function RootDocument({ children }: { children: ReactNode }) {
   useThemeSync();

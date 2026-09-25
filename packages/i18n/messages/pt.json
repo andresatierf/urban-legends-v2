@@ -20,5 +20,16 @@
   ],
   "competition.listTitle": "Competições",
   "competition.emptyTitle": "Ainda não há competições",
-  "competition.emptyDescription": "Cria uma no painel do Convex para a veres aqui."
+  "competition.emptyDescription": "Cria uma no painel do Convex para a veres aqui.",
+  "error.unauthenticated": "Tens de iniciar sessão para fazer isso.",
+  "error.notProvisioned": "A tua conta ainda está a ser configurada. Tenta novamente daqui a pouco.",
+  "error.userDeleted": "Esta conta já não existe.",
+  "error.forbidden": "Não tens permissão para fazer isso.",
+  "error.notFound": "Não encontrámos isso.",
+  "error.invalidTimezone": "Esse fuso horário não é válido.",
+  "error.unknown": "Algo correu mal. Tenta novamente.",
+  "session.settingUp": "A configurar a tua conta…",
+  "session.signedInAs": "Sessão iniciada como {name}",
+  "session.accountDeletedTitle": "Esta conta já não existe",
+  "session.accountDeletedBody": "Foi eliminada, por isso terminámos a tua sessão."
 }
