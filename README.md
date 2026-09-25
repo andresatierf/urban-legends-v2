@@ -22,6 +22,8 @@ Put the deployment URL from `packages/backend/.env.local` into both app env file
 
 Before a deployment's first push or `bun run codegen`, run `bunx convex env set CLERK_JWT_ISSUER_DOMAIN <Clerk Frontend API URL>` once from `packages/backend`: Convex evaluates `auth.config.ts` against the deployment and fails while it is unset.
 
+To sync Clerk users, run `bunx convex env set CLERK_WEBHOOK_SIGNING_SECRET <whsec_…>` from `packages/backend`, and register `https://<deployment>.convex.site/clerk-webhook` in the Clerk dashboard for `user.created`, `user.updated` and `user.deleted`.
+
 ## Commands
 
 ```sh

@@ -71,7 +71,7 @@ Indexes: `by_clerk_user_id [clerkUserId]` (unique). v1's `by_email` is dropped: 
 
 ### Sync
 
-- The Clerk webhook (`user.created`, `user.updated`, verified via Svix headers over the raw body, `svix-id` as the idempotency key) is the writer of record. [T13]
+- The Clerk webhook (`POST /clerk-webhook` in `http.ts`, checked by `verifyWebhook` over the raw body; `user.created`/`user.updated` → `users.upsertFromClerk`, `user.deleted` → `users.deleteFromClerk`) is the writer of record. A failed verification is a 400; every verified event, including an ignored type, is a 200. There is no `svix-id` dedupe table: the keyed upsert and the `deletedAt` transition guard already make a retry idempotent. [T13]
 - The lazy upsert (`users.ensureCurrent`) is the same idempotent upsert fed from `identity`: `subject`, `email`, `givenName`, `familyName`, `pictureUrl`. It exists because webhook delivery is eventually consistent and unordered. It always passes `clerkUpdatedAt: 0` and never reads the JWT's `updated_at`, which is in seconds where the webhook's is in milliseconds, so a lazy write can create a row or fill one still at `0` but never overwrites a webhook write. [T13]
 - Both key on `clerkUserId`. Both return a row with `deletedAt` set untouched, and they check this before comparing timestamps, because a tombstone's `clerkUpdatedAt` is `0`. Both skip when the stored `clerkUpdatedAt` is strictly newer; an equal value is applied. Neither touches `deletedAt`, `deletedBy`, `timezone` or `locale`. Only the User writes `timezone`/`locale`.
 - Reads never insert. An identity with no row yet is *provisioning*: `viewer` reports it and returns no profile, and `requireUser` refuses it with `notProvisioned`. A row with `deletedAt` set is refused with `userDeleted`.
@@ -86,6 +86,8 @@ A **Deleted User** renders as a fixed placeholder ("Deleted user", no avatar) wh
 ### User deletion cascade
 
 Runs **once**, on the `deletedAt` absent → set transition, inside the webhook mutation. It reuses the existing transitions with the actor absent (leave Team, roster removal, JoinRequest cancel, Team soft-delete, role revoke), adds no states and inserts no rows needing `createdBy`. [T21]
+
+Shipped so far: `users.deleteFromClerk` takes the deletion instant once and calls `users.onUserDeleted`, which today runs only the Roles leg. The instant is used for `deletedAt`, `updatedAt` and every revoked role's `revokedAt`/`updatedAt`. The tombstone insert runs the same cascade, which does nothing for a User who never had a row. Later legs are appended to `onUserDeleted` as explicit awaited calls: Teams (TeamMember, JoinRequests), then Entries and Storage, then Notifications. There is no handler registry.
 
 - **Idempotency**: a `user.deleted` for a row already carrying `deletedAt` (Svix retry, duplicate) is a no-op; a partially applied cascade cannot exist.
 - **Tombstone**: `user.deleted` for a Clerk id with no row inserts `{ clerkUserId, clerkUpdatedAt: 0, deletedAt, updatedAt }` and nothing else, so a reordered `user.created` or a lazy upsert hits the tombstone and stops instead of creating a live User for a dead identity.

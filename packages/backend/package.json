@@ -15,6 +15,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@clerk/backend": "^3",
     "@urban-legends/domain": "workspace:*",
     "convex": "catalog:"
   },
@@ -22,6 +23,7 @@
     "@edge-runtime/vm": "^5.0.0",
     "@types/node": "^22.20.3",
     "convex-test": "^0.0.59",
+    "standardwebhooks": "^1",
     "typescript": "catalog:",
     "vitest": "^5.0.1"
   }

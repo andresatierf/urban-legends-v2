@@ -1,6 +1,6 @@
 import { type Infer, v } from "convex/values";
 
-import type { Doc } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import {
   type DatabaseReader,
   internalMutation,
@@ -122,6 +122,62 @@ export const upsertFromClerk = internalMutation({
   args: clerkProfile.fields,
   handler: async (ctx, profile) => {
     await upsertClerkUser(ctx, profile);
+  },
+});
+
+// Revokes every live grant, whatever the Competition's status and even when the
+// User is its last competition_manager. `revokedBy` stays absent: the system did it.
+async function revokeRoles(ctx: MutationCtx, userId: Id<"users">, at: number) {
+  const systemRoles = await ctx.db
+    .query("systemRoles")
+    .withIndex("by_user", (q) => q.eq("userId", userId))
+    .collect();
+  const competitionRoles = await ctx.db
+    .query("competitionRoles")
+    .withIndex("by_user", (q) => q.eq("userId", userId))
+    .collect();
+
+  for (const role of [...systemRoles, ...competitionRoles]) {
+    if (role.revokedAt === undefined) {
+      await ctx.db.patch(role._id, { revokedAt: at, updatedAt: at });
+    }
+  }
+}
+
+// The User deletion cascade, run once on the `deletedAt` absent → set transition
+// with the deletion instant. Later specs append their legs here, in order, per
+// docs/storage-schema.md §User deletion cascade: Teams (TeamMember `leftAt`,
+// captaincy handover, solo-Team soft-delete, JoinRequest cancellation), Entries
+// (Participation drop, `pendingUploads` purge), Notifications (push token,
+// delivery log, preferences).
+export async function onUserDeleted(ctx: MutationCtx, userId: Id<"users">, at: number) {
+  await revokeRoles(ctx, userId, at);
+}
+
+// The Clerk webhook's `user.deleted` path. An unknown id still leaves a
+// tombstone, so a late `user.created` cannot resurrect the account. Sets only
+// `deletedAt`/`updatedAt`: the profile scrub is a later change.
+export const deleteFromClerk = internalMutation({
+  args: { clerkUserId: v.string() },
+  handler: async (ctx, { clerkUserId }): Promise<"deleted" | "tombstoned" | "alreadyDeleted"> => {
+    const stored = await findByClerkUserId(ctx.db, clerkUserId);
+    const at = Date.now();
+
+    if (stored === null) {
+      const id = await ctx.db.insert("users", {
+        clerkUserId,
+        clerkUpdatedAt: 0,
+        deletedAt: at,
+        updatedAt: at,
+      });
+      await onUserDeleted(ctx, id, at);
+      return "tombstoned";
+    }
+    if (stored.deletedAt !== undefined) return "alreadyDeleted";
+
+    await ctx.db.patch(stored._id, { deletedAt: at, updatedAt: at });
+    await onUserDeleted(ctx, stored._id, at);
+    return "deleted";
   },
 });
 
