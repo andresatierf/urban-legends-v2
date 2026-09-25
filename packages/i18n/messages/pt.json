@@ -17,5 +17,8 @@
         "countPlural=other": "{count} competições"
       }
     }
-  ]
+  ],
+  "competition.listTitle": "Competições",
+  "competition.emptyTitle": "Ainda não há competições",
+  "competition.emptyDescription": "Cria uma no painel do Convex para a veres aqui."
 }
