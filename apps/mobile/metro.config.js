@@ -14,6 +14,17 @@ config.resolver.nodeModulesPaths = [
   path.resolve(projectRoot, "node_modules"),
   path.resolve(workspaceRoot, "node_modules"),
 ];
+// Workspace packages write TypeScript-style relative imports (`./resolveLocale.js` for
+// resolveLocale.ts), which tsc, Vite and Bun resolve but Metro does not. When a
+// relative `.js` import has no file, retry it without the extension.
+config.resolver.resolveRequest = (context, moduleName, platform) => {
+  try {
+    return context.resolveRequest(context, moduleName, platform);
+  } catch (error) {
+    if (!moduleName.startsWith(".") || !moduleName.endsWith(".js")) throw error;
+    return context.resolveRequest(context, moduleName.slice(0, -".js".length), platform);
+  }
+};
 
 module.exports = withUniwindConfig(config, {
   // Must be relative to the project root: the transformer compares
