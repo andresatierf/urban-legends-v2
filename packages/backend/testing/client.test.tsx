@@ -34,15 +34,33 @@ function Probe() {
   );
 }
 
-// Seeds the backend, then renders the Probe under the real Clerk provider as
-// `subject`, the way an app's `renderAt` will.
-async function renderProbe(subject: string | null, seed?: (t: TestBackend) => Promise<unknown>) {
+type UseAuth = ReturnType<typeof fakeUseAuth>;
+
+// `fakeUseAuth(subject)` whose token arrives `delayMs` late, as Clerk's does
+// after a network round trip. An instant token lets the signed-in result
+// replace an anonymous one before React re-renders, hiding a signedOut flash.
+function lateTokenUseAuth(subject: string, delayMs: number): UseAuth {
+  const auth = fakeUseAuth(subject)();
+  const late: ReturnType<UseAuth> = {
+    ...auth,
+    getToken: async (options) => {
+      await new Promise((resolve) => setTimeout(resolve, delayMs));
+      return auth.getToken(options);
+    },
+  };
+
+  return () => late;
+}
+
+// Seeds the backend, then renders the Probe under the real Clerk provider,
+// the way an app's `renderAt` will.
+async function renderProbe(useAuth: UseAuth, seed?: (t: TestBackend) => Promise<unknown>) {
   sessions = [];
   const { client, t } = createTestClient(testConvex(modules));
   await seed?.(t);
 
   render(
-    <ConvexProviderWithClerk client={client} useAuth={fakeUseAuth(subject)}>
+    <ConvexProviderWithClerk client={client} useAuth={useAuth}>
       <Probe />
     </ConvexProviderWithClerk>,
   );
@@ -50,8 +68,11 @@ async function renderProbe(subject: string | null, seed?: (t: TestBackend) => Pr
   return { t };
 }
 
-test("a signed-in subject with a users row renders signedIn, and never signedOut on the way", async () => {
-  await renderProbe("user_live", (t) =>
+test.each([
+  ["at once", fakeUseAuth("user_live")],
+  ["100 ms late", lateTokenUseAuth("user_live", 100)],
+])("a signed-in subject whose token arrives %s renders signedIn, and never signedOut on the way", async (_, useAuth) => {
+  await renderProbe(useAuth, (t) =>
     t.run((ctx) =>
       ctx.db.insert("users", {
         clerkUserId: "user_live",
@@ -69,7 +90,7 @@ test("a signed-in subject with a users row renders signedIn, and never signedOut
 });
 
 test("a signed-out subject renders signedOut once auth has settled", async () => {
-  await renderProbe(null);
+  await renderProbe(fakeUseAuth(null));
 
   expect(await screen.findByText("session: signedOut")).toBeTruthy();
   expect(screen.getByText("isLoading: false")).toBeTruthy();
@@ -77,7 +98,7 @@ test("a signed-out subject renders signedOut once auth has settled", async () =>
 });
 
 test("a mutation fired from the screen re-renders the queries it touched", async () => {
-  await renderProbe("user_new");
+  await renderProbe(fakeUseAuth("user_new"));
   expect(await screen.findByText("session: provisioning")).toBeTruthy();
 
   fireEvent.click(screen.getByRole("button", { name: "ensure current" }));
@@ -86,7 +107,7 @@ test("a mutation fired from the screen re-renders the queries it touched", async
 });
 
 test("a mutation run on the returned t re-renders the screen", async () => {
-  const { t } = await renderProbe("user_new");
+  const { t } = await renderProbe(fakeUseAuth("user_new"));
   expect(await screen.findByText("session: provisioning")).toBeTruthy();
 
   await t.mutation(internal.users.upsertFromClerk, { clerkUserId: "user_new", clerkUpdatedAt: 1 });
