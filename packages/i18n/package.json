@@ -1,0 +1,23 @@
+{
+  "name": "@urban-legends/i18n",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./server": "./src/paraglide/server.js"
+  },
+  "scripts": {
+    "compile": "paraglide-js compile --project ./project.inlang --outdir ./src/paraglide --strategy cookie preferredLanguage globalVariable baseLocale --emit-ts-declarations --no-emit-git-ignore --no-emit-readme",
+    "codegen": "bun run compile && bun run check-messages",
+    "check-messages": "bun scripts/check-messages.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "devDependencies": {
+    "@inlang/paraglide-js": "2.25.4",
+    "@inlang/plugin-message-format": "4.4.4",
+    "@types/bun": "^1.4.0",
+    "typescript": "catalog:"
+  }
+}
