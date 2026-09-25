@@ -56,8 +56,8 @@ One row per Clerk identity, keyed on the Clerk user id. Clerk fields are mirrore
 | `email` | `string?` | S | Clerk, read-only | Primary address. Optional: Clerk allows phone/OAuth-only users, and the phased scrub blanks it. |
 | `firstName`, `lastName` | `string?` | S | Clerk, read-only | Stored as Clerk sends them. Display name is composed in code (`first last` trimmed, then the email local part, then a placeholder); no stored `name`. |
 | `imageUrl` | `string?` | S | Clerk, read-only | |
-| `timezone` | `string?` | S | User | IANA zone, display only; absent = device value. Cap bucketing uses `competitions.config.timezone`, never this. |
-| `locale` | `string?` | S | User | BCP 47 tag; absent = device value. Notification text renders in it. |
+| `timezone` | `string?` | S | User | IANA zone, display only; absent = device value. Written only by `users.updateProfile`; validated as an IANA zone. Cap bucketing uses `competitions.config.timezone`, never this. |
+| `locale` | `string?` | S | User | `en` \| `pt` ([ADR-0009](adr/0009-paraglide-i18n-and-locale-contract.md)); absent = device value. Written only by `users.updateProfile`. Notification text renders in it. |
 | `clerkUpdatedAt` | `number` | S | Clerk | Mirror of `data.updated_at`. Out-of-order guard: a `user.*` event carrying an older value is ignored. `0` on a tombstone. |
 | `updatedAt` | `number` | S | app | |
 | `deletedAt` | `number?` | S | app | Set on `user.deleted`. Never unset, even by a late `user.updated`. |

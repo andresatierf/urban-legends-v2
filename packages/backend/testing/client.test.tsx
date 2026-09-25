@@ -26,7 +26,7 @@ function Probe() {
       <p>isLoading: {String(isLoading)}</p>
       <p>isAuthenticated: {String(isAuthenticated)}</p>
       <p>session: {session}</p>
-      <p>firstName: {viewer?.user?.firstName ?? "none"}</p>
+      <p>firstName: {(viewer?.session === "signedIn" && viewer.user.firstName) || "none"}</p>
       <button type="button" onClick={() => void ensureCurrent()}>
         ensure current
       </button>
