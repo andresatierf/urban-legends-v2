@@ -20,6 +20,8 @@ cp apps/mobile/.env.example apps/mobile/.env.local
 
 Put the deployment URL from `packages/backend/.env.local` into both app env files.
 
+Before a deployment's first push or `bun run codegen`, run `bunx convex env set CLERK_JWT_ISSUER_DOMAIN <Clerk Frontend API URL>` once from `packages/backend`: Convex evaluates `auth.config.ts` against the deployment and fails while it is unset.
+
 ## Commands
 
 ```sh

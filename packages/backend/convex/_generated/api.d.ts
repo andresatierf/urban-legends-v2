@@ -12,6 +12,8 @@ import type * as competitionConfig from "../competitionConfig.js";
 import type * as competitions from "../competitions.js";
 import type * as notifications from "../notifications.js";
 import type * as presets from "../presets.js";
+import type * as refusals from "../refusals.js";
+import type * as users from "../users.js";
 
 import type {
   ApiFromModules,
@@ -24,6 +26,8 @@ declare const fullApi: ApiFromModules<{
   competitions: typeof competitions;
   notifications: typeof notifications;
   presets: typeof presets;
+  refusals: typeof refusals;
+  users: typeof users;
 }>;
 
 /**
