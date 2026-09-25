@@ -1,0 +1,4 @@
+# inlang regenerates project.inlang/.gitignore itself; keep its working files out of git.
+project.inlang/.gitignore
+project.inlang/cache/
+project.inlang/.lix/

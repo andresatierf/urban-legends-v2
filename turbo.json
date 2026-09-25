@@ -3,7 +3,7 @@
   "ui": "tui",
   "tasks": {
     "codegen": {
-      "outputs": ["convex/_generated/**"]
+      "outputs": ["convex/_generated/**", "src/paraglide/**"]
     },
     "build": {
       "dependsOn": ["^build", "^codegen"],
