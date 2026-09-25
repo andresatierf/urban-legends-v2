@@ -1,4 +1,21 @@
 {
   "$schema": "https://inlang.com/schema/inlang-message-format",
-  "common.appName": "Urban Legends"
+  "common.appName": "Urban Legends",
+  "common.loading": "A carregar…",
+  "competition.listEmpty": "Ainda não há competições.",
+  "competition.count": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} competição",
+        "countPlural=other": "{count} competições"
+      }
+    }
+  ]
 }

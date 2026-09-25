@@ -1,14 +1,14 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import * as SplashScreen from "expo-splash-screen";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { Uniwind } from "uniwind";
+import { holdSplash } from "../splash";
 import { readStoredTheme, THEME_STORAGE_KEY, type ThemePreference } from "./preference";
 
 export type { ThemePreference };
 
 // Hold the splash until the stored preference is applied, so the first visible frame
 // already has the right theme. Children still render underneath from the first render.
-SplashScreen.preventAutoHideAsync().catch(() => {});
+const releaseSplash = holdSplash();
 
 type ThemeContextValue = {
   preference: ThemePreference;
@@ -32,7 +32,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   // Runs after React has committed the themed tree.
   useEffect(() => {
-    if (ready) SplashScreen.hideAsync().catch(() => {});
+    if (ready) releaseSplash();
   }, [ready]);
 
   const setTheme = useCallback((next: ThemePreference) => {
