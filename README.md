@@ -27,7 +27,7 @@ bun run dev:web            # http://localhost:3000
 bun run dev:mobile         # Expo dev server
 bun run dev:backend        # convex dev, watches packages/backend/convex
 bun run typecheck          # turbo: codegen -> typecheck in every package
-bun run test               # turbo: vitest in packages/backend, bun test in packages/domain
+bun run test               # turbo: vitest in packages/backend, bun test in packages/domain, apps/web and apps/mobile
 bun run build              # turbo: web production build to apps/web/dist
 ```
 

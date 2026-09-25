@@ -1,4 +1,5 @@
 const { getDefaultConfig } = require("expo/metro-config");
+const { withUniwindConfig } = require("uniwind/metro");
 const path = require("path");
 
 const projectRoot = __dirname;
@@ -14,4 +15,8 @@ config.resolver.nodeModulesPaths = [
   path.resolve(workspaceRoot, "node_modules"),
 ];
 
-module.exports = config;
+module.exports = withUniwindConfig(config, {
+  // Must be relative to the project root: the transformer compares
+  // path.join(process.cwd(), cssEntryFile) against the module path.
+  cssEntryFile: "./global.css",
+});
