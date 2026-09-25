@@ -33,7 +33,7 @@ State is **composed from three axes**, evaluated against the selected Competitio
 | **Player** | Full Player surface: Entries, Mission claiming, the "My Team" shortcut. |
 | **Captain** | Player surface plus roster, JoinRequest, invite and captaincy actions on the Team pages. |
 | Role holder | Their Review and/or Manage groups, whatever their Membership. |
-| Deleted mid-session | The first authenticated query that finds `deletedAt` set forces sign-out to an "this account no longer exists" page. |
+| Deleted mid-session | The first authenticated query that finds `deletedAt` set forces sign-out to the "this account no longer exists" page, `/account-deleted`. |
 
 ### Competition lifecycle visibility
 
@@ -65,6 +65,7 @@ State is **composed from three axes**, evaluated against the selected Competitio
 | `/inbox` | signed in | The Notification inbox across every Competition. Each item links into its Competition (section 6). |
 | `/profile` | signed in | The app-owned part of the User: display timezone, language, theme, Notification preferences per Category. Not `/settings`. |
 | `/sign-in`, `/sign-up` | signed out | Own routes rendering Clerk components, taking a `redirect` search param. |
+| `/account-deleted` | anyone | "This account no longer exists". Public, reached by the forced sign-out of a Deleted User. |
 
 There is no dedicated admin area beyond `/admin/users`.
 
