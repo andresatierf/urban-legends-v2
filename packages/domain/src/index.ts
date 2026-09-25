@@ -31,3 +31,5 @@ export type RefusalCode = (typeof REFUSAL_CODES)[number];
 // `interface`, so it satisfies Convex's `Value` constraint without importing
 // Convex here. Later codes and per-code params extend this union.
 export type Refusal = { code: RefusalCode };
+
+export * from "./authority";

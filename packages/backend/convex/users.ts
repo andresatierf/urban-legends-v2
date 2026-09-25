@@ -1,3 +1,4 @@
+import type { TeamRole } from "@urban-legends/domain";
 import { type Infer, v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
@@ -9,6 +10,7 @@ import {
   query,
   type QueryCtx,
 } from "./_generated/server";
+import { loadGrants } from "./authority";
 import { refuse } from "./refusals";
 
 // The Clerk-owned columns of a `users` row. `clerkUpdatedAt` orders writes: the
@@ -30,7 +32,7 @@ export type Session =
   | { kind: "deleted"; user: Doc<"users"> }
   | { kind: "signedIn"; user: Doc<"users"> };
 
-function findByClerkUserId(db: DatabaseReader, clerkUserId: string) {
+export function findByClerkUserId(db: DatabaseReader, clerkUserId: string) {
   return db
     .query("users")
     .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", clerkUserId))
@@ -181,19 +183,40 @@ export const deleteFromClerk = internalMutation({
   },
 });
 
+// A caller's standing in one Competition: no live TeamMember row is a
+// Spectator, otherwise the row's role names it.
+export type Membership = "spectator" | "player" | "captain";
+
+const MEMBERSHIP: Record<TeamRole, Membership> = { member: "player", captain: "captain" };
+
 // The client's view of who is signed in. `user` is set only when signed in and
-// leaves out the bookkeeping fields. `competitionId` is accepted but unused
-// until Grants scope to it.
+// leaves out the bookkeeping fields. A signed-in caller also gets their live
+// `grants`, so the client can ask `can` itself; with a `competitionId` they are
+// scoped to it and name the caller's Membership there.
 export const viewer = query({
   args: { competitionId: v.optional(v.id("competitions")) },
-  handler: async (ctx) => {
+  handler: async (ctx, { competitionId }) => {
     const session = await getSession(ctx);
     if (session.kind !== "signedIn") return { session: session.kind, user: null };
 
     const { _id, email, firstName, lastName, imageUrl, timezone, locale } = session.user;
-    return {
+    const grants = await loadGrants(ctx.db, _id, competitionId);
+    const view = {
       session: session.kind,
       user: { _id, email, firstName, lastName, imageUrl, timezone, locale },
+      systemRoles: grants.systemRoles,
+      grants,
+    };
+    if (competitionId === undefined) return view;
+
+    const { teamMember, competitionRole } = grants;
+    const membership: Membership =
+      teamMember === undefined ? "spectator" : MEMBERSHIP[teamMember.role];
+    return {
+      ...view,
+      membership,
+      ...(teamMember !== undefined && { teamId: teamMember.teamId }),
+      ...(competitionRole !== undefined && { competitionRole }),
     };
   },
 });

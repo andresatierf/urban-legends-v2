@@ -24,6 +24,8 @@ Before a deployment's first push or `bun run codegen`, run `bunx convex env set 
 
 To sync Clerk users, run `bunx convex env set CLERK_WEBHOOK_SIGNING_SECRET <whsec_…>` from `packages/backend`, and register `https://<deployment>.convex.site/clerk-webhook` in the Clerk dashboard for `user.created`, `user.updated` and `user.deleted`.
 
+To make the first Admin, sign in once, then run `bunx convex run systemRoles:bootstrapAdmin '{"clerkUserId":"user_..."}'` from `packages/backend`. It is refused once a live Admin exists.
+
 ## Commands
 
 ```sh
