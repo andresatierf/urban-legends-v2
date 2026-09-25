@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { canTransition } from "./index";
+import { canTransition, REFUSAL_CODES } from "./index";
 
 describe("canTransition", () => {
   test("follows the competition lifecycle in order", () => {
@@ -11,5 +11,17 @@ describe("canTransition", () => {
   test("never moves backwards or skips a phase", () => {
     expect(canTransition("draft", "active")).toBe(false);
     expect(canTransition("ended", "draft")).toBe(false);
+  });
+});
+
+describe("REFUSAL_CODES", () => {
+  test("lists the five refusal codes in order", () => {
+    expect(REFUSAL_CODES).toEqual([
+      "unauthenticated",
+      "notProvisioned",
+      "userDeleted",
+      "forbidden",
+      "notFound",
+    ]);
   });
 });

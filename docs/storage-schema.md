@@ -72,8 +72,9 @@ Indexes: `by_clerk_user_id [clerkUserId]` (unique). v1's `by_email` is dropped: 
 ### Sync
 
 - The Clerk webhook (`user.created`, `user.updated`, verified via Svix headers over the raw body, `svix-id` as the idempotency key) is the writer of record. [T13]
-- The lazy upsert on the first authenticated call is the same idempotent upsert fed from `identity` (`subject`, `email`, `name`, `pictureUrl`). It exists because webhook delivery is eventually consistent and unordered. [T13]
-- Both key on `clerkUserId`, both skip when the stored `clerkUpdatedAt` is newer, both refuse to touch `deletedAt`, `timezone` and `locale`. Only the User writes `timezone`/`locale`.
+- The lazy upsert (`users.ensureCurrent`) is the same idempotent upsert fed from `identity`: `subject`, `email`, `givenName`, `familyName`, `pictureUrl`. It exists because webhook delivery is eventually consistent and unordered. It always passes `clerkUpdatedAt: 0` and never reads the JWT's `updated_at`, which is in seconds where the webhook's is in milliseconds, so a lazy write can create a row or fill one still at `0` but never overwrites a webhook write. [T13]
+- Both key on `clerkUserId`. Both return a row with `deletedAt` set untouched, and they check this before comparing timestamps, because a tombstone's `clerkUpdatedAt` is `0`. Both skip when the stored `clerkUpdatedAt` is strictly newer; an equal value is applied. Neither touches `deletedAt`, `deletedBy`, `timezone` or `locale`. Only the User writes `timezone`/`locale`.
+- Reads never insert. An identity with no row yet is *provisioning*: `viewer` reports it and returns no profile, and `requireUser` refuses it with `notProvisioned`. A row with `deletedAt` set is refused with `userDeleted`.
 - A Clerk-side re-signup is a new `clerkUserId` and a new row.
 
 ### Deletion and the phased scrub
