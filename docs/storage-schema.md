@@ -169,6 +169,8 @@ Derived: standings, winner, whether registration is open (from `status`), day/we
 
 Authority: create requires Organizer or Admin (creator becomes Competition manager); edit `config`, change `status` require Competition manager. [T4]
 
+`competitions.create` starts from `{ preset: "2025" | "2026" }` or `{ blank: true }`. Authority is checked first, then the two date orders (a `NaN` date is refused too) with `invalidDates`. The name is trimmed. A name that trims to empty throws a plain error, not a Refusal, because clients check it before sending. A name equal to any existing Competition's, in any status, ignoring case and surrounding spaces, is refused with `nameTaken`; inner whitespace is not normalised. A Preset start copies `PRESETS[key].config` and sets `presetKey`. A Blank start writes `BLANK_CONFIGURATION` in the creator's `timezone`, or in `DEFAULT_TIMEZONE` (`Europe/Lisbon`) when the creator has none or holds a legacy alias. The mutation writes the `draft` row at `configVersion: 1`, its version-1 `competitionConfigVersions` row and the creator's `competition_manager` row together, returns the id, and sends no Notification. It does not run `configurationIssues`: the domain tests prove both Presets and the Blank Configuration valid.
+
 ---
 
 ## `competitionConfigVersions`
