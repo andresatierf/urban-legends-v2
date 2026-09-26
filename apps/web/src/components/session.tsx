@@ -1,9 +1,9 @@
-import { useLocation, useNavigate } from "@tanstack/react-router";
+import { Outlet, useLocation, useNavigate } from "@tanstack/react-router";
 import { api } from "@urban-legends/backend/api";
 import { m } from "@urban-legends/i18n";
 import { useMutation } from "convex/react";
 import { type ReactNode, useEffect, useRef } from "react";
-import { useSessionAuth } from "~/lib/session";
+import { useSession, useSessionAuth } from "~/lib/session";
 
 // The full-page screens for the Session states that render no shell: the
 // signed-in gate, `/` and the shell itself all show them the same way.
@@ -14,6 +14,26 @@ export function FullPageStatus({ children }: { children: ReactNode }) {
       {children}
     </div>
   );
+}
+
+// Every route under it needs a live User: `/_signedIn` and a Competition's
+// signed-in sections share it. A component, not `beforeLoad`: the session comes
+// from hooks.
+export function SignedInGate() {
+  const session = useSession();
+
+  switch (session.state) {
+    case "loading":
+      return <FullPageStatus>{m["common.loading"]()}</FullPageStatus>;
+    case "signedOut":
+      return <RedirectToSignIn />;
+    case "provisioning":
+      return <Provisioning />;
+    case "deleted":
+      return <SignOutDeleted />;
+    case "signedIn":
+      return <Outlet />;
+  }
 }
 
 // Once, not `<Navigate>`: that navigates again on every render, and each new

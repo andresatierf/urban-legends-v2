@@ -82,7 +82,7 @@
   "page.notFoundTitle": "Page not found",
   "page.notFoundBody": "This page doesn't exist, or you can't see it.",
   "page.forbiddenTitle": "You can't open this page",
-  "page.forbiddenBody": "Your roles in this competition don't include this section.",
+  "page.forbiddenBody": "Your roles don't include this page.",
   "competition.statusDraft": "Draft",
   "competition.statusRegistration": "Registration open",
   "competition.statusActive": "In progress",
@@ -120,5 +120,7 @@
   "settings.themeSystem": "System",
   "settings.language": "Language",
   "settings.languageEn": "English",
-  "settings.languagePt": "Português"
+  "settings.languagePt": "Português",
+  "page.adminUsers": "Users",
+  "page.newCompetition": "New competition"
 }

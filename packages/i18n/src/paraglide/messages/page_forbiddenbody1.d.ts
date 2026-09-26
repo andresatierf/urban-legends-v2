@@ -4,7 +4,7 @@ export type Page_Forbiddenbody1Inputs = {};
 /**
 * | output |
 * | --- |
-* | "Your roles in this competition don't include this section." |
+* | "Your roles don't include this page." |
 *
 * @param {Page_Forbiddenbody1Inputs} inputs
 * @param {{ locale?: "en" | "pt" }} options
