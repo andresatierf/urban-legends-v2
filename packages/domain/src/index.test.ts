@@ -1,9 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import {
   canTransition,
-  DELETED_USER_NAME,
   displayName,
+  isTimezone,
   REFUSAL_CODES,
+  TIMEZONES,
   UNNAMED_USER_NAME,
 } from "./index";
 
@@ -59,10 +60,51 @@ describe("displayName", () => {
     expect(displayName({ email: "@x.com" })).toBe(UNNAMED_USER_NAME);
   });
 
-  test("is the deleted placeholder whatever fields remain", () => {
+  test("is the deleted marker whatever fields remain", () => {
     expect(
       displayName({ firstName: "Ana", lastName: "Silva", email: "ana@x.com", deletedAt: 1 }),
-    ).toBe("Deleted user");
-    expect(displayName({ deletedAt: 1 })).toBe(DELETED_USER_NAME);
+    ).toEqual({ deleted: true });
+    expect(displayName({ deletedAt: 1 })).toEqual({ deleted: true });
+  });
+});
+
+describe("TIMEZONES", () => {
+  test("every entry is a zone Intl accepts", () => {
+    for (const timeZone of TIMEZONES) {
+      expect(() => new Intl.DateTimeFormat("en-US", { timeZone })).not.toThrow();
+    }
+  });
+
+  test("has no duplicates", () => {
+    expect(new Set(TIMEZONES).size).toBe(TIMEZONES.length);
+  });
+
+  test("lists canonical Zone names", () => {
+    expect(TIMEZONES).toContain("Europe/Lisbon");
+    expect(TIMEZONES).toContain("America/New_York");
+    expect(TIMEZONES).toContain("Etc/UTC");
+  });
+
+  test("leaves out links, legacy aliases and inverted-sign zones", () => {
+    for (const zone of [
+      "US/Eastern",
+      "UTC",
+      "Asia/Calcutta",
+      "Europe/Kiev",
+      "Factory",
+      "Etc/GMT+1",
+    ]) {
+      expect(TIMEZONES).not.toContain(zone);
+    }
+  });
+});
+
+describe("isTimezone", () => {
+  test("accepts a listed zone", () => {
+    expect(isTimezone("Europe/Lisbon")).toBe(true);
+  });
+
+  test.each(["US/Eastern", "+01:00", ""])("refuses %j", (zone) => {
+    expect(isTimezone(zone)).toBe(false);
   });
 });

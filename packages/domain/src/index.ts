@@ -34,20 +34,32 @@ export type RefusalCode = (typeof REFUSAL_CODES)[number];
 export type Refusal = { code: RefusalCode };
 
 export * from "./authority";
+export * from "./timezones";
 
-export const DELETED_USER_NAME = "Deleted user";
 export const UNNAMED_USER_NAME = "Unnamed user";
 
+// What `displayName` returns for a deleted User. The label is the app's to
+// translate, so no English placeholder leaves the domain.
+export type DeletedUser = { deleted: true };
+
+type NameFields = {
+  firstName?: string | undefined;
+  lastName?: string | undefined;
+  email?: string | undefined;
+};
+
 // How a User is named wherever one is shown. A deleted User is always the
-// placeholder, even before the scrub blanks their fields. Otherwise the trimmed
-// `first last`, then the email local part, then the unnamed placeholder.
-export function displayName(user: {
-  firstName?: string;
-  lastName?: string;
-  email?: string;
-  deletedAt?: number;
-}): string {
-  if (user.deletedAt !== undefined) return DELETED_USER_NAME;
+// `DeletedUser` marker, even before the scrub blanks their fields. Otherwise the
+// trimmed `first last`, then the email local part, then the unnamed placeholder.
+export function displayName(user: NameFields & { deletedAt: number }): DeletedUser;
+export function displayName(user: NameFields & { deletedAt?: undefined }): string;
+export function displayName(
+  user: NameFields & { deletedAt?: number | undefined },
+): string | DeletedUser;
+export function displayName(
+  user: NameFields & { deletedAt?: number | undefined },
+): string | DeletedUser {
+  if (user.deletedAt !== undefined) return { deleted: true };
 
   const name = [user.firstName?.trim(), user.lastName?.trim()].filter(Boolean).join(" ");
   if (name !== "") return name;
