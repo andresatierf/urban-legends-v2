@@ -22,6 +22,8 @@ Put the deployment URL from `packages/backend/.env.local` into both app env file
 
 Put the Clerk publishable key into `apps/web/.env.local` as `VITE_CLERK_PUBLISHABLE_KEY`, and into `apps/mobile/.env.local` as `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY`. On the Clerk instance, enable email verification code as the only sign-in and sign-up method.
 
+Set `EXPO_PUBLIC_WEB_URL` in `apps/mobile/.env.local` to the web app's URL. Mobile Home links role holders to `<EXPO_PUBLIC_WEB_URL>/c/<competitionId>`. On a device, use your machine's LAN address instead of `localhost`.
+
 Before a deployment's first push or `bun run codegen`, run `bunx convex env set CLERK_JWT_ISSUER_DOMAIN <Clerk Frontend API URL>` once from `packages/backend`: Convex evaluates `auth.config.ts` against the deployment and fails while it is unset.
 
 To sync Clerk users, run `bunx convex env set CLERK_WEBHOOK_SIGNING_SECRET <whsec_…>` from `packages/backend`, and register `https://<deployment>.convex.site/clerk-webhook` in the Clerk dashboard for `user.created`, `user.updated` and `user.deleted`.

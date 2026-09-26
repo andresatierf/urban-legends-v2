@@ -1,13 +1,16 @@
 import { api } from "@urban-legends/backend/api";
 import { isLocale, m } from "@urban-legends/i18n";
 import { useMutation } from "convex/react";
-import { Stack } from "expo-router";
-import { type ReactNode, useEffect, useRef, useState } from "react";
-import { Text, View } from "react-native";
+import { type ErrorBoundaryProps, Stack } from "expo-router";
+import { useEffect, useRef, useState } from "react";
+import { Pressable, Text, View } from "react-native";
+import { SelectedCompetitionProvider, useSelectedCompetition } from "../../competition/SelectedCompetitionProvider";
+import { LoadingView } from "../../components/LoadingView";
 import { useLocale } from "../../i18n/I18nProvider";
 import { refusalMessage } from "../../session/refusal";
 import { useMarkAccountDeleted } from "../../session/RootLayout";
 import { useSession, useSessionAuth } from "../../session/session";
+import { useThemeColors } from "../../theme/colors";
 
 // Every screen under here needs a live User. The root guard has already checked
 // Clerk; this gate waits for Convex and handles the User row.
@@ -17,7 +20,7 @@ export default function SignedInGate() {
   switch (session.state) {
     case "loading":
     case "signedOut":
-      return <FullScreenStatus>{m["common.loading"]()}</FullScreenStatus>;
+      return <LoadingView />;
     case "provisioning":
       return <Provisioning />;
     case "deleted":
@@ -27,10 +30,16 @@ export default function SignedInGate() {
   }
 }
 
-function FullScreenStatus({ children }: { children: ReactNode }) {
+// A render error anywhere under (app): expo-router shows this in place of the layout.
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   return (
-    <View accessibilityLiveRegion="polite" className="flex-1 items-center justify-center bg-background p-6">
-      <Text className="font-sans text-muted-foreground">{children}</Text>
+    <View className="flex-1 items-center justify-center gap-4 bg-background p-6">
+      <Text accessibilityLiveRegion="polite" className="text-center font-sans text-foreground">
+        {refusalMessage(error)}
+      </Text>
+      <Pressable accessibilityRole="button" onPress={() => void retry()} className="rounded-md bg-primary px-4 py-3">
+        <Text className="font-sans font-medium text-primary-foreground">{m["common.retry"]()}</Text>
+      </Pressable>
     </View>
   );
 }
@@ -48,9 +57,7 @@ function Provisioning() {
     ensureCurrent().catch((error: unknown) => setError(error));
   }, [ensureCurrent]);
 
-  return (
-    <FullScreenStatus>{error === undefined ? m["session.settingUp"]() : refusalMessage(error)}</FullScreenStatus>
-  );
+  return <LoadingView>{error === undefined ? m["session.settingUp"]() : refusalMessage(error)}</LoadingView>;
 }
 
 // The User was deleted while still signed in to Clerk. Mark it first: once signed
@@ -67,7 +74,7 @@ function SignOutDeleted() {
     void signOut();
   }, [markAccountDeleted, signOut]);
 
-  return <FullScreenStatus>{m["common.loading"]()}</FullScreenStatus>;
+  return <LoadingView />;
 }
 
 // Applies the User's stored locale over the device's and the mirror (ADR-0009);
@@ -79,5 +86,36 @@ function SignedIn({ locale: userLocale }: { locale: string | undefined }) {
     if (userLocale !== undefined && isLocale(userLocale) && userLocale !== locale) setLocale(userLocale);
   }, [userLocale, locale, setLocale]);
 
-  return <Stack screenOptions={{ headerShown: false }} />;
+  return (
+    <SelectedCompetitionProvider>
+      <ShellNavigator />
+    </SelectedCompetitionProvider>
+  );
+}
+
+// The selected Competition's tabs, or No competition open when there is none.
+// Profile and Switch competition stay outside both guards: No competition open
+// links to them.
+function ShellNavigator() {
+  const { competition } = useSelectedCompetition();
+  const colors = useThemeColors();
+  const pushed = {
+    headerShown: true,
+    headerStyle: { backgroundColor: colors.card },
+    headerTintColor: colors.foreground,
+  };
+
+  return (
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Protected guard={competition !== null}>
+        <Stack.Screen name="(tabs)" />
+      </Stack.Protected>
+      <Stack.Protected guard={competition === null}>
+        <Stack.Screen name="no-competition" />
+      </Stack.Protected>
+      <Stack.Screen name="profile" options={{ ...pushed, title: m["shell.profile"]() }} />
+      <Stack.Screen name="switch-competition" options={{ ...pushed, title: m["shell.switchCompetition"]() }} />
+      <Stack.Screen name="inbox" options={{ ...pushed, title: m["shell.inbox"]() }} />
+    </Stack>
+  );
 }
