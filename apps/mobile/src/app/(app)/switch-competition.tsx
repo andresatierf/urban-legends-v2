@@ -1,13 +1,18 @@
 import { m } from "@urban-legends/i18n";
 import { Pressable, ScrollView, Text, View } from "react-native";
-import { type CompetitionRow, useSelectedCompetition } from "../../competition/SelectedCompetitionProvider";
+import {
+  type CompetitionRow,
+  useSelectedCompetition,
+  useSwitchCompetition,
+} from "../../competition/SelectedCompetitionProvider";
 import { STATUS_LABEL } from "../../competition/status";
 
 // Open Competitions first, then ended ones under Past. Drafts are dropped here:
 // listForViewer returns them to their managers and to Admins, but the phone
 // never opens one.
 export default function SwitchCompetition() {
-  const { competition, competitions, select } = useSelectedCompetition();
+  const { competition, competitions } = useSelectedCompetition();
+  const select = useSwitchCompetition();
   const open = competitions.filter((row) => row.status === "registration" || row.status === "active");
   const past = competitions.filter((row) => row.status === "ended");
 

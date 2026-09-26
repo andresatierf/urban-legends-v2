@@ -3,7 +3,7 @@ import { api } from "@urban-legends/backend/api";
 import { mobileDefaultCompetition } from "@urban-legends/domain";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { useRouter } from "expo-router";
+import { useNavigation, useRouter } from "expo-router";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
 import { LoadingView } from "../components/LoadingView";
 import { readRememberedCompetition, REMEMBERED_COMPETITION_KEY } from "./remembered";
@@ -15,7 +15,7 @@ type SelectedCompetitionValue = {
   competition: CompetitionRow | null;
   /** Every Competition the User may see, newest first, drafts included. */
   competitions: CompetitionRow[];
-  /** Remembers `competitionId` and returns the shell to its Home. */
+  /** Remembers `competitionId`; `useSwitchCompetition` also returns the shell to its Home. */
   select: (competitionId: string) => void;
 };
 
@@ -31,7 +31,6 @@ type Remembered = string | null | undefined;
  * to the default without anything stale left in storage.
  */
 export function SelectedCompetitionProvider({ children }: { children: ReactNode }) {
-  const router = useRouter();
   const list = useQuery(api.competitions.listForViewer, {});
   const [remembered, setRemembered] = useState<Remembered>(undefined);
 
@@ -46,20 +45,12 @@ export function SelectedCompetitionProvider({ children }: { children: ReactNode 
     };
   }, []);
 
-  const select = useCallback(
-    (competitionId: string) => {
-      setRemembered(competitionId);
-      AsyncStorage.setItem(REMEMBERED_COMPETITION_KEY, competitionId).catch(() => {
-        // Storage unavailable: the choice holds until the app restarts.
-      });
-      // Queued, so it resolves after this render has flipped the (app) guards:
-      // it pops back to the tabs when they are in the history and replaces the
-      // top screen with them when they are not (from No competition open), where
-      // `dismissAll()` would find nothing left to pop.
-      router.dismissTo("/");
-    },
-    [router],
-  );
+  const select = useCallback((competitionId: string) => {
+    setRemembered(competitionId);
+    AsyncStorage.setItem(REMEMBERED_COMPETITION_KEY, competitionId).catch(() => {
+      // Storage unavailable: the choice holds until the app restarts.
+    });
+  }, []);
 
   if (list === undefined || remembered === undefined) return <LoadingView />;
 
@@ -85,4 +76,33 @@ export function useCompetition(): CompetitionRow {
   const { competition } = useSelectedCompetition();
   if (competition === null) throw new Error("useCompetition must be used while a Competition is selected");
   return competition;
+}
+
+/**
+ * Selects a Competition from a screen pushed on the (app) stack, and leaves the
+ * stack holding only the tabs, on Home, with nothing to go back to.
+ */
+export function useSwitchCompetition(): (competitionId: string) => void {
+  const { select } = useSelectedCompetition();
+  const navigation = useNavigation();
+  const router = useRouter();
+
+  return useCallback(
+    (competitionId: string) => {
+      if (navigation.getState()?.routes[0]?.name === "no-competition") {
+        // Pop down to No competition open now, while the stack still accepts
+        // it: the selection's render then drops it, and a stack left with no
+        // valid screen starts over on the tabs' Home. Popping after that render
+        // would leave Profile, if it was pushed on top, under Home.
+        navigation.dispatch({ type: "POP_TO_TOP" });
+      } else {
+        // Queued until after the render. Pops back to the tabs and moves them
+        // to Home, or replaces this screen with them when it is the only one
+        // (opened straight from a link).
+        router.dismissTo("/");
+      }
+      select(competitionId);
+    },
+    [navigation, router, select],
+  );
 }

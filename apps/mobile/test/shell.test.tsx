@@ -2,6 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { describe, expect, jest, test } from "@jest/globals";
 import type { Id } from "@urban-legends/backend/dataModel";
 import type { TestBackend } from "@urban-legends/backend/testing";
+import { router } from "expo-router";
 import { act, fireEvent, waitFor } from "expo-router/testing-library";
 import { Linking } from "react-native";
 import { renderAt } from "./renderAt";
@@ -164,12 +165,17 @@ test("switching Competition from Profile resets the shell to the new Competition
 
   expect(await homeHeader(screen, "Urban Legends 2025")).toBeTruthy();
   expect(screen.getPathname()).toBe("/");
+  expect(router.canGoBack()).toBe(false);
   expect(await AsyncStorage.getItem("selectedCompetition")).toBe(y2025);
 });
 
-test.each(["Urban Legends 2026", "Urban Legends 2025"])(
-  "from No competition open, picking %s opens its Home",
-  async (name) => {
+test.each([
+  ["Urban Legends 2026", "directly"],
+  ["Urban Legends 2025", "directly"],
+  ["Urban Legends 2025", "through Profile"],
+])(
+  "from No competition open, picking %s (%s) opens its Home with nothing behind it",
+  async (name, route) => {
     const { screen } = await renderAt("/", {
       as: "user_fresh",
       seed: async (t) => {
@@ -180,14 +186,36 @@ test.each(["Urban Legends 2026", "Urban Legends 2025"])(
       },
     });
 
+    if (route === "through Profile") {
+      fireEvent.press(await screen.findByRole("link", { name: "Profile" }));
+      await waitFor(() => expect(screen.getPathname()).toBe("/profile"));
+    }
     fireEvent.press(await screen.findByRole("link", { name: "Switch competition" }));
     fireEvent.press(await screen.findByRole("button", { name: new RegExp(`^${name}`) }));
 
     expect(await homeHeader(screen, name)).toBeTruthy();
     expect(screen.getPathname()).toBe("/");
     expect(screen.getByTestId("tab-home")).toBeTruthy();
+    // Back from Home leaves the app rather than returning to Profile or the list.
+    expect(router.canGoBack()).toBe(false);
   },
 );
+
+test("opened straight at Switch competition with nothing open, picking a Competition opens its Home with nothing behind it", async () => {
+  const { screen } = await renderAt("/switch-competition", {
+    as: "user_fresh",
+    seed: async (t) => {
+      await seedSeason(t, "2025", "ended");
+      await seedUser(t, "user_fresh");
+    },
+  });
+
+  fireEvent.press(await screen.findByRole("button", { name: /^Urban Legends 2025/ }));
+
+  expect(await homeHeader(screen, "Urban Legends 2025")).toBeTruthy();
+  expect(screen.getPathname()).toBe("/");
+  expect(router.canGoBack()).toBe(false);
+});
 
 test("Switch competition never lists a draft, even to its manager", async () => {
   const { screen } = await renderAt("/", {
