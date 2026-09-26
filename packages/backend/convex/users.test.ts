@@ -337,14 +337,14 @@ describe("viewer", () => {
         locale: "pt",
       },
     ],
-  ])("is deleted with only the placeholder name for %s", async (_, seeded) => {
+  ])("is deleted with only the deleted marker for %s", async (_, seeded) => {
     const t = convexTest(schema, modules);
-    const id = await t.run((ctx) => ctx.db.insert("users", seeded));
+    await t.run((ctx) => ctx.db.insert("users", seeded));
 
     // `toEqual` rejects any extra key, so no profile field leaks past deletion.
     expect(await t.withIdentity({ subject: "user_dead" }).query(api.users.viewer, {})).toEqual({
       session: "deleted",
-      user: { _id: id, displayName: "Deleted user" },
+      user: { deleted: true },
     });
   });
 
@@ -412,7 +412,7 @@ describe("updateProfile", () => {
     expect(row?.updatedAt).toBeGreaterThan(1000);
   });
 
-  test.each(["Mars/Olympus", "+01:00", ""])(
+  test.each(["US/Eastern", "Asia/Calcutta", "Mars/Olympus", "+01:00", ""])(
     "refuses the timezone %j and writes nothing",
     async (timezone) => {
       const t = convexTest(schema, modules);
@@ -428,6 +428,31 @@ describe("updateProfile", () => {
       expect(before).toMatchObject({ timezone: "Europe/Lisbon", locale: "pt" });
     },
   );
+
+  test("clears the timezone for null and bumps updatedAt", async () => {
+    const t = convexTest(schema, modules);
+    await seedLive(t);
+
+    await t
+      .withIdentity({ subject: "user_live" })
+      .mutation(api.users.updateProfile, { timezone: null });
+
+    const row = await liveRow(t);
+    expect(row?.timezone).toBeUndefined();
+    expect(row?.locale).toBe("pt");
+    expect(row?.updatedAt).toBeGreaterThan(1000);
+  });
+
+  test("leaves the timezone alone when the arg is absent", async () => {
+    const t = convexTest(schema, modules);
+    await seedLive(t);
+
+    await t
+      .withIdentity({ subject: "user_live" })
+      .mutation(api.users.updateProfile, { locale: "en" });
+
+    expect(await liveRow(t)).toMatchObject({ timezone: "Europe/Lisbon", locale: "en" });
+  });
 
   test.each(["fr", "pt-BR", "EN"])("rejects the locale %j", async (locale) => {
     const t = convexTest(schema, modules);
@@ -470,6 +495,21 @@ describe("updateProfile", () => {
         t
           .withIdentity({ subject: "user_dead" })
           .mutation(api.users.updateProfile, { timezone: "Asia/Tokyo", locale: "en" }),
+      ),
+    ).toBe("userDeleted");
+    expect(await rowsFor(t, "user_dead")).toEqual(before);
+  });
+
+  test("refuses clearing the timezone of a deleted row", async () => {
+    const t = convexTest(schema, modules);
+    await t.run((ctx) => ctx.db.insert("users", { ...tombstone, timezone: "Europe/Lisbon" }));
+    const before = await rowsFor(t, "user_dead");
+
+    expect(
+      await refusalCode(
+        t
+          .withIdentity({ subject: "user_dead" })
+          .mutation(api.users.updateProfile, { timezone: null }),
       ),
     ).toBe("userDeleted");
     expect(await rowsFor(t, "user_dead")).toEqual(before);
