@@ -43,6 +43,8 @@ State is **composed from three axes**, evaluated against the selected Competitio
 | `registration`, `active` | **Open** group on the home and the switcher. |
 | `ended` | **Past** group on the home and the switcher, read-only. |
 
+**Home order** comes from the server: `competitions.listForViewer` returns its rows sorted `active` (soonest `startsAt` first), then `registration` (soonest `startsAt` first), then `ended` (latest `endsAt` first), then `draft` (newest created first). `competitionGroups` splits them into Open, Past and Drafts without re-sorting, so the home, the switcher and mobile all show one order. Pickers that take the first qualifying row (`webLandingCompetition`, `mobileDefaultCompetition`) inherit it.
+
 ## 2. URL principles
 
 ([Web screen inventory and route tree](https://github.com/andresatierf/urban-legends-v2/issues/37))
@@ -50,7 +52,7 @@ State is **composed from three axes**, evaluated against the selected Competitio
 - **Convex ids everywhere**, no slugs. Ids never cross Competitions.
 - **One URL per resource.** Review and manage actions appear on the canonical detail route when the User holds the role. No role-specific copies of a detail page.
 - **Routes only for multi-field forms.** Single-decision writes (join, accept, reject, fulfil, approve, transfer captaincy, soft-delete, grant a role, post an Adjustment) are actions or dialogs on the page that owns the resource. Entry editing while `incomplete`/`pending` is inline on the Entry detail.
-- **Refusals** from a control with no field of its own (a combobox, a radio group, an action button) show as a toast, through `toastRefusal` in `apps/web/src/lib/refusal.ts` (sonner, mounted once in `__root`). A refused free-text field shows its message inline on that field instead. The control never keeps the refused value: profile values are read from the Session, not React state, so a refusal snaps the control back with no rollback code.
+- **Refusals** from a control with no field of its own (a combobox, a radio group, an action button) show as a toast, through `toastRefusal` in `apps/web/src/lib/refusal.ts` (sonner, mounted once in `__root`). A refused free-text field shows its message inline on that field instead. The one exception is `nameTaken` on `/competitions/new`: the ticket asks for a toast there, and the form's own checks, which show inline, run before the server is called. The control never keeps the refused value: profile values are read from the Session, not React state, so a refusal snaps the control back with no rollback code.
 - **Nested detail routes**, bookmarkable and deep-linkable, rather than in-page tabs.
 - **No locale in the URL**: no prefix, no `?lang=` (section 7).
 
@@ -61,7 +63,7 @@ State is **composed from three axes**, evaluated against the selected Competitio
 | Route | Who | Content |
 |---|---|---|
 | `/` | everyone | **Competitions home**: Open, Past and (for its managers and Admin) Drafts groups; "New competition" for Organizer and Admin. Signed-in Users are redirected away from it (section 5), so they reach it through the switcher's "All competitions". No `/competitions` alias. |
-| `/competitions/new` | Organizer, Admin | Create a Competition from a Preset. |
+| `/competitions/new` | Organizer, Admin | Create a `draft` Competition from a Preset or Blank, with name, description and the four dates. The dates are wall times in the new Competition's zone, which the form names: the Preset's, or for Blank the creator's `timezone` when valid, else `DEFAULT_TIMEZONE`, the same rule `competitions.create` applies. `zonedInstant` in `apps/web/src/lib/datetime.ts` turns them into instants. An empty name or out-of-order dates show inline and the mutation is not called. A taken name, which only the server can know, comes back as a toast (section 2). A Preset lands on `manage`, Blank on `manage/configuration`. Everyone else gets forbidden. |
 | `/admin/users` | Admin | One list with search and inline grant/revoke of System roles. No per-User detail route. |
 | `/inbox` | signed in | The Notification inbox across every Competition. Each item links into its Competition (section 6). |
 | `/profile` | signed in | The app-owned part of the User: display timezone, language, theme, Notification preferences per Category, plus the Clerk name and email shown read-only and a Sign out button (no Clerk `<UserButton>`). The timezone's first option, "Device timezone", clears `User.timezone` so personal times follow the device. Not `/settings`. |
