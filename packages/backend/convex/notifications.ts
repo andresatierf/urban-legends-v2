@@ -1,3 +1,7 @@
+import type {
+  NotificationEvent as RenderedEvent,
+  NotificationKind as RenderedKind,
+} from "@urban-legends/domain";
 import { type Infer, v } from "convex/values";
 
 // The notification catalogue in one place: `notifications.event` is the
@@ -143,6 +147,11 @@ export const notificationEventValidator = v.union(
 
 export type NotificationEvent = Infer<typeof notificationEventValidator>;
 export type NotificationKind = NotificationEvent["kind"];
+
+// The domain's `notificationText` restates this union; every stored event must
+// render, and the renderer may not word a kind the validator lacks.
+true satisfies (NotificationEvent extends RenderedEvent ? true : false);
+true satisfies ([RenderedKind] extends [NotificationKind] ? true : false);
 
 // Every key optional: an absent key, like an absent row, means the default.
 // The per-category object is kept so a future Channel is an added key rather

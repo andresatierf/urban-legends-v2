@@ -1,0 +1,242 @@
+import { type Locale, m } from "@urban-legends/i18n";
+import type { CompetitionRole, SystemRole } from "./authority";
+import type { DeletedUser } from "./index";
+
+// A notification's title and body, rendered from its `event` in the
+// recipient's locale. One function for the inbox on both apps and for the push
+// text Convex sends, so the three can never word the same row differently.
+//
+// The event is restated structurally rather than imported: the backend's
+// validator (packages/backend/convex/notifications.ts) depends on this package,
+// not the other way round. Ids are plain strings, which Convex's branded `Id<>`
+// strings satisfy, and the backend checks at compile time that its union and
+// this one agree.
+
+export type RoleGrant =
+  | { scope: "system"; role: SystemRole }
+  | { scope: "competition"; role: CompetitionRole };
+
+export type NotificationEvent =
+  // ── team ──
+  | { kind: "joinRequestReceived"; joinRequestId: string; teamId: string; userId: string }
+  | { kind: "inviteReceived"; joinRequestId: string; teamId: string }
+  | { kind: "joinRequestAccepted"; teamId: string }
+  | { kind: "joinRequestRejected"; teamId: string }
+  | { kind: "inviteAccepted"; teamId: string; userId: string }
+  | { kind: "memberJoined"; teamId: string; userId: string }
+  | { kind: "memberLeft"; teamId: string; userId: string }
+  | { kind: "memberRemoved"; teamId: string }
+  | { kind: "captaincyTransferred"; teamId: string }
+  | { kind: "teamDeleted"; teamId: string }
+  // ── review ──
+  | { kind: "participationRequested"; entryId: string; teamId: string }
+  | {
+      kind: "entryApproved";
+      entryId: string;
+      teamId: string;
+      amount: number;
+      teamAmount: number;
+      groupQualified: boolean;
+    }
+  | { kind: "entryRejected"; entryId: string; teamId: string; reason: string; reversed: boolean }
+  | { kind: "missionClaimApproved"; missionClaimId: string; missionId: string; teamId: string; amount: number }
+  | {
+      kind: "missionClaimRejected";
+      missionClaimId: string;
+      missionId: string;
+      teamId: string;
+      reason: string;
+      reversed: boolean;
+    }
+  | { kind: "adjustmentPosted"; ledgerId: string; teamId: string; amount: number; reason: string; reversal: boolean }
+  // ── competition ──
+  | { kind: "missionOpened"; missionId: string }
+  | { kind: "competitionStarted" }
+  | { kind: "competitionEnded"; teamId: string; rank: number; teamTotal: number }
+  // ── roles ──
+  | { kind: "roleGranted"; grant: RoleGrant }
+  | { kind: "roleRevoked"; grant: RoleGrant };
+
+export type NotificationKind = NotificationEvent["kind"];
+
+// The display names a row's ids resolve to, joined at read time by the caller.
+// Which ones a kind needs follows from its body; a missing one throws.
+export type NotificationNames = {
+  competition?: string;
+  team?: string;
+  user?: string | DeletedUser;
+  mission?: string;
+};
+
+export type NotificationText = { title: string; body: string };
+
+// Plain `String` where a runtime has no `Intl`: ADR-0009 has code guard it.
+function formatNumber(n: number, locale: Locale, signed = false): string {
+  if (typeof Intl === "undefined") return signed && n > 0 ? `+${n}` : String(n);
+  return new Intl.NumberFormat(locale, signed ? { signDisplay: "exceptZero" } : {}).format(n);
+}
+
+// An amount as a plural message takes it: `count` selects the form by
+// magnitude and is never printed; `points` is what the text shows.
+function points(amount: number, locale: Locale, signed = false) {
+  return { count: Math.abs(amount), points: formatNumber(amount, locale, signed) };
+}
+
+const ROLE_NAME = {
+  admin: m["role.admin"],
+  organizer: m["role.organizer"],
+  competition_manager: m["role.competitionManager"],
+  reviewer: m["role.reviewer"],
+} satisfies Record<SystemRole | CompetitionRole, unknown>;
+
+export function notificationText(
+  event: NotificationEvent,
+  names: NotificationNames,
+  { locale }: { locale: Locale },
+): NotificationText {
+  const need = <F extends keyof NotificationNames>(field: F): NonNullable<NotificationNames[F]> => {
+    const name = names[field];
+    if (name === undefined) throw new Error(`notificationText: ${event.kind} needs names.${field}`);
+    return name;
+  };
+  const team = () => need("team");
+  const mission = () => need("mission");
+  const competition = () => need("competition");
+  const user = () => {
+    const name = need("user");
+    return typeof name === "string" ? name : m["user.deleted"]({}, { locale });
+  };
+  const role = (grant: RoleGrant) => ({
+    role: ROLE_NAME[grant.role]({}, { locale }),
+    place: grant.scope === "system" ? m["common.appName"]({}, { locale }) : competition(),
+  });
+
+  switch (event.kind) {
+    case "joinRequestReceived":
+      return {
+        title: m["notification.joinRequestReceived.title"]({}, { locale }),
+        body: m["notification.joinRequestReceived.body"]({ user: user(), team: team() }, { locale }),
+      };
+    case "inviteReceived":
+      return {
+        title: m["notification.inviteReceived.title"]({}, { locale }),
+        body: m["notification.inviteReceived.body"]({ team: team() }, { locale }),
+      };
+    case "joinRequestAccepted":
+      return {
+        title: m["notification.joinRequestAccepted.title"]({}, { locale }),
+        body: m["notification.joinRequestAccepted.body"]({ team: team() }, { locale }),
+      };
+    case "joinRequestRejected":
+      return {
+        title: m["notification.joinRequestRejected.title"]({}, { locale }),
+        body: m["notification.joinRequestRejected.body"]({ team: team() }, { locale }),
+      };
+    case "inviteAccepted":
+      return {
+        title: m["notification.inviteAccepted.title"]({}, { locale }),
+        body: m["notification.inviteAccepted.body"]({ user: user(), team: team() }, { locale }),
+      };
+    case "memberJoined":
+      return {
+        title: m["notification.memberJoined.title"]({}, { locale }),
+        body: m["notification.memberJoined.body"]({ user: user(), team: team() }, { locale }),
+      };
+    case "memberLeft":
+      return {
+        title: m["notification.memberLeft.title"]({}, { locale }),
+        body: m["notification.memberLeft.body"]({ user: user(), team: team() }, { locale }),
+      };
+    case "memberRemoved":
+      return {
+        title: m["notification.memberRemoved.title"]({}, { locale }),
+        body: m["notification.memberRemoved.body"]({ team: team() }, { locale }),
+      };
+    case "captaincyTransferred":
+      return {
+        title: m["notification.captaincyTransferred.title"]({}, { locale }),
+        body: m["notification.captaincyTransferred.body"]({ team: team() }, { locale }),
+      };
+    case "teamDeleted":
+      return {
+        title: m["notification.teamDeleted.title"]({}, { locale }),
+        body: m["notification.teamDeleted.body"]({ team: team() }, { locale }),
+      };
+    case "participationRequested":
+      return {
+        title: m["notification.participationRequested.title"]({}, { locale }),
+        body: m["notification.participationRequested.body"]({ team: team() }, { locale }),
+      };
+    case "entryApproved":
+      return {
+        title: m["notification.entryApproved.title"]({}, { locale }),
+        body: m["notification.entryApproved.body"](
+          { ...points(event.amount, locale), team: team() },
+          { locale },
+        ),
+      };
+    case "entryRejected":
+      return {
+        title: m["notification.entryRejected.title"]({}, { locale }),
+        body: m["notification.entryRejected.body"]({ team: team(), reason: event.reason }, { locale }),
+      };
+    case "missionClaimApproved":
+      return {
+        title: m["notification.missionClaimApproved.title"]({}, { locale }),
+        body: m["notification.missionClaimApproved.body"](
+          { ...points(event.amount, locale), team: team(), mission: mission() },
+          { locale },
+        ),
+      };
+    case "missionClaimRejected":
+      return {
+        title: m["notification.missionClaimRejected.title"]({}, { locale }),
+        body: m["notification.missionClaimRejected.body"]({ mission: mission(), reason: event.reason }, { locale }),
+      };
+    case "adjustmentPosted":
+      return {
+        title: m["notification.adjustmentPosted.title"]({}, { locale }),
+        body: m["notification.adjustmentPosted.body"](
+          { ...points(event.amount, locale, true), team: team(), reason: event.reason },
+          { locale },
+        ),
+      };
+    case "missionOpened":
+      return {
+        title: m["notification.missionOpened.title"]({}, { locale }),
+        body: m["notification.missionOpened.body"]({ mission: mission(), competition: competition() }, { locale }),
+      };
+    case "competitionStarted":
+      return {
+        title: m["notification.competitionStarted.title"]({}, { locale }),
+        body: m["notification.competitionStarted.body"]({ competition: competition() }, { locale }),
+      };
+    case "competitionEnded":
+      return {
+        title: m["notification.competitionEnded.title"]({}, { locale }),
+        body: m["notification.competitionEnded.body"](
+          {
+            ...points(event.teamTotal, locale),
+            rank: formatNumber(event.rank, locale),
+            team: team(),
+            competition: competition(),
+          },
+          { locale },
+        ),
+      };
+    case "roleGranted":
+      return {
+        title: m["notification.roleGranted.title"]({}, { locale }),
+        body: m["notification.roleGranted.body"](role(event.grant), { locale }),
+      };
+    case "roleRevoked":
+      return {
+        title: m["notification.roleRevoked.title"]({}, { locale }),
+        body: m["notification.roleRevoked.body"](role(event.grant), { locale }),
+      };
+    default: {
+      const unhandled: never = event;
+      throw new Error(`notificationText: unhandled kind ${JSON.stringify(unhandled)}`);
+    }
+  }
+}
