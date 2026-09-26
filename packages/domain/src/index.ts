@@ -1,7 +1,11 @@
 /**
- * Pure domain rules for Urban Legends. No runtime dependencies: this package
- * is imported by the Convex backend and by both apps. See CONTEXT.md for the
- * vocabulary (Competition, Configuration, Tier, Cap, Ledger, ...).
+ * Pure domain rules for Urban Legends, imported by the Convex backend and by
+ * both apps. See CONTEXT.md for the vocabulary (Competition, Configuration,
+ * Tier, Cap, Ledger, ...).
+ *
+ * The one runtime dependency is @urban-legends/i18n: `notificationText` renders
+ * a notification's title and body from its catalogue, so the inbox on both apps
+ * and the push text Convex sends go through one function and cannot drift.
  */
 
 export type CompetitionStatus = "draft" | "registration" | "active" | "ended";
@@ -68,3 +72,4 @@ export function displayName(
   return local ? local : UNNAMED_USER_NAME;
 }
 export * from "./shell";
+export * from "./notifications";

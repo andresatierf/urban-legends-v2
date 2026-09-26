@@ -10,6 +10,9 @@
     "typecheck": "tsc --noEmit",
     "test": "bun test"
   },
+  "dependencies": {
+    "@urban-legends/i18n": "workspace:*"
+  },
   "devDependencies": {
     "@types/bun": "^1.4.0",
     "typescript": "catalog:"

@@ -120,6 +120,9 @@
     "packages/domain": {
       "name": "@urban-legends/domain",
       "version": "0.0.0",
+      "dependencies": {
+        "@urban-legends/i18n": "workspace:*",
+      },
       "devDependencies": {
         "@types/bun": "^1.4.0",
         "typescript": "catalog:",
@@ -132,7 +135,6 @@
         "@inlang/paraglide-js": "2.25.4",
         "@inlang/plugin-message-format": "4.4.4",
         "@types/bun": "^1.4.0",
-        "@urban-legends/domain": "workspace:*",
         "typescript": "catalog:",
       },
     },

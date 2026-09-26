@@ -131,5 +131,119 @@
   "profile.theme": "Theme",
   "theme.light": "Light",
   "theme.dark": "Dark",
-  "theme.system": "System"
+  "theme.system": "System",
+  "notification.joinRequestReceived.title": "Join request",
+  "notification.joinRequestReceived.body": "{user} asked to join {team}.",
+  "notification.inviteReceived.title": "Team invite",
+  "notification.inviteReceived.body": "{team} invited you to join.",
+  "notification.joinRequestAccepted.title": "Request accepted",
+  "notification.joinRequestAccepted.body": "You're now a member of {team}.",
+  "notification.joinRequestRejected.title": "Request declined",
+  "notification.joinRequestRejected.body": "{team} declined your request to join.",
+  "notification.inviteAccepted.title": "Invite accepted",
+  "notification.inviteAccepted.body": "{user} accepted your invite to {team}.",
+  "notification.memberJoined.title": "New teammate",
+  "notification.memberJoined.body": "{user} joined {team}.",
+  "notification.memberLeft.title": "Member left",
+  "notification.memberLeft.body": "{user} left {team}.",
+  "notification.memberRemoved.title": "Removed from team",
+  "notification.memberRemoved.body": "You were removed from {team}.",
+  "notification.captaincyTransferred.title": "You're the captain",
+  "notification.captaincyTransferred.body": "You're now the captain of {team}.",
+  "notification.teamDeleted.title": "Team deleted",
+  "notification.teamDeleted.body": "{team} was deleted by the organizers.",
+  "notification.participationRequested.title": "Confirm your participation",
+  "notification.participationRequested.body": "{team} added you to an entry.",
+  "notification.entryApproved.title": "Entry approved",
+  "notification.entryApproved.body": [
+    {
+      "declarations": [
+        "input count",
+        "input points",
+        "input team",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "You earned {points} point for {team}.",
+        "countPlural=other": "You earned {points} points for {team}."
+      }
+    }
+  ],
+  "notification.entryRejected.title": "Entry rejected",
+  "notification.entryRejected.body": "{team}: {reason}",
+  "notification.missionClaimApproved.title": "Mission approved",
+  "notification.missionClaimApproved.body": [
+    {
+      "declarations": [
+        "input count",
+        "input points",
+        "input team",
+        "input mission",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{team} earned {points} point for {mission}.",
+        "countPlural=other": "{team} earned {points} points for {mission}."
+      }
+    }
+  ],
+  "notification.missionClaimRejected.title": "Mission claim rejected",
+  "notification.missionClaimRejected.body": "{mission}: {reason}",
+  "notification.adjustmentPosted.title": "Points adjusted",
+  "notification.adjustmentPosted.body": [
+    {
+      "declarations": [
+        "input count",
+        "input points",
+        "input team",
+        "input reason",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{points} point for {team}: {reason}",
+        "countPlural=other": "{points} points for {team}: {reason}"
+      }
+    }
+  ],
+  "notification.missionOpened.title": "New mission",
+  "notification.missionOpened.body": "{mission} is open in {competition}.",
+  "notification.competitionStarted.title": "Competition started",
+  "notification.competitionStarted.body": "{competition} has started.",
+  "notification.competitionEnded.title": "Competition ended",
+  "notification.competitionEnded.body": [
+    {
+      "declarations": [
+        "input count",
+        "input points",
+        "input team",
+        "input rank",
+        "input competition",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{team} finished #{rank} in {competition} with {points} point.",
+        "countPlural=other": "{team} finished #{rank} in {competition} with {points} points."
+      }
+    }
+  ],
+  "notification.roleGranted.title": "Role granted",
+  "notification.roleGranted.body": "You're now {role} in {place}.",
+  "notification.roleRevoked.title": "Role removed",
+  "notification.roleRevoked.body": "You're no longer {role} in {place}.",
+  "role.admin": "Admin",
+  "role.organizer": "Organizer",
+  "role.competitionManager": "Competition manager",
+  "role.reviewer": "Reviewer"
 }

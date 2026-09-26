@@ -131,5 +131,119 @@
   "profile.theme": "Tema",
   "theme.light": "Claro",
   "theme.dark": "Escuro",
-  "theme.system": "Sistema"
+  "theme.system": "Sistema",
+  "notification.joinRequestReceived.title": "Pedido para entrar",
+  "notification.joinRequestReceived.body": "{user} pediu para entrar em {team}.",
+  "notification.inviteReceived.title": "Convite para equipa",
+  "notification.inviteReceived.body": "{team} convidou-te para entrar.",
+  "notification.joinRequestAccepted.title": "Pedido aceite",
+  "notification.joinRequestAccepted.body": "Agora és membro de {team}.",
+  "notification.joinRequestRejected.title": "Pedido recusado",
+  "notification.joinRequestRejected.body": "{team} recusou o teu pedido para entrar.",
+  "notification.inviteAccepted.title": "Convite aceite",
+  "notification.inviteAccepted.body": "{user} aceitou o teu convite para {team}.",
+  "notification.memberJoined.title": "Novo colega de equipa",
+  "notification.memberJoined.body": "{user} entrou em {team}.",
+  "notification.memberLeft.title": "Saída da equipa",
+  "notification.memberLeft.body": "{user} saiu de {team}.",
+  "notification.memberRemoved.title": "Remoção da equipa",
+  "notification.memberRemoved.body": "Removeram-te de {team}.",
+  "notification.captaincyTransferred.title": "Capitania transferida",
+  "notification.captaincyTransferred.body": "A capitania de {team} passou para ti.",
+  "notification.teamDeleted.title": "Equipa eliminada",
+  "notification.teamDeleted.body": "{team} foi eliminada pela organização.",
+  "notification.participationRequested.title": "Confirma a tua participação",
+  "notification.participationRequested.body": "{team} adicionou-te a uma entrada.",
+  "notification.entryApproved.title": "Entrada aprovada",
+  "notification.entryApproved.body": [
+    {
+      "declarations": [
+        "input count",
+        "input points",
+        "input team",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Ganhaste {points} ponto para {team}.",
+        "countPlural=other": "Ganhaste {points} pontos para {team}."
+      }
+    }
+  ],
+  "notification.entryRejected.title": "Entrada rejeitada",
+  "notification.entryRejected.body": "{team}: {reason}",
+  "notification.missionClaimApproved.title": "Missão aprovada",
+  "notification.missionClaimApproved.body": [
+    {
+      "declarations": [
+        "input count",
+        "input points",
+        "input team",
+        "input mission",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{team} ganhou {points} ponto com {mission}.",
+        "countPlural=other": "{team} ganhou {points} pontos com {mission}."
+      }
+    }
+  ],
+  "notification.missionClaimRejected.title": "Missão rejeitada",
+  "notification.missionClaimRejected.body": "{mission}: {reason}",
+  "notification.adjustmentPosted.title": "Pontos ajustados",
+  "notification.adjustmentPosted.body": [
+    {
+      "declarations": [
+        "input count",
+        "input points",
+        "input team",
+        "input reason",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{points} ponto para {team}: {reason}",
+        "countPlural=other": "{points} pontos para {team}: {reason}"
+      }
+    }
+  ],
+  "notification.missionOpened.title": "Nova missão",
+  "notification.missionOpened.body": "{mission} está aberta em {competition}.",
+  "notification.competitionStarted.title": "Competição iniciada",
+  "notification.competitionStarted.body": "{competition} começou.",
+  "notification.competitionEnded.title": "Competição terminada",
+  "notification.competitionEnded.body": [
+    {
+      "declarations": [
+        "input count",
+        "input points",
+        "input team",
+        "input rank",
+        "input competition",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{team} ficou em {rank}.º lugar em {competition} com {points} ponto.",
+        "countPlural=other": "{team} ficou em {rank}.º lugar em {competition} com {points} pontos."
+      }
+    }
+  ],
+  "notification.roleGranted.title": "Função atribuída",
+  "notification.roleGranted.body": "Agora és {role} em {place}.",
+  "notification.roleRevoked.title": "Função removida",
+  "notification.roleRevoked.body": "Já não és {role} em {place}.",
+  "role.admin": "Administrador",
+  "role.organizer": "Organizador",
+  "role.competitionManager": "Gestor de competição",
+  "role.reviewer": "Revisor"
 }
