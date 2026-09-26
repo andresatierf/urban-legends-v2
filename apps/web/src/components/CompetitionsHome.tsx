@@ -1,7 +1,9 @@
 import { Link } from "@tanstack/react-router";
+import { can } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { EmptyState, LoadingView } from "~/components/states";
 import { StatusBadge } from "~/components/StatusBadge";
+import { buttonVariants } from "~/components/ui/button";
 import { type CompetitionList, competitionGroups } from "~/lib/competitionGroups";
 
 /** The Competitions home: the caller's visible Competitions, grouped by status. */
@@ -11,7 +13,14 @@ export function CompetitionsHome({ list }: { list: CompetitionList | undefined }
 
   return (
     <div data-testid="competitions-home" className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
-      <h1 className="font-heading text-3xl font-semibold tracking-tight">{m["competition.listTitle"]()}</h1>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-heading text-3xl font-semibold tracking-tight">{m["competition.listTitle"]()}</h1>
+        {can({ systemRoles: list.systemRoles }, "createCompetition") && (
+          <Link to="/competitions/new" className={buttonVariants({ size: "lg" })}>
+            {m["page.newCompetition"]()}
+          </Link>
+        )}
+      </div>
       {groups.length === 0 ? (
         <EmptyState title={m["competition.emptyTitle"]()} body={m["competition.emptyDescription"]()} />
       ) : (

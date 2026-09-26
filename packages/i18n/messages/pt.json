@@ -249,5 +249,16 @@
   "role.admin": "Administrador",
   "role.organizer": "Organizador",
   "role.competitionManager": "Gestor de competição",
-  "role.reviewer": "Revisor"
+  "role.reviewer": "Revisor",
+  "newCompetition.startingPoint": "Começar a partir de",
+  "newCompetition.blank": "Em branco",
+  "newCompetition.blankDescription": "Um escalão, uma regra de grupo de duas pessoas, revisão manual e sem limites. O resto define-se na Configuração.",
+  "newCompetition.name": "Nome",
+  "newCompetition.description": "Descrição",
+  "newCompetition.registrationOpensAt": "Inscrições abrem",
+  "newCompetition.registrationClosesAt": "Inscrições fecham",
+  "newCompetition.startsAt": "Pontuação começa",
+  "newCompetition.endsAt": "Pontuação termina",
+  "newCompetition.nameRequired": "Dá um nome à competição.",
+  "newCompetition.create": "Criar competição"
 }

@@ -7,3 +7,37 @@ import { getLocale } from "@urban-legends/i18n";
 export function formatInstant(ms: number, timeZone: string, locale: string = getLocale()): string {
   return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone }).format(ms);
 }
+
+const WALL_TIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
+
+// How far `timeZone`'s clock runs ahead of UTC at `instant`, in ms. The parts
+// carry no milliseconds, so `instant` must be a whole second.
+function zoneOffset(instant: number, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  }).formatToParts(instant);
+  const part = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((p) => p.type === type)?.value);
+  const clock = Date.UTC(part("year"), part("month") - 1, part("day"), part("hour"), part("minute"), part("second"));
+  return clock - instant;
+}
+
+/**
+ * The instant a `datetime-local` wall time ('YYYY-MM-DDTHH:mm') names in
+ * `timeZone`, or NaN for an empty or malformed one. The offset is checked again
+ * at the first guess, so a time just past a DST change takes that side's offset.
+ */
+export function zonedInstant(local: string, timeZone: string): number {
+  const match = WALL_TIME.exec(local);
+  if (match === null) return Number.NaN;
+  const [, year, month, day, hour, minute] = match.map(Number) as number[];
+  const wall = Date.UTC(year!, month! - 1, day!, hour!, minute!);
+  const guess = wall - zoneOffset(wall, timeZone);
+  return wall - zoneOffset(guess, timeZone);
+}

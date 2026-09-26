@@ -8,7 +8,8 @@ export type CompetitionRow = CompetitionList["competitions"][number];
 
 /**
  * The home's and the switcher's groups, in order: Open (registration and
- * active), Past (ended), then Drafts. Empty groups are left out.
+ * active), Past (ended), then Drafts. Empty groups are left out. The rows
+ * arrive in home order from `listForViewer`, and each group keeps it.
  */
 export function competitionGroups(rows: readonly CompetitionRow[]) {
   const groups = [

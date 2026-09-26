@@ -7,7 +7,7 @@ import {
 } from "@urban-legends/domain";
 import { v } from "convex/values";
 
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import { type LoadedGrants, loadGrants, require } from "./authority";
 import { PRESETS } from "./presets";
@@ -33,7 +33,27 @@ async function grantsFor(
   return userId === null ? { systemRoles: [] } : loadGrants(ctx.db, userId, competitionId);
 }
 
-// Every Competition the caller may see, newest first, each with their standing
+type Status = Doc<"competitions">["status"];
+
+const HOME_RANK: Record<Status, number> = { active: 0, registration: 1, ended: 2, draft: 3 };
+
+// Home order: active, then registration, each soonest start first; then ended,
+// latest end first; then drafts, newest created first.
+function homeOrder(a: Doc<"competitions">, b: Doc<"competitions">): number {
+  const byRank = HOME_RANK[a.status] - HOME_RANK[b.status];
+  if (byRank !== 0) return byRank;
+  switch (a.status) {
+    case "active":
+    case "registration":
+      return a.startsAt - b.startsAt;
+    case "ended":
+      return b.endsAt - a.endsAt;
+    case "draft":
+      return b._creationTime - a._creationTime;
+  }
+}
+
+// Every Competition the caller may see, in home order, each with their standing
 // in it. A draft is listed on the same `viewDraft` rule `require` uses.
 export const listForViewer = query({
   args: {},
@@ -43,7 +63,8 @@ export const listForViewer = query({
 
     // A handful of Competitions: the full scan is fine.
     const competitions = [];
-    for (const c of await ctx.db.query("competitions").order("desc").collect()) {
+    const all = (await ctx.db.query("competitions").collect()).sort(homeOrder);
+    for (const c of all) {
       const grants = await grantsFor(ctx, userId, c._id);
       if (c.status === "draft" && !can(grants, "viewDraft")) continue;
 

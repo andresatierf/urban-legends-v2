@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { formatInstant } from "./datetime";
+import { formatInstant, zonedInstant } from "./datetime";
 
 const SEPT_1_UTC = Date.UTC(2026, 8, 1);
 
@@ -12,4 +12,23 @@ test("an instant renders in the Competition's zone, not the viewer's", () => {
 test("the date and clock follow the locale", () => {
   expect(formatInstant(SEPT_1_UTC, "Europe/Lisbon", "en")).toMatch(/^Sep 1, 2026, 1:00\sAM$/);
   expect(formatInstant(SEPT_1_UTC, "UTC", "pt")).toContain("set");
+});
+
+// Summer and winter Lisbon catch an offset applied the wrong way or not at all.
+test("a wall time in a zone is the matching UTC instant", () => {
+  expect(zonedInstant("2026-08-01T00:00", "Europe/Lisbon")).toBe(Date.UTC(2026, 6, 31, 23));
+  expect(zonedInstant("2026-01-15T12:00", "Europe/Lisbon")).toBe(Date.UTC(2026, 0, 15, 12));
+  expect(zonedInstant("2026-08-01T00:00", "UTC")).toBe(Date.UTC(2026, 7, 1));
+  expect(zonedInstant("2026-03-01T09:30", "America/New_York")).toBe(Date.UTC(2026, 2, 1, 14, 30));
+});
+
+// Lisbon springs forward on 29 March 2026: 01:00 is the first moment of summer time.
+test("a wall time on either side of a DST change takes that side's offset", () => {
+  expect(zonedInstant("2026-03-29T00:30", "Europe/Lisbon")).toBe(Date.UTC(2026, 2, 29, 0, 30));
+  expect(zonedInstant("2026-03-29T03:00", "Europe/Lisbon")).toBe(Date.UTC(2026, 2, 29, 2));
+});
+
+test("an empty or malformed wall time is NaN", () => {
+  expect(zonedInstant("", "Europe/Lisbon")).toBeNaN();
+  expect(zonedInstant("tomorrow", "Europe/Lisbon")).toBeNaN();
 });
