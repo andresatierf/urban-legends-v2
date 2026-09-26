@@ -1,10 +1,12 @@
-import { convexTest, type TestConvex } from "convex-test";
+import type { TestConvex } from "convex-test";
 import { ConvexError } from "convex/values";
-import { expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import { testConvex } from "../testing/client";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import schema from "./schema";
+import { pushNotifications } from "./notifications";
+import type schema from "./schema";
 
 // Vite provides `import.meta.glob`; typing it here keeps the Convex tsconfig
 // untouched.
@@ -17,6 +19,23 @@ declare global {
 // convex-test's default module glob is relative to its own dist directory, which
 // does not resolve under Bun's package store, so hand it this directory instead.
 const modules = import.meta.glob("./**/*.*s");
+
+// A successful bootstrap notifies the new Admin, and every push send schedules
+// the component's coordinator 250 ms out; a queued push would reach Expo over
+// `fetch`. Timers are faked and never advanced, so neither runs.
+const fetchStub = vi.fn(() => Promise.reject(new Error("no network in tests")));
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.stubGlobal("fetch", fetchStub);
+});
+
+afterEach(() => {
+  vi.clearAllTimers();
+  vi.useRealTimers();
+  expect(fetchStub).not.toHaveBeenCalled();
+  vi.unstubAllGlobals();
+});
 
 async function refusalCode(promise: Promise<unknown>) {
   try {
@@ -59,7 +78,7 @@ function systemRoleRows(t: TestConvex<typeof schema>) {
 }
 
 test("refuses forbidden once a live Admin exists and inserts nothing", async () => {
-  const t = convexTest(schema, modules);
+  const t = testConvex(modules);
   const adminId = await seedUser(t, "user_admin");
   await seedAdmin(t, adminId);
   await seedUser(t, "user_next");
@@ -74,7 +93,7 @@ test("refuses forbidden once a live Admin exists and inserts nothing", async () 
 });
 
 test("makes a live User the first Admin, created by themselves", async () => {
-  const t = convexTest(schema, modules);
+  const t = testConvex(modules);
   const userId = await seedUser(t, "user_first");
 
   const id = await t.mutation(internal.systemRoles.bootstrapAdmin, { clerkUserId: "user_first" });
@@ -85,8 +104,34 @@ test("makes a live User the first Admin, created by themselves", async () => {
   expect(rows[0]).not.toHaveProperty("revokedAt");
 });
 
+test("notifies the new Admin of the grant, in the inbox and by push", async () => {
+  const t = testConvex(modules);
+  const userId = await seedUser(t, "user_first");
+  await t.run((ctx) =>
+    pushNotifications.recordToken(ctx, { userId, pushToken: "ExponentPushToken[first]" }),
+  );
+
+  const id = await t.mutation(internal.systemRoles.bootstrapAdmin, { clerkUserId: "user_first" });
+
+  expect((await systemRoleRows(t)).map((row) => row._id)).toEqual([id]);
+  const rows = await t.run((ctx) => ctx.db.query("notifications").collect());
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toMatchObject({
+    userId,
+    event: { kind: "roleGranted", grant: { scope: "system", role: "admin" } },
+  });
+  expect(rows[0]).not.toHaveProperty("actorId");
+  expect(rows[0]).not.toHaveProperty("competitionId");
+  const pushes = await t.run((ctx) => pushNotifications.getNotificationsForUser(ctx, { userId }));
+  expect(pushes).toHaveLength(1);
+  expect(pushes[0]).toMatchObject({
+    title: "Role granted",
+    body: "You're now Admin in Urban Legends.",
+  });
+});
+
 test("succeeds when the only Admin row is revoked", async () => {
-  const t = convexTest(schema, modules);
+  const t = testConvex(modules);
   const formerId = await seedUser(t, "user_former");
   await seedAdmin(t, formerId, { revokedAt: 2000 });
   const userId = await seedUser(t, "user_next");
@@ -99,7 +144,7 @@ test("succeeds when the only Admin row is revoked", async () => {
 });
 
 test("refuses notFound for an unknown clerkUserId and inserts nothing", async () => {
-  const t = convexTest(schema, modules);
+  const t = testConvex(modules);
 
   expect(
     await refusalCode(
@@ -110,7 +155,7 @@ test("refuses notFound for an unknown clerkUserId and inserts nothing", async ()
 });
 
 test("refuses userDeleted for a deleted User and inserts nothing", async () => {
-  const t = convexTest(schema, modules);
+  const t = testConvex(modules);
   await seedUser(t, "user_dead", { deletedAt: 2000 });
 
   expect(

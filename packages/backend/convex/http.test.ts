@@ -1,11 +1,12 @@
-import { convexTest, type TestConvex } from "convex-test";
+import type { TestConvex } from "convex-test";
 import { Webhook } from "standardwebhooks";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
+import { testConvex } from "../testing/client";
 import { api } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { PRESETS } from "./presets";
-import schema from "./schema";
+import type schema from "./schema";
 
 // Vite provides `import.meta.glob`; typing it here keeps the Convex tsconfig
 // untouched.
@@ -141,7 +142,7 @@ function seedCompetition(
 
 describe("verification", () => {
   test("a signature made with another secret is rejected and writes nothing", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const body = JSON.stringify({ type: "user.created", object: "event", data: userJson() });
 
     const response = await post(t, body, signedHeaders(body, OTHER_SECRET));
@@ -151,7 +152,7 @@ describe("verification", () => {
   });
 
   test("a request without the svix headers is rejected", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const body = JSON.stringify({ type: "user.created", object: "event", data: userJson() });
 
     const response = await post(t, body, {});
@@ -161,7 +162,7 @@ describe("verification", () => {
   });
 
   test("a body altered after signing is rejected", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const signed = JSON.stringify({ type: "user.created", object: "event", data: userJson() });
     const altered = JSON.stringify({
       type: "user.created",
@@ -178,7 +179,7 @@ describe("verification", () => {
 
 describe("ignored events", () => {
   test("an unhandled event type is acknowledged, warned about and writes nothing", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
 
     const response = await sendEvent(t, "session.created", { id: "sess_1", user_id: "user_a" });
 
@@ -190,7 +191,7 @@ describe("ignored events", () => {
   test.each(["user.created", "user.deleted"])(
     "a %s without data.id is acknowledged, warned about and writes nothing",
     async (type) => {
-      const t = convexTest(schema, modules);
+      const t = testConvex(modules);
       const { id: _, ...withoutId } = userJson();
 
       const response = await sendEvent(
@@ -208,7 +209,7 @@ describe("ignored events", () => {
 
 describe("user.created and user.updated", () => {
   test("map Clerk's payload onto the same row", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
 
     const created = await sendEvent(t, "user.created", userJson());
     expect(created.status).toBe(200);
@@ -251,7 +252,7 @@ describe("user.created and user.updated", () => {
 
 describe("user.deleted", () => {
   test("soft-deletes a live row and touches nothing else on it", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     await seedLive(t);
     const [before] = await rowsFor(t, "user_a");
 
@@ -273,7 +274,7 @@ describe("user.deleted", () => {
   });
 
   test("a resent deletion is acknowledged, warned about and changes nothing", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const userId = await seedLive(t);
     const createdBy = await seedLive(t, "user_other");
     await t.run((ctx) =>
@@ -295,7 +296,7 @@ describe("user.deleted", () => {
   });
 
   test("an unknown Clerk id leaves a bare tombstone that later upserts cannot revive", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
 
     const response = await sendEvent(t, "user.deleted", {
       id: "user_ghost",
@@ -333,7 +334,7 @@ describe("user.deleted", () => {
 
 describe("deletion cascade", () => {
   test("revokes every live role of the deleted User, whatever the Competition's status", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const userId = await seedLive(t);
     const otherId = await seedLive(t, "user_other");
     const competitions = await Promise.all(
@@ -387,7 +388,7 @@ describe("deletion cascade", () => {
   });
 
   test("leaves already-revoked rows and other Users' roles alone", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const userId = await seedLive(t);
     const otherId = await seedLive(t, "user_other");
     const competitionId = await seedCompetition(t, "active", otherId);

@@ -6,7 +6,10 @@
     "jsx": "react-jsx",
     "noEmit": true,
     "allowJs": true,
-    "types": ["node"]
+    "types": ["node"],
+    "paths": {
+      "@convex-dev/expo-push-notifications/test": ["../testing/pushNotificationsTest.d.ts"]
+    }
   },
   "include": ["./**/*"],
   "exclude": ["./_generated"]

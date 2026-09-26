@@ -21,6 +21,7 @@
   },
   "dependencies": {
     "@clerk/backend": "^3",
+    "@convex-dev/expo-push-notifications": "0.3.1",
     "@urban-legends/domain": "workspace:*",
     "convex": "catalog:"
   },
