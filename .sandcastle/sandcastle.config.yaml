@@ -222,44 +222,24 @@ checks:
       argv: [bun, run, test]
       timeoutMs: 900000 # 15m
 
-  # What the build chains gate on: green on main, so a failure means the change. A name
-  # here must be in `commands` above and must NOT be `advisory` — the loader refuses a
-  # check that would both gate the run and be exempt from gating it.
   blocking: [typecheck, test]
 
-# The terminal multiplexer, and the tab an `sdlc` run opens on its worktree in it. A pane
-# declares exactly one of:
-#   types: the command is TYPED (send-text, no Enter) and you run it yourself — the
-#          default, so a finished run never launches anything behind your back.
-#   runs:  the command is RUN (Enter is sent) — for what you always want started, a dev
-#          server or a log tail. Opt in per pane, and only for commands that are safe to
-#          start unattended on a fresh worktree.
-# Entirely best-effort — no binary, a stopped server, or any failure logs `tab: skipped`
-# and the chain carries on. Delete this block if you do not use herdr.
 multiplexer:
   kind: herdr
   panes:
     - runs: nvim .
     - runs: claude
       split: { direction: right, ratio: 0.7, focus: false }
-    # `types`, not `runs`: `bun run dev` starts web, mobile AND convex dev through turbo,
-    # too much to launch unattended on every worktree. Pick the one you need and press
-    # Enter: `bun run dev:web`, `bun run dev:mobile`, `bun run dev:backend`.
     - types: bun run dev:web
       split: { direction: down, ratio: 0.8, focus: false }
+    - types: bunx convex dev
+      split: { of: 2, direction: right, ratio: 0.5, focus: false }
 
 worktree:
-  # Untracked local config the app needs, copied into a fresh worktree. The Convex
-  # deployment selection is required: `bun run typecheck` runs `convex codegen`, which
-  # refuses to start without CONVEX_DEPLOYMENT. The app env files are only needed to
-  # run a dev server, not to pass the checks.
   copy:
     - packages/backend/.env.local
     - apps/web/.env.local
     - apps/mobile/.env.local
 
-  # Host commands run once after a worktree is created. Install rather than copying
-  # node_modules: on Windows that copy is hundreds of thousands of files and blows the
-  # framework's 60s copy timeout.
   onReady:
     - { command: bun install, timeoutMs: 900000 }
