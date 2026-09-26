@@ -20,5 +20,16 @@
   ],
   "competition.listTitle": "Competitions",
   "competition.emptyTitle": "No competitions yet",
-  "competition.emptyDescription": "Create one from the Convex dashboard to see it here."
+  "competition.emptyDescription": "Create one from the Convex dashboard to see it here.",
+  "error.unauthenticated": "You need to sign in to do that.",
+  "error.notProvisioned": "Your account is still being set up. Try again in a moment.",
+  "error.userDeleted": "This account no longer exists.",
+  "error.forbidden": "You're not allowed to do that.",
+  "error.notFound": "We couldn't find that.",
+  "error.invalidTimezone": "That isn't a valid time zone.",
+  "error.unknown": "Something went wrong. Try again.",
+  "session.settingUp": "Setting up your account…",
+  "session.signedInAs": "Signed in as {name}",
+  "session.accountDeletedTitle": "This account no longer exists",
+  "session.accountDeletedBody": "It was deleted, so you've been signed out."
 }

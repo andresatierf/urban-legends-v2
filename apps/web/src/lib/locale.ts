@@ -1,4 +1,4 @@
-import { getLocale, setLocale as setParaglideLocale, type Locale } from "@urban-legends/i18n";
+import { getLocale, resolveLocale, setLocale as setParaglideLocale, type Locale } from "@urban-legends/i18n";
 
 // The web mirrors the chosen locale in the `locale` cookie (ADR-0009). The shared
 // Paraglide runtime reads it first, before the browser's languages.
@@ -28,4 +28,15 @@ export function setLocale(locale: Locale): void {
   // synchronous write still lands before the page goes.
   setParaglideLocale(locale);
   document.cookie = localeCookie(locale);
+}
+
+/**
+ * Moves the page onto the signed-in User's stored locale when it differs from the
+ * one this page resolved. `User.locale` outranks the cookie mirror (ADR-0009), and
+ * a web locale change is a reload (ADR-0010).
+ */
+export function syncUserLocale(user: string | undefined): void {
+  const current = getLocale();
+  const wanted = resolveLocale({ user, mirror: current });
+  if (wanted !== current) setLocale(wanted);
 }
