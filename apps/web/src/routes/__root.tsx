@@ -2,6 +2,7 @@ import { createRootRouteWithContext, HeadContent, Outlet, Scripts, ScriptOnce } 
 import type { ComponentType, ReactNode } from "react";
 import { getLocale, m } from "@urban-legends/i18n";
 import { RouteError } from "~/components/states";
+import { Toaster } from "~/components/ui/sonner";
 import { useThemeSync } from "~/lib/theme";
 import { THEME_INIT_SCRIPT } from "~/lib/themeInitScript";
 import appCss from "~/styles.css?url";
@@ -29,6 +30,7 @@ function RootComponent() {
   return (
     <Providers>
       <Outlet />
+      <Toaster />
     </Providers>
   );
 }

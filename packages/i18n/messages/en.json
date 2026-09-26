@@ -122,5 +122,14 @@
   "settings.languageEn": "English",
   "settings.languagePt": "Português",
   "page.adminUsers": "Users",
-  "page.newCompetition": "New competition"
+  "page.newCompetition": "New competition",
+  "language.label": "Language",
+  "language.en": "English",
+  "language.pt": "Português",
+  "profile.timezoneEmpty": "No matching time zone",
+  "profile.language": "Language",
+  "profile.theme": "Theme",
+  "theme.light": "Light",
+  "theme.dark": "Dark",
+  "theme.system": "System"
 }

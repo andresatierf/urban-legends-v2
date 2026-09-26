@@ -4,6 +4,7 @@ import { sectionVisible } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { Bell } from "lucide-react";
 import type { ComponentProps } from "react";
+import { LanguageToggle } from "~/components/LanguageToggle";
 import { UserIdentity } from "~/components/UserIdentity";
 import type { ScopedCompetition } from "~/lib/competitionScope";
 import { sectionFromPath, sectionHref } from "~/lib/sections";
@@ -28,7 +29,10 @@ export function RailContent({ competition, grants, user }: Props) {
       {competition !== undefined && grants !== undefined && <Sections competition={competition} grants={grants} />}
       <div className="mt-auto flex items-center justify-between gap-2 border-t border-sidebar-border pt-3">
         {user === undefined ? (
-          <SignInLink />
+          <>
+            <SignInLink />
+            <LanguageToggle />
+          </>
         ) : (
           <>
             <Link to="/profile" className="min-w-0 rounded-md px-2 py-1.5 text-sm hover:bg-sidebar-accent">
