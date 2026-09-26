@@ -11,6 +11,7 @@ import { type Infer, v } from "convex/values";
 import { components } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, type MutationCtx, query, type QueryCtx } from "./_generated/server";
+import { refuse } from "./refusals";
 import { requireUser } from "./users";
 
 // The notification catalogue in one place: `notifications.event` is the
@@ -381,6 +382,87 @@ export const setNotificationPreferences = mutation({
     } else {
       await ctx.db.patch(row._id, { categories: { ...row.categories, ...categories }, updatedAt });
     }
+    return null;
+  },
+});
+
+// ── inbox ─────────────────────────────────────────────────────────────────────
+// The caller's own rows only. Clients render title and body with
+// `notificationText` from the returned `event` and `names`.
+
+// Each item joins up to four names, so the page size is bounded.
+const INBOX_LIST_MAX = 100;
+// Past this the count is a floor; counting further would read every unread row.
+const UNREAD_CAP = 100;
+
+// Newest first. One row past the limit is read to learn whether more remain.
+export const list = query({
+  args: { limit: v.number() },
+  handler: async (ctx, { limit }) => {
+    const user = await requireUser(ctx);
+    const clamped = Math.min(Math.max(Math.floor(limit), 1), INBOX_LIST_MAX);
+    const rows = await ctx.db
+      .query("notifications")
+      .withIndex("by_user", (q) => q.eq("userId", user._id))
+      .order("desc")
+      .take(clamped + 1);
+    const items = await Promise.all(
+      rows.slice(0, clamped).map(async (row) => ({
+        _id: row._id,
+        _creationTime: row._creationTime,
+        ...(row.readAt !== undefined && { readAt: row.readAt }),
+        ...(row.competitionId !== undefined && { competitionId: row.competitionId }),
+        event: row.event,
+        names: await notificationNames(ctx, {
+          ...(row.competitionId !== undefined && { competitionId: row.competitionId }),
+          event: row.event,
+        }),
+      })),
+    );
+    return { items, hasMore: rows.length > clamped };
+  },
+});
+
+// `capped` means there are at least `count` unread rows.
+export const unreadCount = query({
+  args: {},
+  handler: async (ctx) => {
+    const user = await requireUser(ctx);
+    const rows = await ctx.db
+      .query("notifications")
+      .withIndex("by_user_and_readAt", (q) => q.eq("userId", user._id).eq("readAt", undefined))
+      .take(UNREAD_CAP);
+    return { count: rows.length, capped: rows.length === UNREAD_CAP };
+  },
+});
+
+// Ownership is checked before the already-read no-op, so another User's row
+// refuses whatever its read state.
+export const markRead = mutation({
+  args: { notificationId: v.id("notifications") },
+  handler: async (ctx, { notificationId }): Promise<null> => {
+    const user = await requireUser(ctx);
+    const row = await ctx.db.get(notificationId);
+    if (row === null) return refuse("notFound");
+    if (row.userId !== user._id) return refuse("forbidden");
+    if (row.readAt !== undefined) return null;
+    const at = Date.now();
+    await ctx.db.patch(row._id, { readAt: at, updatedAt: at });
+    return null;
+  },
+});
+
+// Every Competition at once; the inbox has no per-Competition filter.
+export const markAllRead = mutation({
+  args: {},
+  handler: async (ctx): Promise<null> => {
+    const user = await requireUser(ctx);
+    const unread = await ctx.db
+      .query("notifications")
+      .withIndex("by_user_and_readAt", (q) => q.eq("userId", user._id).eq("readAt", undefined))
+      .collect();
+    const at = Date.now();
+    for (const row of unread) await ctx.db.patch(row._id, { readAt: at, updatedAt: at });
     return null;
   },
 });
