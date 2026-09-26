@@ -4,6 +4,7 @@ import { type Grants, type SectionKey, sectionVisible } from "@urban-legends/dom
 import { m } from "@urban-legends/i18n";
 import { Ellipsis, Menu } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
+import { LanguageToggle } from "~/components/LanguageToggle";
 import { FullPageStatus, Provisioning, SignOutDeleted } from "~/components/session";
 import { UserIdentity } from "~/components/UserIdentity";
 import { sectionHref } from "~/lib/sections";
@@ -68,7 +69,10 @@ export function Shell({ competition, grants, children }: Props) {
           <Switcher competition={competition} compact />
           <div className="ml-auto flex items-center gap-1">
             {user === undefined ? (
-              <SignInLink />
+              <>
+                <LanguageToggle />
+                <SignInLink />
+              </>
             ) : (
               <>
                 <InboxBell />

@@ -1,4 +1,5 @@
 import { getLocale, resolveLocale, setLocale as setParaglideLocale, type Locale } from "@urban-legends/i18n";
+import { reloadPage } from "./reload";
 
 // The web mirrors the chosen locale in the `locale` cookie (ADR-0009). The shared
 // Paraglide runtime reads it first, before the browser's languages.
@@ -23,11 +24,13 @@ export function initLocale(): Locale {
 
 /** Stores the locale and reloads the page into it (no reload when it is unchanged). */
 export function setLocale(locale: Locale): void {
+  const changed = locale !== getLocale();
   // Paraglide writes the same cookie without SameSite, and the last write sets the
-  // attributes, so ours goes second. Its reload only queues the navigation, so this
-  // synchronous write still lands before the page goes.
-  setParaglideLocale(locale);
+  // attributes, so ours goes second. Its own reload is off: reloadPage is the one
+  // screen tests stub.
+  setParaglideLocale(locale, { reload: false });
   document.cookie = localeCookie(locale);
+  if (changed) reloadPage();
 }
 
 /**

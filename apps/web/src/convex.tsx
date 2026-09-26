@@ -1,7 +1,9 @@
 import { ClerkProvider, useAuth } from "@clerk/react";
-import { ConvexReactClient } from "convex/react";
+import { api } from "@urban-legends/backend/api";
+import { getLocale } from "@urban-legends/i18n";
+import { ConvexReactClient, useMutation } from "convex/react";
 import { ConvexProviderWithClerk } from "convex/react-clerk";
-import { type ComponentProps, type ReactNode, useEffect, useState } from "react";
+import { type ComponentProps, type ReactNode, useEffect, useRef, useState } from "react";
 import { syncUserLocale } from "~/lib/locale";
 import { SessionAuthContext, type UseSessionAuth, useSession } from "~/lib/session";
 
@@ -32,13 +34,26 @@ export function SessionProviders({
 }
 
 // Applies the signed-in User's stored locale over the cookie mirror (ADR-0009).
+// A User with none yet gets this page's locale stored on them instead, once per
+// User: the ref keeps StrictMode's second effect run from writing twice.
 function LocaleSync() {
   const session = useSession();
-  const locale = session.state === "signedIn" ? session.viewer.user.locale : undefined;
+  const updateProfile = useMutation(api.users.updateProfile);
+  const written = useRef<string | null>(null);
+  const user = session.state === "signedIn" ? session.viewer.user : undefined;
+  const userId = user?._id;
+  const locale = user?.locale;
 
   useEffect(() => {
-    if (locale !== undefined) syncUserLocale(locale);
-  }, [locale]);
+    if (userId === undefined) return;
+    if (locale !== undefined) {
+      syncUserLocale(locale);
+      return;
+    }
+    if (written.current === userId) return;
+    written.current = userId;
+    updateProfile({ locale: getLocale() }).catch((error: unknown) => console.error("storing the locale failed", error));
+  }, [userId, locale, updateProfile]);
 
   return null;
 }
