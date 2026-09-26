@@ -110,7 +110,7 @@ File names below are the intended shape; the skeleton may rename a file but not 
 src/app/
   _layout.tsx                        providers (Clerk, Convex, theme, i18n), splash, root Stack with Stack.Protected guards
   sign-in.tsx                        guard: signed out
-  account-deleted.tsx                guard: signed out, reached by forced sign-out
+  account-deleted.tsx                guard: the forced sign-out (set by the (app) gate before signOut())
   +not-found.tsx
   (app)/_layout.tsx                  guard: signed in; provisioning gate; selected-Competition provider; push bridge; Stack
   (app)/no-competition.tsx           guard: no selected Competition

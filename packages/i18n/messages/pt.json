@@ -31,5 +31,13 @@
   "session.settingUp": "A configurar a tua conta…",
   "session.signedInAs": "Sessão iniciada como {name}",
   "session.accountDeletedTitle": "Esta conta já não existe",
-  "session.accountDeletedBody": "Foi eliminada, por isso terminámos a tua sessão."
+  "session.accountDeletedBody": "Foi eliminada, por isso terminámos a tua sessão.",
+  "session.signInTitle": "Iniciar sessão",
+  "session.emailLabel": "Email",
+  "session.sendCode": "Enviar código",
+  "session.codeSentTo": "Enviámos um código para {email}",
+  "session.codeLabel": "Código",
+  "session.verifyCode": "Continuar",
+  "session.useAnotherEmail": "Usar outro email",
+  "session.signInFailed": "Não funcionou. Verifica o email ou o código e tenta novamente."
 }

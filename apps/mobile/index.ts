@@ -8,12 +8,8 @@ import "@formatjs/intl-pluralrules/polyfill-force.js";
 import "@formatjs/intl-pluralrules/locale-data/en.js";
 import "@formatjs/intl-pluralrules/locale-data/pt.js";
 
-import { registerRootComponent } from 'expo';
+import "./global.css";
 
-import './global.css';
-import App from './App';
-
-// registerRootComponent calls AppRegistry.registerComponent('main', () => App);
-// It also ensures that whether you load the app in Expo Go or in a native build,
-// the environment is set up appropriately
-registerRootComponent(App);
+// Expo Router's entry registers the app and loads the routes under src/app. It stays
+// last, so the polyfill and the stylesheet are in place before any route module runs.
+import "expo-router/entry";
