@@ -11,7 +11,7 @@ A scoring competition with a scoring window, a **Registration period**, a lifecy
 _Avoid_: Tournament (v1 name), Event, contest, league, season (a season names a **Preset**, not a Competition).
 
 **Configuration**:
-The reusable rules of a **Competition**, stored on it as one object: timezone, scoring **Tiers** and **Group qualification rule**, evidence bounds, **Review modes**, **Caps** and team size bounds. Editable at any time; edits shape future approvals only and never rescore.
+The reusable rules of a **Competition**, stored on it as one object: timezone, scoring **Tiers** and **Group qualification rule**, evidence bounds, **Review modes**, **Caps** and team size bounds. Editable until the Competition is `ended`, except the timezone, which is fixed once the **Registration period** opens; edits shape future approvals only and never rescore.
 _Avoid_: settings, scoringConfig, format (reserve "format" for the informal notion a **Preset** captures).
 
 **Configuration version**:
@@ -19,7 +19,7 @@ One immutable snapshot of a **Competition**'s **Configuration**, numbered per Co
 _Avoid_: config history entry, revision, rollback (as an operation).
 
 **Preset**:
-A developer-shipped, named **Configuration** that a new **Competition** starts from and then owns. Keyed by season (`2025`, `2026`); later changes to a Preset never reach existing Competitions.
+A developer-shipped, named **Configuration** that a new **Competition** may start from and then owns; a Competition may also start from a blank Configuration. Keyed by season (`2025`, `2026`); later changes to a Preset never reach existing Competitions.
 _Avoid_: template, format.
 
 **Tier**:
@@ -246,4 +246,5 @@ Every point award is an immutable **Ledger** row. **Standings** derive from the 
 - Authentication (Clerk identity) and **Authority** (permission decisions) are distinct; never collapse them under "auth".
 - "Push" names a **Channel**, never the **Notification** itself; a Notification exists in the inbox whether or not a push was sent.
 - "Revoked" (a role grant that ended, kept as history) and "deleted" (gone from the product) are different states; a **Deleted User**'s grants are revoked, not deleted.
+- An `ended` **Competition** is frozen: its **Configuration**, details and lifecycle no longer change; only **Competition role** grants still do.
 - A **Competition**'s configured timezone, never the viewer's, defines what a "day" and a "week" mean: **Caps**, the **Registration period**, **Mission** windows and the scoring window are all measured in it.
