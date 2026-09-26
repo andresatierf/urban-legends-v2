@@ -27,16 +27,11 @@ export async function seedSeason(
   return competitionId;
 }
 
+type UserFields = { firstName?: string; email?: string; locale?: "en" | "pt"; timezone?: string };
+
 /** A signed-in User with no grants: a Spectator everywhere. */
-export function seedUser(t: TestBackend, clerkUserId: string, firstName?: string): Promise<Id<"users">> {
-  return t.run((ctx) =>
-    ctx.db.insert("users", {
-      clerkUserId,
-      clerkUpdatedAt: 1,
-      updatedAt: 1,
-      ...(firstName !== undefined && { firstName }),
-    }),
-  );
+export function seedUser(t: TestBackend, clerkUserId: string, fields: UserFields = {}): Promise<Id<"users">> {
+  return t.run((ctx) => ctx.db.insert("users", { clerkUserId, clerkUpdatedAt: 1, updatedAt: 1, ...fields }));
 }
 
 export function grantReviewer(t: TestBackend, userId: Id<"users">, competitionId: Id<"competitions">) {

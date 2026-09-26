@@ -17,8 +17,11 @@ jest.mock("@react-native-async-storage/async-storage", () =>
 // Each test starts with no locale or theme mirror, whatever the last one stored.
 afterEach(() => AsyncStorage.clear());
 
-// A fixed English device, so only a stored locale can switch a screen to pt.
-jest.mock("expo-localization", () => ({ getLocales: () => [{ languageTag: "en-US" }] }));
+// A fixed English device in Lisbon, so only a stored locale can switch a screen to pt.
+jest.mock("expo-localization", () => ({
+  getLocales: () => [{ languageTag: "en-US" }],
+  getCalendars: () => [{ timeZone: "Europe/Lisbon" }],
+}));
 
 // Node defines navigator.languages and Hermes does not. Paraglide's strategy tries it
 // before its global, so left in place it would pin every screen to Node's language.

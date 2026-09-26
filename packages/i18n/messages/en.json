@@ -105,5 +105,20 @@
   "shell.comingSoon": "This section is on its way.",
   "shell.notFoundTitle": "Page not found",
   "shell.notFoundBody": "That screen doesn't exist.",
-  "shell.goHome": "Go to Home"
+  "shell.goHome": "Go to Home",
+  "common.cancel": "Cancel",
+  "shell.settings": "Settings",
+  "profile.email": "Email",
+  "profile.timezone": "Display timezone",
+  "profile.deviceTimezone": "Device timezone (currently {zone})",
+  "profile.searchTimezones": "Search time zones",
+  "profile.signOut": "Sign out",
+  "profile.signOutConfirm": "Sign out?",
+  "settings.theme": "Theme",
+  "settings.themeLight": "Light",
+  "settings.themeDark": "Dark",
+  "settings.themeSystem": "System",
+  "settings.language": "Language",
+  "settings.languageEn": "English",
+  "settings.languagePt": "Português"
 }

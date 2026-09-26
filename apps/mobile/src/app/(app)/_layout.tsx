@@ -80,11 +80,23 @@ function SignOutDeleted() {
 // Applies the User's stored locale over the device's and the mirror (ADR-0009);
 // setLocale also writes the mirror, so the next cold start opens in it.
 function SignedIn({ locale: userLocale }: { locale: string | undefined }) {
-  const { locale, setLocale } = useLocale();
+  const { locale, setLocale, ready } = useLocale();
+  const updateProfile = useMutation(api.users.updateProfile);
+  const stored = useRef(false);
 
   useEffect(() => {
     if (userLocale !== undefined && isLocale(userLocale) && userLocale !== locale) setLocale(userLocale);
   }, [userLocale, locale, setLocale]);
+
+  // A User with no locale yet (a first sign-in) takes the one the app opened in.
+  // It waits for the restore: a pt mirror would otherwise remount this gate, and
+  // lose the ref, after it had already stored the default en. A failed write is
+  // left for the next launch to retry.
+  useEffect(() => {
+    if (!ready || userLocale !== undefined || stored.current) return;
+    stored.current = true;
+    updateProfile({ locale }).catch(() => {});
+  }, [ready, userLocale, locale, updateProfile]);
 
   return (
     <SelectedCompetitionProvider>
@@ -114,6 +126,7 @@ function ShellNavigator() {
         <Stack.Screen name="no-competition" />
       </Stack.Protected>
       <Stack.Screen name="profile" options={{ ...pushed, title: m["shell.profile"]() }} />
+      <Stack.Screen name="settings" options={{ ...pushed, title: m["shell.settings"]() }} />
       <Stack.Screen name="switch-competition" options={{ ...pushed, title: m["shell.switchCompetition"]() }} />
       <Stack.Screen name="inbox" options={{ ...pushed, title: m["shell.inbox"]() }} />
     </Stack>
