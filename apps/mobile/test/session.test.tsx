@@ -22,7 +22,10 @@ test("a first sign-in shows the setup status until the user row lands, then the 
   // `t.run` re-runs the live queries, which re-renders.
   const users = await act(() => t.run((ctx) => ctx.db.query("users").collect()));
   expect(users).toEqual([expect.objectContaining({ clerkUserId: "user_new" })]);
-  expect(mutation).toHaveBeenCalledTimes(1);
+  const ensureCurrentCalls = mutation.mock.calls.filter(
+    ([reference]) => getFunctionName(reference) === getFunctionName(api.users.ensureCurrent),
+  );
+  expect(ensureCurrentCalls).toHaveLength(1);
 });
 
 test("a signed-out visitor lands on sign-in", async () => {

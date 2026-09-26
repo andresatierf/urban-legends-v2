@@ -105,5 +105,20 @@
   "shell.comingSoon": "Esta secção está a caminho.",
   "shell.notFoundTitle": "Página não encontrada",
   "shell.notFoundBody": "Esse ecrã não existe.",
-  "shell.goHome": "Ir para o Início"
+  "shell.goHome": "Ir para o Início",
+  "common.cancel": "Cancelar",
+  "shell.settings": "Definições",
+  "profile.email": "Email",
+  "profile.timezone": "Fuso horário",
+  "profile.deviceTimezone": "Fuso horário do dispositivo (atualmente {zone})",
+  "profile.searchTimezones": "Procurar fusos horários",
+  "profile.signOut": "Terminar sessão",
+  "profile.signOutConfirm": "Terminar sessão?",
+  "settings.theme": "Tema",
+  "settings.themeLight": "Claro",
+  "settings.themeDark": "Escuro",
+  "settings.themeSystem": "Sistema",
+  "settings.language": "Idioma",
+  "settings.languageEn": "English",
+  "settings.languagePt": "Português"
 }

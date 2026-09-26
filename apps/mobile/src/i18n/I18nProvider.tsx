@@ -14,6 +14,8 @@ const releaseSplash = holdSplash();
 type LocaleContextValue = {
   locale: Locale;
   setLocale: (locale: Locale) => void;
+  /** True once the mirror or device locale has been restored over the default. */
+  ready: boolean;
 };
 
 const LocaleContext = createContext<LocaleContextValue | null>(null);
@@ -52,7 +54,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   // re-rendering the unchanged children; keying on the locale remounts the subtree so
   // every string redraws together. Module-scope state such as the Convex client survives.
   return (
-    <LocaleContext.Provider value={{ locale, setLocale }}>
+    <LocaleContext.Provider value={{ locale, setLocale, ready }}>
       <Fragment key={locale}>{children}</Fragment>
     </LocaleContext.Provider>
   );
