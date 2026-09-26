@@ -106,7 +106,7 @@ A **left sidebar**. The collapse point is the `lg` breakpoint (1024px).
 ### Desktop (`lg` and up)
 
 - A fixed left **rail**, about 240px wide:
-  - **Top**: the Competition switcher (name and status; menu grouped Open / Past / Drafts; "All competitions" leads to `/`).
+  - **Top**: the Competition switcher (name and status; menu grouped Open / Past / Drafts; "All competitions" leads to `/?all=true`, the home).
   - **Middle**: the section list, grouped:
     1. The public four (Overview, Standings, Teams, Missions), no heading.
     2. **Your team**: My Team, Entries. Players and Captains only.
@@ -130,11 +130,13 @@ A **left sidebar**. The collapse point is the `lg` breakpoint (1024px).
 ## 5. Landing and the Competition switcher
 
 - **`/` signed out**: the Competitions home.
-- **`/` signed in**: redirect, client-side in the route's `beforeLoad` (the web renders client-side only, [ADR-0010](../adr/0010-web-renders-client-side-only.md)), to:
+- **`/` signed in**: redirect, client-side in the `/` route component once the Session resolves (the web renders client-side only, [ADR-0010](../adr/0010-web-renders-client-side-only.md)). It cannot be decided before the route renders: at boot, nothing outside a component can reach Clerk, whose session comes from hooks, or an authenticated Convex client. The target is:
   1. the **remembered Competition**, if the User may still see it; else
   2. a Competition where the User holds a live TeamMember or a Competition role; else
   3. the Competitions home.
-- **Remembered Competition** is kept in **`localStorage`**, set on every `/c/:competitionId` visit, per device, and read before `/` renders so the redirect happens without a flash.
+- **No flash**: until the Session and the signed-in Competition list resolve, `/` shows a full-page loading status and no shell. The home renders only once signed out or once the landing order above returns none.
+- **Remembered Competition** is kept in **`localStorage`**, per device. It is written whenever `/c/:competitionId` finds the Competition, never on not-found, so a stale or foreign id cannot replace it.
+- **"All competitions"** (the switcher, and the not-found page's link) opens `/?all=true`, which shows the home to a signed-in User without redirecting.
 - **Switching Competition** keeps the current section when the User may see it in the target (`/c/A/review/claims` to `/c/B/review/claims`), else falls back to the target's Overview. Detail routes fall back to their section root, since ids never cross Competitions.
 
 ## 6. Notifications

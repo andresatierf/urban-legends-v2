@@ -42,3 +42,6 @@ vi.mock("@clerk/react", () => ({
       "data-sign-in-url": signInUrl,
     }),
 }));
+
+// Nor the remembered Competition, which `/c/:competitionId` writes on every visit.
+afterEach(() => localStorage.clear());

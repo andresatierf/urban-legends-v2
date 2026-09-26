@@ -6,17 +6,17 @@ import { getLocale, experimentalStaticLocale } from '../runtime.js';
 /** @typedef {{}} Competition_Emptydescription1Inputs */
 
 const en_competition_emptydescription1 = /** @type {(inputs: Competition_Emptydescription1Inputs) => LocalizedString} */ () => {
-	return /** @type {LocalizedString} */ (`Create one from the Convex dashboard to see it here.`)
+	return /** @type {LocalizedString} */ (`Competitions will show up here once they open.`)
 };
 
 const pt_competition_emptydescription1 = /** @type {(inputs: Competition_Emptydescription1Inputs) => LocalizedString} */ () => {
-	return /** @type {LocalizedString} */ (`Cria uma no painel do Convex para a veres aqui.`)
+	return /** @type {LocalizedString} */ (`As competições vão aparecer aqui quando abrirem.`)
 };
 
 /**
 * | output |
 * | --- |
-* | "Create one from the Convex dashboard to see it here." |
+* | "Competitions will show up here once they open." |
 *
 * @param {Competition_Emptydescription1Inputs} inputs
 * @param {{ locale?: "en" | "pt" }} options

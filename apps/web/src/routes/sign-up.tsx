@@ -12,7 +12,7 @@ function SignUpPage() {
   const { redirect } = Route.useSearch();
   return (
     <main className="flex min-h-svh items-center justify-center p-6">
-      <SignUp routing="hash" forceRedirectUrl={redirect ?? "/home"} signInUrl={withRedirect("/sign-in", redirect)} />
+      <SignUp routing="hash" forceRedirectUrl={redirect ?? "/"} signInUrl={withRedirect("/sign-in", redirect)} />
     </main>
   );
 }
