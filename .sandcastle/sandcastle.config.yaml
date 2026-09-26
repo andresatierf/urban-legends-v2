@@ -233,6 +233,7 @@ multiplexer:
     - types: bun run dev:web
       split: { direction: down, ratio: 0.8, focus: false }
     - types: bunx convex dev
+      cwd: packages/backend
       split: { of: 2, direction: right, ratio: 0.5, focus: false }
 
 worktree:
