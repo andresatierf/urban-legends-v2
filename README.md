@@ -53,7 +53,7 @@ Then put these in `apps/web/.env.local` (see `apps/web/.env.example`):
 - `VITE_CLERK_PUBLISHABLE_KEY` and `CLERK_SECRET_KEY`, both from the same Clerk development instance (the secret key must start with `sk_test_`).
 - `E2E_ADMIN_EMAIL` and `E2E_PLAYER_EMAIL`, each containing `+clerk_test` (e.g. `admin+clerk_test@example.com`). The first run creates both users in Clerk; they sign in with Clerk's fixed test code `424242`.
 
-Run `bun run e2e` from the repo root. It starts an anonymous local Convex backend from `packages/backend/e2e` on ports 3310/3311, and Vite on 3100, then signs in the Admin and the Player and saves their sessions. The local backend is wiped (`testing:clearAll`) at the start of every run. The harness never targets the cloud deployment and never edits any `.env.local` outside `packages/backend/e2e`. Two worktrees cannot run it at the same time: the second fails on the taken ports.
+Run `bun run e2e` from the repo root. It starts an anonymous local Convex backend from `packages/backend/e2e` on ports 3310/3311, and Vite on 3100, then signs in the Admin and the Player and saves their sessions. The local backend is wiped (`testing:clearAll`) at the start of every run. The harness never targets the cloud deployment and never edits any `.env.local` outside `packages/backend/e2e`. Two worktrees cannot run it at the same time: the second fails on the taken ports. Why it is built this way: [ADR-0011](docs/adr/0011-e2e-on-an-anonymous-local-convex-deployment.md).
 
 `testing:clearAll` deletes every row of the deployment it runs on. Never run it from `packages/backend`, where the CLI targets the shared dev deployment.
 
