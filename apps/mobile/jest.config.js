@@ -16,12 +16,16 @@ module.exports = {
     // expo/src/async-require/messageSocket) miss it. Pin every import to this app's copy.
     "^expo$": "<rootDir>/node_modules/expo",
     "^expo/(.*)$": "<rootDir>/node_modules/expo/$1",
+    // The push component's `/test` entry is raw TypeScript over `import.meta.glob`,
+    // which only Vite provides; testConvex registers the component through it.
+    "^@convex-dev/expo-push-notifications/test$":
+      "<rootDir>/../../packages/backend/testing/pushNotifications.jest.ts",
   },
   // jest-expo's pattern, plus the optional `.bun/<pkg>@<version>/node_modules/` prefix:
   // Bun's isolated install keeps real package paths there, so the untranspiled React
   // Native, Expo, React Navigation, Clerk, Uniwind and Convex sources would otherwise
   // skip Babel.
   transformIgnorePatterns: [
-    "node_modules/(?!(\\.bun/[^/]+/node_modules/)?((jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|expo-router|react-navigation|@react-navigation/.*|standard-navigation|@clerk/.*|uniwind|convex|convex-test))",
+    "node_modules/(?!(\\.bun/[^/]+/node_modules/)?((jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|expo-router|react-navigation|@react-navigation/.*|standard-navigation|@clerk/.*|uniwind|convex|convex-test|@convex-dev/.*))",
   ],
 };

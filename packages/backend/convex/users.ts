@@ -11,6 +11,7 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { loadGrants } from "./authority";
+import { deleteNotificationData } from "./notifications";
 import { refuse } from "./refusals";
 
 // The Clerk-owned columns of a `users` row. `clerkUpdatedAt` orders writes: the
@@ -150,13 +151,14 @@ async function revokeRoles(ctx: MutationCtx, userId: Id<"users">, at: number) {
 }
 
 // The User deletion cascade, run once on the `deletedAt` absent → set transition
-// with the deletion instant. Later specs append their legs here, in order, per
-// docs/storage-schema.md §User deletion cascade: Teams (TeamMember `leftAt`,
-// captaincy handover, solo-Team soft-delete, JoinRequest cancellation), Entries
-// (Participation drop, `pendingUploads` purge), Notifications (push token,
-// delivery log, preferences).
+// with the deletion instant. Shipped: Roles, then Notifications (delivery log,
+// push token, preferences). Later specs insert their legs before Notifications,
+// in order, per docs/storage-schema.md §User deletion cascade: Teams (TeamMember
+// `leftAt`, captaincy handover, solo-Team soft-delete, JoinRequest
+// cancellation), Entries (Participation drop, `pendingUploads` purge).
 export async function onUserDeleted(ctx: MutationCtx, userId: Id<"users">, at: number) {
   await revokeRoles(ctx, userId, at);
+  await deleteNotificationData(ctx, userId);
 }
 
 // The Clerk webhook's `user.deleted` path. An unknown id still leaves a

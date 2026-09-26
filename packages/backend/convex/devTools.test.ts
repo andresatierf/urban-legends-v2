@@ -1,7 +1,8 @@
-import { convexTest, type TestConvex } from "convex-test";
+import type { TestConvex } from "convex-test";
 import { ConvexError } from "convex/values";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
+import { testConvex } from "../testing/client";
 import { internal } from "./_generated/api";
 import type { TableNames } from "./_generated/dataModel";
 import { SEASON_FIXTURE_FILES } from "./devTools";
@@ -56,7 +57,7 @@ function allowDestructiveDevTools() {
 }
 
 test("seed refuses forbidden while the variable is unset and writes nothing", async () => {
-  const t = convexTest(schema, modules);
+  const t = testConvex(modules);
   vi.stubEnv("ALLOW_DESTRUCTIVE_DEV_TOOLS", undefined);
 
   expect(await refusalCode(t.action(internal.devTools.seed, {}))).toBe("forbidden");
@@ -73,7 +74,7 @@ test("seed refuses forbidden while the variable is unset and writes nothing", as
 test.each([[undefined], [""], ["false"], ["1"], ["TRUE"]])(
   "seedSeason refuses forbidden when the variable is %j and writes nothing",
   async (value) => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     vi.stubEnv("ALLOW_DESTRUCTIVE_DEV_TOOLS", value);
 
     expect(
@@ -86,7 +87,7 @@ test.each([[undefined], [""], ["false"], ["1"], ["TRUE"]])(
 );
 
 test("seed loads both Presets' seasons once the variable is exactly true", async () => {
-  const t = convexTest(schema, modules);
+  const t = testConvex(modules);
   allowDestructiveDevTools();
 
   expect(await t.action(internal.devTools.seed, {})).toEqual({
@@ -121,7 +122,7 @@ test("seed loads both Presets' seasons once the variable is exactly true", async
 });
 
 test("a second seed skips both Presets and changes no table", async () => {
-  const t = convexTest(schema, modules);
+  const t = testConvex(modules);
   allowDestructiveDevTools();
   await t.action(internal.devTools.seed, {});
   const before = await rowCounts(t);
@@ -141,7 +142,7 @@ test.each([
 ])(
   "seedSeason throws on %s files for the fixture and writes nothing",
   async (_, fileCount, message) => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     allowDestructiveDevTools();
     const storageIds = await t.run((ctx) =>
       Promise.all(
@@ -156,22 +157,41 @@ test.each([
   },
 );
 
-test("the seed grants no Admin, so bootstrapAdmin still works for a live User", async () => {
-  const t = convexTest(schema, modules);
-  allowDestructiveDevTools();
-  await t.action(internal.devTools.seed, {});
-  const userId = await t.run((ctx) =>
-    ctx.db.insert("users", { clerkUserId: "user_me", clerkUpdatedAt: 1000, updatedAt: 1000 }),
-  );
+describe("bootstrapAdmin after the seed", () => {
+  // bootstrapAdmin notifies the new Admin, and every push send schedules the
+  // component's coordinator 250 ms out; a queued push would reach Expo over
+  // `fetch`. Timers are faked and never advanced, so neither runs.
+  const fetchStub = vi.fn(() => Promise.reject(new Error("no network in tests")));
 
-  await t.mutation(internal.systemRoles.bootstrapAdmin, { clerkUserId: "user_me" });
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", fetchStub);
+  });
 
-  const admins = await t.run((ctx) =>
-    ctx.db
-      .query("systemRoles")
-      .withIndex("by_role", (q) => q.eq("role", "admin"))
-      .collect(),
-  );
-  expect(admins).toHaveLength(1);
-  expect(admins[0]).toMatchObject({ userId, createdBy: userId });
+  afterEach(() => {
+    vi.clearAllTimers();
+    vi.useRealTimers();
+    expect(fetchStub).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  test("the seed grants no Admin, so bootstrapAdmin still works for a live User", async () => {
+    const t = testConvex(modules);
+    allowDestructiveDevTools();
+    await t.action(internal.devTools.seed, {});
+    const userId = await t.run((ctx) =>
+      ctx.db.insert("users", { clerkUserId: "user_me", clerkUpdatedAt: 1000, updatedAt: 1000 }),
+    );
+
+    await t.mutation(internal.systemRoles.bootstrapAdmin, { clerkUserId: "user_me" });
+
+    const admins = await t.run((ctx) =>
+      ctx.db
+        .query("systemRoles")
+        .withIndex("by_role", (q) => q.eq("role", "admin"))
+        .collect(),
+    );
+    expect(admins).toHaveLength(1);
+    expect(admins[0]).toMatchObject({ userId, createdBy: userId });
+  });
 });

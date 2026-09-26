@@ -1,10 +1,11 @@
-import { convexTest, type TestConvex } from "convex-test";
+import type { TestConvex } from "convex-test";
 import { ConvexError } from "convex/values";
 import { describe, expect, test } from "vitest";
 
+import { testConvex } from "../testing/client";
 import { api, internal } from "./_generated/api";
 import { PRESETS } from "./presets";
-import schema from "./schema";
+import type schema from "./schema";
 import { getSession, requireUser } from "./users";
 
 // Vite provides `import.meta.glob`; typing it here keeps the Convex tsconfig
@@ -48,7 +49,7 @@ const tombstone = {
 
 describe("upsert ordering", () => {
   test("a webhook after a lazy ensureCurrent updates the same row", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
 
     await t
       .withIdentity({ subject: "user_a", email: "old@x.com", givenName: "Old" })
@@ -70,7 +71,7 @@ describe("upsert ordering", () => {
   });
 
   test("a lazy ensureCurrent after a webhook does not overwrite it", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
 
     await t.mutation(internal.users.upsertFromClerk, {
       clerkUserId: "user_a",
@@ -88,7 +89,7 @@ describe("upsert ordering", () => {
   });
 
   test("ensureCurrent maps the identity onto a new row", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
 
     const result = await t
       .withIdentity({
@@ -113,7 +114,7 @@ describe("upsert ordering", () => {
   });
 
   test("a stale update is skipped and an equal one is applied", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const upsert = (firstName: string, clerkUpdatedAt: number) =>
       t.mutation(internal.users.upsertFromClerk, {
         clerkUserId: "user_a",
@@ -136,7 +137,7 @@ describe("upsert ordering", () => {
   });
 
   test("timezone and locale survive both upsert paths", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     await t.run((ctx) =>
       ctx.db.insert("users", {
         clerkUserId: "user_a",
@@ -182,7 +183,7 @@ describe("tombstones", () => {
       },
     ],
   ])("%s is untouched by both upsert paths", async (_, seeded) => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     await t.run((ctx) => ctx.db.insert("users", seeded));
     const [before] = await rowsFor(t, "user_dead");
 
@@ -202,7 +203,7 @@ describe("tombstones", () => {
   });
 
   test("no upsert path sets deletedAt on a live row", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
 
     await t.withIdentity({ subject: "user_a" }).mutation(api.users.ensureCurrent);
     expect((await rowsFor(t, "user_a"))[0]?.deletedAt).toBeUndefined();
@@ -215,7 +216,7 @@ describe("tombstones", () => {
   });
 
   test("no upsert path clears deletedAt on a deleted row", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     await t.run((ctx) => ctx.db.insert("users", tombstone));
 
     await t.mutation(internal.users.upsertFromClerk, {
@@ -229,7 +230,7 @@ describe("tombstones", () => {
 });
 
 test("ensureCurrent without an identity is refused and writes nothing", async () => {
-  const t = convexTest(schema, modules);
+  const t = testConvex(modules);
 
   expect(await refusalCode(t.mutation(api.users.ensureCurrent))).toBe("unauthenticated");
   expect(await t.run((ctx) => ctx.db.query("users").collect())).toEqual([]);
@@ -254,13 +255,13 @@ async function seedLive(t: TestConvex<typeof schema>) {
 
 describe("requireUser", () => {
   test("refuses without an identity", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
 
     expect(await refusalCode(t.run((ctx) => requireUser(ctx)))).toBe("unauthenticated");
   });
 
   test("refuses an identity with no row and does not insert one", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
 
     expect(
       await refusalCode(t.withIdentity({ subject: "user_new" }).run((ctx) => requireUser(ctx))),
@@ -269,7 +270,7 @@ describe("requireUser", () => {
   });
 
   test("refuses a deleted row", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     await t.run((ctx) => ctx.db.insert("users", tombstone));
 
     expect(
@@ -278,7 +279,7 @@ describe("requireUser", () => {
   });
 
   test("resolves a live row to its document", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const id = await seedLive(t);
 
     const user = await t.withIdentity({ subject: "user_live" }).run((ctx) => requireUser(ctx));
@@ -290,7 +291,7 @@ describe("requireUser", () => {
 
 describe("getSession", () => {
   test("names each of the four sessions without throwing", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const id = await seedLive(t);
     await t.run((ctx) => ctx.db.insert("users", tombstone));
 
@@ -309,13 +310,13 @@ describe("getSession", () => {
 
 describe("viewer", () => {
   test("is signedOut with no identity", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
 
     expect(await t.query(api.users.viewer, {})).toEqual({ session: "signedOut", user: null });
   });
 
   test("is provisioning for an identity with no row", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
 
     expect(await t.withIdentity({ subject: "user_new" }).query(api.users.viewer, {})).toEqual({
       session: "provisioning",
@@ -338,7 +339,7 @@ describe("viewer", () => {
       },
     ],
   ])("is deleted with only the deleted marker for %s", async (_, seeded) => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     await t.run((ctx) => ctx.db.insert("users", seeded));
 
     // `toEqual` rejects any extra key, so no profile field leaks past deletion.
@@ -349,7 +350,7 @@ describe("viewer", () => {
   });
 
   test("projects a live row without the bookkeeping fields", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const id = await seedLive(t);
 
     // `toEqual` rejects any extra key, so this also proves `clerkUserId`,
@@ -400,7 +401,7 @@ describe("updateProfile", () => {
   }
 
   test("stores the timezone and locale and bumps updatedAt", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     await seedLive(t);
 
     await t
@@ -415,7 +416,7 @@ describe("updateProfile", () => {
   test.each(["US/Eastern", "Asia/Calcutta", "Mars/Olympus", "+01:00", ""])(
     "refuses the timezone %j and writes nothing",
     async (timezone) => {
-      const t = convexTest(schema, modules);
+      const t = testConvex(modules);
       await seedLive(t);
       const before = await liveRow(t);
 
@@ -430,7 +431,7 @@ describe("updateProfile", () => {
   );
 
   test("clears the timezone for null and bumps updatedAt", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     await seedLive(t);
 
     await t
@@ -444,7 +445,7 @@ describe("updateProfile", () => {
   });
 
   test("leaves the timezone alone when the arg is absent", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     await seedLive(t);
 
     await t
@@ -455,7 +456,7 @@ describe("updateProfile", () => {
   });
 
   test.each(["fr", "pt-BR", "EN"])("rejects the locale %j", async (locale) => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     await seedLive(t);
 
     await expect(
@@ -467,7 +468,7 @@ describe("updateProfile", () => {
   });
 
   test("refuses without an identity", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
 
     expect(await refusalCode(t.mutation(api.users.updateProfile, { locale: "en" }))).toBe(
       "unauthenticated",
@@ -475,7 +476,7 @@ describe("updateProfile", () => {
   });
 
   test("refuses an identity with no row and does not insert one", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
 
     expect(
       await refusalCode(
@@ -486,7 +487,7 @@ describe("updateProfile", () => {
   });
 
   test("refuses a deleted row and leaves it untouched", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     await t.run((ctx) => ctx.db.insert("users", tombstone));
     const before = await rowsFor(t, "user_dead");
 
@@ -501,7 +502,7 @@ describe("updateProfile", () => {
   });
 
   test("refuses clearing the timezone of a deleted row", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     await t.run((ctx) => ctx.db.insert("users", { ...tombstone, timezone: "Europe/Lisbon" }));
     const before = await rowsFor(t, "user_dead");
 
@@ -516,7 +517,7 @@ describe("updateProfile", () => {
   });
 
   test("writes only the fields it is given", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     await seedLive(t);
     const asLive = t.withIdentity({ subject: "user_live" });
 
@@ -529,7 +530,7 @@ describe("updateProfile", () => {
   });
 
   test("writes nothing when given no fields", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     await seedLive(t);
     const before = await liveRow(t);
 
@@ -539,7 +540,7 @@ describe("updateProfile", () => {
   });
 
   test("survives a newer Clerk upsert and ensureCurrent", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     await seedLive(t);
     const asLive = t.withIdentity({ subject: "user_live" });
 

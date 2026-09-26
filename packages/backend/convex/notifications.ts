@@ -1,8 +1,17 @@
-import type {
-  NotificationEvent as RenderedEvent,
-  NotificationKind as RenderedKind,
+import { PushNotifications } from "@convex-dev/expo-push-notifications";
+import {
+  displayName,
+  type NotificationNames,
+  notificationText,
+  type NotificationEvent as RenderedEvent,
+  type NotificationKind as RenderedKind,
 } from "@urban-legends/domain";
 import { type Infer, v } from "convex/values";
+
+import { components } from "./_generated/api";
+import type { Doc, Id } from "./_generated/dataModel";
+import { mutation, type MutationCtx, query, type QueryCtx } from "./_generated/server";
+import { requireUser } from "./users";
 
 // The notification catalogue in one place: `notifications.event` is the
 // `kind`-discriminated union below and `notificationPreferences.categories` the
@@ -16,9 +25,10 @@ import { type Infer, v } from "convex/values";
 // and Mission title are joined at read time, and title/body are rendered in code
 // from `event` in the recipient's locale.
 //
-// Shape only. Who receives a row, that the actor is never a recipient of their
-// own act, and that a deleted User is skipped are lifecycle-module rules, not
-// validator rules; so is the silent-transition list.
+// The validators are shape only. The recipient rules every transition shares —
+// one row per distinct recipient, never the actor, never a deleted User — live
+// in `notify` below; who the recipients are, and the silent-transition list,
+// stay with each lifecycle module.
 
 // schema.ts imports this module, so the two role vocabularies are restated here
 // rather than imported back from it (that would be an import cycle). They are
@@ -199,11 +209,178 @@ export const CATEGORY_BY_KIND = {
 
 // Opt-out, not opt-in: every category is push-on until the User says otherwise,
 // and no category is mandatory — the inbox is the guarantee. This constant is
-// the storage-side default the enqueue reads through
-// `(row?.categories[category]?.push ?? DEFAULT_PREFERENCES[category].push)`.
+// the storage-side default `effectivePreferences` falls back to.
 export const DEFAULT_PREFERENCES = {
   team: { push: true },
   review: { push: true },
   competition: { push: true },
   roles: { push: true },
 } satisfies Record<NotificationCategory, { push: boolean }>;
+
+// ── delivery ──────────────────────────────────────────────────────────────────
+// docs/storage-schema.md §Push delivery. The component is the token store and
+// the push delivery log; this module decides, renders and enqueues.
+
+// Exported so tests can record tokens and read the delivery log through it.
+export const pushNotifications = new PushNotifications<Id<"users">>(components.pushNotifications);
+
+type Preferences = Record<NotificationCategory, { push: boolean }>;
+
+// A missing row or key means the default, per category.
+function effectivePreferences(row: Doc<"notificationPreferences"> | null): Preferences {
+  const category = (c: NotificationCategory) => row?.categories[c] ?? DEFAULT_PREFERENCES[c];
+  return {
+    team: category("team"),
+    review: category("review"),
+    competition: category("competition"),
+    roles: category("roles"),
+  };
+}
+
+// The display names a row's ids resolve to, read for the push string and never
+// written anywhere. A row that no longer exists leaves its name undefined.
+async function notificationNames(
+  ctx: QueryCtx,
+  { competitionId, event }: { competitionId?: Id<"competitions">; event: NotificationEvent },
+): Promise<NotificationNames> {
+  const competition = competitionId === undefined ? null : await ctx.db.get(competitionId);
+  const team = "teamId" in event ? await ctx.db.get(event.teamId) : null;
+  const user = "userId" in event ? await ctx.db.get(event.userId) : null;
+  const mission = "missionId" in event ? await ctx.db.get(event.missionId) : null;
+  return {
+    ...(competition !== null && { competition: competition.name }),
+    ...(team !== null && { team: team.name }),
+    ...(user !== null && { user: displayName(user) }),
+    ...(mission !== null && { mission: mission.title }),
+  };
+}
+
+type Locale = Parameters<typeof notificationText>[2]["locale"];
+
+// `updateProfile` only ever writes "en" or "pt"; anything else, or no locale,
+// renders in English.
+function localeOf(user: Doc<"users">): Locale {
+  return user.locale === "pt" ? "pt" : "en";
+}
+
+// Writes one `notifications` row per distinct live recipient other than the
+// actor, and in the same mutation queues its push when the recipient's
+// preference for the row's Category allows it. A recipient without a token is
+// no error: `allowUnregisteredTokens` makes that send a no-op.
+export async function notify(
+  ctx: MutationCtx,
+  {
+    competitionId,
+    actorId,
+    recipients,
+    event,
+  }: {
+    competitionId?: Id<"competitions">;
+    actorId?: Id<"users">;
+    recipients: Id<"users">[];
+    event: NotificationEvent;
+  },
+): Promise<void> {
+  for (const userId of new Set(recipients)) {
+    if (userId === actorId) continue;
+    const user = await ctx.db.get(userId);
+    if (user === null || user.deletedAt !== undefined) continue;
+
+    const notificationId = await ctx.db.insert("notifications", {
+      userId,
+      event,
+      updatedAt: Date.now(),
+      ...(competitionId !== undefined && { competitionId }),
+      ...(actorId !== undefined && { actorId }),
+    });
+
+    const preferences = await ctx.db
+      .query("notificationPreferences")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .unique();
+    if (!effectivePreferences(preferences)[CATEGORY_BY_KIND[event.kind]].push) continue;
+
+    const names = await notificationNames(ctx, {
+      ...(competitionId !== undefined && { competitionId }),
+      event,
+    });
+    const { title, body } = notificationText(event, names, { locale: localeOf(user) });
+    // The client routes from these as it routes from the inbox row.
+    const ids = Object.fromEntries(Object.entries(event).filter(([key]) => key.endsWith("Id")));
+    const data = {
+      kind: event.kind,
+      notificationId,
+      ...(competitionId !== undefined && { competitionId }),
+      ...ids,
+    };
+    await pushNotifications.sendPushNotification(ctx, {
+      userId,
+      notification: { title, body, data },
+      allowUnregisteredTokens: true,
+    });
+  }
+}
+
+// The Notifications leg of the User deletion cascade. The component finds a
+// User's delivery log through their current token, so the log goes before the
+// token. Their `notifications` rows stay.
+export async function deleteNotificationData(ctx: MutationCtx, userId: Id<"users">): Promise<void> {
+  await pushNotifications.deleteNotificationsForUser(ctx, { userId });
+  await pushNotifications.removeToken(ctx, { userId });
+  const preferences = await ctx.db
+    .query("notificationPreferences")
+    .withIndex("by_user", (q) => q.eq("userId", userId))
+    .unique();
+  if (preferences !== null) await ctx.db.delete(preferences._id);
+}
+
+// Called on every app launch while signed in with permission granted; the last
+// device wins.
+export const registerPushToken = mutation({
+  args: { token: v.string() },
+  handler: async (ctx, { token }): Promise<null> => {
+    const user = await requireUser(ctx);
+    return pushNotifications.recordToken(ctx, { userId: user._id, pushToken: token });
+  },
+});
+
+// Called on explicit sign-out.
+export const removePushToken = mutation({
+  args: {},
+  handler: async (ctx): Promise<null> => {
+    const user = await requireUser(ctx);
+    return pushNotifications.removeToken(ctx, { userId: user._id });
+  },
+});
+
+export const getNotificationPreferences = query({
+  args: {},
+  handler: async (ctx): Promise<Preferences> => {
+    const user = await requireUser(ctx);
+    const row = await ctx.db
+      .query("notificationPreferences")
+      .withIndex("by_user", (q) => q.eq("userId", user._id))
+      .unique();
+    return effectivePreferences(row);
+  },
+});
+
+// Only the caller's own row. Keys left out keep their stored value; the first
+// edit creates the row.
+export const setNotificationPreferences = mutation({
+  args: { categories: notificationPreferencesCategoriesValidator },
+  handler: async (ctx, { categories }): Promise<null> => {
+    const user = await requireUser(ctx);
+    const row = await ctx.db
+      .query("notificationPreferences")
+      .withIndex("by_user", (q) => q.eq("userId", user._id))
+      .unique();
+    const updatedAt = Date.now();
+    if (row === null) {
+      await ctx.db.insert("notificationPreferences", { userId: user._id, categories, updatedAt });
+    } else {
+      await ctx.db.patch(row._id, { categories: { ...row.categories, ...categories }, updatedAt });
+    }
+    return null;
+  },
+});

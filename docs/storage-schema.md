@@ -88,7 +88,7 @@ A **Deleted User** renders as a fixed placeholder (a translated "Deleted user" l
 
 Runs **once**, on the `deletedAt` absent → set transition, inside the webhook mutation. It reuses the existing transitions with the actor absent (leave Team, roster removal, JoinRequest cancel, Team soft-delete, role revoke), adds no states and inserts no rows needing `createdBy`. [T21]
 
-Shipped so far: `users.deleteFromClerk` takes the deletion instant once and calls `users.onUserDeleted`, which today runs only the Roles leg. The instant is used for `deletedAt`, `updatedAt` and every revoked role's `revokedAt`/`updatedAt`. The tombstone insert runs the same cascade, which does nothing for a User who never had a row. Later legs are appended to `onUserDeleted` as explicit awaited calls: Teams (TeamMember, JoinRequests), then Entries and Storage, then Notifications. There is no handler registry.
+Shipped so far: `users.deleteFromClerk` takes the deletion instant once and calls `users.onUserDeleted`, which today runs the Roles leg, then the Notifications leg (`notifications.deleteNotificationData`). The instant is used for `deletedAt`, `updatedAt` and every revoked role's `revokedAt`/`updatedAt`. The tombstone insert runs the same cascade, which does nothing for a User who never had a row. Later legs are added to `onUserDeleted` as explicit awaited calls, before Notifications: Teams (TeamMember, JoinRequests), then Entries and Storage. There is no handler registry.
 
 - **Idempotency**: a `user.deleted` for a row already carrying `deletedAt` (Svix retry, duplicate) is a no-op; a partially applied cascade cannot exist.
 - **Tombstone**: `user.deleted` for a Clerk id with no row inserts `{ clerkUserId, clerkUpdatedAt: 0, deletedAt, updatedAt }` and nothing else, so a reordered `user.created` or a lazy upsert hits the tombstone and stops instead of creating a live User for a dead identity.
@@ -98,7 +98,7 @@ Shipped so far: `users.deleteFromClerk` takes the deletion instant once and call
 - **Open Entries**: for every `incomplete`/`pending` Entry holding a Participation of theirs, the Participation is dropped via the roster-removal path: the `participations` row, its `evidence` rows and their `_storage` objects are deleted. If they were the last unfulfilled member the Entry moves to `pending`; if they were the sole roster member it becomes `status: deleted`, `deletedBy` absent. Approved Participations are untouched. `pending` MissionClaims they initiated are kept (a Team act with no roster).
 - **Storage**: their `pendingUploads` rows and objects are deleted. Evidence on their approved Participations and on MissionClaims is kept; its fate is decided with the phased scrub.
 - **Roles**: every live `competitionRoles` and `systemRoles` row gets `revokedAt` = deletion instant, `revokedBy` absent, in every Competition status. No last-manager guard. `roleRevoked` has only the Deleted User as recipient, who is skipped, so nothing fires.
-- **Notifications and push**: the same mutation calls the push component's `removeToken` and `deleteNotificationsForUser` and deletes the `notificationPreferences` row. Their `notifications` rows stay (retention is not yet specified). No special-cased notifications: reused transitions emit what they emit with `actorId` absent.
+- **Notifications and push**: the same mutation calls the push component's `deleteNotificationsForUser`, then its `removeToken` (in that order, see §Push delivery), and deletes the `notificationPreferences` row. Their `notifications` rows stay (retention is not yet specified). No special-cased notifications: reused transitions emit what they emit with `actorId` absent.
 
 Derived: display name, Player status (from `teamMembers`), any standings, Deleted User (from `deletedAt`).
 
@@ -561,13 +561,13 @@ The host schema stores nothing for push. `@convex-dev/expo-push-notifications` i
 No per-channel delivery state lives on `notifications`: the component's returned push id is not stored, and a "delivered" flag would lie because the component never fetches Expo receipts. Push state is observable through the component's own log for debugging.
 
 A push is derived in the same mutation as the transition. After inserting each recipient's row, the mutation:
-1. filters recipients by `notificationPreferences` for the row's category on the `push` Channel: `(row?.categories[category]?.push ?? DEFAULT) && hasToken`, the single decision point;
+1. filters recipients by `notificationPreferences` for the row's category on the `push` Channel: `row?.categories[category]?.push ?? DEFAULT`, the single decision point (there is no `hasToken` check: a send to a User without a token is a no-op);
 2. renders `title` and `body` in code from `event` in the recipient's `locale` (device default when absent), with names resolved inside the mutation (a push cannot be re-rendered; the Deleted User placeholder applies; names are read for the push string and never written anywhere);
-3. calls the component's `sendPushNotificationBatch` with `allowUnregisteredTokens: true`, so a User without a token gets no push and no error.
+3. calls the component's `sendPushNotification` once per recipient with `allowUnregisteredTokens: true`, so a User without a token gets no push and no error.
 
-The enqueue is itself a mutation, so a push is transactional with its row. Push `data` is `{ notificationId, kind, competitionId? }`; the client routes from it as it routes from the inbox. No `badge`, default sound, no per-kind sound or Android channel id. Payload stays under Expo's 4 KiB.
+The enqueue is itself a mutation, so a push is transactional with its row. Push `data` is `{ kind, notificationId, competitionId?, ...event ids }`, the event ids being the event's own `…Id` fields (`teamId`, `userId`, `entryId`, …); the client routes from it as it routes from the inbox. No `badge`, default sound, no per-kind sound or Android channel id. Payload stays under Expo's 4 KiB.
 
-Token lifecycle: `recordToken` on every app launch while signed in and permission granted (idempotent, self-heals a stale token); `removeToken` on explicit sign-out and inside the `user.deleted` mutation together with `deleteNotificationsForUser`. No `DeviceNotRegistered` sweep. The component's `notificationsPaused` flag is never used: preferences decide before enqueue, and a paused send is dropped, not deferred.
+Token lifecycle: `recordToken` on every app launch while signed in and permission granted (idempotent, self-heals a stale token); `removeToken` on explicit sign-out and inside the `user.deleted` mutation, where `deleteNotificationsForUser` runs first and `removeToken` after it: the component finds a User's delivery log through their current token, so deleting the token first would orphan the log. No `DeviceNotRegistered` sweep. The component's `notificationsPaused` flag is never used: preferences decide before enqueue, and a paused send is dropped, not deferred.
 
 ---
 
