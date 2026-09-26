@@ -406,3 +406,305 @@ describe("preferences", () => {
     expect(await preferenceRows(t)).toEqual([]);
   });
 });
+
+function seedTeam(t: TestBackend, competitionId: Id<"competitions">, createdBy: Id<"users">, name: string) {
+  return t.run((ctx) =>
+    ctx.db.insert("teams", { competitionId, name, joinPolicy: "open", createdBy, updatedAt: 1000 }),
+  );
+}
+
+function notifyMany(t: TestBackend, userId: Id<"users">, count: number) {
+  return t.run(async (ctx) => {
+    for (let i = 0; i < count; i++) await notify(ctx, { recipients: [userId], event: ROLE_GRANTED });
+  });
+}
+
+describe("inbox list", () => {
+  test("lists the caller's rows newest first", async () => {
+    const t = testConvex(modules);
+    const a = await seedUser(t, "user_a");
+    const subject = await seedUser(t, "user_subject");
+    const competitionId = await seedCompetition(t, a);
+    const teamId = await seedTeam(t, competitionId, a, "Night Owls");
+
+    await t.run((ctx) => notify(ctx, { recipients: [a], event: ROLE_GRANTED }));
+    await t.run((ctx) =>
+      notify(ctx, { competitionId, recipients: [a], event: { kind: "competitionStarted" } }),
+    );
+    await t.run((ctx) =>
+      notify(ctx, {
+        competitionId,
+        recipients: [a],
+        event: { kind: "memberJoined", teamId, userId: subject },
+      }),
+    );
+
+    const { items, hasMore } = await t
+      .withIdentity({ subject: "user_a" })
+      .query(api.notifications.list, { limit: 10 });
+    expect(items.map((item) => item.event.kind)).toEqual([
+      "memberJoined",
+      "competitionStarted",
+      "roleGranted",
+    ]);
+    expect(hasMore).toBe(false);
+  });
+
+  test("returns at most limit items and says whether more remain", async () => {
+    const t = testConvex(modules);
+    const a = await seedUser(t, "user_a");
+    await notifyMany(t, a, 3);
+    const rows = await rowsFor(t, a);
+    const asA = t.withIdentity({ subject: "user_a" });
+
+    const two = await asA.query(api.notifications.list, { limit: 2 });
+    expect(two.items.map((item) => item._id)).toEqual([rows[2]?._id, rows[1]?._id]);
+    expect(two.hasMore).toBe(true);
+
+    const three = await asA.query(api.notifications.list, { limit: 3 });
+    expect(three.items).toHaveLength(3);
+    expect(three.hasMore).toBe(false);
+  });
+
+  test("clamps limit to 100", async () => {
+    const t = testConvex(modules);
+    const a = await seedUser(t, "user_a");
+    await notifyMany(t, a, 101);
+
+    const { items, hasMore } = await t
+      .withIdentity({ subject: "user_a" })
+      .query(api.notifications.list, { limit: 500 });
+    expect(items).toHaveLength(100);
+    expect(hasMore).toBe(true);
+  });
+
+  test("lists only the caller's rows", async () => {
+    const t = testConvex(modules);
+    const a = await seedUser(t, "user_a");
+    const b = await seedUser(t, "user_b");
+    await notifyMany(t, a, 2);
+    await notifyMany(t, b, 2);
+    const own = (await rowsFor(t, a)).map((row) => row._id);
+
+    const { items } = await t
+      .withIdentity({ subject: "user_a" })
+      .query(api.notifications.list, { limit: 10 });
+    expect(items.map((item) => item._id).sort()).toEqual(own.sort());
+  });
+
+  test("joins the Team's current name and the Competition's name", async () => {
+    const t = testConvex(modules);
+    const a = await seedUser(t, "user_a");
+    const subject = await seedUser(t, "user_subject");
+    const competitionId = await seedCompetition(t, a);
+    const teamId = await seedTeam(t, competitionId, a, "Night Owls");
+    await t.run((ctx) =>
+      notify(ctx, {
+        competitionId,
+        recipients: [a],
+        event: { kind: "memberJoined", teamId, userId: subject },
+      }),
+    );
+    await t.run((ctx) => ctx.db.patch(teamId, { name: "Day Larks" }));
+
+    const {
+      items: [item],
+    } = await t.withIdentity({ subject: "user_a" }).query(api.notifications.list, { limit: 10 });
+    expect(item?.names.team).toBe("Day Larks");
+    expect(item?.names.competition).toBe("Urban Legends 2026");
+  });
+
+  test("names a since-deleted subject with the Deleted User marker", async () => {
+    const t = testConvex(modules);
+    const a = await seedUser(t, "user_a");
+    const subject = await seedUser(t, "user_subject", { firstName: "Rita" });
+    const competitionId = await seedCompetition(t, a);
+    const teamId = await seedTeam(t, competitionId, a, "Night Owls");
+    await t.run((ctx) =>
+      notify(ctx, {
+        competitionId,
+        recipients: [a],
+        event: { kind: "memberJoined", teamId, userId: subject },
+      }),
+    );
+    await t.run((ctx) => ctx.db.patch(subject, { deletedAt: 2000 }));
+
+    const {
+      items: [item],
+    } = await t.withIdentity({ subject: "user_a" }).query(api.notifications.list, { limit: 10 });
+    expect(item?.names.user).toEqual({ deleted: true });
+  });
+
+  test("a system-scope item has no competitionId and no competition name", async () => {
+    const t = testConvex(modules);
+    const a = await seedUser(t, "user_a");
+    await t.run((ctx) => notify(ctx, { recipients: [a], event: ROLE_GRANTED }));
+
+    const {
+      items: [item],
+    } = await t.withIdentity({ subject: "user_a" }).query(api.notifications.list, { limit: 10 });
+    expect(item).not.toHaveProperty("competitionId");
+    expect(item?.names).not.toHaveProperty("competition");
+  });
+
+  test("an item carries only the inbox fields, and readAt once read", async () => {
+    const t = testConvex(modules);
+    const a = await seedUser(t, "user_a");
+    const actor = await seedUser(t, "user_actor");
+    const competitionId = await seedCompetition(t, a);
+    await t.run((ctx) =>
+      notify(ctx, {
+        competitionId,
+        actorId: actor,
+        recipients: [a],
+        event: { kind: "competitionStarted" },
+      }),
+    );
+    const asA = t.withIdentity({ subject: "user_a" });
+
+    const {
+      items: [unread],
+    } = await asA.query(api.notifications.list, { limit: 10 });
+    expect(Object.keys(unread!).sort()).toEqual(
+      ["_creationTime", "_id", "competitionId", "event", "names"].sort(),
+    );
+
+    await asA.mutation(api.notifications.markRead, { notificationId: unread!._id });
+    const {
+      items: [read],
+    } = await asA.query(api.notifications.list, { limit: 10 });
+    expect(read?.readAt).toEqual(expect.any(Number));
+    expect(read).not.toHaveProperty("userId");
+    expect(read).not.toHaveProperty("actorId");
+    expect(read).not.toHaveProperty("updatedAt");
+  });
+});
+
+describe("unread count", () => {
+  test("counts only the caller's unread rows", async () => {
+    const t = testConvex(modules);
+    const a = await seedUser(t, "user_a");
+    const b = await seedUser(t, "user_b");
+    await notifyMany(t, a, 4);
+    await notifyMany(t, b, 2);
+    const [first] = await rowsFor(t, a);
+    await t.run((ctx) => ctx.db.patch(first!._id, { readAt: 2000 }));
+
+    expect(
+      await t.withIdentity({ subject: "user_a" }).query(api.notifications.unreadCount, {}),
+    ).toEqual({ count: 3, capped: false });
+  });
+
+  test("caps at 100", async () => {
+    const t = testConvex(modules);
+    const a = await seedUser(t, "user_a");
+    const b = await seedUser(t, "user_b");
+    await notifyMany(t, a, 101);
+    await notifyMany(t, b, 99);
+
+    expect(
+      await t.withIdentity({ subject: "user_a" }).query(api.notifications.unreadCount, {}),
+    ).toEqual({ count: 100, capped: true });
+    expect(
+      await t.withIdentity({ subject: "user_b" }).query(api.notifications.unreadCount, {}),
+    ).toEqual({ count: 99, capped: false });
+  });
+});
+
+describe("markRead", () => {
+  test("stamps an unread own row once and leaves a read one alone", async () => {
+    const t = testConvex(modules);
+    const a = await seedUser(t, "user_a");
+    await t.run((ctx) => notify(ctx, { recipients: [a], event: ROLE_GRANTED }));
+    const [row] = await rowsFor(t, a);
+    const asA = t.withIdentity({ subject: "user_a" });
+
+    vi.setSystemTime(1_800_000_000_000);
+    expect(await asA.mutation(api.notifications.markRead, { notificationId: row!._id })).toBeNull();
+    const read = await t.run((ctx) => ctx.db.get(row!._id));
+    expect(read).toMatchObject({ readAt: 1_800_000_000_000, updatedAt: 1_800_000_000_000 });
+
+    vi.setSystemTime(1_800_000_060_000);
+    await asA.mutation(api.notifications.markRead, { notificationId: row!._id });
+    expect(await t.run((ctx) => ctx.db.get(row!._id))).toEqual(read);
+  });
+
+  test("refuses notFound for a missing row", async () => {
+    const t = testConvex(modules);
+    const a = await seedUser(t, "user_a");
+    const notificationId = await t.run(async (ctx) => {
+      const id = await ctx.db.insert("notifications", { userId: a, event: ROLE_GRANTED, updatedAt: 1000 });
+      await ctx.db.delete(id);
+      return id;
+    });
+
+    expect(
+      await refusalCode(
+        t.withIdentity({ subject: "user_a" }).mutation(api.notifications.markRead, { notificationId }),
+      ),
+    ).toBe("notFound");
+  });
+
+  test("refuses forbidden for another User's row, read or not", async () => {
+    const t = testConvex(modules);
+    await seedUser(t, "user_a");
+    const b = await seedUser(t, "user_b");
+    await notifyMany(t, b, 2);
+    const [unread, read] = await rowsFor(t, b);
+    await t.run((ctx) => ctx.db.patch(read!._id, { readAt: 2000 }));
+    const asA = t.withIdentity({ subject: "user_a" });
+
+    expect(
+      await refusalCode(asA.mutation(api.notifications.markRead, { notificationId: unread!._id })),
+    ).toBe("forbidden");
+    expect(
+      await refusalCode(asA.mutation(api.notifications.markRead, { notificationId: read!._id })),
+    ).toBe("forbidden");
+    expect(await t.run((ctx) => ctx.db.get(unread!._id))).not.toHaveProperty("readAt");
+  });
+});
+
+describe("markAllRead", () => {
+  test("reads every caller row across Competitions and leaves others' rows", async () => {
+    const t = testConvex(modules);
+    const a = await seedUser(t, "user_a");
+    const b = await seedUser(t, "user_b");
+    const first = await seedCompetition(t, a);
+    const second = await seedCompetition(t, a);
+    for (const competitionId of [first, second]) {
+      await t.run((ctx) =>
+        notify(ctx, { competitionId, recipients: [a, b], event: { kind: "competitionStarted" } }),
+      );
+    }
+    await t.run((ctx) => notify(ctx, { recipients: [a, b], event: ROLE_GRANTED }));
+    const asA = t.withIdentity({ subject: "user_a" });
+
+    expect(await asA.mutation(api.notifications.markAllRead, {})).toBeNull();
+
+    const own = await rowsFor(t, a);
+    expect(own).toHaveLength(3);
+    for (const row of own) {
+      expect(row.readAt).toEqual(expect.any(Number));
+      expect(row.updatedAt).toBe(row.readAt);
+    }
+    for (const row of await rowsFor(t, b)) expect(row).not.toHaveProperty("readAt");
+    expect(await asA.query(api.notifications.unreadCount, {})).toEqual({ count: 0, capped: false });
+  });
+});
+
+describe("inbox auth", () => {
+  test("every inbox function refuses unauthenticated without an identity", async () => {
+    const t = testConvex(modules);
+    const a = await seedUser(t, "user_a");
+    await t.run((ctx) => notify(ctx, { recipients: [a], event: ROLE_GRANTED }));
+    const [row] = await rowsFor(t, a);
+
+    expect(await refusalCode(t.query(api.notifications.list, { limit: 10 }))).toBe("unauthenticated");
+    expect(await refusalCode(t.query(api.notifications.unreadCount, {}))).toBe("unauthenticated");
+    expect(
+      await refusalCode(t.mutation(api.notifications.markRead, { notificationId: row!._id })),
+    ).toBe("unauthenticated");
+    expect(await refusalCode(t.mutation(api.notifications.markAllRead, {}))).toBe("unauthenticated");
+    expect(await t.run((ctx) => ctx.db.get(row!._id))).not.toHaveProperty("readAt");
+  });
+});
