@@ -160,15 +160,14 @@
       "declarations": [
         "input count",
         "input points",
-        "input team",
-        "local countPlural = count: plural"
+        "input team"
       ],
       "selectors": [
-        "countPlural"
+        "count"
       ],
       "match": {
-        "countPlural=one": "Ganhaste {points} ponto para {team}.",
-        "countPlural=other": "Ganhaste {points} pontos para {team}."
+        "count=1": "Ganhaste {points} ponto para {team}.",
+        "count=*": "Ganhaste {points} pontos para {team}."
       }
     }
   ],
@@ -181,15 +180,14 @@
         "input count",
         "input points",
         "input team",
-        "input mission",
-        "local countPlural = count: plural"
+        "input mission"
       ],
       "selectors": [
-        "countPlural"
+        "count"
       ],
       "match": {
-        "countPlural=one": "{team} ganhou {points} ponto com {mission}.",
-        "countPlural=other": "{team} ganhou {points} pontos com {mission}."
+        "count=1": "{team} ganhou {points} ponto com {mission}.",
+        "count=*": "{team} ganhou {points} pontos com {mission}."
       }
     }
   ],
@@ -202,15 +200,14 @@
         "input count",
         "input points",
         "input team",
-        "input reason",
-        "local countPlural = count: plural"
+        "input reason"
       ],
       "selectors": [
-        "countPlural"
+        "count"
       ],
       "match": {
-        "countPlural=one": "{points} ponto para {team}: {reason}",
-        "countPlural=other": "{points} pontos para {team}: {reason}"
+        "count=1": "{points} ponto para {team}: {reason}",
+        "count=*": "{points} pontos para {team}: {reason}"
       }
     }
   ],
@@ -226,15 +223,14 @@
         "input points",
         "input team",
         "input rank",
-        "input competition",
-        "local countPlural = count: plural"
+        "input competition"
       ],
       "selectors": [
-        "countPlural"
+        "count"
       ],
       "match": {
-        "countPlural=one": "{team} ficou em {rank}.º lugar em {competition} com {points} ponto.",
-        "countPlural=other": "{team} ficou em {rank}.º lugar em {competition} com {points} pontos."
+        "count=1": "{team} ficou em {rank}.º lugar em {competition} com {points} ponto.",
+        "count=*": "{team} ficou em {rank}.º lugar em {competition} com {points} pontos."
       }
     }
   ],

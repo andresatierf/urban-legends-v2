@@ -177,6 +177,18 @@ describe("notificationText", () => {
     expect(body(four, "pt")).toContain("4 pontos");
   });
 
+  // European Portuguese, as the catalogue is written: only exactly one is
+  // singular. `Intl.PluralRules("pt")` is Brazilian and would say "0 ponto".
+  test.each([
+    { ...EVENTS.entryApproved, amount: 0 },
+    { ...EVENTS.missionClaimApproved, amount: 0 },
+    { ...EVENTS.adjustmentPosted, amount: 0 },
+    { ...EVENTS.competitionEnded, teamTotal: 0 },
+  ])("$kind uses the plural for zero", (event) => {
+    expect(body(event, "en")).toContain("0 points");
+    expect(body(event, "pt")).toContain("0 pontos");
+  });
+
   test("selects the plural from the magnitude of a signed amount", () => {
     const debit = { ...EVENTS.adjustmentPosted, amount: -1 };
     expect(body(debit, "en")).toContain("-1 point ");

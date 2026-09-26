@@ -13,9 +13,9 @@ const en_notification_missionclaimapproved_body2 = /** @type {(inputs: Notificat
 };
 
 const pt_notification_missionclaimapproved_body2 = /** @type {(inputs: Notification_Missionclaimapproved_Body2Inputs) => LocalizedString} */ (i) => {const countPlural = registry.plural("pt", i?.count, {});
-	if (countPlural === "one") return /** @type {LocalizedString} */ (`${i?.team} ganhou ${i?.points} ponto com ${i?.mission}.`);
-	if (countPlural === "other") return /** @type {LocalizedString} */ (`${i?.team} ganhou ${i?.points} pontos com ${i?.mission}.`);
-	return /** @type {LocalizedString} */ ("notification.missionClaimApproved.body");
+	if ((i?.count === 1 || i?.count === "1")) return /** @type {LocalizedString} */ (`${i?.team} ganhou ${i?.points} ponto com ${i?.mission}.`);
+	return /** @type {LocalizedString} */ (`${i?.team} ganhou ${i?.points} pontos com ${i?.mission}.`)
+	
 };
 
 /**

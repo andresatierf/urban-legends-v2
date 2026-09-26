@@ -13,9 +13,9 @@ const en_notification_adjustmentposted_body1 = /** @type {(inputs: Notification_
 };
 
 const pt_notification_adjustmentposted_body1 = /** @type {(inputs: Notification_Adjustmentposted_Body1Inputs) => LocalizedString} */ (i) => {const countPlural = registry.plural("pt", i?.count, {});
-	if (countPlural === "one") return /** @type {LocalizedString} */ (`${i?.points} ponto para ${i?.team}: ${i?.reason}`);
-	if (countPlural === "other") return /** @type {LocalizedString} */ (`${i?.points} pontos para ${i?.team}: ${i?.reason}`);
-	return /** @type {LocalizedString} */ ("notification.adjustmentPosted.body");
+	if ((i?.count === 1 || i?.count === "1")) return /** @type {LocalizedString} */ (`${i?.points} ponto para ${i?.team}: ${i?.reason}`);
+	return /** @type {LocalizedString} */ (`${i?.points} pontos para ${i?.team}: ${i?.reason}`)
+	
 };
 
 /**

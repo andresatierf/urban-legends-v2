@@ -13,9 +13,9 @@ const en_notification_competitionended_body1 = /** @type {(inputs: Notification_
 };
 
 const pt_notification_competitionended_body1 = /** @type {(inputs: Notification_Competitionended_Body1Inputs) => LocalizedString} */ (i) => {const countPlural = registry.plural("pt", i?.count, {});
-	if (countPlural === "one") return /** @type {LocalizedString} */ (`${i?.team} ficou em ${i?.rank}.º lugar em ${i?.competition} com ${i?.points} ponto.`);
-	if (countPlural === "other") return /** @type {LocalizedString} */ (`${i?.team} ficou em ${i?.rank}.º lugar em ${i?.competition} com ${i?.points} pontos.`);
-	return /** @type {LocalizedString} */ ("notification.competitionEnded.body");
+	if ((i?.count === 1 || i?.count === "1")) return /** @type {LocalizedString} */ (`${i?.team} ficou em ${i?.rank}.º lugar em ${i?.competition} com ${i?.points} ponto.`);
+	return /** @type {LocalizedString} */ (`${i?.team} ficou em ${i?.rank}.º lugar em ${i?.competition} com ${i?.points} pontos.`)
+	
 };
 
 /**

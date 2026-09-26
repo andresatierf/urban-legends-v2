@@ -13,9 +13,9 @@ const en_notification_entryapproved_body1 = /** @type {(inputs: Notification_Ent
 };
 
 const pt_notification_entryapproved_body1 = /** @type {(inputs: Notification_Entryapproved_Body1Inputs) => LocalizedString} */ (i) => {const countPlural = registry.plural("pt", i?.count, {});
-	if (countPlural === "one") return /** @type {LocalizedString} */ (`Ganhaste ${i?.points} ponto para ${i?.team}.`);
-	if (countPlural === "other") return /** @type {LocalizedString} */ (`Ganhaste ${i?.points} pontos para ${i?.team}.`);
-	return /** @type {LocalizedString} */ ("notification.entryApproved.body");
+	if ((i?.count === 1 || i?.count === "1")) return /** @type {LocalizedString} */ (`Ganhaste ${i?.points} ponto para ${i?.team}.`);
+	return /** @type {LocalizedString} */ (`Ganhaste ${i?.points} pontos para ${i?.team}.`)
+	
 };
 
 /**
