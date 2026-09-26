@@ -1,0 +1,74 @@
+import { jest } from "@jest/globals";
+import { createTestClient, fakeUseAuth, type TestBackend, testConvex } from "@urban-legends/backend/testing";
+import { modules } from "@urban-legends/backend/testing/modules.jest";
+import type { FunctionReference } from "convex/server";
+// Needs @testing-library/react-native 13: renderRouter breaks on RNTL 14
+// (expo/expo#47444). package.json pins it until SDK 58.
+import { renderRouter } from "expo-router/testing-library";
+import path from "path";
+import type { ReactNode } from "react";
+import { RootLayout } from "../src/session/RootLayout";
+import type { SessionAuth } from "../src/session/session";
+import { SessionProviders } from "../src/session/SessionProviders";
+
+type SendMutation = (
+  reference: FunctionReference<"mutation">,
+  args?: Record<string, unknown>,
+  options?: unknown,
+) => Promise<unknown>;
+
+type RenderAtOptions = {
+  /** The Clerk subject signed in, or `null` for signed out. */
+  as?: string | null;
+  /** Writes to the fresh backend before the first render. */
+  seed?: (t: TestBackend) => Promise<unknown>;
+  /**
+   * Parks every mutation the app sends until `releaseMutations()`. RNTL polls rather
+   * than watching renders, so a screen that lasts only as long as its own mutation
+   * (such as provisioning) is otherwise gone before the first look.
+   */
+  holdMutations?: boolean;
+};
+
+/**
+ * Renders the whole app at `url` over a fresh in-memory backend, signed in to
+ * Clerk as `as`. Only the root layout's Providers differ from production: the real
+ * `SessionProviders` over convex-test and a fake Clerk `useAuth`, so the real
+ * src/app/_layout.tsx, with its ClerkProvider, never loads.
+ */
+export async function renderAt(url: string, { as = null, seed, holdMutations = false }: RenderAtOptions = {}) {
+  const { client, t } = createTestClient(testConvex(modules));
+  await seed?.(t);
+
+  let releaseMutations = () => {};
+  const held = holdMutations ? new Promise<void>((resolve) => (releaseMutations = resolve)) : Promise.resolve();
+  const send = client.mutation.bind(client) as SendMutation;
+  const mutation = jest.fn<SendMutation>(async (...args) => {
+    await held;
+    return send(...args);
+  });
+  client.mutation = mutation as unknown as typeof client.mutation;
+
+  const signOut = jest.fn(async () => {});
+  // One object for every call: a fresh one per render loops the provider's effects.
+  const auth: SessionAuth = { ...fakeUseAuth(as)(), signOut };
+  const useAuth = () => auth;
+
+  function TestProviders({ children }: { children: ReactNode }) {
+    return (
+      <SessionProviders client={client} useAuth={useAuth}>
+        {children}
+      </SessionProviders>
+    );
+  }
+
+  const screen = renderRouter(
+    {
+      appDir: path.resolve(__dirname, "../src/app"),
+      overrides: { _layout: () => <RootLayout Providers={TestProviders} /> },
+    },
+    { initialUrl: url },
+  );
+
+  return { screen, t, signOut, mutation, releaseMutations };
+}

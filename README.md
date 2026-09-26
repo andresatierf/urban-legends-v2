@@ -20,7 +20,7 @@ cp apps/mobile/.env.example apps/mobile/.env.local
 
 Put the deployment URL from `packages/backend/.env.local` into both app env files.
 
-Put the Clerk publishable key into `apps/web/.env.local` as `VITE_CLERK_PUBLISHABLE_KEY`. On the Clerk instance, enable email verification code as the only sign-in and sign-up method.
+Put the Clerk publishable key into `apps/web/.env.local` as `VITE_CLERK_PUBLISHABLE_KEY`, and into `apps/mobile/.env.local` as `EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY`. On the Clerk instance, enable email verification code as the only sign-in and sign-up method.
 
 Before a deployment's first push or `bun run codegen`, run `bunx convex env set CLERK_JWT_ISSUER_DOMAIN <Clerk Frontend API URL>` once from `packages/backend`: Convex evaluates `auth.config.ts` against the deployment and fails while it is unset.
 
@@ -46,7 +46,7 @@ bun run dev:mobile         # Expo dev server
 bun run dev:backend        # convex dev, watches packages/backend/convex
 bun run seed               # load the season fixtures into a dev deployment (see Dev data)
 bun run typecheck          # turbo: codegen -> typecheck in every package
-bun run test               # turbo: vitest in packages/backend; bun test in packages/domain and apps/mobile; apps/web runs bun test plus Vitest screen tests (test/**)
+bun run test               # turbo: vitest in packages/backend; bun test in packages/domain; apps/web runs bun test plus Vitest screen tests (test/**); apps/mobile runs bun test plus jest-expo screen tests (test/**)
 bun run build              # turbo: web production build to apps/web/dist
 ```
 
