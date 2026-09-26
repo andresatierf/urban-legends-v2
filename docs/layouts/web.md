@@ -50,6 +50,7 @@ State is **composed from three axes**, evaluated against the selected Competitio
 - **Convex ids everywhere**, no slugs. Ids never cross Competitions.
 - **One URL per resource.** Review and manage actions appear on the canonical detail route when the User holds the role. No role-specific copies of a detail page.
 - **Routes only for multi-field forms.** Single-decision writes (join, accept, reject, fulfil, approve, transfer captaincy, soft-delete, grant a role, post an Adjustment) are actions or dialogs on the page that owns the resource. Entry editing while `incomplete`/`pending` is inline on the Entry detail.
+- **Refusals** from a control with no field of its own (a combobox, a radio group, an action button) show as a toast, through `toastRefusal` in `apps/web/src/lib/refusal.ts` (sonner, mounted once in `__root`). A refused free-text field shows its message inline on that field instead. The control never keeps the refused value: profile values are read from the Session, not React state, so a refusal snaps the control back with no rollback code.
 - **Nested detail routes**, bookmarkable and deep-linkable, rather than in-page tabs.
 - **No locale in the URL**: no prefix, no `?lang=` (section 7).
 
@@ -63,7 +64,7 @@ State is **composed from three axes**, evaluated against the selected Competitio
 | `/competitions/new` | Organizer, Admin | Create a Competition from a Preset. |
 | `/admin/users` | Admin | One list with search and inline grant/revoke of System roles. No per-User detail route. |
 | `/inbox` | signed in | The Notification inbox across every Competition. Each item links into its Competition (section 6). |
-| `/profile` | signed in | The app-owned part of the User: display timezone, language, theme, Notification preferences per Category. Not `/settings`. |
+| `/profile` | signed in | The app-owned part of the User: display timezone, language, theme, Notification preferences per Category, plus the Clerk name and email shown read-only and a Sign out button (no Clerk `<UserButton>`). The timezone's first option, "Device timezone", clears `User.timezone` so personal times follow the device. Not `/settings`. |
 | `/sign-in`, `/sign-up` | signed out | Own routes rendering Clerk components, taking a `redirect` search param. |
 | `/account-deleted` | anyone | "This account no longer exists". Public, reached by the forced sign-out of a Deleted User. |
 
@@ -114,7 +115,7 @@ A **left sidebar**. The collapse point is the `lg` breakpoint (1024px).
     4. **Manage**: Lifecycle, Configuration, Missions, Roles, Ledger.
 
     Sub-sections render nested under their group and expand while that group is active. There is no secondary header row.
-  - **Footer**: the User avatar (links to `/profile`), or "Sign in" when signed out, and the **inbox bell** with the unread count.
+  - **Footer**: the User avatar (links to `/profile`), or the language toggle and "Sign in" when signed out, and the **inbox bell** with the unread count. Desktop has no header, so the footer holds the signed-out language toggle.
 - The main column scrolls independently of the rail.
 
 ### Phones (below `lg`)
@@ -163,7 +164,9 @@ The mapping is one pure function from the Notification's `kind` and ids to a rou
 
 - Two locales, bare tags `en` and `pt`. English is the base locale.
 - **Resolution order**: `User.locale` (signed in) → the `locale` cookie → `navigator.languages` → `en`. `User.locale` is the truth; the cookie mirrors it so the first client render is in the right language before Convex resolves. The shared Paraglide strategy is `["cookie", "preferredLanguage", "globalVariable", "baseLocale"]` ([ADR-0009](../adr/0009-paraglide-i18n-and-locale-contract.md)), with the signed-in value written into the cookie. A switch reloads the page.
-- **Switch placement**: signed in, `/profile` beside the theme toggle. Signed out, a compact toggle in the shell header (and on `/sign-in`); it disappears once signed in so there is one switch per session state.
+- **Switch placement**: signed in, `/profile` beside the theme toggle. Signed out, a compact EN/PT toggle in the phone header, the rail footer and on `/sign-in`. It is one component, `LanguageToggle`, which renders nothing unless the Session is `signedOut`, so there is one switch per session state.
+- **Switch order**: signed in, the switch saves `User.locale` through `users.updateProfile` first, then writes the cookie and reloads. A refused save shows a toast and changes nothing. Signed out, it writes only the cookie and reloads. `setLocale` in `apps/web/src/lib/locale.ts` reloads through `reloadPage()` (`apps/web/src/lib/reload.ts`, the stub point for tests), and only when the locale actually changed, so the profile handler and `LocaleSync` both calling it after a save still gives one reload.
+- **First signed-in page**: a User whose `locale` is unset gets the current resolved locale (cookie, then browser) written to `User.locale` once, by `LocaleSync` in `apps/web/src/convex.tsx`, on whatever route they land. It never writes `timezone`, which stays unset until the User picks one on `/profile`.
 - `<html lang>` is set from `getLocale()` on the client at boot. There is no `paraglideMiddleware` and no `server.ts` ([ADR-0010](../adr/0010-web-renders-client-side-only.md)).
 - **Translated**: every UI string, including lifecycle labels, role names, Notification kinds, validation and error text. **Never translated**: Competition, Team and Mission names, Mission criteria, Adjustment reasons, Evidence, Tier and Preset names (authored data).
 - **Clocks**: scoring-relevant instants (Caps, the Registration period, Mission windows, the scoring window) render in the **Competition's configured timezone** with the zone shown; personal timestamps ("2h ago", an Entry's recorded-at) render in the viewer's zone.
