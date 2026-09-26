@@ -92,6 +92,10 @@ A Spectator gains the Entries tab and My Team the moment a live TeamMember exist
 
 Single-decision writes (accept, reject, join, leave, transfer captaincy, remove member) are actions or confirmation sheets on the owning screen, not screens.
 
+- **Refusals are inline**, never a toast. A control that writes runs it through `useInlineRefusal()` (`src/components/InlineRefusal.tsx`) and renders `<InlineRefusal>` under itself; `run` resolves `true` only once the backend has accepted the write, and local state changes only then. Nothing is optimistic.
+- **Display timezone** on Profile searches the domain's `TIMEZONES` list and stores the chosen zone; "Device timezone" clears it with `updateProfile({ timezone: null })`. The device zone (`expo-localization` `getCalendars()`) is only ever a label, never submitted, because the runtime can report legacy names the list refuses ([storage schema](../storage-schema.md)).
+- **Sign out** asks first with `Alert.alert` (Cancel / destructive Sign out).
+
 ### Outside the shell
 
 **Sign in** (Clerk, sign-up included), **Provisioning**, **No Competition open**, **Account no longer exists**, **Not found**.
@@ -181,7 +185,8 @@ All 21 kinds:
 
 - Two locales, bare tags `en` and `pt`. English is the base locale.
 - **Resolution order**: `User.locale` (once signed in) → the device-storage mirror → `Localization.getLocales()` → `en`. `User.locale` is the truth; the mirror lets the first frame render in the right language before Convex resolves. The switch writes both.
-- **Switch** in Settings, beside theme.
+- **Switch** in Settings, beside theme. It saves first: `users.updateProfile({ locale })` must succeed before `setLocale` applies the language and writes the mirror, so a refused save leaves the screen, the mirror and `User.locale` unchanged. Theme, being device-local, applies at once.
+- **First sign-in** stores the locale the app opened in: when the signed-in `User` has no `locale`, `SignedIn` in `(app)/_layout.tsx` calls `updateProfile({ locale })` once, after the provider's `ready` flag says the mirror or device locale has been restored. Without that wait, a `pt` mirror would remount the gate (the provider keys its subtree on the locale) after the default `en` had already been stored. A failed write is ignored; the next launch retries it.
 - **Re-rendering is mobile's job**: Paraglide's `setLocale()` has no React binding, so the i18n provider in the root layout holds the locale in React state and re-renders the tree when it changes.
 - **The plural polyfill is required.** Hermes has no `Intl.PluralRules`, and without it the first plural throws at render time, which no type check catches. The `index.ts` entry (section 4) imports `@formatjs/intl-pluralrules/polyfill-force.js` and `@formatjs/intl-pluralrules/locale-data/en.js` / `pt.js` **first**, before anything imports `@urban-legends/i18n`, **never lazily**. The `.js` extensions are needed.
 - **Push text** is rendered by Convex at send time in `user.locale ?? "en"` and frozen in the payload; the Inbox re-renders in the current language. After a language switch, the tray and the Inbox can disagree. This is accepted, not a bug.
