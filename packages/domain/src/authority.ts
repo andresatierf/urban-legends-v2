@@ -66,3 +66,13 @@ export function can<P extends Permission>(
     }
   }
 }
+
+// A caller's standing in one Competition: no live TeamMember row is a
+// Spectator, otherwise the row's role names it.
+export type Membership = "spectator" | "player" | "captain";
+
+const MEMBERSHIP: Record<TeamRole, Membership> = { member: "player", captain: "captain" };
+
+export function membershipOf(grants: Grants): Membership {
+  return grants.teamMember === undefined ? "spectator" : MEMBERSHIP[grants.teamMember.role];
+}

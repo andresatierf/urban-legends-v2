@@ -46,7 +46,7 @@ test("sign-up keeps the redirect and links back to sign-in with it", async () =>
 test("a public route renders signed out, without redirecting or signing out", async () => {
   const { router, signOut } = await renderAt("/");
 
-  expect(await screen.findByText("No competitions yet")).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Urban Legends" })).toBeTruthy();
   expect(router.state.location.pathname).toBe("/");
   expect(signOut).not.toHaveBeenCalled();
 });

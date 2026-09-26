@@ -1,5 +1,13 @@
 import { describe, expect, test } from "bun:test";
-import { can, type Grants, PERMISSIONS, type Permission, type TeamTarget } from "./index";
+import {
+  can,
+  type Grants,
+  type Membership,
+  membershipOf,
+  PERMISSIONS,
+  type Permission,
+  type TeamTarget,
+} from "./index";
 
 const t1 = { teamId: "t1" };
 const t2 = { teamId: "t2" };
@@ -117,5 +125,20 @@ describe("can", () => {
     // @ts-expect-error -- `review` without a TeamTarget is a compile error
     const untargeted = () => can({ systemRoles: [] }, "review");
     expect(untargeted).toBeFunction();
+  });
+});
+
+describe("membershipOf", () => {
+  test.each<[string, Grants, Membership]>([
+    ["no live TeamMember is a Spectator", { systemRoles: [] }, "spectator"],
+    [
+      "a Reviewer off every Team is a Spectator",
+      { systemRoles: [], competitionRole: "reviewer" },
+      "spectator",
+    ],
+    ["a member is a Player", memberOfT1, "player"],
+    ["a captain is a Captain", captainOfT1, "captain"],
+  ])("%s", (_, grants, expected) => {
+    expect(membershipOf(grants)).toBe(expected);
   });
 });

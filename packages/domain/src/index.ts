@@ -55,3 +55,4 @@ export function displayName(user: {
   const local = user.email?.split("@")[0]?.trim();
   return local ? local : UNNAMED_USER_NAME;
 }
+export * from "./shell";

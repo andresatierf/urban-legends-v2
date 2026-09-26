@@ -1,4 +1,4 @@
-import { displayName, type TeamRole } from "@urban-legends/domain";
+import { displayName, membershipOf } from "@urban-legends/domain";
 import { type Infer, v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
@@ -183,12 +183,6 @@ export const deleteFromClerk = internalMutation({
   },
 });
 
-// A caller's standing in one Competition: no live TeamMember row is a
-// Spectator, otherwise the row's role names it.
-export type Membership = "spectator" | "player" | "captain";
-
-const MEMBERSHIP: Record<TeamRole, Membership> = { member: "player", captain: "captain" };
-
 // The client's view of who is signed in. `user` is set when signed in, leaving
 // out the bookkeeping fields, and when deleted, as the placeholder name alone so
 // no profile field outlives the deletion. A signed-in caller also gets their live
@@ -228,11 +222,9 @@ export const viewer = query({
     if (competitionId === undefined) return view;
 
     const { teamMember, competitionRole } = grants;
-    const membership: Membership =
-      teamMember === undefined ? "spectator" : MEMBERSHIP[teamMember.role];
     return {
       ...view,
-      membership,
+      membership: membershipOf(grants),
       ...(teamMember !== undefined && { teamId: teamMember.teamId }),
       ...(competitionRole !== undefined && { competitionRole }),
     };
