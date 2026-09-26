@@ -21,6 +21,7 @@
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
+    "e2e": "bun run --filter @urban-legends/web e2e",
     "codegen": "bun run --filter @urban-legends/backend codegen"
   },
   "devDependencies": {
