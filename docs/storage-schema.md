@@ -1,6 +1,6 @@
 # v2 storage schema
 
-Specification of every Convex table in Urban Legends v2, assembled from the decisions on the [v2 data model map](https://github.com/andresatierf/urban-legends-v2/issues/1) and the [v2 data model gaps map](https://github.com/andresatierf/urban-legends-v2/issues/11) (identity, notifications, history). Vocabulary is defined in [`CONTEXT.md`](../CONTEXT.md). This document is a spec; `packages/backend/convex/schema.ts` implements `users`, `systemRoles`, `competitionRoles`, `competitions`, `competitionConfigVersions`, `teams`, `teamMembers`, `joinRequests`, `entries`, `participations`, `pendingUploads`, `evidence`, `missions`, `missionClaims`, `ledger`, `notifications` and `notificationPreferences` so far, with the `config` validator itself in `packages/backend/convex/competitionConfig.ts`, the `event` and `categories` validators in `packages/backend/convex/notifications.ts` and the two presets in `packages/backend/convex/presets.ts` — the rest of this document remains ahead of the code.
+Specification of every Convex table in Urban Legends v2, assembled from the decisions on the [v2 data model map](https://github.com/andresatierf/urban-legends-v2/issues/1) and the [v2 data model gaps map](https://github.com/andresatierf/urban-legends-v2/issues/11) (identity, notifications, history). Vocabulary is defined in [`CONTEXT.md`](../CONTEXT.md). This document is a spec; `packages/backend/convex/schema.ts` implements `users`, `systemRoles`, `competitionRoles`, `competitions`, `competitionConfigVersions`, `teams`, `teamMembers`, `joinRequests`, `entries`, `participations`, `pendingUploads`, `evidence`, `missions`, `missionClaims`, `ledger`, `notifications` and `notificationPreferences` so far, with the `config` validator itself in `packages/backend/convex/competitionConfig.ts`, the `event` and `categories` validators in `packages/backend/convex/notifications.ts` and the two presets in `packages/domain/src/configuration.ts` (re-exported by `packages/backend/convex/presets.ts`) — the rest of this document remains ahead of the code.
 
 Decision tickets referenced throughout:
 
@@ -115,7 +115,7 @@ One row per Competition: instance fields plus one embedded `config`. [T9, T5]
 | `status` | `"draft" \| "registration" \| "active" \| "ended"` | S | Organizer-set lifecycle; the gate for registration acts. [T5] |
 | `startsAt`, `endsAt` | `number` | S | Scoring window; bounds `entries.occurredAt` |
 | `registrationOpensAt`, `registrationClosesAt` | `number` | S | Published dates; `status` is the gate, dates are information. [T5] |
-| `presetKey` | `string?` | S | Provenance and display only; nothing reads it for behaviour. Absent when built from scratch. [T9] |
+| `presetKey` | `string?` | S | Provenance and display only; nothing reads it for behaviour. Absent when the Competition started Blank from `BLANK_CONFIGURATION`. [T9] |
 | `config` | object, below | S | Copied from a preset or authored; owned by the row. The live copy; every past value is a `competitionConfigVersions` row. [T9, T18] |
 | `configVersion` | `number` | S | Current version number; equals the highest `competitionConfigVersions.version` for this Competition. [T18] |
 | `createdBy`, `updatedAt` | audit | S | |
@@ -131,7 +131,7 @@ config: {
     tiers: Array<{ key: string, label: string,
                    points: { individual: number, group: number } }>   // ordered, keys unique, points non-zero integers
     groupRule: { kind: "ratio", min: number }        // fraction of team size, 0 < min ≤ 1
-              | { kind: "count", min: number }       // head count, min ≥ 1
+              | { kind: "count", min: number }       // head count, integer min ≥ 1 and min ≤ teamSize.max
   }
   entry: {
     evidencePerParticipation: { min: number, max: number }   // min 0 = Evidence optional
@@ -152,15 +152,15 @@ config: {
 
 Sources: `timezone`, `tiers`, `groupRule`, `evidencePerParticipation` [T2, T9]; `review` [T9]; `caps` [T7]; `teamSize` [T5, T9]; non-zero integer points [T8].
 
-**Presets** are a TypeScript constant `Record<presetKey, { label, description, config }>` typed against the same validator, keyed `"2025"` and `"2026"`. Creating a Competition copies `config` onto the row. No `presets` table. [T9]
+**Presets** are a TypeScript constant `PRESETS: Record<presetKey, { label, description, config }>` in `@urban-legends/domain`, typed against the same shape as the validator, keyed `"2025"` and `"2026"`. Creating a Competition copies `config` onto the row. No `presets` table. [T9]
 
 Indexes: `by_status [status]`, `by_name [name]`.
 
 Invariants:
 - `registrationOpensAt < registrationClosesAt`; `startsAt < endsAt`. Registration may overlap the scoring window. [T5]
-- Tier keys unique and non-empty; `min ≤ max` on `evidencePerParticipation` and `teamSize`; `groupRule.min` in range; every `caps[].max ≥ 1`. [T9]
+- Tier keys unique and non-empty; `min ≤ max` on `evidencePerParticipation` and `teamSize`; a `ratio` `groupRule.min` in range, a `count` one an integer `min ≥ 1` and `min ≤ teamSize.max`; every `caps[].max ≥ 1`. `configurationIssues` in `@urban-legends/domain` is the one check for all of these. [T9]
 - A tier `key` referenced by any non-deleted Entry cannot be removed; its label and points may change. [T9]
-- `config` is editable at any `status`; edits never rescore (ledger rows hold amounts at approval). [T9]
+- `config` is editable at every `status` except `ended`, the `timezone` only while `draft`; edits never rescore (ledger rows hold amounts at approval). [T9]
 - Every `config` write also appends a `competitionConfigVersions` row in the same mutation and bumps `configVersion`; creation writes version 1. A save whose config deep-equals the current one writes nothing. The edit mutation takes the `expectedVersion` the client loaded and refuses when it differs from `configVersion`. Revert to version N is an ordinary edit that submits N's config as a new version. [T18]
 - `registration → active` cancels every pending JoinRequest in the Competition with `resolutionReason: "registrationClosed"` in the same mutation. [T5]
 - `teamSize.max` is enforced; `teamSize.min` is reported only. [T5]
@@ -632,6 +632,6 @@ Out of scope for v2's data model (see the maps): v1 data migration, UI read-mode
 | `review` | manual / manual | manual / manual |
 | `caps` | `[{ user, day, 1, all }]` | `[{ user, day, 1, all }, { team, week, 2, group }]` |
 | `teamSize` | `{ 3, 5 }` | `{ 3, 5 }` |
-| `missions` | none | six rows, `maxCompletionsPerTeam: 1`, created on the Competition |
+| `missions` | none | six rows, `maxCompletionsPerTeam: 1`: 2026 data authored with the Missions spec, not created with the Competition (a Preset is Configuration only) |
 
 Every table and field above is used by at least one of the two; no field exists for a hypothetical format. Identity, notification and history tables are grounded instead on "one Convex deployment serving web and Expo, with Clerk for identity": one token per User, in-app plus push only, a `users` row per Clerk identity.
