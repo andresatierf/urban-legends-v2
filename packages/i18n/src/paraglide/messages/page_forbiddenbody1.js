@@ -6,17 +6,17 @@ import { getLocale, experimentalStaticLocale } from '../runtime.js';
 /** @typedef {{}} Page_Forbiddenbody1Inputs */
 
 const en_page_forbiddenbody1 = /** @type {(inputs: Page_Forbiddenbody1Inputs) => LocalizedString} */ () => {
-	return /** @type {LocalizedString} */ (`Your roles in this competition don't include this section.`)
+	return /** @type {LocalizedString} */ (`Your roles don't include this page.`)
 };
 
 const pt_page_forbiddenbody1 = /** @type {(inputs: Page_Forbiddenbody1Inputs) => LocalizedString} */ () => {
-	return /** @type {LocalizedString} */ (`As tuas funções nesta competição não incluem esta secção.`)
+	return /** @type {LocalizedString} */ (`As tuas funções não incluem esta página.`)
 };
 
 /**
 * | output |
 * | --- |
-* | "Your roles in this competition don't include this section." |
+* | "Your roles don't include this page." |
 *
 * @param {Page_Forbiddenbody1Inputs} inputs
 * @param {{ locale?: "en" | "pt" }} options

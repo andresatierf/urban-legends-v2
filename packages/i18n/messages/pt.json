@@ -82,7 +82,7 @@
   "page.notFoundTitle": "Página não encontrada",
   "page.notFoundBody": "Esta página não existe ou não a podes ver.",
   "page.forbiddenTitle": "Não podes abrir esta página",
-  "page.forbiddenBody": "As tuas funções nesta competição não incluem esta secção.",
+  "page.forbiddenBody": "As tuas funções não incluem esta página.",
   "competition.statusDraft": "Rascunho",
   "competition.statusRegistration": "Inscrições abertas",
   "competition.statusActive": "A decorrer",
@@ -120,5 +120,7 @@
   "settings.themeSystem": "Sistema",
   "settings.language": "Idioma",
   "settings.languageEn": "English",
-  "settings.languagePt": "Português"
+  "settings.languagePt": "Português",
+  "page.adminUsers": "Utilizadores",
+  "page.newCompetition": "Nova competição"
 }

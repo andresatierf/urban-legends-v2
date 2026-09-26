@@ -129,8 +129,7 @@ export function SignInLink() {
 // A plain link for now: the unread count lands with Notifications.
 export function InboxBell() {
   return (
-    // `/inbox` is declared later, so its path is widened like the section links.
-    <Link to={"/inbox" as string} aria-label={m["shell.inbox"]()} className="rounded-md p-1.5 hover:bg-sidebar-accent">
+    <Link to="/inbox" aria-label={m["shell.inbox"]()} className="rounded-md p-1.5 hover:bg-sidebar-accent">
       <Bell aria-hidden="true" className="size-4" />
     </Link>
   );

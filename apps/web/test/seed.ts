@@ -54,3 +54,9 @@ export async function seedReviewer(t: TestBackend, competitionId: Id<"competitio
     ctx.db.insert("competitionRoles", { userId, competitionId, role: "reviewer", createdBy: userId, updatedAt: 1000 }),
   );
 }
+
+/** `user_organizer`, holding the Organizer System role. */
+export async function seedOrganizer(t: TestBackend) {
+  const userId = await seedUser(t, "user_organizer");
+  await t.run((ctx) => ctx.db.insert("systemRoles", { userId, role: "organizer", createdBy: userId, updatedAt: 1000 }));
+}
