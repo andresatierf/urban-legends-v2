@@ -17,6 +17,7 @@
     "dev:web": "bun run --filter @urban-legends/web dev",
     "dev:mobile": "bun run --filter @urban-legends/mobile dev",
     "dev:backend": "bun run --filter @urban-legends/backend dev",
+    "seed": "bun run --filter @urban-legends/backend seed",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",

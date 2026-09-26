@@ -6,11 +6,13 @@ export const modules: Record<string, () => Promise<unknown>> = {
   "../convex/authority.ts": async () => require("../convex/authority.ts"),
   "../convex/competitionConfig.ts": async () => require("../convex/competitionConfig.ts"),
   "../convex/competitions.ts": async () => require("../convex/competitions.ts"),
+  "../convex/devTools.ts": async () => require("../convex/devTools.ts"),
   "../convex/http.ts": async () => require("../convex/http.ts"),
   "../convex/notifications.ts": async () => require("../convex/notifications.ts"),
   "../convex/presets.ts": async () => require("../convex/presets.ts"),
   "../convex/refusals.ts": async () => require("../convex/refusals.ts"),
   "../convex/schema.ts": async () => require("../convex/schema.ts"),
+  "../convex/seasonFixtures.ts": async () => require("../convex/seasonFixtures.ts"),
   "../convex/systemRoles.ts": async () => require("../convex/systemRoles.ts"),
   "../convex/users.ts": async () => require("../convex/users.ts"),
 };
