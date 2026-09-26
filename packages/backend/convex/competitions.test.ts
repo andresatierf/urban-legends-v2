@@ -191,7 +191,9 @@ describe("listForViewer", () => {
     const t = convexTest(schema, modules);
     const DAY = 86_400_000;
     const at = (days: number) => 1_700_000_000_000 + days * DAY;
-    // Inserted so that neither creation order nor its reverse is home order.
+    // Each pair is inserted against home order, so a rank left unsorted fails,
+    // and its other date disagrees with its key, so sorting on the wrong one
+    // fails too.
     const draftOld = await seedCompetition(t, "draft", { suffix: " old" });
     const endedEarly = await seedCompetition(t, "ended", {
       suffix: " early",
@@ -203,9 +205,9 @@ describe("listForViewer", () => {
       startsAt: at(5),
       endsAt: at(50),
     });
-    const registrationEarly = await seedCompetition(t, "registration", {
-      suffix: " early",
-      startsAt: at(60),
+    const registrationLate = await seedCompetition(t, "registration", {
+      suffix: " late",
+      startsAt: at(70),
       endsAt: at(90),
     });
     const endedLate = await seedCompetition(t, "ended", {
@@ -219,9 +221,9 @@ describe("listForViewer", () => {
       endsAt: at(40),
     });
     const draftNew = await seedCompetition(t, "draft", { suffix: " new" });
-    const registrationLate = await seedCompetition(t, "registration", {
-      suffix: " late",
-      startsAt: at(70),
+    const registrationEarly = await seedCompetition(t, "registration", {
+      suffix: " early",
+      startsAt: at(60),
       endsAt: at(80),
     });
     await seedAdmin(t);
