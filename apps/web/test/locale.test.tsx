@@ -17,19 +17,20 @@ const seedRita = (locale?: "pt") => (t: TestBackend) =>
   );
 
 test("a user whose stored locale is pt gets the pt cookie, and the page after the reload renders in pt", async () => {
-  await renderAt("/home", { as: "user_pt", seed: seedRita("pt") });
+  await renderAt("/profile", { as: "user_pt", seed: seedRita("pt") });
   await waitFor(() => expect(document.cookie).toContain("locale=pt"));
 
   // Stands in for the reload setLocale asks for, which jsdom does not perform.
   cleanup();
-  await renderAt("/home", { as: "user_pt", seed: seedRita("pt") });
+  await renderAt("/profile", { as: "user_pt", seed: seedRita("pt") });
 
-  expect(await screen.findByText("Sessão iniciada como Rita")).toBeTruthy();
+  // The shell's switcher, in the rail and the phone header alike.
+  expect((await screen.findAllByText("Todas as competições")).length).toBeGreaterThan(0);
 });
 
 test("a user with no stored locale keeps the browser's, and renders in English", async () => {
-  await renderAt("/home", { as: "user_pt", seed: seedRita() });
+  await renderAt("/profile", { as: "user_pt", seed: seedRita() });
 
-  expect(await screen.findByText("Signed in as Rita")).toBeTruthy();
+  expect((await screen.findAllByText("All competitions")).length).toBeGreaterThan(0);
   expect(document.cookie).not.toContain("locale=pt");
 });

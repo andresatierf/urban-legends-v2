@@ -1,0 +1,220 @@
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import type { TestBackend } from "@urban-legends/backend/testing";
+import { describe, expect, test } from "vitest";
+import { formatInstant } from "~/lib/datetime";
+import { REMEMBERED_COMPETITION_KEY } from "~/lib/rememberedCompetition";
+import { renderAt } from "./renderAt";
+import { makeDraft, seedAdmin, seedFixtures, seedReviewer } from "./seed";
+
+type Ids = Awaited<ReturnType<typeof seedFixtures>>;
+
+// Both fixtures, then `extra` (a draft, a role, the remembered id) before the first render.
+function seeding(extra?: (t: TestBackend, ids: Ids) => Promise<unknown> | void) {
+  return async (t: TestBackend) => {
+    const ids = await seedFixtures(t);
+    await extra?.(t, ids);
+    return ids;
+  };
+}
+
+// jsdom applies no CSS, so the rail, the phone header and the tabs are all in
+// the DOM at once: every query is scoped to its landmark.
+const sidebar = () => screen.getByRole("complementary", { name: "Sidebar" });
+const sections = () => within(sidebar()).getByRole("navigation", { name: "Sections" });
+const linkNames = (container: HTMLElement) =>
+  within(container)
+    .getAllByRole("link")
+    .map((link) => link.textContent);
+
+describe("not-found and drafts", () => {
+  const draft = seeding((t, { c2026 }) => makeDraft(t, c2026));
+
+  for (const as of [null, "user_2026_member"]) {
+    test(`an unknown id is not-found (${as ?? "signed out"})`, async () => {
+      await renderAt("/c/not-an-id", { as, seed: draft });
+
+      expect(await screen.findByRole("heading", { name: "Page not found" })).toBeTruthy();
+    });
+
+    test(`a draft is not-found and never named (${as ?? "signed out"})`, async () => {
+      await renderAt(({ c2026 }: Ids) => `/c/${c2026}`, { as, seed: draft });
+
+      expect(await screen.findByRole("heading", { name: "Page not found" })).toBeTruthy();
+      expect(screen.queryByText("Urban Legends 2026")).toBeNull();
+    });
+  }
+
+  test("an Admin sees the draft's Overview", async () => {
+    await renderAt(({ c2026 }: Ids) => `/c/${c2026}`, {
+      as: "user_admin",
+      seed: seeding(async (t, { c2026 }) => {
+        await makeDraft(t, c2026);
+        await seedAdmin(t);
+      }),
+    });
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Urban Legends 2026" })).toBeTruthy();
+  });
+
+  test("the draft's Competition manager sees its Overview", async () => {
+    await renderAt(({ c2026 }: Ids) => `/c/${c2026}`, { as: "user_2026_creator", seed: draft });
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Urban Legends 2026" })).toBeTruthy();
+  });
+});
+
+describe("the remembered Competition", () => {
+  test("is written when the Competition is found", async () => {
+    const { seeded } = await renderAt(({ c2026 }: Ids) => `/c/${c2026}`, {
+      as: "user_2026_creator",
+      seed: seeding((t, { c2026 }) => makeDraft(t, c2026)),
+    });
+
+    await screen.findByRole("heading", { level: 1, name: "Urban Legends 2026" });
+    await waitFor(() => expect(localStorage.getItem(REMEMBERED_COMPETITION_KEY)).toBe(seeded.c2026));
+  });
+
+  test("is not written on not-found", async () => {
+    await renderAt("/c/not-an-id", { seed: seeding() });
+
+    await screen.findByRole("heading", { name: "Page not found" });
+    expect(localStorage.getItem(REMEMBERED_COMPETITION_KEY)).toBeNull();
+  });
+
+  test("is not replaced on not-found", async () => {
+    const { seeded } = await renderAt("/c/not-an-id", {
+      seed: seeding((_t, { c2025 }) => localStorage.setItem(REMEMBERED_COMPETITION_KEY, c2025)),
+    });
+
+    await screen.findByRole("heading", { name: "Page not found" });
+    expect(localStorage.getItem(REMEMBERED_COMPETITION_KEY)).toBe(seeded.c2025);
+  });
+});
+
+describe("the rail's sections", () => {
+  async function railAs(as: string, extra?: (t: TestBackend, ids: Ids) => Promise<unknown>) {
+    await renderAt(({ c2026 }: Ids) => `/c/${c2026}`, { as, seed: seeding(extra) });
+    // The loading shell's aside is replaced once the Competition is found.
+    await screen.findByRole("navigation", { name: "Sections" });
+    return sections();
+  }
+
+  test("a Spectator gets the public four only", async () => {
+    const nav = await railAs("user_2026_requester");
+
+    expect(linkNames(nav)).toEqual(["Overview", "Standings", "Teams", "Missions"]);
+    expect(within(nav).queryByText("Your team")).toBeNull();
+  });
+
+  test("a Player adds Your team, with My Team and Entries", async () => {
+    const nav = await railAs("user_2026_member");
+
+    expect(within(nav).getByText("Your team")).toBeTruthy();
+    expect(within(nav).getByRole("link", { name: "My Team" })).toBeTruthy();
+    expect(within(nav).getByRole("link", { name: "Entries" })).toBeTruthy();
+    expect(within(nav).queryByRole("link", { name: "Review" })).toBeNull();
+    expect(within(nav).queryByRole("link", { name: "Manage" })).toBeNull();
+  });
+
+  test("a Reviewer adds Review only", async () => {
+    const nav = await railAs("user_reviewer", (t, { c2026 }) => seedReviewer(t, c2026));
+
+    expect(within(nav).getByRole("link", { name: "Review" })).toBeTruthy();
+    expect(within(nav).queryByRole("link", { name: "Manage" })).toBeNull();
+    expect(within(nav).queryByText("Your team")).toBeNull();
+  });
+
+  test("a Competition manager adds Review and Manage", async () => {
+    const nav = await railAs("user_2026_creator");
+
+    expect(within(nav).getByRole("link", { name: "Review" })).toBeTruthy();
+    expect(within(nav).getByRole("link", { name: "Manage" })).toBeTruthy();
+  });
+
+  test("an Admin adds Review and Manage without a grant", async () => {
+    const nav = await railAs("user_admin", seedAdmin);
+
+    expect(within(nav).getByRole("link", { name: "Review" })).toBeTruthy();
+    expect(within(nav).getByRole("link", { name: "Manage" })).toBeTruthy();
+  });
+
+  test("Manage's sub-sections expand only while inside Manage", async () => {
+    const { router, seeded } = await renderAt(({ c2026 }: Ids) => `/c/${c2026}`, {
+      as: "user_2026_creator",
+      seed: seeding(),
+    });
+    // The loading shell's aside is replaced once the Competition is found.
+    await screen.findByRole("navigation", { name: "Sections" });
+    expect(within(sections()).queryByRole("link", { name: "Ledger" })).toBeNull();
+
+    await router.navigate({ to: `/c/${seeded.c2026}/manage` });
+
+    expect(await within(sections()).findByRole("link", { name: "Ledger" })).toBeTruthy();
+    expect(within(sections()).getByRole("link", { name: "Lifecycle" })).toBeTruthy();
+  });
+});
+
+describe("the phone tabs", () => {
+  async function tabsAs(as: string) {
+    await renderAt(({ c2026 }: Ids) => `/c/${c2026}`, { as, seed: seeding() });
+    return screen.findByRole("navigation", { name: "Tabs" });
+  }
+
+  test("a Spectator gets the public four, then More", async () => {
+    const tabs = await tabsAs("user_2026_requester");
+
+    expect(linkNames(tabs)).toEqual(["Overview", "Standings", "Teams", "Missions"]);
+    expect(within(tabs).getByRole("button", { name: "More" })).toBeTruthy();
+  });
+
+  test("a Player gets their own four, then More", async () => {
+    const tabs = await tabsAs("user_2026_member");
+
+    expect(linkNames(tabs)).toEqual(["Overview", "Entries", "Missions", "My Team"]);
+    expect(within(tabs).getByRole("button", { name: "More" })).toBeTruthy();
+  });
+});
+
+describe("the switcher", () => {
+  async function pick(name: string) {
+    fireEvent.click(await within(sidebar()).findByRole("button", { name: /Urban Legends 2026|All competitions/ }));
+    fireEvent.click(await screen.findByRole("menuitem", { name }));
+  }
+
+  test("keeps the section when switching Competition", async () => {
+    const { router, seeded } = await renderAt(({ c2026 }: Ids) => `/c/${c2026}/standings`, {
+      as: "user_2026_creator",
+      seed: seeding(),
+    });
+    await screen.findByRole("heading", { name: "Standings" });
+
+    await pick("Urban Legends 2025");
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/c/${seeded.c2025}/standings`));
+  });
+
+  test("opens a Competition's Overview from outside one, and offers All competitions", async () => {
+    const { router, seeded } = await renderAt(() => "/profile", { as: "user_2026_creator", seed: seeding() });
+    await screen.findByRole("heading", { name: "Profile" });
+
+    fireEvent.click(within(sidebar()).getByRole("button", { name: /All competitions/ }));
+    expect(await screen.findByRole("menuitem", { name: "All competitions" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Urban Legends 2025" }));
+
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/c/${seeded.c2025}`));
+  });
+});
+
+test("the Overview shows the description, status and dates in the Competition's zone", async () => {
+  const { t, seeded } = await renderAt(({ c2026 }: Ids) => `/c/${c2026}`, { seed: seeding() });
+  const competition = await t.run((ctx) => ctx.db.get(seeded.c2026));
+  if (competition === null) throw new Error("no 2026 fixture");
+
+  // The badge also sits in the rail's switcher, so the rest is read from the main column.
+  await screen.findByRole("heading", { level: 1, name: "Urban Legends 2026" });
+  const main = within(screen.getByRole("main"));
+  expect(main.getByText(competition.description)).toBeTruthy();
+  expect(main.getByText("Active")).toBeTruthy();
+  expect(main.getByText(/Europe\/Lisbon/)).toBeTruthy();
+  expect(main.getByText(new RegExp(formatInstant(competition.startsAt, "Europe/Lisbon")))).toBeTruthy();
+});

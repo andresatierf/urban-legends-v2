@@ -4,7 +4,7 @@ export type Competition_Emptydescription1Inputs = {};
 /**
 * | output |
 * | --- |
-* | "Create one from the Convex dashboard to see it here." |
+* | "Competitions will show up here once they open." |
 *
 * @param {Competition_Emptydescription1Inputs} inputs
 * @param {{ locale?: "en" | "pt" }} options

@@ -14,7 +14,12 @@ import { Route as SignedInRouteImport } from './routes/_signedIn'
 import { Route as AccountDeletedRouteImport } from './routes/account-deleted'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as SignUpRouteImport } from './routes/sign-up'
-import { Route as SignedInHomeRouteImport } from './routes/_signedIn/home'
+import { Route as SignedInProfileRouteImport } from './routes/_signedIn/profile'
+import { Route as CCompetitionIdRouteImport } from './routes/c.$competitionId'
+import { Route as CCompetitionIdIndexRouteImport } from './routes/c.$competitionId.index'
+import { Route as CCompetitionIdMissionsRouteImport } from './routes/c.$competitionId.missions'
+import { Route as CCompetitionIdStandingsRouteImport } from './routes/c.$competitionId.standings'
+import { Route as CCompetitionIdTeamsRouteImport } from './routes/c.$competitionId.teams'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -40,10 +45,35 @@ const SignUpRoute = SignUpRouteImport.update({
   path: '/sign-up',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SignedInHomeRoute = SignedInHomeRouteImport.update({
-  id: '/home',
-  path: '/home',
+const SignedInProfileRoute = SignedInProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
   getParentRoute: () => SignedInRoute,
+} as any)
+const CCompetitionIdRoute = CCompetitionIdRouteImport.update({
+  id: '/c/$competitionId',
+  path: '/c/$competitionId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CCompetitionIdIndexRoute = CCompetitionIdIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => CCompetitionIdRoute,
+} as any)
+const CCompetitionIdMissionsRoute = CCompetitionIdMissionsRouteImport.update({
+  id: '/missions',
+  path: '/missions',
+  getParentRoute: () => CCompetitionIdRoute,
+} as any)
+const CCompetitionIdStandingsRoute = CCompetitionIdStandingsRouteImport.update({
+  id: '/standings',
+  path: '/standings',
+  getParentRoute: () => CCompetitionIdRoute,
+} as any)
+const CCompetitionIdTeamsRoute = CCompetitionIdTeamsRouteImport.update({
+  id: '/teams',
+  path: '/teams',
+  getParentRoute: () => CCompetitionIdRoute,
 } as any)
 
 export interface FileRoutesByFullPath {
@@ -51,14 +81,23 @@ export interface FileRoutesByFullPath {
   '/account-deleted': typeof AccountDeletedRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
-  '/home': typeof SignedInHomeRoute
+  '/profile': typeof SignedInProfileRoute
+  '/c/$competitionId': typeof CCompetitionIdRouteWithChildren
+  '/c/$competitionId/missions': typeof CCompetitionIdMissionsRoute
+  '/c/$competitionId/standings': typeof CCompetitionIdStandingsRoute
+  '/c/$competitionId/teams': typeof CCompetitionIdTeamsRoute
+  '/c/$competitionId/': typeof CCompetitionIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/account-deleted': typeof AccountDeletedRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
-  '/home': typeof SignedInHomeRoute
+  '/profile': typeof SignedInProfileRoute
+  '/c/$competitionId/missions': typeof CCompetitionIdMissionsRoute
+  '/c/$competitionId/standings': typeof CCompetitionIdStandingsRoute
+  '/c/$competitionId/teams': typeof CCompetitionIdTeamsRoute
+  '/c/$competitionId': typeof CCompetitionIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -67,13 +106,37 @@ export interface FileRoutesById {
   '/account-deleted': typeof AccountDeletedRoute
   '/sign-in': typeof SignInRoute
   '/sign-up': typeof SignUpRoute
-  '/_signedIn/home': typeof SignedInHomeRoute
+  '/_signedIn/profile': typeof SignedInProfileRoute
+  '/c/$competitionId': typeof CCompetitionIdRouteWithChildren
+  '/c/$competitionId/missions': typeof CCompetitionIdMissionsRoute
+  '/c/$competitionId/standings': typeof CCompetitionIdStandingsRoute
+  '/c/$competitionId/teams': typeof CCompetitionIdTeamsRoute
+  '/c/$competitionId/': typeof CCompetitionIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/account-deleted' | '/sign-in' | '/sign-up' | '/home'
+  fullPaths:
+    | '/'
+    | '/account-deleted'
+    | '/sign-in'
+    | '/sign-up'
+    | '/profile'
+    | '/c/$competitionId'
+    | '/c/$competitionId/missions'
+    | '/c/$competitionId/standings'
+    | '/c/$competitionId/teams'
+    | '/c/$competitionId/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/account-deleted' | '/sign-in' | '/sign-up' | '/home'
+  to:
+    | '/'
+    | '/account-deleted'
+    | '/sign-in'
+    | '/sign-up'
+    | '/profile'
+    | '/c/$competitionId/missions'
+    | '/c/$competitionId/standings'
+    | '/c/$competitionId/teams'
+    | '/c/$competitionId'
   id:
     | '__root__'
     | '/'
@@ -81,7 +144,12 @@ export interface FileRouteTypes {
     | '/account-deleted'
     | '/sign-in'
     | '/sign-up'
-    | '/_signedIn/home'
+    | '/_signedIn/profile'
+    | '/c/$competitionId'
+    | '/c/$competitionId/missions'
+    | '/c/$competitionId/standings'
+    | '/c/$competitionId/teams'
+    | '/c/$competitionId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -90,6 +158,7 @@ export interface RootRouteChildren {
   AccountDeletedRoute: typeof AccountDeletedRoute
   SignInRoute: typeof SignInRoute
   SignUpRoute: typeof SignUpRoute
+  CCompetitionIdRoute: typeof CCompetitionIdRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
@@ -129,26 +198,79 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SignUpRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_signedIn/home': {
-      id: '/_signedIn/home'
-      path: '/home'
-      fullPath: '/home'
-      preLoaderRoute: typeof SignedInHomeRouteImport
+    '/_signedIn/profile': {
+      id: '/_signedIn/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof SignedInProfileRouteImport
       parentRoute: typeof SignedInRoute
+    }
+    '/c/$competitionId': {
+      id: '/c/$competitionId'
+      path: '/c/$competitionId'
+      fullPath: '/c/$competitionId'
+      preLoaderRoute: typeof CCompetitionIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/c/$competitionId/': {
+      id: '/c/$competitionId/'
+      path: '/'
+      fullPath: '/c/$competitionId/'
+      preLoaderRoute: typeof CCompetitionIdIndexRouteImport
+      parentRoute: typeof CCompetitionIdRoute
+    }
+    '/c/$competitionId/missions': {
+      id: '/c/$competitionId/missions'
+      path: '/missions'
+      fullPath: '/c/$competitionId/missions'
+      preLoaderRoute: typeof CCompetitionIdMissionsRouteImport
+      parentRoute: typeof CCompetitionIdRoute
+    }
+    '/c/$competitionId/standings': {
+      id: '/c/$competitionId/standings'
+      path: '/standings'
+      fullPath: '/c/$competitionId/standings'
+      preLoaderRoute: typeof CCompetitionIdStandingsRouteImport
+      parentRoute: typeof CCompetitionIdRoute
+    }
+    '/c/$competitionId/teams': {
+      id: '/c/$competitionId/teams'
+      path: '/teams'
+      fullPath: '/c/$competitionId/teams'
+      preLoaderRoute: typeof CCompetitionIdTeamsRouteImport
+      parentRoute: typeof CCompetitionIdRoute
     }
   }
 }
 
 interface SignedInRouteChildren {
-  SignedInHomeRoute: typeof SignedInHomeRoute
+  SignedInProfileRoute: typeof SignedInProfileRoute
 }
 
 const SignedInRouteChildren: SignedInRouteChildren = {
-  SignedInHomeRoute: SignedInHomeRoute,
+  SignedInProfileRoute: SignedInProfileRoute,
 }
 
 const SignedInRouteWithChildren = SignedInRoute._addFileChildren(
   SignedInRouteChildren,
+)
+
+interface CCompetitionIdRouteChildren {
+  CCompetitionIdMissionsRoute: typeof CCompetitionIdMissionsRoute
+  CCompetitionIdStandingsRoute: typeof CCompetitionIdStandingsRoute
+  CCompetitionIdTeamsRoute: typeof CCompetitionIdTeamsRoute
+  CCompetitionIdIndexRoute: typeof CCompetitionIdIndexRoute
+}
+
+const CCompetitionIdRouteChildren: CCompetitionIdRouteChildren = {
+  CCompetitionIdMissionsRoute: CCompetitionIdMissionsRoute,
+  CCompetitionIdStandingsRoute: CCompetitionIdStandingsRoute,
+  CCompetitionIdTeamsRoute: CCompetitionIdTeamsRoute,
+  CCompetitionIdIndexRoute: CCompetitionIdIndexRoute,
+}
+
+const CCompetitionIdRouteWithChildren = CCompetitionIdRoute._addFileChildren(
+  CCompetitionIdRouteChildren,
 )
 
 const rootRouteChildren: RootRouteChildren = {
@@ -157,6 +279,7 @@ const rootRouteChildren: RootRouteChildren = {
   AccountDeletedRoute: AccountDeletedRoute,
   SignInRoute: SignInRoute,
   SignUpRoute: SignUpRoute,
+  CCompetitionIdRoute: CCompetitionIdRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

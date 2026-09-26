@@ -1,6 +1,7 @@
 import { createRootRouteWithContext, HeadContent, Outlet, Scripts, ScriptOnce } from "@tanstack/react-router";
 import type { ComponentType, ReactNode } from "react";
 import { getLocale, m } from "@urban-legends/i18n";
+import { RouteError } from "~/components/states";
 import { useThemeSync } from "~/lib/theme";
 import { THEME_INIT_SCRIPT } from "~/lib/themeInitScript";
 import appCss from "~/styles.css?url";
@@ -20,6 +21,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
   }),
   shellComponent: RootDocument,
   component: RootComponent,
+  errorComponent: RouteError,
 });
 
 function RootComponent() {

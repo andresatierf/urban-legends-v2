@@ -10,7 +10,7 @@ This makes the device-local state that SSR used to read client-side too:
 
 - **Theme** (ADR-0008) is kept in `localStorage`. A small blocking script in the shell's `<head>` sets `dark` on `<html>` before first paint, either from the stored `light`/`dark` value or, for `system` (the default), from `matchMedia('(prefers-color-scheme: dark)')`. While `system` is set, it follows OS changes.
 - **Locale** (ADR-0009): the `locale` cookie stays as web's mirror of `User.locale`, and Paraglide reads it on the client. The browser preference comes from `navigator.languages` rather than `Accept-Language`. `<html lang>` is set from `getLocale()` when the app boots. A language switch writes the mirror and reloads the page.
-- **Remembered Competition** (`docs/layouts/web.md` section 5) is kept in `localStorage`. The signed-in redirect from `/` runs in the route's `beforeLoad` on the client.
+- **Remembered Competition** (`docs/layouts/web.md` section 5) is kept in `localStorage`. The signed-in redirect from `/` runs in the `/` route component on the client, since nothing outside a component can reach Clerk (hooks only) or an authenticated Convex client at boot.
 
 Decided while speccing [Spec: Foundations (tokens and i18n packages)](https://github.com/andresatierf/urban-legends-v2/issues/60) on the [MVP map](https://github.com/andresatierf/urban-legends-v2/issues/59).
 

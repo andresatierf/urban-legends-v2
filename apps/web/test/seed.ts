@@ -1,0 +1,56 @@
+import type { Id } from "@urban-legends/backend/dataModel";
+import { type SeededRow, seedSeasonFixture, type TestBackend } from "@urban-legends/backend/testing";
+
+// Screen-test seeds over the season fixtures. They mirror the helpers in
+// packages/backend/convex/competitions.test.ts, which a test file cannot export.
+
+function only<Row>(rows: Row[], what: string): Row {
+  const [row, ...rest] = rows;
+  if (row === undefined || rest.length > 0) throw new Error(`expected one ${what}`);
+  return row;
+}
+
+function fixtureIds(rows: SeededRow[]) {
+  return {
+    competitionId: only(
+      rows.flatMap((r) => (r.table === "competitions" ? [r.id] : [])),
+      "competition",
+    ),
+    teamId: only(
+      rows.flatMap((r) => (r.table === "teams" ? [r.id] : [])),
+      "team",
+    ),
+  };
+}
+
+/** Both fixtures, active, each with its creator as manager and one Team. */
+export async function seedFixtures(t: TestBackend) {
+  const s2025 = fixtureIds((await seedSeasonFixture(t, "2025")).rows);
+  const s2026 = fixtureIds((await seedSeasonFixture(t, "2026")).rows);
+  return { c2025: s2025.competitionId, c2026: s2026.competitionId, team2026: s2026.teamId };
+}
+
+export function makeDraft(t: TestBackend, competitionId: Id<"competitions">) {
+  return t.run((ctx) => ctx.db.patch(competitionId, { status: "draft" }));
+}
+
+/** A User with no TeamMember and no role anywhere. */
+export function seedUser(t: TestBackend, clerkUserId: string) {
+  return t.run((ctx) =>
+    ctx.db.insert("users", { clerkUserId, firstName: "Sam", clerkUpdatedAt: 1000, updatedAt: 1000 }),
+  );
+}
+
+/** `user_admin`, holding the Admin System role. */
+export async function seedAdmin(t: TestBackend) {
+  const userId = await seedUser(t, "user_admin");
+  await t.run((ctx) => ctx.db.insert("systemRoles", { userId, role: "admin", createdBy: userId, updatedAt: 1000 }));
+}
+
+/** `user_reviewer`, a Reviewer of `competitionId` and nothing else. */
+export async function seedReviewer(t: TestBackend, competitionId: Id<"competitions">) {
+  const userId = await seedUser(t, "user_reviewer");
+  await t.run((ctx) =>
+    ctx.db.insert("competitionRoles", { userId, competitionId, role: "reviewer", createdBy: userId, updatedAt: 1000 }),
+  );
+}
