@@ -4,7 +4,7 @@ import { getFunctionName } from "convex/server";
 import { act, waitFor } from "expo-router/testing-library";
 import { renderAt } from "./renderAt";
 
-test("a first sign-in shows the setup status until the user row lands, then the signed-in home", async () => {
+test("a first sign-in shows the setup status until the user row lands, then the signed-in shell", async () => {
   const { screen, t, mutation, releaseMutations } = await renderAt("/", { as: "user_new", holdMutations: true });
 
   expect(await screen.findByText("Setting up your account…")).toBeTruthy();
@@ -18,7 +18,7 @@ test("a first sign-in shows the setup status until the user row lands, then the 
     await mutation.mock.results[0]!.value;
   });
 
-  expect(await screen.findByText("Signed in as Lia")).toBeTruthy();
+  expect(await screen.findByText("No competition open")).toBeTruthy();
   // `t.run` re-runs the live queries, which re-renders.
   const users = await act(() => t.run((ctx) => ctx.db.query("users").collect()));
   expect(users).toEqual([expect.objectContaining({ clerkUserId: "user_new" })]);

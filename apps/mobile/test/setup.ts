@@ -23,3 +23,6 @@ jest.mock("expo-localization", () => ({ getLocales: () => [{ languageTag: "en-US
 // Node defines navigator.languages and Hermes does not. Paraglide's strategy tries it
 // before its global, so left in place it would pin every screen to Node's language.
 Object.defineProperty(globalThis.navigator, "languages", { value: undefined, configurable: true });
+
+// Where the role-holder line on Home sends its link.
+process.env.EXPO_PUBLIC_WEB_URL = "https://web.test";

@@ -19,13 +19,13 @@ const seedRita = (locale?: "pt") => (t: TestBackend) =>
 test("a user whose stored locale is pt sees the app in pt, and the mirror remembers it", async () => {
   const { screen } = await renderAt("/", { as: "user_pt", seed: seedRita("pt") });
 
-  expect(await screen.findByText("Sessão iniciada como Rita")).toBeTruthy();
+  expect(await screen.findByText("Nenhuma competição aberta")).toBeTruthy();
   expect(await AsyncStorage.getItem("locale")).toBe("pt");
 });
 
 test("a user with no stored locale keeps the device's, and the mirror stays unset", async () => {
   const { screen } = await renderAt("/", { as: "user_pt", seed: seedRita() });
 
-  expect(await screen.findByText("Signed in as Rita")).toBeTruthy();
+  expect(await screen.findByText("No competition open")).toBeTruthy();
   expect(await AsyncStorage.getItem("locale")).toBeNull();
 });
