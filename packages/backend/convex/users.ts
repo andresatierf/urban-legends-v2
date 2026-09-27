@@ -13,6 +13,7 @@ import {
 import { loadGrants } from "./authority";
 import { deleteNotificationData } from "./notifications";
 import { refuse } from "./refusals";
+import { leaveTeamsOnDeletion } from "./teams";
 
 // The Clerk-owned columns of a `users` row. `clerkUpdatedAt` orders writes: the
 // webhook passes Clerk's `updated_at` (ms), the lazy path always passes 0.
@@ -174,13 +175,14 @@ async function revokeRoles(ctx: MutationCtx, userId: Id<"users">, at: number) {
 }
 
 // The User deletion cascade, run once on the `deletedAt` absent → set transition
-// with the deletion instant. Shipped: Roles, then Notifications (delivery log,
-// push token, preferences). Later specs insert their legs before Notifications,
-// in order, per docs/storage-schema.md §User deletion cascade: Teams (TeamMember
-// `leftAt`, captaincy handover, solo-Team soft-delete, JoinRequest
-// cancellation), Entries (Participation drop, `pendingUploads` purge).
+// with the deletion instant. Shipped: Roles, Teams (TeamMember `leftAt`,
+// captaincy handover, solo-Team soft-delete, JoinRequest cancellation), then
+// Notifications (delivery log, push token, preferences). The Entries leg
+// (Participation drop, `pendingUploads` purge) is still to come, before
+// Notifications, per docs/storage-schema.md §User deletion cascade.
 export async function onUserDeleted(ctx: MutationCtx, userId: Id<"users">, at: number) {
   await revokeRoles(ctx, userId, at);
+  await leaveTeamsOnDeletion(ctx, userId, at);
   await deleteNotificationData(ctx, userId);
 }
 

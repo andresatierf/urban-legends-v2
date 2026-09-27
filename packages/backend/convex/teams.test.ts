@@ -3,7 +3,7 @@ import { ConvexError } from "convex/values";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { testConvex } from "../testing/client";
-import { api } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { pushNotifications } from "./notifications";
 import { PRESETS } from "./presets";
@@ -1271,5 +1271,264 @@ describe("teams.softDelete", () => {
 
     expect(await refusalCode(softDelete(t, "user_manager", teamId))).toBe("competitionEnded");
     expect(await snapshot(t)).toEqual(before);
+  });
+});
+
+describe("the User deletion cascade, Teams leg", () => {
+  // Deletes through the webhook's `user.deleted` mutation and returns the
+  // deletion instant.
+  async function deleteUser(t: T, clerkUserId: string, userId: Id<"users">) {
+    expect(await t.mutation(internal.users.deleteFromClerk, { clerkUserId })).toBe("deleted");
+    const user = await t.run((ctx) => ctx.db.get("users", userId));
+    return user!.deletedAt!;
+  }
+
+  test.each(["registration", "active"] as const)(
+    "a member's stint ends and the Captain is told, in %s",
+    async (status) => {
+      const t = testConvex(modules);
+      const { competitionId, teamId, captainId, captainStint, memberId, memberStint } =
+        await seedRoster(t, status);
+      const otherId = await seedUser(t, "user_other");
+      const otherStint = await seedTeamMember(t, otherId, teamId, "member");
+      await recordToken(t, captainId);
+      const before = await stintsOf(t, teamId);
+
+      const at = await deleteUser(t, "user_member", memberId);
+
+      const stints = await stintsOf(t, teamId);
+      expect(stints.find((row) => row._id === memberStint)).toMatchObject({
+        leftAt: at,
+        updatedAt: at,
+      });
+      for (const id of [captainStint, otherStint]) {
+        expect(stints.find((row) => row._id === id)).toEqual(
+          before.find((row) => row._id === id),
+        );
+      }
+      const rows = await notificationRows(t);
+      expect(rows).toHaveLength(1);
+      expect(rows[0]).toMatchObject({
+        userId: captainId,
+        competitionId,
+        event: { kind: "memberLeft", teamId, userId: memberId },
+      });
+      expect(rows[0]).not.toHaveProperty("actorId");
+      expect(await pushesFor(t, captainId)).toHaveLength(1);
+    },
+  );
+
+  test("a Captain hands captaincy to the member with the earliest joinedAt", async () => {
+    const t = testConvex(modules);
+    const { competitionId, teamId, captainId, captainStint, memberStint } = await seedRoster(t);
+    await t.run((ctx) => ctx.db.patch(memberStint, { joinedAt: 3000 }));
+    const veteranId = await seedUser(t, "user_veteran");
+    const veteranStint = await seedTeamMember(t, veteranId, teamId, "member", { joinedAt: 2000 });
+
+    const at = await deleteUser(t, "user_captain", captainId);
+
+    const stints = await stintsOf(t, teamId);
+    expect(stints.find((row) => row._id === veteranStint)).toMatchObject({
+      role: "captain",
+      updatedAt: at,
+    });
+    expect(stints.find((row) => row._id === memberStint)).toMatchObject({ role: "member" });
+    expect(stints.find((row) => row._id === captainStint)).toMatchObject({
+      leftAt: at,
+      updatedAt: at,
+    });
+    expect(await t.run((ctx) => ctx.db.get("teams", teamId))).not.toHaveProperty("deletedAt");
+
+    const rows = await notificationRows(t);
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      expect(row).toMatchObject({ userId: veteranId, competitionId });
+      expect(row).not.toHaveProperty("actorId");
+    }
+    expect(rows.map((row) => row.event)).toEqual(
+      expect.arrayContaining([
+        { kind: "captaincyTransferred", teamId },
+        { kind: "memberLeft", teamId, userId: captainId },
+      ]),
+    );
+  });
+
+  test("a joinedAt tie hands captaincy to the member inserted first", async () => {
+    const t = testConvex(modules);
+    const { teamId, captainId, memberStint } = await seedRoster(t);
+    const laterId = await seedUser(t, "user_later");
+    const laterStint = await seedTeamMember(t, laterId, teamId, "member");
+
+    await deleteUser(t, "user_captain", captainId);
+
+    const stints = await stintsOf(t, teamId);
+    expect(stints.find((row) => row._id === memberStint)?.role).toBe("captain");
+    expect(stints.find((row) => row._id === laterStint)?.role).toBe("member");
+  });
+
+  test("a solo Captain's Team is soft-deleted, silently, leaving its ledger rows", async () => {
+    const t = testConvex(modules);
+    const { managerId, competitionId, teamId, captainId, memberId, memberStint } =
+      await seedRoster(t);
+    await t.run((ctx) => ctx.db.patch(memberStint, { leftAt: 1500 }));
+    const request = await seedJoinRequest(t, teamId, memberId, {
+      initiator: "user",
+      status: "pending",
+    });
+    const inviteeId = await seedUser(t, "user_invitee");
+    const invite = await t.run((ctx) =>
+      ctx.db.insert("joinRequests", {
+        teamId,
+        userId: inviteeId,
+        competitionId,
+        initiator: "team",
+        status: "pending",
+        expiresAt: 5000,
+        createdBy: captainId,
+        updatedAt: 1000,
+      }),
+    );
+    // A row naming the Captain on their own Team: the Team's cancellation wins.
+    const own = await seedJoinRequest(t, teamId, captainId, {
+      initiator: "user",
+      status: "pending",
+    });
+    const ledgerId = await seedLedgerRow(t, teamId, managerId);
+    const ledgerBefore = await t.run((ctx) => ctx.db.get("ledger", ledgerId));
+
+    const at = await deleteUser(t, "user_captain", captainId);
+
+    const team = await t.run((ctx) => ctx.db.get("teams", teamId));
+    expect(team?.deletedAt).toBe(at);
+    expect(team).not.toHaveProperty("deletedBy");
+    const stint = (await stintsOf(t, teamId)).find((row) => row.userId === captainId);
+    expect(stint?.leftAt).toBe(at);
+    for (const id of [request, invite, own]) {
+      const row = await t.run((ctx) => ctx.db.get("joinRequests", id));
+      expect(row).toMatchObject({ status: "cancelled", resolutionReason: "teamDeleted" });
+    }
+    expect(await notificationRows(t)).toHaveLength(0);
+    expect(await t.run((ctx) => ctx.db.get("ledger", ledgerId))).toEqual(ledgerBefore);
+  });
+
+  test("the Deleted User's pending rows in both directions are cancelled, silently", async () => {
+    const t = testConvex(modules);
+    const { competitionId, managerId, teamId: x, captainId } = await seedRoster(t);
+    const y = await seedTeam(t, competitionId, managerId, "Bears");
+    const bearCaptainId = await seedUser(t, "user_bear_captain");
+    await seedTeamMember(t, bearCaptainId, y, "captain");
+    const z = await seedTeam(t, competitionId, managerId, "Wolves");
+    const userId = await seedUser(t, "user_leaving");
+    const request = await seedJoinRequest(t, x, userId, { initiator: "user", status: "pending" });
+    const invite = await seedJoinRequest(t, y, userId, { initiator: "team", status: "pending" });
+    const rejected = await seedJoinRequest(t, z, userId, { initiator: "user", status: "rejected" });
+    const rejectedBefore = await t.run((ctx) => ctx.db.get("joinRequests", rejected));
+
+    const at = await deleteUser(t, "user_leaving", userId);
+
+    for (const id of [request, invite]) {
+      const row = await t.run((ctx) => ctx.db.get("joinRequests", id));
+      expect(row).toMatchObject({
+        status: "cancelled",
+        resolutionReason: "userDeleted",
+        updatedAt: at,
+      });
+      expect(row).not.toHaveProperty("respondedAt");
+      expect(row).not.toHaveProperty("respondedBy");
+    }
+    expect(await t.run((ctx) => ctx.db.get("joinRequests", rejected))).toEqual(rejectedBefore);
+    const told = (await notificationRows(t)).map((row) => row.userId);
+    expect(told).not.toContain(captainId);
+    expect(told).not.toContain(bearCaptainId);
+  });
+
+  test("keeps a pending invite the Deleted Captain sent to someone else", async () => {
+    const t = testConvex(modules);
+    const { competitionId, teamId, captainId } = await seedRoster(t);
+    const inviteeId = await seedUser(t, "user_invitee");
+    const invite = await t.run((ctx) =>
+      ctx.db.insert("joinRequests", {
+        teamId,
+        userId: inviteeId,
+        competitionId,
+        initiator: "team",
+        status: "pending",
+        expiresAt: 5000,
+        createdBy: captainId,
+        updatedAt: 1000,
+      }),
+    );
+    const before = await t.run((ctx) => ctx.db.get("joinRequests", invite));
+
+    await deleteUser(t, "user_captain", captainId);
+
+    expect(await t.run((ctx) => ctx.db.get("joinRequests", invite))).toEqual(before);
+  });
+
+  test("an ended Competition's Teams are frozen, but roles are still revoked", async () => {
+    const t = testConvex(modules);
+    const { competitionId, captainId, teamId } = await seedRoster(t, "ended");
+    const applicantId = await seedUser(t, "user_applicant");
+    await seedJoinRequest(t, teamId, applicantId, { initiator: "user", status: "pending" });
+    await seedJoinRequest(t, teamId, captainId, { initiator: "user", status: "pending" });
+    await seedCompetitionRole(t, captainId, competitionId, "reviewer");
+    const before = await snapshot(t);
+
+    const at = await deleteUser(t, "user_captain", captainId);
+
+    expect(await snapshot(t)).toEqual(before);
+    const role = await t.run((ctx) =>
+      ctx.db
+        .query("competitionRoles")
+        .withIndex("by_user", (q) => q.eq("userId", captainId))
+        .unique(),
+    );
+    expect(role?.revokedAt).toBe(at);
+  });
+
+  test("runs before the Notifications leg: the stint ends and the preferences go", async () => {
+    const t = testConvex(modules);
+    const { teamId, captainId, memberId, memberStint } = await seedRoster(t);
+    await t.run((ctx) =>
+      ctx.db.insert("notificationPreferences", {
+        userId: memberId,
+        categories: {},
+        updatedAt: 1000,
+      }),
+    );
+
+    const at = await deleteUser(t, "user_member", memberId);
+
+    expect((await t.run((ctx) => ctx.db.get("teamMembers", memberStint)))?.leftAt).toBe(at);
+    expect(
+      await t.run((ctx) =>
+        ctx.db
+          .query("notificationPreferences")
+          .withIndex("by_user", (q) => q.eq("userId", memberId))
+          .collect(),
+      ),
+    ).toHaveLength(0);
+    expect(await notificationRows(t)).toMatchObject([
+      { userId: captainId, event: { kind: "memberLeft", teamId, userId: memberId } },
+    ]);
+  });
+
+  test("a second deletion is alreadyDeleted and writes nothing", async () => {
+    const t = testConvex(modules);
+    const { teamId, captainId } = await seedRoster(t);
+    await seedJoinRequest(t, teamId, captainId, { initiator: "user", status: "pending" });
+    await deleteUser(t, "user_captain", captainId);
+    const after = {
+      ...(await snapshot(t)),
+      user: await t.run((ctx) => ctx.db.get("users", captainId)),
+    };
+
+    expect(
+      await t.mutation(internal.users.deleteFromClerk, { clerkUserId: "user_captain" }),
+    ).toBe("alreadyDeleted");
+    expect({
+      ...(await snapshot(t)),
+      user: await t.run((ctx) => ctx.db.get("users", captainId)),
+    }).toEqual(after);
   });
 });

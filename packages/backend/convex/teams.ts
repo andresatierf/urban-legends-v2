@@ -442,3 +442,73 @@ export const softDelete = mutation({
     return null;
   },
 });
+
+// The User deletion cascade's Teams leg, at the deletion instant and with no
+// actor, per docs/storage-schema.md §User deletion cascade. Ended Competitions are
+// skipped: their history is frozen. A member's stint ends and the Captain is
+// told `memberLeft`. A Captain hands captaincy to the longest-tenured live member,
+// who is told `captaincyTransferred` and `memberLeft`; a solo Captain's Team is
+// soft-deleted. Then the User's own pending JoinRequests, either direction, are
+// cancelled silently. Invites they sent as Captain name someone else and are kept.
+export async function leaveTeamsOnDeletion(
+  ctx: MutationCtx,
+  userId: Id<"users">,
+  at: number,
+): Promise<void> {
+  const stints = (
+    await ctx.db
+      .query("teamMembers")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .collect()
+  ).filter((stint) => stint.leftAt === undefined);
+
+  for (const stint of stints) {
+    if ((await ctx.db.get("competitions", stint.competitionId))?.status === "ended") continue;
+    const team = await ctx.db.get("teams", stint.teamId);
+    if (team === null || team.deletedAt !== undefined) continue;
+    const { competitionId } = team;
+    const memberLeft = { kind: "memberLeft" as const, teamId: team._id, userId };
+
+    if (stint.role === "member") {
+      await ctx.db.patch(stint._id, { leftAt: at, updatedAt: at });
+      const captain = (await liveRoster(ctx.db, team._id)).find(
+        (member) => member.role === "captain",
+      );
+      await notify(ctx, {
+        competitionId,
+        recipients: captain === undefined ? [] : [captain.userId],
+        event: memberLeft,
+      });
+      continue;
+    }
+
+    const others = (await liveRoster(ctx.db, team._id)).filter(
+      (member) => member._id !== stint._id,
+    );
+    const successor = others.sort(rosterOrder)[0];
+    if (successor === undefined) {
+      await softDeleteTeam(ctx, team, undefined, at);
+      continue;
+    }
+    await ctx.db.patch(successor._id, { role: "captain", updatedAt: at });
+    await ctx.db.patch(stint._id, { leftAt: at, updatedAt: at });
+    for (const event of [{ kind: "captaincyTransferred" as const, teamId: team._id }, memberLeft]) {
+      await notify(ctx, { competitionId, recipients: [successor.userId], event });
+    }
+  }
+
+  // Read after the stints, so a solo Captain's own-Team rows keep `teamDeleted`.
+  const pending = await ctx.db
+    .query("joinRequests")
+    .withIndex("by_user_and_status", (q) => q.eq("userId", userId).eq("status", "pending"))
+    .collect();
+  for (const row of pending) {
+    if ((await ctx.db.get("competitions", row.competitionId))?.status === "ended") continue;
+    // `respondedAt` and `respondedBy` stay absent on a system resolution.
+    await ctx.db.patch(row._id, {
+      status: "cancelled",
+      resolutionReason: "userDeleted",
+      updatedAt: at,
+    });
+  }
+}
