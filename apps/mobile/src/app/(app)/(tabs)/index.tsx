@@ -1,10 +1,15 @@
 import { api } from "@urban-legends/backend/api";
+import type { Id } from "@urban-legends/backend/dataModel";
 import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
 import { Linking, Pressable, ScrollView, Text, View } from "react-native";
 import { formatInstant } from "../../../competition/format";
-import { useCompetition } from "../../../competition/SelectedCompetitionProvider";
+import { type CompetitionRow, useCompetition } from "../../../competition/SelectedCompetitionProvider";
 import { STATUS_LABEL } from "../../../competition/status";
+import { LinkButton } from "../../../components/LinkButton";
+
+type Viewer = FunctionReturnType<typeof api.users.viewer>;
 
 export default function Home() {
   const competition = useCompetition();
@@ -43,6 +48,8 @@ export default function Home() {
         <Text className="font-sans text-muted-foreground">{m["competition.timesIn"]({ timezone })}</Text>
       </View>
 
+      <MembershipCard competition={competition} viewer={viewer} />
+
       {holdsRole && (
         <View className="gap-2 rounded-lg border border-border bg-card p-4">
           <Text className="font-sans text-card-foreground">{m["competition.roleHolder"]()}</Text>
@@ -52,5 +59,57 @@ export default function Home() {
         </View>
       )}
     </ScrollView>
+  );
+}
+
+// The viewer's own Team, or for a Spectator the way into one while registration
+// is open and a read-only line after it. Nothing until the Membership is known.
+function MembershipCard({ competition, viewer }: { competition: CompetitionRow; viewer: Viewer | undefined }) {
+  if (viewer === undefined || !("membership" in viewer)) return null;
+  if (viewer.teamId !== undefined) {
+    return <TeamCard teamId={viewer.teamId as Id<"teams">} captain={viewer.membership === "captain"} />;
+  }
+  if (competition.status !== "registration") {
+    return <Text className="font-sans text-muted-foreground">{m["overview.spectatorReadOnly"]()}</Text>;
+  }
+  return (
+    <View className="gap-3 rounded-lg border border-border bg-card p-4">
+      <View className="gap-1">
+        <Text className="font-sans font-medium text-card-foreground">{m["overview.joinTitle"]()}</Text>
+        <Text className="font-sans text-muted-foreground">{m["overview.joinBody"]()}</Text>
+      </View>
+      <LinkButton href="/teams/new" label={m["teams.create"]()} />
+      <LinkButton href="/teams" label={m["teams.browse"]()} />
+    </View>
+  );
+}
+
+// On the phone the card opens My Team, not the Team screen.
+function TeamCard({ teamId, captain }: { teamId: Id<"teams">; captain: boolean }) {
+  const team = useQuery(api.teams.get, { teamId });
+
+  return (
+    <View className="gap-3 rounded-lg border border-border bg-card p-4">
+      {team === undefined ? (
+        <Text accessibilityLiveRegion="polite" className="font-sans text-muted-foreground">
+          {m["common.loading"]()}
+        </Text>
+      ) : (
+        <>
+          <View className="gap-1">
+            <Text className="font-sans font-medium text-card-foreground">{team.name}</Text>
+            <View className="flex-row gap-4">
+              <Text className="font-sans text-muted-foreground">
+                {m["teams.memberCount"]({ count: team.memberCount, max: team.teamSize.max })}
+              </Text>
+              <Text className="font-sans text-muted-foreground">
+                {captain ? m["teams.role.captain"]() : m["teams.role.member"]()}
+              </Text>
+            </View>
+          </View>
+          <LinkButton href="/team" label={m["overview.teamCardLink"]()} />
+        </>
+      )}
+    </View>
   );
 }

@@ -78,3 +78,39 @@ export function seedNotifications(
     return ids;
   });
 }
+
+type SeededTeam = {
+  name: string;
+  joinPolicy: "open" | "closed";
+  captainId: Id<"users">;
+  memberIds?: Id<"users">[];
+};
+
+/** A live Team of `competitionId` with its Captain and members on the roster, in that order. */
+export function seedTeam(
+  t: TestBackend,
+  competitionId: Id<"competitions">,
+  { name, joinPolicy, captainId, memberIds = [] }: SeededTeam,
+): Promise<Id<"teams">> {
+  return t.run(async (ctx) => {
+    const teamId = await ctx.db.insert("teams", { competitionId, name, joinPolicy, createdBy: captainId, updatedAt: 1 });
+    for (const [index, userId] of [captainId, ...memberIds].entries()) {
+      await ctx.db.insert("teamMembers", {
+        teamId,
+        userId,
+        competitionId,
+        role: index === 0 ? "captain" : "member",
+        joinedAt: 1 + index,
+        createdBy: captainId,
+        updatedAt: 1,
+      });
+    }
+    return teamId;
+  });
+}
+
+/** Names the User signed in as `clerkUserId`: fixture Users are otherwise all 'Unnamed user'. */
+export async function nameUser(t: TestBackend, clerkUserId: string, firstName: string) {
+  const userId = await userIdOf(t, clerkUserId);
+  await t.run((ctx) => ctx.db.patch(userId, { firstName }));
+}
