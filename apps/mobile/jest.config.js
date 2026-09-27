@@ -4,6 +4,9 @@ module.exports = {
   preset: "jest-expo",
   testMatch: ["<rootDir>/test/**/*.test.tsx"],
   setupFilesAfterEnv: ["<rootDir>/test/setup.ts"],
+  // A cold first render while turbo runs every workspace's tests at once can
+  // take several seconds; the default 5 s cut off tests that pass in one.
+  testTimeout: 15_000,
   // Retries relative `.js` imports without the extension, as metro.config.js does.
   resolver: "<rootDir>/test/resolver.js",
   moduleNameMapper: {
