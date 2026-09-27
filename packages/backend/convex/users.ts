@@ -40,6 +40,19 @@ export function findByClerkUserId(db: DatabaseReader, clerkUserId: string) {
     .unique();
 }
 
+// The User search rule: the trimmed query, case-insensitively, as a substring of
+// the display name or email. A blank query matches no one. Callers keep their
+// own scan, cap and projection; competitionRoles.searchUsers and #126's
+// systemRoles.listUsers share this.
+export function matchesUserQuery(user: Doc<"users">, query: string): boolean {
+  const needle = query.trim().toLowerCase();
+  if (needle === "") return false;
+
+  const { email, firstName, lastName } = user;
+  const name = displayName({ email, firstName, lastName }).toLowerCase();
+  return name.includes(needle) || (email ?? "").toLowerCase().includes(needle);
+}
+
 // The one writer of Clerk fields, shared by the webhook and the lazy path. A
 // tombstone is never revived, and the deletion check runs before the timestamp
 // check because a tombstone's `clerkUpdatedAt` is 0. Never touches `deletedAt`,
