@@ -107,13 +107,21 @@ function matchingTimezones(query: string): string[] {
   return TIMEZONES.filter((zone) => normalize(zone).includes(needle)).slice(0, MAX_MATCHES);
 }
 
+// The device's token goes first, while the User can still be named. Failing to
+// remove it never keeps anyone signed in.
 function SignOutButton() {
   const { signOut } = useSessionAuth();
+  const removePushToken = useMutation(api.notifications.removePushToken);
+
+  const signOutHere = async () => {
+    await removePushToken({}).catch(() => {});
+    await signOut();
+  };
 
   const confirm = () =>
     Alert.alert(m["profile.signOutConfirm"](), undefined, [
       { text: m["common.cancel"](), style: "cancel" },
-      { text: m["profile.signOut"](), style: "destructive", onPress: () => void signOut() },
+      { text: m["profile.signOut"](), style: "destructive", onPress: () => void signOutHere() },
     ]);
 
   return (
