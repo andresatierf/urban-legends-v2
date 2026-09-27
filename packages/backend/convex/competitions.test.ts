@@ -1,4 +1,4 @@
-import { BLANK_CONFIGURATION } from "@urban-legends/domain";
+import { BLANK_CONFIGURATION, type Configuration, configurationIssues } from "@urban-legends/domain";
 import { convexTest, type TestConvex } from "convex-test";
 import type { FunctionArgs } from "convex/server";
 import { ConvexError } from "convex/values";
@@ -161,6 +161,16 @@ async function refusalCode(promise: Promise<unknown>) {
   } catch (error) {
     expect(error).toBeInstanceOf(ConvexError);
     return (error as ConvexError<{ code: string }>).data.code;
+  }
+  throw new Error("expected a refusal");
+}
+
+async function refusalData(promise: Promise<unknown>) {
+  try {
+    await promise;
+  } catch (error) {
+    expect(error).toBeInstanceOf(ConvexError);
+    return (error as ConvexError<{ code: string }>).data;
   }
   throw new Error("expected a refusal");
 }
@@ -739,6 +749,55 @@ describe("managing a Competition", () => {
     return as(t, clerkUserId).query(api.competitions.lifecycleWarnings, { competitionId });
   }
 
+  function updateConfiguration(
+    t: T,
+    clerkUserId: string,
+    competitionId: Id<"competitions">,
+    config: Configuration,
+    expectedVersion = 1,
+  ) {
+    return as(t, clerkUserId).mutation(api.competitions.updateConfiguration, {
+      competitionId,
+      expectedVersion,
+      config,
+    });
+  }
+
+  function configVersionRows(t: T, competitionId: Id<"competitions">) {
+    return t.run((ctx) =>
+      ctx.db
+        .query("competitionConfigVersions")
+        .withIndex("by_competition_and_version", (q) => q.eq("competitionId", competitionId))
+        .collect(),
+    );
+  }
+
+  // The Competition row and its version rows, so a refused save can be shown to
+  // have written nothing.
+  async function configState(t: T, competitionId: Id<"competitions">) {
+    return {
+      competition: await competition(t, competitionId),
+      versions: await configVersionRows(t, competitionId),
+    };
+  }
+
+  async function currentConfig(t: T, competitionId: Id<"competitions">) {
+    return structuredClone((await competition(t, competitionId))!.config);
+  }
+
+  function listVersions(t: T, clerkUserId: string, competitionId: Id<"competitions">) {
+    return as(t, clerkUserId).query(api.configVersions.list, { competitionId });
+  }
+
+  function getVersion(
+    t: T,
+    clerkUserId: string,
+    competitionId: Id<"competitions">,
+    version: number,
+  ) {
+    return as(t, clerkUserId).query(api.configVersions.get, { competitionId, version });
+  }
+
   function notificationRows(t: T) {
     return t.run((ctx) => ctx.db.query("notifications").collect());
   }
@@ -858,11 +917,14 @@ describe("managing a Competition", () => {
   });
 
   describe("an ended Competition", () => {
-    test("refuses competitionEnded to every transition and updateDetails, and changes nothing", async () => {
+    test("refuses competitionEnded to every transition, updateDetails and updateConfiguration, and changes nothing", async () => {
       const t = testConvex(modules);
       const { competitionId } = await seed2026(t);
       await setStatus(t, competitionId, "ended");
       const before = await competition(t, competitionId);
+      const versions = await configVersionRows(t, competitionId);
+      const config = await currentConfig(t, competitionId);
+      config.teamSize.max = 6;
       const notifications = await notificationRows(t);
 
       for (const [name, from] of TRANSITIONS) {
@@ -877,7 +939,11 @@ describe("managing a Competition", () => {
       expect(await refusalCode(updateDetails(t, CREATOR_2026, competitionId))).toBe(
         "competitionEnded",
       );
+      expect(
+        await refusalCode(updateConfiguration(t, CREATOR_2026, competitionId, config)),
+      ).toBe("competitionEnded");
       expect(await competition(t, competitionId)).toEqual(before);
+      expect(await configVersionRows(t, competitionId)).toEqual(versions);
       expect(await notificationsSince(t, notifications)).toEqual([]);
     });
   });
@@ -1126,6 +1192,253 @@ describe("managing a Competition", () => {
         pendingEntries: 0,
         pendingMissionClaims: 0,
       });
+    });
+  });
+
+  describe("updateConfiguration", () => {
+    // The same value with every object's keys in reverse insertion order.
+    function reversedKeys<V>(value: V): V {
+      if (Array.isArray(value)) return value.map(reversedKeys) as V;
+      if (typeof value !== "object" || value === null) return value;
+      return Object.fromEntries(
+        Object.entries(value)
+          .reverse()
+          .map(([key, inner]) => [key, reversedKeys(inner)]),
+      ) as V;
+    }
+
+    test("saves a changed config as the next version, written by the caller", async () => {
+      const t = testConvex(modules);
+      const { competitionId } = await seed2026(t);
+      const before = await competition(t, competitionId);
+      const config = await currentConfig(t, competitionId);
+      config.teamSize.max = 6;
+
+      await updateConfiguration(t, CREATOR_2026, competitionId, config);
+
+      const after = await competition(t, competitionId);
+      expect(after!.configVersion).toBe(2);
+      expect(after!.config).toEqual(config);
+      expect(after!.updatedAt).toBeGreaterThan(before!.updatedAt);
+      const v2 = (await configVersionRows(t, competitionId)).find((row) => row.version === 2);
+      expect(v2!.config).toEqual(after!.config);
+      expect(v2!.createdBy).toBe(await userIdOf(t, CREATOR_2026));
+    });
+
+    test("writes nothing for an unchanged config, whatever its key order", async () => {
+      const t = testConvex(modules);
+      const { competitionId } = await seed2026(t);
+      const before = await configState(t, competitionId);
+      const config = await currentConfig(t, competitionId);
+
+      for (const same of [config, reversedKeys(config)]) {
+        await updateConfiguration(t, CREATOR_2026, competitionId, same);
+        expect(await configState(t, competitionId)).toEqual(before);
+      }
+    });
+
+    test("refuses configurationConflict with the current version for a stale expectedVersion, changed or not", async () => {
+      const t = testConvex(modules);
+      const { competitionId } = await seed2026(t);
+      const before = await configState(t, competitionId);
+      const unchanged = await currentConfig(t, competitionId);
+      const changed = await currentConfig(t, competitionId);
+      changed.teamSize.max = 6;
+
+      for (const config of [unchanged, changed]) {
+        expect(
+          await refusalData(updateConfiguration(t, CREATOR_2026, competitionId, config, 0)),
+        ).toEqual({ code: "configurationConflict", currentVersion: 1 });
+      }
+      expect(await configState(t, competitionId)).toEqual(before);
+    });
+
+    test("refuses invalidConfiguration with every issue and writes nothing", async () => {
+      const t = testConvex(modules);
+      const { competitionId } = await seed2026(t);
+      const before = await configState(t, competitionId);
+      const config = await currentConfig(t, competitionId);
+      config.teamSize = { min: 4, max: 2 };
+      const issues = configurationIssues(config);
+      expect(issues).not.toEqual([]);
+
+      expect(await refusalData(updateConfiguration(t, CREATOR_2026, competitionId, config))).toEqual(
+        { code: "invalidConfiguration", issues },
+      );
+      expect(await configState(t, competitionId)).toEqual(before);
+    });
+
+    test("changes the timezone of a draft only", async () => {
+      const t = testConvex(modules);
+      const { competitionId } = await seed2026(t);
+      const config = await currentConfig(t, competitionId);
+      config.timezone = "America/New_York";
+
+      await setStatus(t, competitionId, "registration");
+      const before = await configState(t, competitionId);
+      expect(await refusalCode(updateConfiguration(t, CREATOR_2026, competitionId, config))).toBe(
+        "timezoneLocked",
+      );
+      expect(await configState(t, competitionId)).toEqual(before);
+
+      await setStatus(t, competitionId, "draft");
+      await updateConfiguration(t, CREATOR_2026, competitionId, config);
+      expect((await competition(t, competitionId))!.config.timezone).toBe("America/New_York");
+    });
+
+    test("refuses tierInUse to removing a Tier a live Entry holds, until that Entry is deleted", async () => {
+      const t = testConvex(modules);
+      const { competitionId } = await seed2026(t);
+      const entry = await t.run((ctx) =>
+        ctx.db
+          .query("entries")
+          .withIndex("by_competition_and_status", (q) =>
+            q.eq("competitionId", competitionId).eq("status", "approved"),
+          )
+          .unique(),
+      );
+      expect(entry!.tier).toBe("regular");
+      const withoutRegular = await currentConfig(t, competitionId);
+      withoutRegular.scoring.tiers = withoutRegular.scoring.tiers.filter(
+        (tier) => tier.key !== "regular",
+      );
+
+      const before = await configState(t, competitionId);
+      expect(
+        await refusalCode(updateConfiguration(t, CREATOR_2026, competitionId, withoutRegular)),
+      ).toBe("tierInUse");
+      expect(await configState(t, competitionId)).toEqual(before);
+
+      // The key kept, its label and points may change.
+      const relabelled = await currentConfig(t, competitionId);
+      relabelled.scoring.tiers[0] = {
+        key: "regular",
+        label: "Everyday",
+        points: { individual: 4, group: 40 },
+      };
+      await updateConfiguration(t, CREATOR_2026, competitionId, relabelled);
+
+      // No Entry holds `urbanSports`.
+      const withoutUrbanSports = await currentConfig(t, competitionId);
+      withoutUrbanSports.scoring.tiers = withoutUrbanSports.scoring.tiers.filter(
+        (tier) => tier.key !== "urbanSports",
+      );
+      await updateConfiguration(t, CREATOR_2026, competitionId, withoutUrbanSports, 2);
+      expect((await competition(t, competitionId))!.configVersion).toBe(3);
+
+      await t.run((ctx) => ctx.db.patch(entry!._id, { status: "deleted" }));
+      const onlyUrbanSports = await currentConfig(t, competitionId);
+      onlyUrbanSports.scoring.tiers = [PRESETS["2026"].config.scoring.tiers[1]!];
+      await updateConfiguration(t, CREATOR_2026, competitionId, onlyUrbanSports, 3);
+      expect((await competition(t, competitionId))!.config.scoring.tiers).toEqual([
+        PRESETS["2026"].config.scoring.tiers[1],
+      ]);
+    });
+
+    test("restores an earlier version by resubmitting its snapshot as a new version", async () => {
+      const t = testConvex(modules);
+      const { competitionId } = await seed2026(t);
+      const changed = await currentConfig(t, competitionId);
+      changed.teamSize.max = 6;
+      await updateConfiguration(t, CREATOR_2026, competitionId, changed);
+
+      const v1 = await getVersion(t, CREATOR_2026, competitionId, 1);
+      await updateConfiguration(t, CREATOR_2026, competitionId, v1.config, 2);
+
+      expect((await competition(t, competitionId))!.configVersion).toBe(3);
+      const rows = await configVersionRows(t, competitionId);
+      expect(rows.find((row) => row.version === 3)!.config).toEqual(
+        rows.find((row) => row.version === 1)!.config,
+      );
+    });
+
+    test("a Reviewer is forbidden updateConfiguration and both version reads", async () => {
+      const t = testConvex(modules);
+      const { competitionId } = await seed2026(t);
+      await seedReviewer(t, competitionId);
+      const before = await configState(t, competitionId);
+      const config = await currentConfig(t, competitionId);
+      config.teamSize.max = 6;
+
+      const calls = {
+        updateConfiguration: () =>
+          updateConfiguration(t, "user_reviewer", competitionId, config),
+        list: () => listVersions(t, "user_reviewer", competitionId),
+        get: () => getVersion(t, "user_reviewer", competitionId, 1),
+      };
+      for (const [name, call] of Object.entries(calls)) {
+        expect({ name, code: await refusalCode(call()) }).toEqual({ name, code: "forbidden" });
+      }
+      expect(await configState(t, competitionId)).toEqual(before);
+    });
+  });
+
+  describe("configVersions", () => {
+    test("lists every version newest first, and gets one with its config", async () => {
+      const t = testConvex(modules);
+      const { competitionId } = await seed2026(t);
+      const original = await currentConfig(t, competitionId);
+      for (const [max, expectedVersion] of [[6, 1], [7, 2]] as const) {
+        const config = await currentConfig(t, competitionId);
+        config.teamSize.max = max;
+        await updateConfiguration(t, CREATOR_2026, competitionId, config, expectedVersion);
+      }
+
+      const rows = await listVersions(t, CREATOR_2026, competitionId);
+      expect(rows.map((row) => row.version)).toEqual([3, 2, 1]);
+      for (const row of rows) {
+        expect(row).toEqual({
+          version: row.version,
+          createdAt: expect.any(Number),
+          author: { displayName: expect.any(String) },
+        });
+      }
+
+      const v1 = await getVersion(t, CREATOR_2026, competitionId, 1);
+      expect(v1).toEqual({
+        version: 1,
+        createdAt: rows[2]!.createdAt,
+        author: rows[2]!.author,
+        config: original,
+      });
+    });
+
+    test("shows a deleted author as the Deleted User marker", async () => {
+      const t = testConvex(modules);
+      const { competitionId } = await seed2026(t);
+      await seedAdmin(t);
+      const config = await currentConfig(t, competitionId);
+      config.teamSize.max = 6;
+      await updateConfiguration(t, "user_admin", competitionId, config);
+      const admin = await userIdOf(t, "user_admin");
+      await t.run((ctx) => ctx.db.patch(admin, { deletedAt: 2000 }));
+
+      const [v2] = await listVersions(t, CREATOR_2026, competitionId);
+      expect(v2).toEqual({ version: 2, createdAt: expect.any(Number), author: { deleted: true } });
+      expect((await getVersion(t, CREATOR_2026, competitionId, 2)).author).toEqual({
+        deleted: true,
+      });
+    });
+
+    test.each(["draft", "ended"] as const)(
+      "reads the versions of a %s Competition",
+      async (status) => {
+        const t = testConvex(modules);
+        const { competitionId } = await seed2026(t);
+        await setStatus(t, competitionId, status);
+
+        expect((await listVersions(t, CREATOR_2026, competitionId)).map((r) => r.version)).toEqual(
+          [1],
+        );
+        expect((await getVersion(t, CREATOR_2026, competitionId, 1)).version).toBe(1);
+      },
+    );
+
+    test("refuses notFound for a version that does not exist", async () => {
+      const t = testConvex(modules);
+      const { competitionId } = await seed2026(t);
+
+      expect(await refusalCode(getVersion(t, CREATOR_2026, competitionId, 2))).toBe("notFound");
     });
   });
 

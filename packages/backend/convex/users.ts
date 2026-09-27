@@ -1,4 +1,4 @@
-import { displayName, isTimezone, membershipOf } from "@urban-legends/domain";
+import { type DeletedUser, displayName, isTimezone, membershipOf } from "@urban-legends/domain";
 import { type Infer, v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
@@ -187,6 +187,19 @@ export const deleteFromClerk = internalMutation({
     return "deleted";
   },
 });
+
+// A User as shown beside something they did: the `UserIdentity` shape the
+// clients render. A missing or deleted row is the Deleted User marker.
+export function userIdentity(
+  user: Doc<"users"> | null,
+): DeletedUser | { displayName: string; imageUrl?: string } {
+  if (user === null || user.deletedAt !== undefined) return { deleted: true };
+  const { email, firstName, lastName, imageUrl } = user;
+  return {
+    displayName: displayName({ email, firstName, lastName }),
+    ...(imageUrl !== undefined && { imageUrl }),
+  };
+}
 
 // The client's view of who is signed in. `user` is set when signed in, leaving
 // out the bookkeeping fields, and when deleted, as exactly the `{ deleted: true }`
