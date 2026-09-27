@@ -10,6 +10,7 @@ import {
   detailsInstants,
   NO_DETAILS,
 } from "~/components/CompetitionDetailsFields";
+import { RadioOption } from "~/components/RadioOption";
 import { Shell } from "~/components/shell/Shell";
 import { Forbidden } from "~/components/states";
 import { Button } from "~/components/ui/button";
@@ -83,17 +84,19 @@ function NewCompetitionForm({ userTimezone }: { userTimezone: string | undefined
       <fieldset className="flex flex-col gap-3">
         <legend className="mb-2 text-sm font-medium">{m["newCompetition.startingPoint"]()}</legend>
         {PRESET_KEYS.map((key) => (
-          <StartOption
+          <RadioOption
             key={key}
             id={`${id}-${key}`}
+            name="start"
             checked={start === key}
             onChange={() => setStart(key)}
             label={PRESETS[key].label}
             description={PRESETS[key].description}
           />
         ))}
-        <StartOption
+        <RadioOption
           id={`${id}-blank`}
+          name="start"
           checked={start === "blank"}
           onChange={() => setStart("blank")}
           label={m["newCompetition.blank"]()}
@@ -114,42 +117,5 @@ function NewCompetitionForm({ userTimezone }: { userTimezone: string | undefined
         </Button>
       </div>
     </form>
-  );
-}
-
-// The description is kept out of the label, so the radio is named by its label alone.
-function StartOption({
-  id,
-  checked,
-  onChange,
-  label,
-  description,
-}: {
-  id: string;
-  checked: boolean;
-  onChange: () => void;
-  label: string;
-  description: string;
-}) {
-  return (
-    <div className="flex items-start gap-3 rounded-lg px-4 py-3 ring-1 ring-foreground/10">
-      <input
-        id={id}
-        type="radio"
-        name="start"
-        checked={checked}
-        onChange={onChange}
-        aria-describedby={`${id}-description`}
-        className="mt-1 accent-primary"
-      />
-      <div className="flex flex-col gap-1">
-        <label htmlFor={id} className="text-sm font-medium">
-          {label}
-        </label>
-        <p id={`${id}-description`} className="text-sm text-muted-foreground">
-          {description}
-        </p>
-      </div>
-    </div>
   );
 }

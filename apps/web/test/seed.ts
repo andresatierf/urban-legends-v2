@@ -28,7 +28,12 @@ function fixtureIds(rows: SeededRow[]) {
 export async function seedFixtures(t: TestBackend) {
   const s2025 = fixtureIds((await seedSeasonFixture(t, "2025")).rows);
   const s2026 = fixtureIds((await seedSeasonFixture(t, "2026")).rows);
-  return { c2025: s2025.competitionId, c2026: s2026.competitionId, team2026: s2026.teamId };
+  return {
+    c2025: s2025.competitionId,
+    c2026: s2026.competitionId,
+    team2025: s2025.teamId,
+    team2026: s2026.teamId,
+  };
 }
 
 export function makeDraft(t: TestBackend, competitionId: Id<"competitions">) {
@@ -82,6 +87,53 @@ export function seedUser(
   return t.run((ctx) =>
     ctx.db.insert("users", { clerkUserId, firstName: "Sam", ...fields, clerkUpdatedAt: 1000, updatedAt: 1000 }),
   );
+}
+
+type SeededTeam = {
+  /** Live Members after the Captain, each a new User. */
+  memberClerkIds?: string[];
+  joinPolicy?: Doc<"teams">["joinPolicy"];
+  deletedAt?: number;
+};
+
+/**
+ * A Team of `competitionId` whose Captain is a new User, `user_<name>_captain`
+ * (spaces as underscores) named "<name> Lead", plus a live Member per
+ * `memberClerkIds`. A soft-deleted Team's stints end when it was deleted, as
+ * deleting one ends them.
+ */
+export async function seedTeam(
+  t: TestBackend,
+  competitionId: Id<"competitions">,
+  name: string,
+  { memberClerkIds = [], joinPolicy = "open", deletedAt }: SeededTeam = {},
+) {
+  const captainId = await seedUser(t, `user_${name.replaceAll(" ", "_")}_captain`, { firstName: `${name} Lead` });
+  const memberIds: Id<"users">[] = [];
+  for (const clerkUserId of memberClerkIds) memberIds.push(await seedUser(t, clerkUserId));
+  return t.run(async (ctx) => {
+    const teamId = await ctx.db.insert("teams", {
+      competitionId,
+      name,
+      joinPolicy,
+      ...(deletedAt !== undefined && { deletedAt, deletedBy: captainId }),
+      createdBy: captainId,
+      updatedAt: 1000,
+    });
+    for (const [index, userId] of [captainId, ...memberIds].entries()) {
+      await ctx.db.insert("teamMembers", {
+        teamId,
+        userId,
+        competitionId,
+        role: index === 0 ? "captain" : "member",
+        joinedAt: 1000 + index,
+        ...(deletedAt !== undefined && { leftAt: deletedAt }),
+        createdBy: captainId,
+        updatedAt: 1000,
+      });
+    }
+    return teamId;
+  });
 }
 
 /** `user_admin`, holding the Admin System role. */

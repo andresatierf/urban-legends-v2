@@ -1,10 +1,13 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
+import { api } from "@urban-legends/backend/api";
+import type { Id } from "@urban-legends/backend/dataModel";
 import { can, nextLifecycleStep } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
+import { useQuery } from "convex/react";
 import { StatusBadge } from "~/components/StatusBadge";
 import { buttonVariants } from "~/components/ui/button";
 import { Card, CardDescription, CardFooter, CardHeader, CardTitle } from "~/components/ui/card";
-import { useCompetitionScope } from "~/lib/competitionScope";
+import { type CompetitionScope, useCompetitionScope } from "~/lib/competitionScope";
 import { formatInstant } from "~/lib/datetime";
 
 export const Route = createFileRoute("/c/$competitionId/")({
@@ -15,7 +18,8 @@ export const Route = createFileRoute("/c/$competitionId/")({
 // beside them (docs/layouts/web.md section 7). Its managers and Admin get the
 // next lifecycle step until it has ended.
 function Overview() {
-  const { competition, grants } = useCompetitionScope();
+  const scope = useCompetitionScope();
+  const { competition, grants } = scope;
   const at = (ms: number) => formatInstant(ms, competition.timezone);
   const next = can(grants, "manageCompetition") ? nextLifecycleStep(competition.status) : null;
 
@@ -38,6 +42,7 @@ function Overview() {
         <dd>{m["overview.playDates"]({ from: at(competition.startsAt), to: at(competition.endsAt) })}</dd>
         <dd className="text-muted-foreground">{m["overview.timezone"]({ zone: competition.timezone })}</dd>
       </dl>
+      <MembershipCard scope={scope} />
       {next !== null && next !== "draft" && (
         <Card>
           <CardHeader>
@@ -56,5 +61,72 @@ function Overview() {
         </Card>
       )}
     </div>
+  );
+}
+
+// The caller's own Team, or for a Spectator the way into one while registration
+// is open and a read-only line after it. A draft has no Teams to show.
+function MembershipCard({ scope: { competition, membership, teamId } }: { scope: CompetitionScope }) {
+  const competitionId = competition._id;
+  if (membership !== "spectator" && teamId !== undefined) {
+    return <TeamCard competitionId={competitionId} teamId={teamId} captain={membership === "captain"} />;
+  }
+  if (competition.status === "registration") {
+    return (
+      <Card>
+        <CardHeader>
+          <CardTitle>{m["overview.joinTitle"]()}</CardTitle>
+          <CardDescription>{m["overview.joinBody"]()}</CardDescription>
+        </CardHeader>
+        <CardFooter className="flex flex-wrap gap-2">
+          <Link to="/c/$competitionId/teams/new" params={{ competitionId }} className={buttonVariants()}>
+            {m["teams.create"]()}
+          </Link>
+          <Link
+            to="/c/$competitionId/teams"
+            params={{ competitionId }}
+            className={buttonVariants({ variant: "outline" })}
+          >
+            {m["teams.browse"]()}
+          </Link>
+        </CardFooter>
+      </Card>
+    );
+  }
+  if (competition.status === "draft") return null;
+  return <p className="text-sm text-muted-foreground">{m["overview.spectatorReadOnly"]()}</p>;
+}
+
+function TeamCard({ competitionId, teamId, captain }: { competitionId: string; teamId: string; captain: boolean }) {
+  const team = useQuery(api.teams.get, { teamId: teamId as Id<"teams"> });
+  return (
+    <Card>
+      {team === undefined ? (
+        <CardHeader>
+          <p role="status" className="text-sm text-muted-foreground">
+            {m["common.loading"]()}
+          </p>
+        </CardHeader>
+      ) : (
+        <>
+          <CardHeader>
+            <CardTitle>{team.name}</CardTitle>
+            <CardDescription className="flex gap-4">
+              <span>{m["teams.memberCount"]({ count: team.memberCount, max: team.teamSize.max })}</span>
+              <span>{captain ? m["teams.role.captain"]() : m["teams.role.member"]()}</span>
+            </CardDescription>
+          </CardHeader>
+          <CardFooter>
+            <Link
+              to="/c/$competitionId/teams/$teamId"
+              params={{ competitionId, teamId }}
+              className={buttonVariants({ variant: "outline" })}
+            >
+              {m["overview.teamCardLink"]()}
+            </Link>
+          </CardFooter>
+        </>
+      )}
+    </Card>
   );
 }

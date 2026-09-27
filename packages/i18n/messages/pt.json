@@ -478,5 +478,28 @@
         "countPlural=other": "há {count} dias"
       }
     }
-  ]
+  ],
+  "teams.create": "Criar uma Equipa",
+  "teams.browse": "Ver Equipas",
+  "teams.memberCount": "{count} / {max}",
+  "teams.joinPolicy.open": "Aberta",
+  "teams.joinPolicy.closed": "Só por convite",
+  "teams.role.captain": "Capitão",
+  "teams.role.member": "Membro",
+  "teams.emptyTitle": "Ainda não há equipas",
+  "teams.emptyBody": "As Equipas aparecem aqui à medida que são criadas.",
+  "teams.deletedGroup": "Eliminadas",
+  "teams.deletedOn": "Eliminada a {date}",
+  "teams.joinedOn": "Entrou a {date}",
+  "teams.roster": "Plantel",
+  "teams.newTitle": "Nova equipa",
+  "teams.name": "Nome",
+  "teams.joinPolicyLegend": "Quem pode entrar",
+  "teams.joinPolicyOpenDescription": "Qualquer pessoa pode pedir para entrar, e o Capitão aceita ou recusa cada pedido.",
+  "teams.joinPolicyClosedDescription": "Só entra quem o Capitão convidar.",
+  "teams.submit": "Criar equipa",
+  "overview.teamCardLink": "Abrir equipa",
+  "overview.joinTitle": "Participa na competição",
+  "overview.joinBody": "As inscrições estão abertas: cria uma Equipa e torna-te o seu Capitão, ou encontra uma Equipa para entrar.",
+  "overview.spectatorReadOnly": "As inscrições estão fechadas: estás a acompanhar esta competição."
 }

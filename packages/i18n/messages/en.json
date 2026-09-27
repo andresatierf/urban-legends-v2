@@ -482,5 +482,28 @@
         "countPlural=other": "{count} days ago"
       }
     }
-  ]
+  ],
+  "teams.create": "Create a Team",
+  "teams.browse": "Browse Teams",
+  "teams.memberCount": "{count} / {max}",
+  "teams.joinPolicy.open": "Open",
+  "teams.joinPolicy.closed": "Invite only",
+  "teams.role.captain": "Captain",
+  "teams.role.member": "Member",
+  "teams.emptyTitle": "No teams yet",
+  "teams.emptyBody": "Teams appear here as they are created.",
+  "teams.deletedGroup": "Deleted",
+  "teams.deletedOn": "Deleted on {date}",
+  "teams.joinedOn": "Joined {date}",
+  "teams.roster": "Roster",
+  "teams.newTitle": "New team",
+  "teams.name": "Name",
+  "teams.joinPolicyLegend": "Who can join",
+  "teams.joinPolicyOpenDescription": "Anyone can ask to join, and the Captain accepts or rejects each request.",
+  "teams.joinPolicyClosedDescription": "Only people the Captain invites can join.",
+  "teams.submit": "Create team",
+  "overview.teamCardLink": "Open team",
+  "overview.joinTitle": "Join the competition",
+  "overview.joinBody": "Registration is open: create a Team and become its Captain, or find a Team to join.",
+  "overview.spectatorReadOnly": "Registration is closed: you are following this competition."
 }
