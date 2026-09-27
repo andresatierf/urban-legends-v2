@@ -2,11 +2,18 @@ import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/rea
 import { render } from "@testing-library/react";
 import { createTestClient, fakeUseAuth, type TestBackend, testConvex } from "@urban-legends/backend/testing";
 import { modules } from "@urban-legends/backend/testing/modules.vite";
+import type { FunctionReference } from "convex/server";
 import type { ReactNode } from "react";
 import { vi } from "vitest";
 import { SessionProviders } from "~/convex";
 import type { SessionAuth } from "~/lib/session";
 import { routeTree } from "~/routeTree.gen";
+
+type SendMutation = (
+  reference: FunctionReference<"mutation">,
+  args?: Record<string, unknown>,
+  options?: unknown,
+) => Promise<unknown>;
 
 type RenderAtOptions<Seeded> = {
   /** The Clerk subject signed in, or `null` for signed out. */
@@ -28,6 +35,11 @@ export async function renderAt<Seeded = unknown>(
   const { client, t } = createTestClient(testConvex(modules));
   const seeded = (await seed?.(t)) as Seeded;
 
+  // Forwards every call to the real backend; lets a test make one real call refuse.
+  const send = client.mutation.bind(client) as SendMutation;
+  const mutation = vi.fn<SendMutation>((...args) => send(...args));
+  client.mutation = mutation as unknown as typeof client.mutation;
+
   const signOut = vi.fn(async (_options?: { redirectUrl?: string }) => {});
   // One object for every call: a fresh one per render loops the provider's effects.
   const auth: SessionAuth = { ...fakeUseAuth(as)(), signOut };
@@ -48,5 +60,5 @@ export async function renderAt<Seeded = unknown>(
   // <html>, and one nested inside a <div> hangs Base UI's popups as they close.
   render(<RouterProvider router={router} />, { container: document as unknown as HTMLElement });
 
-  return { router, t, signOut, seeded };
+  return { router, t, signOut, mutation, seeded };
 }
