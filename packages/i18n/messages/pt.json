@@ -404,5 +404,55 @@
   "overview.nextStepBody.registration": "Rascunho: abre as inscrições quando os detalhes estiverem prontos.",
   "overview.nextStepBody.active": "Inscrições: começa a competição quando as Equipas estiverem formadas.",
   "overview.nextStepBody.ended": "Ativa: termina a competição quando a pontuação acabar.",
-  "overview.nextStepLink": "Ir para o Ciclo de vida"
+  "overview.nextStepLink": "Ir para o Ciclo de vida",
+  "shell.entry": "Registo",
+  "shell.mission": "Missão",
+  "shell.missionClaim": "Pedido de missão",
+  "shell.fulfilParticipation": "Completar participação",
+  "inbox.justNow": "Agora mesmo",
+  "inbox.minutesAgo": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "há {count} minuto",
+        "countPlural=other": "há {count} minutos"
+      }
+    }
+  ],
+  "inbox.hoursAgo": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "há {count} hora",
+        "countPlural=other": "há {count} horas"
+      }
+    }
+  ],
+  "inbox.daysAgo": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "há {count} dia",
+        "countPlural=other": "há {count} dias"
+      }
+    }
+  ]
 }

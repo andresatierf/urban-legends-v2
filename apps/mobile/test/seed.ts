@@ -6,7 +6,7 @@ import {
   seedSeasonFixture,
   type TestBackend,
 } from "@urban-legends/backend/testing";
-import type { Id } from "@urban-legends/backend/dataModel";
+import type { Doc, Id } from "@urban-legends/backend/dataModel";
 
 // Seeds for the shell's screen tests, over the season fixture. Its Users are
 // `user_<preset>_<handle>`: `member` and `captain` play, `creator` manages.
@@ -47,4 +47,34 @@ export function grantAdmin(t: TestBackend, userId: Id<"users">) {
 /** Puts `competitionId` where the app remembers the last selected Competition. */
 export function remember(competitionId: string) {
   return AsyncStorage.setItem("selectedCompetition", competitionId);
+}
+
+/** The id of the User signed in to Clerk as `clerkUserId`. */
+export async function userIdOf(t: TestBackend, clerkUserId: string): Promise<Id<"users">> {
+  const user = await t.run((ctx) =>
+    ctx.db
+      .query("users")
+      .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", clerkUserId))
+      .unique(),
+  );
+  if (user === null) throw new Error(`no User ${clerkUserId}`);
+  return user._id;
+}
+
+type NotificationRow = { competitionId?: Id<"competitions">; event: Doc<"notifications">["event"]; readAt?: number };
+
+/**
+ * Writes `rows` to `userId`'s inbox straight into the table, in order, so the
+ * last is the newest. Nothing goes through `notify`, so no push is queued.
+ */
+export function seedNotifications(
+  t: TestBackend,
+  userId: Id<"users">,
+  rows: NotificationRow[],
+): Promise<Id<"notifications">[]> {
+  return t.run(async (ctx) => {
+    const ids: Id<"notifications">[] = [];
+    for (const row of rows) ids.push(await ctx.db.insert("notifications", { userId, updatedAt: 1, ...row }));
+    return ids;
+  });
 }

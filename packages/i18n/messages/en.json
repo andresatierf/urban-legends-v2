@@ -408,5 +408,55 @@
   "overview.nextStepBody.registration": "Draft: open registration when the details are ready.",
   "overview.nextStepBody.active": "Registration: start the competition when the Teams are set.",
   "overview.nextStepBody.ended": "Active: end the competition when scoring is over.",
-  "overview.nextStepLink": "Go to Lifecycle"
+  "overview.nextStepLink": "Go to Lifecycle",
+  "shell.entry": "Entry",
+  "shell.mission": "Mission",
+  "shell.missionClaim": "Mission claim",
+  "shell.fulfilParticipation": "Fulfil participation",
+  "inbox.justNow": "Just now",
+  "inbox.minutesAgo": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} minute ago",
+        "countPlural=other": "{count} minutes ago"
+      }
+    }
+  ],
+  "inbox.hoursAgo": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} hour ago",
+        "countPlural=other": "{count} hours ago"
+      }
+    }
+  ],
+  "inbox.daysAgo": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} day ago",
+        "countPlural=other": "{count} days ago"
+      }
+    }
+  ]
 }
