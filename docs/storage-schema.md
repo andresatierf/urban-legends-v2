@@ -220,7 +220,7 @@ Platform-wide grants, one row per stint like `teamMembers`. [T4, T19]
 
 Indexes: `by_user [userId]`, `by_role [role]`. Callers filter `revokedAt` absent for the live grant; a User holds a handful of rows over the platform's life, so no index change.
 
-Invariants: at most one row with `revokedAt` absent per (`userId`, `role`). Re-grant is a new row; revocation is never a hard delete; rows mutate only when revoked. Only Admin grants and revokes; the first Admin is written by `internal.systemRoles.bootstrapAdmin`, run by hand, with `createdBy` = that User, and it refuses `forbidden` once a live Admin exists. `dev` no longer exists. v1 hard-deleted on revoke, so "who held what when" was unrecoverable. [T19]
+Invariants: at most one row with `revokedAt` absent per (`userId`, `role`). Re-grant is a new row; revocation is never a hard delete; rows mutate only when revoked. Only Admin grants and revokes, through `systemRoles.grant` and `systemRoles.revoke`; granting a live role or revoking an absent one writes nothing. An Admin revoking their own `admin` row is refused `forbidden`, but nothing else guards the last Admin: one Admin may revoke any other. The first Admin is written by `internal.systemRoles.bootstrapAdmin`, run by hand, with `createdBy` = that User, and it refuses `forbidden` once a live Admin exists. `dev` no longer exists. v1 hard-deleted on revoke, so "who held what when" was unrecoverable. [T19]
 
 ---
 
