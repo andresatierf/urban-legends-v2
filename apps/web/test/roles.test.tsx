@@ -67,7 +67,11 @@ async function addRitaFromSearch() {
   fireEvent.click(within(result).getByRole("button", { name: "Add" }));
 }
 
-describe("the Roles page", () => {
+// The file's first test pays its cold route load, which under the full turbo run
+// can take most of Vitest's default 5s before its own waits even start.
+const COLD_START = { timeout: 15_000 };
+
+describe("the Roles page", COLD_START, () => {
   test("searching and adding a person as Reviewer lists them with that role and writes one live row", async () => {
     const { t, seeded } = await openRoles();
 

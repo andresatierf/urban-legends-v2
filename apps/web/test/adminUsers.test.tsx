@@ -37,7 +37,11 @@ const users = () => within(screen.getByRole("list", { name: "Users" }));
 const checkbox = (user: string, role: string) =>
   within(users().getByRole("group", { name: user })).getByRole("checkbox", { name: role }) as HTMLInputElement;
 
-describe("the Users admin page", () => {
+// The file's first test pays its cold route load, which under the full turbo run
+// can take most of Vitest's default 5s before its own waits even start.
+const COLD_START = { timeout: 15_000 };
+
+describe("the Users admin page", COLD_START, () => {
   test("checking Organizer grants it and unchecking revokes it", async () => {
     const { t, seeded: rita } = await openAdminUsers("user_admin", seedAdmin);
     await screen.findByRole("group", { name: "Rita Reis" }, { timeout: 5000 });
