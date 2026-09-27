@@ -4,6 +4,7 @@ import type { TestBackend } from "@urban-legends/backend/testing";
 import { afterEach, expect, test, vi } from "vitest";
 import { reloadPage } from "~/lib/reload";
 import { renderAt } from "./renderAt";
+import { seedFixtures, seedNotifications } from "./seed";
 
 // Its own file: Paraglide's locale state and the cookie outlive a test.
 
@@ -37,6 +38,25 @@ test("a user whose stored locale is pt gets the pt cookie, and the page after th
 
   // The shell's switcher, in the rail and the phone header alike.
   expect((await screen.findAllByText("Todas as competições")).length).toBeGreaterThan(0);
+});
+
+test("a pt user's inbox renders its items in pt", async () => {
+  const seed = async (t: TestBackend) => {
+    const { c2026 } = await seedFixtures(t);
+    await seedRita("pt")(t);
+    await seedNotifications(t, "user_pt", [{ competitionId: c2026, event: { kind: "competitionStarted" } }]);
+  };
+  await renderAt("/inbox", { as: "user_pt", seed });
+  await waitFor(() => expect(document.cookie).toContain("locale=pt"));
+
+  // Stands in for the reload setLocale asks for, which jsdom does not perform.
+  cleanup();
+  await renderAt("/inbox", { as: "user_pt", seed });
+
+  const main = within(await screen.findByRole("main"));
+  expect(await main.findByText("Competição iniciada")).toBeTruthy();
+  expect(main.getByText("Urban Legends 2026 começou.")).toBeTruthy();
+  expect(main.queryByText("Competition started")).toBeNull();
 });
 
 test("a user with no stored locale keeps the browser's, and renders in English", async () => {
