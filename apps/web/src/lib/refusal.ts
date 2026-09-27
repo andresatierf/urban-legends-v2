@@ -4,7 +4,7 @@ import { toast } from "sonner";
 
 // Matched on shape rather than `instanceof ConvexError`, which fails whenever the
 // error comes from a different copy of `convex` than this module imports.
-function refusalCode(error: unknown): RefusalCode | undefined {
+export function refusalCode(error: unknown): RefusalCode | undefined {
   if (typeof error !== "object" || error === null || !("data" in error)) return undefined;
   const { data } = error;
   if (typeof data !== "object" || data === null || !("code" in data)) return undefined;

@@ -1,7 +1,227 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { m } from "@urban-legends/i18n";
-import { SectionPlaceholder } from "~/components/states";
+import { api } from "@urban-legends/backend/api";
+import type { Id } from "@urban-legends/backend/dataModel";
+import { type Configuration, configurationIssues } from "@urban-legends/domain";
+import { getLocale, m } from "@urban-legends/i18n";
+import { useMutation, useQuery } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
+import { useEffect, useId, useState } from "react";
+import { toast } from "sonner";
+import { ConfigurationForm } from "~/components/configuration/ConfigurationForm";
+import { LoadingView } from "~/components/states";
+import { Button } from "~/components/ui/button";
+import { UserIdentity } from "~/components/UserIdentity";
+import { useCompetitionScope } from "~/lib/competitionScope";
+import { restoreRemovedTiers } from "~/lib/configurationDraft";
+import { formatInstant } from "~/lib/datetime";
+import { refusalCode, toastRefusal } from "~/lib/refusal";
 
 export const Route = createFileRoute("/c/$competitionId/_signedIn/manage/configuration")({
-  component: () => <SectionPlaceholder title={m["section.configuration"]()} />,
+  component: ConfigurationPage,
 });
+
+type Base = { version: number; config: Configuration };
+
+const heading = "font-heading text-3xl font-semibold tracking-tight";
+
+// The draft is seeded once from the latest snapshot, which always equals the
+// stored Configuration, and no live query touches it after: another client's
+// save re-runs every query, and would otherwise wipe the edits. Only the first
+// load, Reload and a successful save replace `base`, the version Save sends as
+// `expectedVersion`.
+function ConfigurationPage() {
+  const { competition } = useCompetitionScope();
+  const competitionId = competition._id;
+  const ended = competition.status === "ended";
+  const update = useMutation(api.competitions.updateConfiguration);
+  const versions = useQuery(api.configVersions.list, { competitionId });
+  const [base, setBase] = useState<Base | null>(null);
+  const [draft, setDraft] = useState<Configuration | null>(null);
+  const [conflict, setConflict] = useState(false);
+  const [pending, setPending] = useState(false);
+  const [viewing, setViewing] = useState<number | null>(null);
+  const latest = versions?.[0]?.version;
+  const current = useQuery(
+    api.configVersions.get,
+    base === null && latest !== undefined ? { competitionId, version: latest } : "skip",
+  );
+
+  useEffect(() => {
+    if (base !== null || current === undefined) return;
+    setBase({ version: current.version, config: current.config });
+    setDraft(current.config);
+  }, [base, current]);
+
+  if (base === null || draft === null || versions === undefined) return <LoadingView />;
+
+  const issues = configurationIssues(draft);
+
+  const save = () => {
+    const sent = draft;
+    setPending(true);
+    update({ competitionId, expectedVersion: base.version, config: sent })
+      .then((version) => {
+        setBase({ version, config: sent });
+        toast.success(m["configuration.saved"]({ version }));
+      })
+      .catch((error: unknown) => {
+        const code = refusalCode(error);
+        if (code === "configurationConflict") return setConflict(true);
+        if (code === "tierInUse") {
+          // The refusal is bare, so every Tier the draft dropped goes back.
+          const { config, restored } = restoreRemovedTiers(sent, base.config);
+          setDraft(config);
+          const tiers = new Intl.ListFormat(getLocale(), { type: "conjunction" }).format(
+            restored.map((tier) => tier.label),
+          );
+          return toast.error(m["configuration.tierInUse"]({ tiers }));
+        }
+        toastRefusal(error);
+      })
+      .finally(() => setPending(false));
+  };
+
+  const reload = () => {
+    setConflict(false);
+    setBase(null);
+  };
+
+  return (
+    <div className="flex flex-col gap-6 p-6">
+      <h1 className={heading}>{m["section.configuration"]()}</h1>
+      <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+        <div className="flex min-w-0 flex-1 flex-col gap-6">
+          {viewing === null ? (
+            <>
+              {ended && <p className="text-sm text-muted-foreground">{m["configuration.ended"]()}</p>}
+              {conflict && (
+                <div
+                  role="alert"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-destructive/10 p-4 text-sm text-destructive"
+                >
+                  <p>{m["configuration.conflict"]()}</p>
+                  <Button variant="outline" onClick={reload}>
+                    {m["configuration.reload"]()}
+                  </Button>
+                </div>
+              )}
+              <ConfigurationForm
+                value={draft}
+                onChange={setDraft}
+                issues={issues}
+                timezoneLocked={competition.status !== "draft"}
+                readOnly={ended}
+              />
+              {!ended && (
+                <div>
+                  <Button size="lg" disabled={issues.length > 0 || pending || conflict} onClick={save}>
+                    {m["configuration.save"]()}
+                  </Button>
+                </div>
+              )}
+            </>
+          ) : (
+            <Snapshot
+              competitionId={competitionId}
+              version={viewing}
+              timezoneLocked={competition.status !== "draft"}
+              onBack={() => setViewing(null)}
+              onRestore={
+                ended
+                  ? undefined
+                  : (config) => {
+                      setDraft(config);
+                      setViewing(null);
+                    }
+              }
+            />
+          )}
+        </div>
+        <Versions versions={versions} timezone={competition.timezone} onView={setViewing} />
+      </div>
+    </div>
+  );
+}
+
+// Shown in place of the editor, never beside it, so no label appears twice.
+// Restore copies the snapshot into the draft and leaves `base` alone, so the
+// next Save writes it as a new version.
+function Snapshot({
+  competitionId,
+  version,
+  timezoneLocked,
+  onBack,
+  onRestore,
+}: {
+  competitionId: Id<"competitions">;
+  version: number;
+  timezoneLocked: boolean;
+  onBack: () => void;
+  onRestore: ((config: Configuration) => void) | undefined;
+}) {
+  const snapshot = useQuery(api.configVersions.get, { competitionId, version });
+  if (snapshot === undefined) return <LoadingView />;
+
+  return (
+    <>
+      <div className="flex flex-col gap-1">
+        <h2 className="font-heading text-xl font-semibold">{m["configuration.version"]({ version })}</h2>
+        <p className="text-sm text-muted-foreground">{m["configuration.snapshot"]()}</p>
+      </div>
+      <ConfigurationForm value={snapshot.config} issues={[]} timezoneLocked={timezoneLocked} readOnly />
+      <div className="flex gap-2">
+        <Button variant="outline" size="lg" onClick={onBack}>
+          {m["configuration.back"]()}
+        </Button>
+        {onRestore !== undefined && (
+          <Button size="lg" onClick={() => onRestore(snapshot.config)}>
+            {m["configuration.restore"]()}
+          </Button>
+        )}
+      </div>
+    </>
+  );
+}
+
+type VersionSummary = FunctionReturnType<typeof api.configVersions.list>[number];
+
+function Versions({
+  versions,
+  timezone,
+  onView,
+}: {
+  versions: VersionSummary[];
+  timezone: string;
+  onView: (version: number) => void;
+}) {
+  const headingId = useId();
+  return (
+    <aside aria-labelledby={headingId} className="flex flex-col gap-3 lg:w-80">
+      <h2 id={headingId} className="font-heading text-lg font-semibold">
+        {m["configuration.versions"]()}
+      </h2>
+      <p className="text-sm text-muted-foreground">{m["competition.timesIn"]({ timezone })}</p>
+      <ul className="flex flex-col gap-2">
+        {versions.map(({ version, author, createdAt }) => (
+          <li
+            key={version}
+            className="flex items-center justify-between gap-3 rounded-lg px-3 py-2 ring-1 ring-foreground/10"
+          >
+            <div className="flex min-w-0 flex-col gap-1 text-sm">
+              <span className="font-medium">{m["configuration.version"]({ version })}</span>
+              <UserIdentity user={author} />
+              <span className="text-muted-foreground">{formatInstant(createdAt, timezone)}</span>
+            </div>
+            <Button
+              variant="outline"
+              aria-label={m["configuration.viewVersion"]({ version })}
+              onClick={() => onView(version)}
+            >
+              {m["configuration.view"]()}
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </aside>
+  );
+}
