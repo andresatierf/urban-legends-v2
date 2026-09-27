@@ -7,6 +7,7 @@ import { Pressable, Text, View } from "react-native";
 import { SelectedCompetitionProvider, useSelectedCompetition } from "../../competition/SelectedCompetitionProvider";
 import { LoadingView } from "../../components/LoadingView";
 import { useLocale } from "../../i18n/I18nProvider";
+import { usePushBridge, usePushRegistration } from "../../notifications/push";
 import { refusalMessage } from "../../session/refusal";
 import { useMarkAccountDeleted } from "../../session/RootLayout";
 import { useSession, useSessionAuth } from "../../session/session";
@@ -83,6 +84,7 @@ function SignedIn({ locale: userLocale }: { locale: string | undefined }) {
   const { locale, setLocale, ready } = useLocale();
   const updateProfile = useMutation(api.users.updateProfile);
   const stored = useRef(false);
+  usePushRegistration();
 
   useEffect(() => {
     if (userLocale !== undefined && isLocale(userLocale) && userLocale !== locale) setLocale(userLocale);
@@ -107,8 +109,10 @@ function SignedIn({ locale: userLocale }: { locale: string | undefined }) {
 
 // The selected Competition's tabs, or No competition open when there is none.
 // Profile and Switch competition stay outside both guards: No competition open
-// links to them.
+// links to them. A tapped push is routed from here: it needs the selected
+// Competition, and a signed-out launch never gets this far to consume it.
 function ShellNavigator() {
+  usePushBridge();
   const { competition } = useSelectedCompetition();
   const colors = useThemeColors();
   const pushed = {

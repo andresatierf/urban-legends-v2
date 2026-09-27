@@ -98,7 +98,7 @@ test("Sign out asks first, and signs out only once confirmed", async () => {
   const buttons = alert.mock.calls[0]![2] as AlertButton[];
   expect(buttons.find((button) => button.style === "cancel")?.text).toBe("Cancel");
   await act(async () => buttons.find((button) => button.style === "destructive")!.onPress!());
-  expect(signOut).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
 });
 
 test("picking a theme on Settings applies it, selects it and remembers it", async () => {
