@@ -3,8 +3,9 @@ import { createFileRoute } from "@tanstack/react-router";
 import { api } from "@urban-legends/backend/api";
 import { TIMEZONES } from "@urban-legends/domain";
 import { getLocale, type Locale, m } from "@urban-legends/i18n";
-import { useMutation } from "convex/react";
-import { type ReactNode, useId, useMemo, useState } from "react";
+import { useMutation, useQuery } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
+import { type ChangeEvent, type ReactNode, useId, useMemo, useState } from "react";
 import { Shell } from "~/components/shell/Shell";
 import { Button } from "~/components/ui/button";
 import { UserIdentity } from "~/components/UserIdentity";
@@ -38,6 +39,7 @@ function Profile() {
         <TimezoneField timezone={user.timezone} />
         <LanguageField />
         <ThemeField />
+        <PushPreferencesField />
         <div>
           <Button variant="outline" onClick={() => void signOut()}>
             {m["profile.signOut"]()}
@@ -155,6 +157,55 @@ function ThemeField() {
   );
 }
 
+type Category = keyof FunctionReturnType<typeof api.notifications.getNotificationPreferences>;
+
+const CATEGORIES: { category: Category; label: () => string }[] = [
+  { category: "team", label: m["pushPreferences.team"] },
+  { category: "review", label: m["pushPreferences.review"] },
+  { category: "competition", label: m["pushPreferences.competition"] },
+  { category: "roles", label: m["pushPreferences.roles"] },
+];
+
+// Push only: the inbox row is always written. Native checkboxes rather than a
+// switch, because the master needs a mixed state and role=switch has none.
+function PushPreferencesField() {
+  const prefs = useQuery(api.notifications.getNotificationPreferences);
+  const setPreferences = useMutation(api.notifications.setNotificationPreferences);
+
+  if (prefs === undefined) return <fieldset />;
+  const on = CATEGORIES.filter(({ category }) => prefs[category].push).length;
+  const allOn = on === CATEGORIES.length;
+  const mixed = on > 0 && !allOn;
+
+  const setAll = () => {
+    const categories = Object.fromEntries(CATEGORIES.map(({ category }) => [category, { push: !allOn }]));
+    setPreferences({ categories }).catch(toastRefusal);
+  };
+
+  return (
+    <fieldset className="flex flex-col gap-2">
+      <legend className="mb-2 text-sm font-medium">{m["pushPreferences.heading"]()}</legend>
+      <p className="text-sm text-muted-foreground">{m["pushPreferences.hint"]()}</p>
+      <Checkbox checked={allOn} indeterminate={mixed} onChange={setAll}>
+        {m["pushPreferences.all"]()}
+      </Checkbox>
+      <div className="flex flex-wrap gap-4">
+        {CATEGORIES.map(({ category, label }) => (
+          <Checkbox
+            key={category}
+            checked={prefs[category].push}
+            onChange={(event) =>
+              setPreferences({ categories: { [category]: { push: event.target.checked } } }).catch(toastRefusal)
+            }
+          >
+            {label()}
+          </Checkbox>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
 function RadioGroup({ legend, children }: { legend: string; children: ReactNode }) {
   return (
     <fieldset className="flex flex-col gap-2">
@@ -178,6 +229,34 @@ function Radio({
   return (
     <label className="flex items-center gap-2 text-sm">
       <input type="radio" name={name} checked={checked} onChange={onChange} className="accent-primary" />
+      {children}
+    </label>
+  );
+}
+
+function Checkbox({
+  checked,
+  indeterminate = false,
+  onChange,
+  children,
+}: {
+  checked: boolean;
+  indeterminate?: boolean;
+  onChange: (event: ChangeEvent<HTMLInputElement>) => void;
+  children: ReactNode;
+}) {
+  return (
+    <label className="flex items-center gap-2 text-sm">
+      {/* React has no indeterminate prop; an inline ref reruns on every render. */}
+      <input
+        type="checkbox"
+        ref={(el) => {
+          if (el) el.indeterminate = indeterminate;
+        }}
+        checked={checked}
+        onChange={onChange}
+        className="accent-primary"
+      />
       {children}
     </label>
   );
