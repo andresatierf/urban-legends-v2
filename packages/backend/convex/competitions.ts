@@ -1,6 +1,7 @@
 import {
   BLANK_CONFIGURATION,
   can,
+  configurationIssues,
   DEFAULT_TIMEZONE,
   isTimezone,
   membershipOf,
@@ -17,6 +18,7 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { type LoadedGrants, loadGrants, require } from "./authority";
+import { configValidator } from "./competitionConfig";
 import { notify } from "./notifications";
 import { PRESETS } from "./presets";
 import { refuse } from "./refusals";
@@ -275,6 +277,83 @@ export const updateDetails = mutation({
     const name = await validatedName(ctx, rawName, competitionId);
 
     await ctx.db.patch(competitionId, { name, ...details, updatedAt: Date.now() });
+  },
+});
+
+// Structural equality over Convex values: arrays in order, since Tiers are
+// ordered, and objects by their key sets, since a client-built config's key
+// order need not match the stored one's.
+function sameValue(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
+  if (Array.isArray(a) || Array.isArray(b)) {
+    return (
+      Array.isArray(a) &&
+      Array.isArray(b) &&
+      a.length === b.length &&
+      a.every((item, i) => sameValue(item, b[i]))
+    );
+  }
+  const aRecord = a as Record<string, unknown>;
+  const bRecord = b as Record<string, unknown>;
+  const keys = Object.keys(aRecord);
+  return (
+    keys.length === Object.keys(bRecord).length &&
+    keys.every((key) => key in bRecord && sameValue(aRecord[key], bRecord[key]))
+  );
+}
+
+const LIVE_ENTRY_STATUSES = ["incomplete", "pending", "approved", "rejected"] as const;
+
+// Replaces the Configuration as the next version, from the `expectedVersion`
+// the client loaded. A save that deep-equals the current Configuration writes
+// nothing, but only once every check has passed, so a stale one still
+// conflicts.
+export const updateConfiguration = mutation({
+  args: {
+    competitionId: v.id("competitions"),
+    expectedVersion: v.number(),
+    config: configValidator,
+  },
+  handler: async (ctx, { competitionId, expectedVersion, config }) => {
+    const { user, competition } = await requireWritable(ctx, competitionId);
+
+    if (expectedVersion !== competition.configVersion) {
+      refuse({ code: "configurationConflict", currentVersion: competition.configVersion });
+    }
+    const issues = configurationIssues(config);
+    if (issues.length > 0) refuse({ code: "invalidConfiguration", issues });
+    if (config.timezone !== competition.config.timezone && competition.status !== "draft") {
+      refuse("timezoneLocked");
+    }
+
+    // A deleted Entry keeps its tier but no longer holds it.
+    const keptKeys = new Set(config.scoring.tiers.map((tier) => tier.key));
+    const removedKeys = new Set(
+      competition.config.scoring.tiers.map((tier) => tier.key).filter((key) => !keptKeys.has(key)),
+    );
+    if (removedKeys.size > 0) {
+      for (const status of LIVE_ENTRY_STATUSES) {
+        const entries = await ctx.db
+          .query("entries")
+          .withIndex("by_competition_and_status", (q) =>
+            q.eq("competitionId", competitionId).eq("status", status),
+          )
+          .collect();
+        if (entries.some((entry) => removedKeys.has(entry.tier))) refuse("tierInUse");
+      }
+    }
+
+    if (sameValue(config, competition.config)) return;
+
+    const version = competition.configVersion + 1;
+    await ctx.db.patch(competitionId, { config, configVersion: version, updatedAt: Date.now() });
+    await ctx.db.insert("competitionConfigVersions", {
+      competitionId,
+      version,
+      config,
+      createdBy: user._id,
+    });
   },
 });
 

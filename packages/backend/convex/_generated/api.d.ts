@@ -11,6 +11,7 @@
 import type * as authority from "../authority.js";
 import type * as competitionConfig from "../competitionConfig.js";
 import type * as competitions from "../competitions.js";
+import type * as configVersions from "../configVersions.js";
 import type * as devTools from "../devTools.js";
 import type * as http from "../http.js";
 import type * as notifications from "../notifications.js";
@@ -31,6 +32,7 @@ declare const fullApi: ApiFromModules<{
   authority: typeof authority;
   competitionConfig: typeof competitionConfig;
   competitions: typeof competitions;
+  configVersions: typeof configVersions;
   devTools: typeof devTools;
   http: typeof http;
   notifications: typeof notifications;
