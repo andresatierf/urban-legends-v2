@@ -85,7 +85,7 @@ describe("the Details form", () => {
     fireEvent.change(details.getByLabelText("Name"), { target: { value: " urban legends 2025 " } });
     fireEvent.click(details.getByRole("button", { name: "Save details" }));
 
-    expect(await screen.findByText("Another competition already has that name.")).toBeTruthy();
+    expect(await screen.findByText("That name is already taken.")).toBeTruthy();
     expect((await row(t, seeded.c2026)).name).toBe("Urban Legends 2026");
   });
 

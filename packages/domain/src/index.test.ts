@@ -3,8 +3,11 @@ import {
   canTransition,
   displayName,
   isTimezone,
+  JOIN_MESSAGE_MAX,
+  JOIN_REQUEST_TTL_MS,
   nextLifecycleStep,
   REFUSAL_CODES,
+  TEAM_NAME_MAX,
   TIMEZONES,
   UNNAMED_USER_NAME,
 } from "./index";
@@ -34,7 +37,7 @@ describe("nextLifecycleStep", () => {
 });
 
 describe("REFUSAL_CODES", () => {
-  test("lists the fourteen refusal codes in order", () => {
+  test("lists the twenty-five refusal codes in order", () => {
     expect(REFUSAL_CODES).toEqual([
       "unauthenticated",
       "notProvisioned",
@@ -50,7 +53,26 @@ describe("REFUSAL_CODES", () => {
       "configurationConflict",
       "timezoneLocked",
       "competitionEnded",
+      "registrationClosed",
+      "alreadyOnTeam",
+      "teamFull",
+      "teamClosed",
+      "requestPending",
+      "requestRejected",
+      "requestExpired",
+      "requestResolved",
+      "captainMustTransfer",
+      "invalidName",
+      "invalidMessage",
     ]);
+  });
+});
+
+describe("Team constants", () => {
+  test("a JoinRequest lasts seven days, a Team name 40 characters and a message 280", () => {
+    expect(JOIN_REQUEST_TTL_MS).toBe(604_800_000);
+    expect(TEAM_NAME_MAX).toBe(40);
+    expect(JOIN_MESSAGE_MAX).toBe(280);
   });
 });
 

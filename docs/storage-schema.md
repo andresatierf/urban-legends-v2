@@ -258,7 +258,7 @@ Per-Competition Team. [T5]
 | Field | Type | S/D | Notes |
 |---|---|---|---|
 | `competitionId` | `id("competitions")` | S | |
-| `name` | `string` | S | Unique within the Competition |
+| `name` | `string` | S | Trimmed, 1–`TEAM_NAME_MAX` (40) characters; unique case-insensitively among the Competition's live Teams |
 | `joinPolicy` | `"open" \| "closed"` | S | ADR-0003 semantics (v1); default `open`; gates user-initiated JoinRequests only |
 | `deletedAt`, `deletedBy` | `number?`, `id("users")?` | S | Soft delete |
 | `createdBy`, `updatedAt` | audit | S | |
@@ -270,7 +270,9 @@ Indexes: `by_competition [competitionId]`, `by_competition_and_name [competition
 Invariants:
 - Exactly one Captain (a `teamMembers` row with `role: captain` and no `leftAt`) per non-deleted Team.
 - Zero current members ⇒ soft-deleted. A solo Captain leaving disbands the Team.
-- Creation only while the Competition is in `registration` (user path); creator becomes Captain.
+- Creation only while the Competition is in `registration` (user path), else `registrationClosed`; a creator who already has a live `teamMembers` row in the Competition is refused `alreadyOnTeam`. The creator becomes Captain.
+- The name is stored trimmed and must be 1–`TEAM_NAME_MAX` characters, else `invalidName`. It is unique among the Competition's live Teams ignoring case and surrounding spaces, else `nameTaken`; a soft-deleted Team's name is free. Internal whitespace is not normalised. Enforced in `convex/teams.ts`.
+- Creating a Team cancels the creator's other `pending` JoinRequests in the Competition, both requests and invites, with `resolutionReason: "acceptedElsewhere"`, `respondedBy` absent, silently, in the same mutation.
 - Competition managers may soft-delete any Team. Deletion never touches the Team's ledger rows.
 - Team soft-delete, whether by a Competition manager or by disbanding, cancels every `pending` JoinRequest of that Team with `resolutionReason: "teamDeleted"`, `respondedBy` absent, silently, in the same mutation. [T21]
 - A Team soft-deleted by the User deletion cascade (solo Captain deleted) has `deletedBy` absent. [T21]
@@ -329,7 +331,7 @@ Invariants (the five v1 rules plus registration gating):
 2. A `pending` row past `expiresAt` becomes `expired` on next observation.
 3. Accept refuses if the Team would exceed `config.teamSize.max`.
 4. Accept refuses if the User already has a live `teamMembers` row in the Competition.
-5. Accept cancels every other `pending` row for that User in the Competition with `resolutionReason: "acceptedElsewhere"`.
+5. Accept cancels every other `pending` row for that User in the Competition with `resolutionReason: "acceptedElsewhere"`. Creating a Team triggers the same cascade for its creator.
 6. Create (either direction) and accept only while the Competition is in `registration` on the user path; `registration → active` cancels all `pending` rows with `resolutionReason: "registrationClosed"`.
 7. `joinPolicy: closed` refuses `initiator: user` creation only.
 8. Team soft-delete cancels all `pending` rows of the Team with `resolutionReason: "teamDeleted"`; User deletion cancels all `pending` rows where `userId` is the Deleted User, either direction, with `resolutionReason: "userDeleted"`. Both silent, `respondedBy` absent. Pending invites a Deleted User sent as Captain (`createdBy` = them, `userId` = someone else) are kept. [T21]

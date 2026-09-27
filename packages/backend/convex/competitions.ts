@@ -30,12 +30,12 @@ import { getSession } from "./users";
 
 // Only a signed-in User is a viewer. A deleted one may still hold a live
 // TeamMember row, so their grants are never loaded.
-async function viewerId(ctx: QueryCtx): Promise<Id<"users"> | null> {
+export async function viewerId(ctx: QueryCtx): Promise<Id<"users"> | null> {
   const session = await getSession(ctx);
   return session.kind === "signedIn" ? session.user._id : null;
 }
 
-async function grantsFor(
+export async function grantsFor(
   ctx: QueryCtx,
   userId: Id<"users"> | null,
   competitionId: Id<"competitions">,

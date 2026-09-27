@@ -155,7 +155,7 @@ describe("creating a Competition", () => {
     fill(" urban legends 2026 ");
     submit();
 
-    expect(await screen.findByText("Another competition already has that name.")).toBeTruthy();
+    expect(await screen.findByText("That name is already taken.")).toBeTruthy();
     expect(router.state.location.pathname).toBe("/competitions/new");
     expect(await competitions(t)).toHaveLength(2);
   });

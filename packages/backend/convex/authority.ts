@@ -69,7 +69,7 @@ type TeamScope = { teamId: Id<"teams"> };
 // permissions name the Competition, team-scoped ones the Team.
 export type RequireArgs<P extends Permission> = P extends "viewDraft" | "manageCompetition"
   ? [target: CompetitionScope]
-  : P extends "review" | "viewEvidence"
+  : P extends "review" | "viewEvidence" | "captainTeam"
     ? [target: TeamScope]
     : [];
 

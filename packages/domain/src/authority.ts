@@ -21,6 +21,7 @@ export const PERMISSIONS = [
   "review",
   "grantSystemRole",
   "viewEvidence",
+  "captainTeam",
 ] as const;
 
 export type Permission = (typeof PERMISSIONS)[number];
@@ -29,7 +30,7 @@ export type TeamTarget = { teamId: string };
 
 // Team-scoped permissions take the Team they act on; the rest take nothing, so
 // a missing target is a compile error rather than a silent false.
-export type TargetArgs<P extends Permission> = P extends "review" | "viewEvidence"
+export type TargetArgs<P extends Permission> = P extends "review" | "viewEvidence" | "captainTeam"
   ? [target: TeamTarget]
   : [];
 
@@ -59,6 +60,10 @@ export function can<P extends Permission>(
     case "viewEvidence": {
       const [team] = target as TargetArgs<"viewEvidence">;
       return teamMember?.teamId === team.teamId || competitionRole !== undefined;
+    }
+    case "captainTeam": {
+      const [team] = target as TargetArgs<"captainTeam">;
+      return teamMember?.teamId === team.teamId && teamMember.role === "captain";
     }
     default: {
       const unhandled: never = p;
