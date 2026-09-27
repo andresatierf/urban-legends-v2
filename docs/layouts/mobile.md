@@ -143,6 +143,7 @@ src/app/
 ```
 
 - **Guards** use `<Stack.Protected guard>`, never `Redirect` in a layout. The root guard waits for Clerk's `isLoaded` with the splash screen up. The root layout always renders a navigator on first render; the provisioning loading view lives in `(app)/_layout.tsx`, never in the root.
+- **Fulfil Participation is keyed by Entry**, not Participation: the `participationRequested` payload carries only `entryId`, and a Participation is unique per (Entry, User), so the screen finds the viewer's own from the Entry.
 - `(app)/_layout.tsx` sets `unstable_settings = { anchor: "(tabs)" }` so a deep-linked detail screen has the tab bar beneath it.
 - **Hiding tabs**: every tab screen stays declared; Membership hides Entries and My Team for Spectators and Teams for Players (`href: null` on JS `Tabs`, the hidden option on native tabs). Whether the bar is `NativeTabs` or JS `Tabs` is the skeleton's call, as long as each section screen gets the header with bell and avatar.
 - **Typed routes** on (`experiments.typedRoutes: true`); CI generates the route types before `tsc --noEmit`. Dynamic hrefs are objects: `{ pathname: "/entries/[entryId]", params: { entryId } }`.
@@ -150,9 +151,10 @@ src/app/
 
 ## 5. Push taps and Inbox taps
 
-- **One pure function** maps `{ kind, competitionId, ...ids }` to a typed `Href`. Push taps and Inbox taps both use it.
+- **One pure function**, `notificationHref` in `src/notifications/href.ts`, maps a flat `{ kind, competitionId, ...ids }` to `{ competitionId, href }` with a typed `Href`. Push taps pass the push `data`; Inbox taps pass `{ ...item.event, competitionId: item.competitionId }`.
 - If the payload's Competition differs from the selected one, **switch the selected Competition first**, then navigate.
-- Anything unmappable falls back to the Inbox.
+- Anything unmappable falls back to the Inbox: a role kind, an unknown kind, a missing or non-string id, or no `competitionId`. The fallback carries no Competition, so nothing is selected.
+- **An Inbox tap** awaits `markRead` and ignores a refusal, then navigates, so a tap always goes somewhere. The shared step never marks read; its caller does.
 - **The bridge** lives in `(app)/_layout.tsx`, under the auth guard, so a signed-out cold start that bounces to Sign in does not consume the tap:
   1. On mount, read `Notifications.getLastNotificationResponse()` (cold start).
   2. Subscribe with `Notifications.addNotificationResponseReceivedListener` (warm and foreground).
@@ -168,7 +170,8 @@ All 21 kinds:
 | Kinds | Lands on |
 |---|---|
 | `joinRequestReceived`, `joinRequestAccepted`, `inviteAccepted`, `memberJoined`, `memberLeft`, `memberRemoved`, `captaincyTransferred` | My Team |
-| `inviteReceived`, `joinRequestRejected`, `teamDeleted` | Teams, with the invite highlighted |
+| `inviteReceived` | Teams, with the invite highlighted |
+| `joinRequestRejected`, `teamDeleted` | Teams |
 | `participationRequested` | Fulfil Participation for that Entry |
 | `entryApproved`, `entryRejected` | Entry |
 | `missionClaimApproved`, `missionClaimRejected` | MissionClaim |
@@ -190,6 +193,7 @@ All 21 kinds:
 - **First sign-in** stores the locale the app opened in: when the signed-in `User` has no `locale`, `SignedIn` in `(app)/_layout.tsx` calls `updateProfile({ locale })` once, after the provider's `ready` flag says the mirror or device locale has been restored. Without that wait, a `pt` mirror would remount the gate (the provider keys its subtree on the locale) after the default `en` had already been stored. A failed write is ignored; the next launch retries it.
 - **Re-rendering is mobile's job**: Paraglide's `setLocale()` has no React binding, so the i18n provider in the root layout holds the locale in React state and re-renders the tree when it changes.
 - **The plural polyfill is required.** Hermes has no `Intl.PluralRules`, and without it the first plural throws at render time, which no type check catches. The `index.ts` entry (section 4) imports `@formatjs/intl-pluralrules/polyfill-force.js` and `@formatjs/intl-pluralrules/locale-data/en.js` / `pt.js` **first**, before anything imports `@urban-legends/i18n`, **never lazily**. The `.js` extensions are needed.
+- **Relative time** in the Inbox ("5 minutes ago") goes through Paraglide plural messages (`inbox.minutesAgo`, `inbox.hoursAgo`, `inbox.daysAgo`), then a date in the User's time zone past 7 days. Never `Intl.RelativeTimeFormat`: Hermes lacks it, so it passes jest on Node and crashes on device.
 - **Push text** is rendered by Convex at send time in `user.locale ?? "en"` and frozen in the payload; the Inbox re-renders in the current language. After a language switch, the tray and the Inbox can disagree. This is accepted, not a bug.
 - **Translated** vs **never translated**, clocks and the `pt`-zero plural: as in [`web.md` section 7](web.md#7-language).
 
