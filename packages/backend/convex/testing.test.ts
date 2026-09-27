@@ -1,5 +1,5 @@
 import { ConvexError } from "convex/values";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { type TestBackend, testConvex } from "../testing/client";
 import { internal } from "./_generated/api";
@@ -20,7 +20,21 @@ const modules = import.meta.glob("./**/*.*s");
 
 const TABLE_NAMES = Object.keys(schema.tables) as TableNames[];
 
+// Bootstrapping the Admin notifies them, and every push send schedules the
+// component's coordinator 250 ms out; a queued push would reach Expo over
+// `fetch`. Timers are faked and never advanced, so neither runs.
+const fetchStub = vi.fn(() => Promise.reject(new Error("no network in tests")));
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.stubGlobal("fetch", fetchStub);
+});
+
 afterEach(() => {
+  vi.clearAllTimers();
+  vi.useRealTimers();
+  expect(fetchStub).not.toHaveBeenCalled();
+  vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
 
