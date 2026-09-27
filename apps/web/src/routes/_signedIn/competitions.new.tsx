@@ -3,11 +3,16 @@ import { api } from "@urban-legends/backend/api";
 import { can, DEFAULT_TIMEZONE, isTimezone, PRESET_KEYS, PRESETS, type PresetKey } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useMutation } from "convex/react";
-import { type FormEvent, type ReactNode, useId, useState } from "react";
+import { type FormEvent, useId, useState } from "react";
+import {
+  CompetitionDetailsFields,
+  detailsError,
+  detailsInstants,
+  NO_DETAILS,
+} from "~/components/CompetitionDetailsFields";
 import { Shell } from "~/components/shell/Shell";
 import { Forbidden } from "~/components/states";
 import { Button } from "~/components/ui/button";
-import { zonedInstant } from "~/lib/datetime";
 import { toastRefusal } from "~/lib/refusal";
 import { useSession } from "~/lib/session";
 
@@ -31,31 +36,14 @@ function NewCompetition() {
 
 type Start = PresetKey | "blank";
 
-const DATE_FIELDS = [
-  { key: "registrationOpensAt", label: m["newCompetition.registrationOpensAt"] },
-  { key: "registrationClosesAt", label: m["newCompetition.registrationClosesAt"] },
-  { key: "startsAt", label: m["newCompetition.startsAt"] },
-  { key: "endsAt", label: m["newCompetition.endsAt"] },
-] as const;
-
-type DateKey = (typeof DATE_FIELDS)[number]["key"];
-
-const NO_DATES: Record<DateKey, string> = { registrationOpensAt: "", registrationClosesAt: "", startsAt: "", endsAt: "" };
-
-const input =
-  "w-full max-w-sm rounded-md border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30";
-
 // The dates are wall times in the zone the new Competition will have: the
 // Preset's, or for Blank the creator's own when valid, as competitions.create
-// decides it. The checks mirror the server's, so a refused form never calls it;
-// a taken name only the server can know, so it comes back as a toast.
+// decides it. A taken name only the server can know, so it comes back as a toast.
 function NewCompetitionForm({ userTimezone }: { userTimezone: string | undefined }) {
   const create = useMutation(api.competitions.create);
   const navigate = useNavigate();
   const [start, setStart] = useState<Start>("2026");
-  const [name, setName] = useState("");
-  const [description, setDescription] = useState("");
-  const [dates, setDates] = useState(NO_DATES);
+  const [details, setDetails] = useState(NO_DETAILS);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const id = useId();
@@ -69,19 +57,12 @@ function NewCompetitionForm({ userTimezone }: { userTimezone: string | undefined
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const at = {
-      registrationOpensAt: zonedInstant(dates.registrationOpensAt, timezone),
-      registrationClosesAt: zonedInstant(dates.registrationClosesAt, timezone),
-      startsAt: zonedInstant(dates.startsAt, timezone),
-      endsAt: zonedInstant(dates.endsAt, timezone),
-    };
-    if (name.trim() === "") return setError(m["newCompetition.nameRequired"]());
-    // Negated, so an empty date (NaN) is refused too.
-    if (!(at.registrationOpensAt < at.registrationClosesAt) || !(at.startsAt < at.endsAt)) {
-      return setError(m["error.invalidDates"]());
-    }
+    const { name, description } = details;
+    const at = detailsInstants(details.dates, timezone);
+    const refused = detailsError(name, at);
+    setError(refused);
+    if (refused !== null) return;
 
-    setError(null);
     setPending(true);
     create({ name, description, start: start === "blank" ? { blank: true } : { preset: start }, ...at })
       .then((competitionId) =>
@@ -120,40 +101,7 @@ function NewCompetitionForm({ userTimezone }: { userTimezone: string | undefined
         />
       </fieldset>
 
-      <Field id={`${id}-name`} label={m["newCompetition.name"]()}>
-        <input
-          id={`${id}-name`}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          className={`${input} h-9`}
-        />
-      </Field>
-      <Field id={`${id}-description`} label={m["newCompetition.description"]()}>
-        <textarea
-          id={`${id}-description`}
-          value={description}
-          onChange={(e) => setDescription(e.target.value)}
-          rows={3}
-          className={`${input} py-2`}
-        />
-      </Field>
-
-      <div className="flex flex-col gap-3">
-        <p className="text-sm text-muted-foreground">{m["competition.timesIn"]({ timezone })}</p>
-        <div className="grid gap-4 sm:grid-cols-2">
-          {DATE_FIELDS.map(({ key, label }) => (
-            <Field key={key} id={`${id}-${key}`} label={label()}>
-              <input
-                id={`${id}-${key}`}
-                type="datetime-local"
-                value={dates[key]}
-                onChange={(e) => setDates((current) => ({ ...current, [key]: e.target.value }))}
-                className={`${input} h-9`}
-              />
-            </Field>
-          ))}
-        </div>
-      </div>
+      <CompetitionDetailsFields value={details} onChange={setDetails} timezone={timezone} />
 
       {error !== null && (
         <p role="alert" className="text-sm text-destructive">
@@ -166,17 +114,6 @@ function NewCompetitionForm({ userTimezone }: { userTimezone: string | undefined
         </Button>
       </div>
     </form>
-  );
-}
-
-function Field({ id, label, children }: { id: string; label: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-2">
-      <label htmlFor={id} className="text-sm font-medium">
-        {label}
-      </label>
-      {children}
-    </div>
   );
 }
 

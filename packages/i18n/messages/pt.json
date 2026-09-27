@@ -329,5 +329,74 @@
   "configuration.issue.outOfRange": "Este número está fora do intervalo permitido.",
   "configuration.issue.minAboveMax": "O mínimo não pode ser maior do que o máximo.",
   "configuration.issue.exceedsTeamSize": "Isto é mais do que a maior equipa permitida.",
-  "configuration.issue.unknownTimezone": "Escolhe um fuso horário da lista."
+  "configuration.issue.unknownTimezone": "Escolhe um fuso horário da lista.",
+  "lifecycle.details": "Detalhes",
+  "lifecycle.startingPoint": "Ponto de partida",
+  "lifecycle.saveDetails": "Guardar detalhes",
+  "lifecycle.detailsSaved": "Detalhes guardados.",
+  "lifecycle.status": "Estado",
+  "lifecycle.action.registration": "Abrir inscrições",
+  "lifecycle.action.active": "Começar",
+  "lifecycle.action.ended": "Terminar",
+  "lifecycle.confirmTitle.registration": "Abrir as inscrições?",
+  "lifecycle.confirmTitle.active": "Começar a competição?",
+  "lifecycle.confirmTitle.ended": "Terminar a competição?",
+  "lifecycle.confirmBody.registration": "Os espectadores podem criar Equipas e juntar-se a elas até a competição começar.",
+  "lifecycle.confirmBody.active": "As inscrições fecham: os pedidos de adesão e convites pendentes são cancelados, e cada membro de Equipa é avisado de que a competição começou. Não é possível desfazer.",
+  "lifecycle.confirmBody.ended": "A pontuação para e a competição fica só de leitura. Não é possível desfazer.",
+  "lifecycle.confirm": "Confirmar",
+  "lifecycle.teamsBelowMinimum": "Equipas abaixo do tamanho mínimo:",
+  "lifecycle.noTeamsBelowMinimum": "Todas as Equipas têm pelo menos o número mínimo de membros.",
+  "lifecycle.teamMemberCount": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{name} ({count} membro)",
+        "countPlural=other": "{name} ({count} membros)"
+      }
+    }
+  ],
+  "lifecycle.pendingEntries": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} registo pendente",
+        "countPlural=other": "{count} registos pendentes"
+      }
+    }
+  ],
+  "lifecycle.pendingMissionClaims": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} pedido de missão pendente",
+        "countPlural=other": "{count} pedidos de missão pendentes"
+      }
+    }
+  ],
+  "lifecycle.endedReadOnly": "Esta competição terminou, por isso os detalhes já não podem mudar.",
+  "overview.nextStep": "Próximo passo",
+  "overview.nextStepBody.registration": "Rascunho: abre as inscrições quando os detalhes estiverem prontos.",
+  "overview.nextStepBody.active": "Inscrições: começa a competição quando as Equipas estiverem formadas.",
+  "overview.nextStepBody.ended": "Ativa: termina a competição quando a pontuação acabar.",
+  "overview.nextStepLink": "Ir para o Ciclo de vida"
 }

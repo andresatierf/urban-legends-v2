@@ -333,5 +333,74 @@
   "configuration.issue.outOfRange": "This number is out of range.",
   "configuration.issue.minAboveMax": "The minimum can't be above the maximum.",
   "configuration.issue.exceedsTeamSize": "This is more than the largest team allowed.",
-  "configuration.issue.unknownTimezone": "Pick a time zone from the list."
+  "configuration.issue.unknownTimezone": "Pick a time zone from the list.",
+  "lifecycle.details": "Details",
+  "lifecycle.startingPoint": "Starting point",
+  "lifecycle.saveDetails": "Save details",
+  "lifecycle.detailsSaved": "Details saved.",
+  "lifecycle.status": "Status",
+  "lifecycle.action.registration": "Open registration",
+  "lifecycle.action.active": "Start",
+  "lifecycle.action.ended": "End",
+  "lifecycle.confirmTitle.registration": "Open registration?",
+  "lifecycle.confirmTitle.active": "Start the competition?",
+  "lifecycle.confirmTitle.ended": "End the competition?",
+  "lifecycle.confirmBody.registration": "Spectators can create and join Teams until the competition starts.",
+  "lifecycle.confirmBody.active": "Registration closes: pending join requests and invites are cancelled, and every Team member hears the competition has started. This can't be undone.",
+  "lifecycle.confirmBody.ended": "Scoring stops and the competition becomes read-only. This can't be undone.",
+  "lifecycle.confirm": "Confirm",
+  "lifecycle.teamsBelowMinimum": "Teams below the minimum size:",
+  "lifecycle.noTeamsBelowMinimum": "Every Team has at least the minimum number of members.",
+  "lifecycle.teamMemberCount": [
+    {
+      "declarations": [
+        "input count",
+        "input name",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{name} ({count} member)",
+        "countPlural=other": "{name} ({count} members)"
+      }
+    }
+  ],
+  "lifecycle.pendingEntries": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} pending entry",
+        "countPlural=other": "{count} pending entries"
+      }
+    }
+  ],
+  "lifecycle.pendingMissionClaims": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} pending mission claim",
+        "countPlural=other": "{count} pending mission claims"
+      }
+    }
+  ],
+  "lifecycle.endedReadOnly": "This competition has ended, so its details can no longer change.",
+  "overview.nextStep": "Next step",
+  "overview.nextStepBody.registration": "Draft: open registration when the details are ready.",
+  "overview.nextStepBody.active": "Registration: start the competition when the Teams are set.",
+  "overview.nextStepBody.ended": "Active: end the competition when scoring is over.",
+  "overview.nextStepLink": "Go to Lifecycle"
 }
