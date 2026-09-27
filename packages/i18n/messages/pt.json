@@ -260,5 +260,14 @@
   "newCompetition.startsAt": "Pontuação começa",
   "newCompetition.endsAt": "Pontuação termina",
   "newCompetition.nameRequired": "Dá um nome à competição.",
-  "newCompetition.create": "Criar competição"
+  "newCompetition.create": "Criar competição",
+  "pushPreferences.heading": "Notificações push",
+  "pushPreferences.hint": "Enviadas para a aplicação móvel. A caixa de entrada guarda tudo.",
+  "pushPreferences.all": "Todas as categorias",
+  "pushPreferences.team": "Equipa",
+  "pushPreferences.review": "Revisão",
+  "pushPreferences.competition": "Competição",
+  "pushPreferences.roles": "Funções",
+  "pushPreferences.systemDenied": "As notificações push estão desativadas nas definições do sistema do telemóvel.",
+  "pushPreferences.openSettings": "Abrir definições do sistema"
 }

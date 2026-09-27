@@ -1,5 +1,6 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { afterEach, jest } from "@jest/globals";
+import { afterEach, beforeEach, jest } from "@jest/globals";
+import * as Notifications from "expo-notifications";
 
 // Screens never render Clerk: production passes its `useAuth` in through
 // SessionProviders, and tests pass a fake. The sign-in route still imports these
@@ -16,6 +17,22 @@ jest.mock("@react-native-async-storage/async-storage", () =>
 
 // Each test starts with no locale or theme mirror, whatever the last one stored.
 afterEach(() => AsyncStorage.clear());
+
+// Settings reads the OS permission, and every route file is required when the
+// router loads. The implementation is set per test, since a jest.restoreAllMocks()
+// in any test file can wipe one given in the factory.
+jest.mock("expo-notifications", () => ({
+  getPermissionsAsync: jest.fn(),
+  PermissionStatus: jest.requireActual<typeof import("expo")>("expo").PermissionStatus,
+}));
+beforeEach(() => {
+  jest.mocked(Notifications.getPermissionsAsync).mockResolvedValue({
+    status: Notifications.PermissionStatus.GRANTED,
+    granted: true,
+    canAskAgain: true,
+    expires: "never",
+  });
+});
 
 // A fixed English device in Lisbon, so only a stored locale can switch a screen to pt.
 jest.mock("expo-localization", () => ({
