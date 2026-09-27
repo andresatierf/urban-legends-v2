@@ -306,9 +306,10 @@ function sameValue(a: unknown, b: unknown): boolean {
 const LIVE_ENTRY_STATUSES = ["incomplete", "pending", "approved", "rejected"] as const;
 
 // Replaces the Configuration as the next version, from the `expectedVersion`
-// the client loaded. A save that deep-equals the current Configuration writes
-// nothing, but only once every check has passed, so a stale one still
-// conflicts.
+// the client loaded, and returns the version the Competition holds afterwards.
+// A save that deep-equals the current Configuration writes nothing and returns
+// the unchanged version, but only once every check has passed, so a stale one
+// still conflicts.
 export const updateConfiguration = mutation({
   args: {
     competitionId: v.id("competitions"),
@@ -344,7 +345,7 @@ export const updateConfiguration = mutation({
       }
     }
 
-    if (sameValue(config, competition.config)) return;
+    if (sameValue(config, competition.config)) return competition.configVersion;
 
     const version = competition.configVersion + 1;
     await ctx.db.patch(competitionId, { config, configVersion: version, updatedAt: Date.now() });
@@ -354,6 +355,7 @@ export const updateConfiguration = mutation({
       config,
       createdBy: user._id,
     });
+    return version;
   },
 });
 

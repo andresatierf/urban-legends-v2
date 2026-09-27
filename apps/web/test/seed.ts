@@ -1,5 +1,6 @@
 import type { Id } from "@urban-legends/backend/dataModel";
 import { type SeededRow, seedSeasonFixture, type TestBackend } from "@urban-legends/backend/testing";
+import type { CompetitionStatus } from "@urban-legends/domain";
 
 // Screen-test seeds over the season fixtures. They mirror the helpers in
 // packages/backend/convex/competitions.test.ts, which a test file cannot export.
@@ -32,6 +33,10 @@ export async function seedFixtures(t: TestBackend) {
 
 export function makeDraft(t: TestBackend, competitionId: Id<"competitions">) {
   return t.run((ctx) => ctx.db.patch(competitionId, { status: "draft" }));
+}
+
+export function setStatus(t: TestBackend, competitionId: Id<"competitions">, status: CompetitionStatus) {
+  return t.run((ctx) => ctx.db.patch(competitionId, { status }));
 }
 
 /** A User with no TeamMember and no role anywhere. */

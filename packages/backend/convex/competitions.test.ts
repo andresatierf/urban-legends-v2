@@ -1214,7 +1214,7 @@ describe("managing a Competition", () => {
       const config = await currentConfig(t, competitionId);
       config.teamSize.max = 6;
 
-      await updateConfiguration(t, CREATOR_2026, competitionId, config);
+      expect(await updateConfiguration(t, CREATOR_2026, competitionId, config)).toBe(2);
 
       const after = await competition(t, competitionId);
       expect(after!.configVersion).toBe(2);
@@ -1232,7 +1232,7 @@ describe("managing a Competition", () => {
       const config = await currentConfig(t, competitionId);
 
       for (const same of [config, reversedKeys(config)]) {
-        await updateConfiguration(t, CREATOR_2026, competitionId, same);
+        expect(await updateConfiguration(t, CREATOR_2026, competitionId, same)).toBe(1);
         expect(await configState(t, competitionId)).toEqual(before);
       }
     });
