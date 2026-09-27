@@ -122,6 +122,8 @@ export const get = query({
       registrationOpensAt: c.registrationOpensAt,
       registrationClosesAt: c.registrationClosesAt,
       timezone: c.config.timezone,
+      // Provenance and display only.
+      ...(c.presetKey !== undefined && { presetKey: c.presetKey }),
     };
   },
 });

@@ -41,3 +41,12 @@ export function zonedInstant(local: string, timeZone: string): number {
   const guess = wall - zoneOffset(wall, timeZone);
   return wall - zoneOffset(guess, timeZone);
 }
+
+/**
+ * The `datetime-local` wall time ('YYYY-MM-DDTHH:mm') `ms` reads as in
+ * `timeZone`: the inverse of zonedInstant, dropping seconds the input cannot show.
+ */
+export function wallTime(ms: number, timeZone: string): string {
+  const instant = Math.floor(ms / 1000) * 1000;
+  return new Date(instant + zoneOffset(instant, timeZone)).toISOString().slice(0, 16);
+}

@@ -1,6 +1,6 @@
 import type { Id } from "@urban-legends/backend/dataModel";
-import { type SeededRow, seedSeasonFixture, type TestBackend } from "@urban-legends/backend/testing";
 import type { CompetitionStatus } from "@urban-legends/domain";
+import { type SeededRow, seedSeasonFixture, type TestBackend } from "@urban-legends/backend/testing";
 
 // Screen-test seeds over the season fixtures. They mirror the helpers in
 // packages/backend/convex/competitions.test.ts, which a test file cannot export.
@@ -32,11 +32,45 @@ export async function seedFixtures(t: TestBackend) {
 }
 
 export function makeDraft(t: TestBackend, competitionId: Id<"competitions">) {
-  return t.run((ctx) => ctx.db.patch(competitionId, { status: "draft" }));
+  return setStatus(t, competitionId, "draft");
 }
 
 export function setStatus(t: TestBackend, competitionId: Id<"competitions">, status: CompetitionStatus) {
   return t.run((ctx) => ctx.db.patch(competitionId, { status }));
+}
+
+/** One pending Entry and one pending MissionClaim for `teamId`, created by its Captain. */
+export function seedPendingReviews(t: TestBackend, competitionId: Id<"competitions">, teamId: Id<"teams">) {
+  return t.run(async (ctx) => {
+    const captain = await ctx.db
+      .query("users")
+      .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", "user_2026_captain"))
+      .unique();
+    const mission = await ctx.db
+      .query("missions")
+      .withIndex("by_competition", (q) => q.eq("competitionId", competitionId))
+      .first();
+    if (captain === null || mission === null) throw new Error("expected the 2026 fixture");
+    await ctx.db.insert("entries", {
+      teamId,
+      competitionId,
+      tier: "regular",
+      occurredAt: 1000,
+      status: "pending",
+      createdBy: captain._id,
+      updatedAt: 1000,
+    });
+    await ctx.db.insert("missionClaims", {
+      missionId: mission._id,
+      teamId,
+      competitionId,
+      initiator: "team",
+      status: "pending",
+      linkedEntryIds: [],
+      createdBy: captain._id,
+      updatedAt: 1000,
+    });
+  });
 }
 
 /** A User with no TeamMember and no role anywhere. */

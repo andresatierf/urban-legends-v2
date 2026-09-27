@@ -411,6 +411,7 @@ describe("get", () => {
     "registrationOpensAt",
     "registrationClosesAt",
     "timezone",
+    "presetKey",
   ];
 
   function get(t: T, competitionId: string, clerkUserId?: string) {
@@ -431,6 +432,7 @@ describe("get", () => {
       registrationOpensAt: c!.registrationOpensAt,
       registrationClosesAt: c!.registrationClosesAt,
       timezone: c!.config.timezone,
+      ...(c!.presetKey !== undefined && { presetKey: c!.presetKey }),
     };
   }
 
@@ -470,6 +472,25 @@ describe("get", () => {
       expect(draft).toEqual(await detailOf(t, c2026));
       expect(draft!.status).toBe("draft");
     }
+  });
+
+  test("the Preset a Competition started from, and no presetKey for a Blank one", async () => {
+    const t = convexTest(schema, modules);
+    const { c2026 } = await seed(t);
+    await seedAdmin(t);
+    const blank = await as(t, "user_admin").mutation(api.competitions.create, {
+      name: "Blank run",
+      description: "",
+      start: { blank: true },
+      registrationOpensAt: 1_699_000_000_000,
+      registrationClosesAt: 1_699_900_000_000,
+      startsAt: 1_700_000_000_000,
+      endsAt: 1_700_600_000_000,
+    });
+
+    expect((await get(t, c2026))!.presetKey).toBe("2026");
+    const detail = await get(t, blank, "user_admin");
+    expect(Object.keys(detail!).sort()).toEqual(DETAIL_KEYS.filter((k) => k !== "presetKey").sort());
   });
 });
 
