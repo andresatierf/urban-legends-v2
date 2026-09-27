@@ -1,11 +1,13 @@
-import { convexTest, type TestConvex } from "convex-test";
+import type { TestConvex } from "convex-test";
 import { ConvexError } from "convex/values";
-import { describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
+import { testConvex } from "../testing/client";
 import { api } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
+import { pushNotifications } from "./notifications";
 import { PRESETS } from "./presets";
-import schema from "./schema";
+import type schema from "./schema";
 
 // Vite provides `import.meta.glob`; typing it here keeps the Convex tsconfig
 // untouched.
@@ -20,6 +22,23 @@ declare global {
 const modules = import.meta.glob("./**/*.*s");
 
 type T = TestConvex<typeof schema>;
+
+// A roster change notifies, and every push send schedules the component's
+// coordinator 250 ms out; a queued push would reach Expo over `fetch`. Timers are
+// faked and never advanced, so neither runs.
+const fetchStub = vi.fn(() => Promise.reject(new Error("no network in tests")));
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.stubGlobal("fetch", fetchStub);
+});
+
+afterEach(() => {
+  vi.clearAllTimers();
+  vi.useRealTimers();
+  expect(fetchStub).not.toHaveBeenCalled();
+  vi.unstubAllGlobals();
+});
 
 async function refusalCode(promise: Promise<unknown>) {
   try {
@@ -87,9 +106,9 @@ async function seedTeamMember(
   role: Doc<"teamMembers">["role"],
   extra: { leftAt?: number; joinedAt?: number } = {},
 ) {
-  await t.run(async (ctx) => {
+  return t.run(async (ctx) => {
     const team = await ctx.db.get("teams", teamId);
-    await ctx.db.insert("teamMembers", {
+    return ctx.db.insert("teamMembers", {
       teamId,
       userId,
       competitionId: team!.competitionId,
@@ -146,6 +165,32 @@ function seedJoinRequest(
   });
 }
 
+// An adjustment row attributed to the Team, which no roster change may touch.
+function seedLedgerRow(t: T, teamId: Id<"teams">, createdBy: Id<"users">) {
+  return t.run(async (ctx) => {
+    const team = await ctx.db.get("teams", teamId);
+    return ctx.db.insert("ledger", {
+      competitionId: team!.competitionId,
+      teamId,
+      amount: 5,
+      source: { kind: "adjustment", reason: "Bonus" },
+      basis: {},
+      occurredAt: 1500,
+      createdBy,
+    });
+  });
+}
+
+function recordToken(t: T, userId: Id<"users">) {
+  return t.run((ctx) =>
+    pushNotifications.recordToken(ctx, { userId, pushToken: `ExponentPushToken[${userId}]` }),
+  );
+}
+
+function pushesFor(t: T, userId: Id<"users">) {
+  return t.run((ctx) => pushNotifications.getNotificationsForUser(ctx, { userId }));
+}
+
 function as(t: T, clerkUserId: string) {
   return t.withIdentity({ subject: clerkUserId });
 }
@@ -164,6 +209,44 @@ function teamRows(t: T) {
   return t.run((ctx) => ctx.db.query("teams").collect());
 }
 
+function notificationRows(t: T) {
+  return t.run((ctx) => ctx.db.query("notifications").collect());
+}
+
+function stintsOf(t: T, teamId: Id<"teams">) {
+  return t.run((ctx) =>
+    ctx.db
+      .query("teamMembers")
+      .withIndex("by_team", (q) => q.eq("teamId", teamId))
+      .collect(),
+  );
+}
+
+// Every row a roster change could write, for asserting a refusal wrote none.
+function snapshot(t: T) {
+  return t.run(async (ctx) => ({
+    teams: await ctx.db.query("teams").collect(),
+    teamMembers: await ctx.db.query("teamMembers").collect(),
+    joinRequests: await ctx.db.query("joinRequests").collect(),
+    notifications: await ctx.db.query("notifications").collect(),
+    ledger: await ctx.db.query("ledger").collect(),
+  }));
+}
+
+// A Competition in `status` with its manager, and the Team Foxes with
+// "user_captain" as Captain and "user_member" as a member.
+async function seedRoster(t: T, status: Doc<"competitions">["status"] = "registration") {
+  const managerId = await seedUser(t, "user_manager");
+  const competitionId = await seedCompetition(t, managerId, status);
+  await seedCompetitionRole(t, managerId, competitionId, "competition_manager");
+  const teamId = await seedTeam(t, competitionId, managerId, "Foxes");
+  const captainId = await seedUser(t, "user_captain");
+  const captainStint = await seedTeamMember(t, captainId, teamId, "captain");
+  const memberId = await seedUser(t, "user_member");
+  const memberStint = await seedTeamMember(t, memberId, teamId, "member");
+  return { managerId, competitionId, teamId, captainId, captainStint, memberId, memberStint };
+}
+
 describe("teams.create", () => {
   const create = (
     t: T,
@@ -172,7 +255,7 @@ describe("teams.create", () => {
   ) => as(t, clerkUserId).mutation(api.teams.create, { joinPolicy: "open", ...args });
 
   test("inserts the Team and makes the caller its Captain", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const { competitionId, userId } = await seed(t);
 
     const teamId = await as(t, "user_player").mutation(api.teams.create, {
@@ -198,7 +281,7 @@ describe("teams.create", () => {
   test.each(["draft", "active", "ended"] as const)(
     "refuses registrationClosed in %s and inserts no Team",
     async (status) => {
-      const t = convexTest(schema, modules);
+      const t = testConvex(modules);
       const managerId = await seedUser(t, "user_manager");
       const competitionId = await seedCompetition(t, managerId, status);
       await seedCompetitionRole(t, managerId, competitionId, "competition_manager");
@@ -211,7 +294,7 @@ describe("teams.create", () => {
   );
 
   test("a draft is notFound to a caller who may not see it", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const managerId = await seedUser(t, "user_manager");
     const competitionId = await seedCompetition(t, managerId, "draft");
     await seedUser(t, "user_player");
@@ -222,7 +305,7 @@ describe("teams.create", () => {
   });
 
   test("refuses alreadyOnTeam while the caller has a live stint in the Competition", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const { competitionId, managerId, userId } = await seed(t);
     const wolves = await seedTeam(t, competitionId, managerId, "Wolves");
     await seedTeamMember(t, userId, wolves, "member");
@@ -234,7 +317,7 @@ describe("teams.create", () => {
   });
 
   test("a caller whose stint has ended may create", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const { competitionId, managerId, userId } = await seed(t);
     const wolves = await seedTeam(t, competitionId, managerId, "Wolves");
     await seedTeamMember(t, userId, wolves, "member", { leftAt: 2000 });
@@ -244,7 +327,7 @@ describe("teams.create", () => {
   });
 
   test.each(["", "   ", "x".repeat(41)])("refuses invalidName for %j", async (name) => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const { competitionId } = await seed(t);
 
     expect(await refusalCode(create(t, "user_player", { competitionId, name }))).toBe(
@@ -254,7 +337,7 @@ describe("teams.create", () => {
   });
 
   test("accepts exactly 40 characters and stores the name trimmed", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const { competitionId } = await seed(t);
     await seedUser(t, "user_other");
 
@@ -268,7 +351,7 @@ describe("teams.create", () => {
   test.each(["foxes", " FOXES "])(
     "refuses nameTaken for %j while a live Team is Foxes",
     async (name) => {
-      const t = convexTest(schema, modules);
+      const t = testConvex(modules);
       const { competitionId, managerId } = await seed(t);
       await seedTeam(t, competitionId, managerId, "Foxes");
 
@@ -279,7 +362,7 @@ describe("teams.create", () => {
   );
 
   test("a soft-deleted Team's name is free", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const { competitionId, managerId } = await seed(t);
     await seedTeam(t, competitionId, managerId, "Foxes", { deletedAt: 2000 });
 
@@ -288,7 +371,7 @@ describe("teams.create", () => {
   });
 
   test("a name held in another Competition is free", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const { competitionId, managerId } = await seed(t);
     const other = await seedCompetition(t, managerId, "registration");
     await seedTeam(t, other, managerId, "Foxes");
@@ -300,7 +383,7 @@ describe("teams.create", () => {
   });
 
   test("cancels the creator's pending requests and invites in this Competition only", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const { competitionId, managerId, userId } = await seed(t);
     const wolves = await seedTeam(t, competitionId, managerId, "Wolves");
     const bears = await seedTeam(t, competitionId, managerId, "Bears");
@@ -341,7 +424,7 @@ describe("teams.create", () => {
   });
 
   test("writes no notification", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const { competitionId, managerId, userId } = await seed(t);
     const wolves = await seedTeam(t, competitionId, managerId, "Wolves");
     await seedJoinRequest(t, wolves, userId, { initiator: "team", status: "pending" });
@@ -352,7 +435,7 @@ describe("teams.create", () => {
   });
 
   test("signed out is unauthenticated; a deleted User is userDeleted", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const { competitionId } = await seed(t);
     await seedUser(t, "user_deleted", { deletedAt: 2000 });
 
@@ -370,7 +453,7 @@ describe("teams.create", () => {
 
 describe("teams.listForViewer", () => {
   test("signed out lists every live Team by name, ignoring case, with no relation", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const { competitionId, managerId } = await seed(t);
     const beta = await seedTeam(t, competitionId, managerId, "beta", { joinPolicy: "closed" });
     const alpha = await seedTeam(t, competitionId, managerId, "Alpha");
@@ -414,7 +497,7 @@ describe("teams.listForViewer", () => {
   });
 
   test("signed in, every row carries the viewer's relation to it", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const { competitionId, managerId, userId } = await seed(t);
     const team = (name: string) => seedTeam(t, competitionId, managerId, name);
     const own = await team("Own");
@@ -472,7 +555,7 @@ describe("teams.listForViewer", () => {
   });
 
   test("lists deleted Teams for the manager and an Admin only", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const { competitionId, managerId } = await seed(t);
     const live = await seedTeam(t, competitionId, managerId, "Live");
     const zeta = await seedTeam(t, competitionId, managerId, "zeta", {
@@ -500,7 +583,7 @@ describe("teams.listForViewer", () => {
   });
 
   test("a draft is notFound signed out and to a Spectator, and listed for its manager", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const managerId = await seedUser(t, "user_manager");
     const competitionId = await seedCompetition(t, managerId, "draft");
     await seedCompetitionRole(t, managerId, competitionId, "competition_manager");
@@ -520,7 +603,7 @@ describe("teams.listForViewer", () => {
   });
 
   test("a nonexistent Competition is notFound", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const { competitionId } = await seed(t);
     await t.run((ctx) => ctx.db.delete("competitions", competitionId));
 
@@ -532,7 +615,7 @@ describe("teams.listForViewer", () => {
 
 describe("teams.get", () => {
   test("returns the Team with its live roster, Captain first, signed out", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const { competitionId, managerId } = await seed(t);
     const teamId = await seedTeam(t, competitionId, managerId, "Foxes", { joinPolicy: "closed" });
     const early = await seedUser(t, "user_early", { firstName: "Early" });
@@ -562,7 +645,7 @@ describe("teams.get", () => {
   });
 
   test("a soft-deleted Team is notFound except to the manager and an Admin", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const { competitionId, managerId } = await seed(t);
     const teamId = await seedTeam(t, competitionId, managerId, "Foxes", { deletedAt: 4000 });
     const formerId = await seedUser(t, "user_former");
@@ -580,7 +663,7 @@ describe("teams.get", () => {
   });
 
   test("a live Team has no deletedAt key", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const { competitionId, managerId } = await seed(t);
     const teamId = await seedTeam(t, competitionId, managerId, "Foxes");
 
@@ -590,7 +673,7 @@ describe("teams.get", () => {
   });
 
   test("a draft's Team is notFound without viewDraft", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const managerId = await seedUser(t, "user_manager");
     const competitionId = await seedCompetition(t, managerId, "draft");
     await seedCompetitionRole(t, managerId, competitionId, "competition_manager");
@@ -605,11 +688,588 @@ describe("teams.get", () => {
   });
 
   test("a nonexistent Team is notFound", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const { competitionId, managerId } = await seed(t);
     const teamId = await seedTeam(t, competitionId, managerId, "Foxes");
     await t.run((ctx) => ctx.db.delete("teams", teamId));
 
     expect(await refusalCode(t.query(api.teams.get, { teamId }))).toBe("notFound");
+  });
+});
+
+describe("teams.update", () => {
+  const update = (
+    t: T,
+    clerkUserId: string,
+    args: { teamId: Id<"teams">; name: string; joinPolicy?: Doc<"teams">["joinPolicy"] },
+  ) => as(t, clerkUserId).mutation(api.teams.update, { joinPolicy: "open", ...args });
+
+  test("the Captain replaces the name, trimmed, and the joinPolicy, silently", async () => {
+    const t = testConvex(modules);
+    const { teamId } = await seedRoster(t);
+
+    expect(
+      await update(t, "user_captain", { teamId, name: "  Red Foxes ", joinPolicy: "closed" }),
+    ).toBeNull();
+
+    const team = await t.run((ctx) => ctx.db.get("teams", teamId));
+    expect(team).toMatchObject({ name: "Red Foxes", joinPolicy: "closed" });
+    expect(team!.updatedAt).toBeGreaterThan(1000);
+    expect(await notificationRows(t)).toHaveLength(0);
+  });
+
+  test("refuses forbidden for a member, another Team's Captain and the manager", async () => {
+    const t = testConvex(modules);
+    const { competitionId, managerId, teamId } = await seedRoster(t);
+    const bears = await seedTeam(t, competitionId, managerId, "Bears");
+    const otherCaptain = await seedUser(t, "user_bears_captain");
+    await seedTeamMember(t, otherCaptain, bears, "captain");
+    const before = await snapshot(t);
+
+    for (const clerkUserId of ["user_member", "user_bears_captain", "user_manager"]) {
+      expect(await refusalCode(update(t, clerkUserId, { teamId, name: "Wolves" }))).toBe(
+        "forbidden",
+      );
+    }
+    expect(await snapshot(t)).toEqual(before);
+  });
+
+  test.each(["", "x".repeat(41)])("refuses invalidName for %j", async (name) => {
+    const t = testConvex(modules);
+    const { teamId } = await seedRoster(t);
+
+    expect(await refusalCode(update(t, "user_captain", { teamId, name }))).toBe("invalidName");
+    expect((await t.run((ctx) => ctx.db.get("teams", teamId)))?.name).toBe("Foxes");
+  });
+
+  test.each(["bears", " BEARS "])(
+    "refuses nameTaken for %j while another live Team is Bears",
+    async (name) => {
+      const t = testConvex(modules);
+      const { competitionId, managerId, teamId } = await seedRoster(t);
+      await seedTeam(t, competitionId, managerId, "Bears");
+
+      expect(await refusalCode(update(t, "user_captain", { teamId, name }))).toBe("nameTaken");
+    },
+  );
+
+  test("the Team may keep its own name with only a case change", async () => {
+    const t = testConvex(modules);
+    const { teamId } = await seedRoster(t);
+
+    await update(t, "user_captain", { teamId, name: "FOXES" });
+    expect((await t.run((ctx) => ctx.db.get("teams", teamId)))?.name).toBe("FOXES");
+  });
+
+  test("a soft-deleted Team's name is free", async () => {
+    const t = testConvex(modules);
+    const { competitionId, managerId, teamId } = await seedRoster(t);
+    await seedTeam(t, competitionId, managerId, "Bears", { deletedAt: 2000 });
+
+    await update(t, "user_captain", { teamId, name: "Bears" });
+    expect((await t.run((ctx) => ctx.db.get("teams", teamId)))?.name).toBe("Bears");
+  });
+
+  test("a soft-deleted Team is notFound, even to an Admin", async () => {
+    const t = testConvex(modules);
+    const { competitionId, managerId } = await seedRoster(t);
+    const teamId = await seedTeam(t, competitionId, managerId, "Gone", { deletedAt: 2000 });
+    const adminId = await seedUser(t, "user_admin");
+    await seedSystemRole(t, adminId, "admin");
+
+    expect(await refusalCode(update(t, "user_admin", { teamId, name: "Back" }))).toBe(
+      "notFound",
+    );
+  });
+
+  test.each(["registration", "active"] as const)("succeeds in %s", async (status) => {
+    const t = testConvex(modules);
+    const { teamId } = await seedRoster(t, status);
+
+    await update(t, "user_captain", { teamId, name: "Wolves" });
+    expect((await t.run((ctx) => ctx.db.get("teams", teamId)))?.name).toBe("Wolves");
+  });
+
+  test("refuses competitionEnded once the Competition has ended", async () => {
+    const t = testConvex(modules);
+    const { teamId } = await seedRoster(t, "ended");
+    const before = await snapshot(t);
+
+    expect(await refusalCode(update(t, "user_captain", { teamId, name: "Wolves" }))).toBe(
+      "competitionEnded",
+    );
+    expect(await snapshot(t)).toEqual(before);
+  });
+});
+
+describe("teams.leave", () => {
+  const leave = (t: T, clerkUserId: string, teamId: Id<"teams">) =>
+    as(t, clerkUserId).mutation(api.teams.leave, { teamId });
+
+  test("a member ends their own stint and tells the Captain", async () => {
+    const t = testConvex(modules);
+    const { competitionId, teamId, captainId, captainStint, memberId, memberStint } =
+      await seedRoster(t);
+    const otherId = await seedUser(t, "user_other");
+    const otherStint = await seedTeamMember(t, otherId, teamId, "member");
+    await recordToken(t, captainId);
+
+    expect(await leave(t, "user_member", teamId)).toBeNull();
+
+    const stints = await stintsOf(t, teamId);
+    expect(stints.find((row) => row._id === memberStint)?.leftAt).toEqual(expect.any(Number));
+    for (const id of [captainStint, otherStint]) {
+      expect(stints.find((row) => row._id === id)).not.toHaveProperty("leftAt");
+    }
+    const rows = await notificationRows(t);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      userId: captainId,
+      competitionId,
+      actorId: memberId,
+      event: { kind: "memberLeft", teamId, userId: memberId },
+    });
+    expect(await pushesFor(t, captainId)).toHaveLength(1);
+  });
+
+  test("a Captain with another live member is refused captainMustTransfer", async () => {
+    const t = testConvex(modules);
+    const { teamId } = await seedRoster(t);
+    const before = await snapshot(t);
+
+    expect(await refusalCode(leave(t, "user_captain", teamId))).toBe("captainMustTransfer");
+    expect(await snapshot(t)).toEqual(before);
+  });
+
+  test("a solo Captain disbands the Team, silently, leaving its ledger rows", async () => {
+    const t = testConvex(modules);
+    const { managerId, teamId, captainId, memberId, memberStint } = await seedRoster(t);
+    await t.run((ctx) => ctx.db.patch(memberStint, { leftAt: 1500 }));
+    const request = await seedJoinRequest(t, teamId, memberId, {
+      initiator: "user",
+      status: "pending",
+    });
+    const ledgerId = await seedLedgerRow(t, teamId, managerId);
+    const ledgerBefore = await t.run((ctx) => ctx.db.get("ledger", ledgerId));
+
+    await leave(t, "user_captain", teamId);
+
+    const team = await t.run((ctx) => ctx.db.get("teams", teamId));
+    expect(team).toMatchObject({ deletedBy: captainId, deletedAt: expect.any(Number) });
+    const captainStint = (await stintsOf(t, teamId)).find((row) => row.userId === captainId);
+    expect(captainStint?.leftAt).toBe(team!.deletedAt);
+    const row = await t.run((ctx) => ctx.db.get("joinRequests", request));
+    expect(row).toMatchObject({ status: "cancelled", resolutionReason: "teamDeleted" });
+    expect(row).not.toHaveProperty("respondedBy");
+    expect(await notificationRows(t)).toHaveLength(0);
+    expect(await t.run((ctx) => ctx.db.get("ledger", ledgerId))).toEqual(ledgerBefore);
+  });
+
+  test("refuses notFound to a caller with no live stint on the Team", async () => {
+    const t = testConvex(modules);
+    const { competitionId, managerId, teamId } = await seedRoster(t);
+    await seedUser(t, "user_never");
+    const formerId = await seedUser(t, "user_former");
+    await seedTeamMember(t, formerId, teamId, "member", { leftAt: 1500 });
+    const bears = await seedTeam(t, competitionId, managerId, "Bears");
+    const bearId = await seedUser(t, "user_bear");
+    await seedTeamMember(t, bearId, bears, "member");
+    const before = await snapshot(t);
+
+    for (const clerkUserId of ["user_never", "user_former", "user_bear"]) {
+      expect(await refusalCode(leave(t, clerkUserId, teamId))).toBe("notFound");
+    }
+    expect(await snapshot(t)).toEqual(before);
+  });
+
+  test("a nonexistent or soft-deleted Team is notFound", async () => {
+    const t = testConvex(modules);
+    const { competitionId, managerId, teamId } = await seedRoster(t);
+    const gone = await seedTeam(t, competitionId, managerId, "Gone", { deletedAt: 2000 });
+    const goneId = await seedUser(t, "user_gone_member");
+    await seedTeamMember(t, goneId, gone, "member", { leftAt: 2000 });
+    await t.run(async (ctx) => {
+      for (const row of await ctx.db
+        .query("teamMembers")
+        .withIndex("by_team", (q) => q.eq("teamId", teamId))
+        .collect()) {
+        await ctx.db.delete("teamMembers", row._id);
+      }
+      await ctx.db.delete("teams", teamId);
+    });
+
+    expect(await refusalCode(leave(t, "user_member", teamId))).toBe("notFound");
+    expect(await refusalCode(leave(t, "user_gone_member", gone))).toBe("notFound");
+  });
+
+  test.each(["registration", "active"] as const)("a member may leave in %s", async (status) => {
+    const t = testConvex(modules);
+    const { teamId, memberStint } = await seedRoster(t, status);
+
+    await leave(t, "user_member", teamId);
+    expect(
+      (await t.run((ctx) => ctx.db.get("teamMembers", memberStint)))?.leftAt,
+    ).toEqual(expect.any(Number));
+  });
+
+  test("refuses competitionEnded once the Competition has ended", async () => {
+    const t = testConvex(modules);
+    const { teamId } = await seedRoster(t, "ended");
+    const before = await snapshot(t);
+
+    expect(await refusalCode(leave(t, "user_member", teamId))).toBe("competitionEnded");
+    expect(await snapshot(t)).toEqual(before);
+  });
+});
+
+describe("teams.removeMember", () => {
+  const removeMember = (t: T, clerkUserId: string, teamId: Id<"teams">, userId: Id<"users">) =>
+    as(t, clerkUserId).mutation(api.teams.removeMember, { teamId, userId });
+
+  test("the Captain ends the member's stint and tells them", async () => {
+    const t = testConvex(modules);
+    const { competitionId, teamId, captainId, captainStint, memberId, memberStint } =
+      await seedRoster(t);
+    await recordToken(t, memberId);
+
+    expect(await removeMember(t, "user_captain", teamId, memberId)).toBeNull();
+
+    expect(
+      (await t.run((ctx) => ctx.db.get("teamMembers", memberStint)))?.leftAt,
+    ).toEqual(expect.any(Number));
+    expect(await t.run((ctx) => ctx.db.get("teamMembers", captainStint))).not.toHaveProperty(
+      "leftAt",
+    );
+    const rows = await notificationRows(t);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      userId: memberId,
+      competitionId,
+      actorId: captainId,
+      event: { kind: "memberRemoved", teamId },
+    });
+    expect(await pushesFor(t, memberId)).toHaveLength(1);
+  });
+
+  test("refuses forbidden to a caller who is not the Captain", async () => {
+    const t = testConvex(modules);
+    const { teamId, captainId } = await seedRoster(t);
+    const otherId = await seedUser(t, "user_other");
+    await seedTeamMember(t, otherId, teamId, "member");
+    const before = await snapshot(t);
+
+    expect(await refusalCode(removeMember(t, "user_member", teamId, otherId))).toBe("forbidden");
+    expect(await refusalCode(removeMember(t, "user_manager", teamId, otherId))).toBe(
+      "forbidden",
+    );
+    expect(await refusalCode(removeMember(t, "user_member", teamId, captainId))).toBe(
+      "forbidden",
+    );
+    expect(await snapshot(t)).toEqual(before);
+  });
+
+  test("refuses notFound for a User with no live stint on the Team", async () => {
+    const t = testConvex(modules);
+    const { competitionId, managerId, teamId } = await seedRoster(t);
+    const outsider = await seedUser(t, "user_outsider");
+    const former = await seedUser(t, "user_former");
+    await seedTeamMember(t, former, teamId, "member", { leftAt: 1500 });
+    const bears = await seedTeam(t, competitionId, managerId, "Bears");
+    const bear = await seedUser(t, "user_bear");
+    await seedTeamMember(t, bear, bears, "member");
+    const before = await snapshot(t);
+
+    for (const userId of [outsider, former, bear]) {
+      expect(await refusalCode(removeMember(t, "user_captain", teamId, userId))).toBe(
+        "notFound",
+      );
+    }
+    expect(await snapshot(t)).toEqual(before);
+  });
+
+  test("refuses forbidden when the target is the Captain", async () => {
+    const t = testConvex(modules);
+    const { teamId, captainId } = await seedRoster(t);
+    const adminId = await seedUser(t, "user_admin");
+    await seedSystemRole(t, adminId, "admin");
+    const before = await snapshot(t);
+
+    for (const clerkUserId of ["user_captain", "user_admin"]) {
+      expect(await refusalCode(removeMember(t, clerkUserId, teamId, captainId))).toBe(
+        "forbidden",
+      );
+    }
+    expect(await snapshot(t)).toEqual(before);
+  });
+
+  test.each(["registration", "active"] as const)("succeeds in %s", async (status) => {
+    const t = testConvex(modules);
+    const { teamId, memberId, memberStint } = await seedRoster(t, status);
+
+    await removeMember(t, "user_captain", teamId, memberId);
+    expect(
+      (await t.run((ctx) => ctx.db.get("teamMembers", memberStint)))?.leftAt,
+    ).toEqual(expect.any(Number));
+  });
+
+  test("refuses competitionEnded once the Competition has ended", async () => {
+    const t = testConvex(modules);
+    const { teamId, memberId } = await seedRoster(t, "ended");
+    const before = await snapshot(t);
+
+    expect(await refusalCode(removeMember(t, "user_captain", teamId, memberId))).toBe(
+      "competitionEnded",
+    );
+    expect(await snapshot(t)).toEqual(before);
+  });
+});
+
+describe("teams.transferCaptaincy", () => {
+  const transfer = (t: T, clerkUserId: string, teamId: Id<"teams">, userId: Id<"users">) =>
+    as(t, clerkUserId).mutation(api.teams.transferCaptaincy, { teamId, userId });
+
+  async function liveCaptains(t: T, teamId: Id<"teams">) {
+    return (await stintsOf(t, teamId)).filter(
+      (row) => row.leftAt === undefined && row.role === "captain",
+    );
+  }
+
+  test.each([
+    ["the Captain", "user_captain"],
+    ["an Admin with no stint", "user_admin"],
+  ])("by %s leaves the target as the one live Captain", async (_, clerkUserId) => {
+    const t = testConvex(modules);
+    const { competitionId, teamId, captainId, captainStint, memberId } = await seedRoster(t);
+    const adminId = await seedUser(t, "user_admin");
+    await seedSystemRole(t, adminId, "admin");
+    await recordToken(t, memberId);
+
+    expect(await transfer(t, clerkUserId, teamId, memberId)).toBeNull();
+
+    const captains = await liveCaptains(t, teamId);
+    expect(captains).toHaveLength(1);
+    expect(captains[0]?.userId).toBe(memberId);
+    const former = await t.run((ctx) => ctx.db.get("teamMembers", captainStint));
+    expect(former).toMatchObject({ userId: captainId, role: "member" });
+    expect(former).not.toHaveProperty("leftAt");
+    const rows = await notificationRows(t);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      userId: memberId,
+      competitionId,
+      actorId: clerkUserId === "user_admin" ? adminId : captainId,
+      event: { kind: "captaincyTransferred", teamId },
+    });
+    expect(await pushesFor(t, memberId)).toHaveLength(1);
+  });
+
+  test("refuses notFound for a target who is not a live member", async () => {
+    const t = testConvex(modules);
+    const { teamId, captainId } = await seedRoster(t);
+    const outsider = await seedUser(t, "user_outsider");
+    const former = await seedUser(t, "user_former");
+    await seedTeamMember(t, former, teamId, "member", { leftAt: 1500 });
+    const before = await snapshot(t);
+
+    for (const userId of [outsider, former, captainId]) {
+      expect(await refusalCode(transfer(t, "user_captain", teamId, userId))).toBe("notFound");
+    }
+    expect(await snapshot(t)).toEqual(before);
+  });
+
+  test("refuses forbidden to a member", async () => {
+    const t = testConvex(modules);
+    const { teamId, memberId } = await seedRoster(t);
+    const before = await snapshot(t);
+
+    expect(await refusalCode(transfer(t, "user_member", teamId, memberId))).toBe("forbidden");
+    expect(await snapshot(t)).toEqual(before);
+  });
+
+  test.each(["registration", "active"] as const)("succeeds in %s", async (status) => {
+    const t = testConvex(modules);
+    const { teamId, memberId } = await seedRoster(t, status);
+
+    await transfer(t, "user_captain", teamId, memberId);
+    expect((await liveCaptains(t, teamId)).map((row) => row.userId)).toEqual([memberId]);
+  });
+
+  test("refuses competitionEnded once the Competition has ended", async () => {
+    const t = testConvex(modules);
+    const { teamId, memberId } = await seedRoster(t, "ended");
+    const before = await snapshot(t);
+
+    expect(await refusalCode(transfer(t, "user_captain", teamId, memberId))).toBe(
+      "competitionEnded",
+    );
+    expect(await snapshot(t)).toEqual(before);
+  });
+});
+
+describe("teams.softDelete", () => {
+  const softDelete = (t: T, clerkUserId: string, teamId: Id<"teams">) =>
+    as(t, clerkUserId).mutation(api.teams.softDelete, { teamId });
+
+  test("the manager tells each live member, deletes the Team and ends every stint", async () => {
+    const t = testConvex(modules);
+    const { competitionId, managerId, teamId, captainId, memberId } = await seedRoster(t);
+    const secondId = await seedUser(t, "user_second");
+    await seedTeamMember(t, secondId, teamId, "member");
+    const formerId = await seedUser(t, "user_former");
+    const formerStint = await seedTeamMember(t, formerId, teamId, "member", { leftAt: 1500 });
+    const roster = [captainId, memberId, secondId];
+    for (const userId of roster) await recordToken(t, userId);
+
+    const applicantId = await seedUser(t, "user_applicant");
+    const inviteeId = await seedUser(t, "user_invitee");
+    const request = await seedJoinRequest(t, teamId, applicantId, {
+      initiator: "user",
+      status: "pending",
+    });
+    const invite = await seedJoinRequest(t, teamId, inviteeId, {
+      initiator: "team",
+      status: "pending",
+    });
+    const rejected = await seedJoinRequest(t, teamId, formerId, {
+      initiator: "user",
+      status: "rejected",
+    });
+    const bears = await seedTeam(t, competitionId, managerId, "Bears");
+    const elsewhere = await seedJoinRequest(t, bears, applicantId, {
+      initiator: "user",
+      status: "pending",
+    });
+    const untouched = await t.run(async (ctx) => ({
+      rejected: await ctx.db.get("joinRequests", rejected),
+      elsewhere: await ctx.db.get("joinRequests", elsewhere),
+      formerStint: await ctx.db.get("teamMembers", formerStint),
+    }));
+
+    expect(await softDelete(t, "user_manager", teamId)).toBeNull();
+
+    const rows = await notificationRows(t);
+    expect(rows.map((row) => row.userId).sort()).toEqual([...roster].sort());
+    for (const row of rows) {
+      expect(row).toMatchObject({
+        competitionId,
+        actorId: managerId,
+        event: { kind: "teamDeleted", teamId },
+      });
+    }
+    for (const userId of roster) expect(await pushesFor(t, userId)).toHaveLength(1);
+
+    const team = await t.run((ctx) => ctx.db.get("teams", teamId));
+    expect(team).toMatchObject({ deletedBy: managerId, deletedAt: expect.any(Number) });
+    for (const row of await stintsOf(t, teamId)) {
+      if (row._id !== formerStint) expect(row.leftAt).toBe(team!.deletedAt);
+    }
+    for (const id of [request, invite]) {
+      const row = await t.run((ctx) => ctx.db.get("joinRequests", id));
+      expect(row).toMatchObject({ status: "cancelled", resolutionReason: "teamDeleted" });
+      expect(row).not.toHaveProperty("respondedAt");
+      expect(row).not.toHaveProperty("respondedBy");
+    }
+    expect(
+      await t.run(async (ctx) => ({
+        rejected: await ctx.db.get("joinRequests", rejected),
+        elsewhere: await ctx.db.get("joinRequests", elsewhere),
+        formerStint: await ctx.db.get("teamMembers", formerStint),
+      })),
+    ).toEqual(untouched);
+  });
+
+  test("an Admin on the roster deletes it, and is not told", async () => {
+    const t = testConvex(modules);
+    const { teamId, captainId, memberId } = await seedRoster(t);
+    const adminId = await seedUser(t, "user_admin");
+    await seedSystemRole(t, adminId, "admin");
+    await seedTeamMember(t, adminId, teamId, "member");
+
+    await softDelete(t, "user_admin", teamId);
+
+    const rows = await notificationRows(t);
+    expect(rows.map((row) => row.userId).sort()).toEqual([captainId, memberId].sort());
+    for (const row of rows) expect(row.actorId).toBe(adminId);
+    expect(await t.run((ctx) => ctx.db.get("teams", teamId))).toMatchObject({
+      deletedBy: adminId,
+    });
+    for (const row of await stintsOf(t, teamId)) expect(row.leftAt).toEqual(expect.any(Number));
+  });
+
+  test("never touches the Team's ledger rows", async () => {
+    const t = testConvex(modules);
+    const { managerId, teamId } = await seedRoster(t);
+    const ledgerId = await seedLedgerRow(t, teamId, managerId);
+    const before = await t.run((ctx) => ctx.db.get("ledger", ledgerId));
+
+    await softDelete(t, "user_manager", teamId);
+
+    expect(await t.run((ctx) => ctx.db.get("ledger", ledgerId))).toEqual(before);
+  });
+
+  test("refuses forbidden to the Team's Captain and to a reviewer", async () => {
+    const t = testConvex(modules);
+    const { competitionId, teamId } = await seedRoster(t);
+    const reviewerId = await seedUser(t, "user_reviewer");
+    await seedCompetitionRole(t, reviewerId, competitionId, "reviewer");
+    const before = await snapshot(t);
+
+    for (const clerkUserId of ["user_captain", "user_reviewer"]) {
+      expect(await refusalCode(softDelete(t, clerkUserId, teamId))).toBe("forbidden");
+    }
+    expect(await snapshot(t)).toEqual(before);
+  });
+
+  test("an already-deleted Team writes nothing and returns null", async () => {
+    const t = testConvex(modules);
+    const { teamId } = await seedRoster(t);
+    await softDelete(t, "user_manager", teamId);
+    const before = await snapshot(t);
+
+    expect(await softDelete(t, "user_manager", teamId)).toBeNull();
+    expect(await snapshot(t)).toEqual(before);
+  });
+
+  test("a nonexistent Team is notFound", async () => {
+    const t = testConvex(modules);
+    const { teamId } = await seedRoster(t);
+    await t.run((ctx) => ctx.db.delete("teams", teamId));
+
+    expect(await refusalCode(softDelete(t, "user_manager", teamId))).toBe("notFound");
+  });
+
+  test("a former member may create a Team afterwards, as its Captain", async () => {
+    const t = testConvex(modules);
+    const { competitionId, teamId, memberId } = await seedRoster(t);
+    await softDelete(t, "user_manager", teamId);
+
+    const newTeamId = await as(t, "user_member").mutation(api.teams.create, {
+      competitionId,
+      name: "Foxes",
+      joinPolicy: "open",
+    });
+
+    const stints = await stintsOf(t, newTeamId);
+    expect(stints).toHaveLength(1);
+    expect(stints[0]).toMatchObject({ userId: memberId, role: "captain" });
+  });
+
+  test.each(["registration", "active"] as const)("succeeds in %s", async (status) => {
+    const t = testConvex(modules);
+    const { teamId } = await seedRoster(t, status);
+
+    await softDelete(t, "user_manager", teamId);
+    expect((await t.run((ctx) => ctx.db.get("teams", teamId)))?.deletedAt).toEqual(
+      expect.any(Number),
+    );
+  });
+
+  test("refuses competitionEnded once the Competition has ended", async () => {
+    const t = testConvex(modules);
+    const { teamId } = await seedRoster(t, "ended");
+    const before = await snapshot(t);
+
+    expect(await refusalCode(softDelete(t, "user_manager", teamId))).toBe("competitionEnded");
+    expect(await snapshot(t)).toEqual(before);
   });
 });
