@@ -106,19 +106,26 @@ async function makeDraft(t: T, competitionId: Id<"competitions">) {
   await t.run((ctx) => ctx.db.patch(competitionId, { status: "draft" }));
 }
 
-function seedCompetition(t: T, status: Doc<"competitions">["status"]) {
+// `suffix` keeps the owner's clerk id and the name apart when two rows share a
+// status.
+function seedCompetition(
+  t: T,
+  status: Doc<"competitions">["status"],
+  overrides: { suffix?: string; startsAt?: number; endsAt?: number } = {},
+) {
+  const { suffix = "", startsAt = 1_700_000_000_000, endsAt = 1_700_600_000_000 } = overrides;
   return t.run(async (ctx) => {
     const createdBy = await ctx.db.insert("users", {
-      clerkUserId: `user_owner_${status}`,
+      clerkUserId: `user_owner_${status}${suffix}`,
       clerkUpdatedAt: 1000,
       updatedAt: 1000,
     });
     return ctx.db.insert("competitions", {
-      name: `Urban Legends (${status})`,
+      name: `Urban Legends (${status}${suffix})`,
       description: "The annual run.",
       status,
-      startsAt: 1_700_000_000_000,
-      endsAt: 1_700_600_000_000,
+      startsAt,
+      endsAt,
       registrationOpensAt: 1_699_000_000_000,
       registrationClosesAt: 1_699_900_000_000,
       config: { ...PRESETS["2026"].config, timezone: "America/New_York" },
@@ -173,11 +180,64 @@ describe("listForViewer", () => {
     await seedUser(t, "user_plain");
 
     for (const caller of [CREATOR_2026, "user_admin"]) {
-      expect(await idsFor(t, caller)).toEqual([c2026, c2025]);
+      expect(await idsFor(t, caller)).toEqual([c2025, c2026]);
     }
     for (const caller of [CREATOR_2025, "user_reviewer", CAPTAIN_2026, "user_plain", undefined]) {
       expect({ caller, ids: await idsFor(t, caller) }).toEqual({ caller, ids: [c2025] });
     }
+  });
+
+  test("home order: active and registration by start, ended by latest end, drafts newest first", async () => {
+    const t = convexTest(schema, modules);
+    const DAY = 86_400_000;
+    const at = (days: number) => 1_700_000_000_000 + days * DAY;
+    // Each pair is inserted against home order, so a rank left unsorted fails,
+    // and its other date disagrees with its key, so sorting on the wrong one
+    // fails too.
+    const draftOld = await seedCompetition(t, "draft", { suffix: " old" });
+    const endedEarly = await seedCompetition(t, "ended", {
+      suffix: " early",
+      startsAt: at(0),
+      endsAt: at(10),
+    });
+    const activeLate = await seedCompetition(t, "active", {
+      suffix: " late",
+      startsAt: at(5),
+      endsAt: at(50),
+    });
+    const registrationLate = await seedCompetition(t, "registration", {
+      suffix: " late",
+      startsAt: at(70),
+      endsAt: at(90),
+    });
+    const endedLate = await seedCompetition(t, "ended", {
+      suffix: " late",
+      startsAt: at(1),
+      endsAt: at(20),
+    });
+    const activeEarly = await seedCompetition(t, "active", {
+      suffix: " early",
+      startsAt: at(2),
+      endsAt: at(40),
+    });
+    const draftNew = await seedCompetition(t, "draft", { suffix: " new" });
+    const registrationEarly = await seedCompetition(t, "registration", {
+      suffix: " early",
+      startsAt: at(60),
+      endsAt: at(80),
+    });
+    await seedAdmin(t);
+
+    expect(await idsFor(t, "user_admin")).toEqual([
+      activeEarly,
+      activeLate,
+      registrationEarly,
+      registrationLate,
+      endedLate,
+      endedEarly,
+      draftNew,
+      draftOld,
+    ]);
   });
 
   test("the 2026 captain is Captain on 2026 with its Team and a Spectator on 2025", async () => {
@@ -186,7 +246,7 @@ describe("listForViewer", () => {
 
     const { systemRoles, competitions } = await list(t, CAPTAIN_2026);
     expect(systemRoles).toEqual([]);
-    const [r2026, r2025] = competitions;
+    const [r2025, r2026] = competitions;
     expect(r2026).toMatchObject({ _id: c2026, membership: "captain", teamId: team2026 });
     expect(r2026).not.toHaveProperty("competitionRole");
     expect(r2025).toMatchObject({ _id: c2025, membership: "spectator" });
@@ -236,7 +296,7 @@ describe("listForViewer", () => {
 
     const { systemRoles, competitions } = await list(t, "user_admin");
     expect(systemRoles).toEqual(["admin"]);
-    expect(competitions.map((r) => r._id)).toEqual([draft, ended, c2026, c2025]);
+    expect(competitions.map((r) => r._id)).toEqual([c2025, c2026, ended, draft]);
     for (const row of competitions) {
       expect(row.membership).toBe("spectator");
       expect(row).not.toHaveProperty("competitionRole");
@@ -253,7 +313,7 @@ describe("listForViewer", () => {
 
     const { systemRoles, competitions } = await list(t, "user_plain");
     expect(systemRoles).toEqual([]);
-    expect(competitions.map((r) => r._id)).toEqual([registration, c2026, c2025]);
+    expect(competitions.map((r) => r._id)).toEqual([c2025, c2026, registration]);
     for (const row of competitions) expect(row.membership).toBe("spectator");
   });
 
@@ -296,9 +356,7 @@ describe("listForViewer", () => {
 
     const result = await list(t);
     expect(result.systemRoles).toEqual([]);
-    expect(result.competitions.map((r) => r._id).sort()).toEqual(
-      [registration, active, ended].sort(),
-    );
+    expect(result.competitions.map((r) => r._id)).toEqual([active, registration, ended]);
     for (const row of result.competitions) {
       expect(row.membership).toBe("spectator");
       expect(row).not.toHaveProperty("teamId");
@@ -313,7 +371,7 @@ describe("listForViewer", () => {
     await seedCompetition(t, "draft");
 
     const signedOut = await list(t);
-    expect(signedOut.competitions.map((r) => r._id)).toEqual([c2026, c2025]);
+    expect(signedOut.competitions.map((r) => r._id)).toEqual([c2025, c2026]);
     for (const caller of ["user_deleted", "user_not_yet_provisioned"]) {
       expect({ caller, result: await list(t, caller) }).toEqual({ caller, result: signedOut });
     }

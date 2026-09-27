@@ -253,5 +253,16 @@
   "role.admin": "Admin",
   "role.organizer": "Organizer",
   "role.competitionManager": "Competition manager",
-  "role.reviewer": "Reviewer"
+  "role.reviewer": "Reviewer",
+  "newCompetition.startingPoint": "Start from",
+  "newCompetition.blank": "Blank",
+  "newCompetition.blankDescription": "One tier, a two-person group rule, manual review and no caps. You set up the rest in Configuration.",
+  "newCompetition.name": "Name",
+  "newCompetition.description": "Description",
+  "newCompetition.registrationOpensAt": "Registration opens",
+  "newCompetition.registrationClosesAt": "Registration closes",
+  "newCompetition.startsAt": "Scoring starts",
+  "newCompetition.endsAt": "Scoring ends",
+  "newCompetition.nameRequired": "Give the competition a name.",
+  "newCompetition.create": "Create competition"
 }
