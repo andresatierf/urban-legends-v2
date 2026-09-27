@@ -12,7 +12,7 @@ import {
 const t1 = { teamId: "t1" };
 const t2 = { teamId: "t2" };
 
-// Every row names all six permissions, so a rule that leaks into a permission
+// Every row names all seven permissions, so a rule that leaks into a permission
 // it should not grant fails here rather than going unasserted.
 type Expected = Record<Permission, boolean>;
 
@@ -23,6 +23,7 @@ const none: Expected = {
   review: false,
   grantSystemRole: false,
   viewEvidence: false,
+  captainTeam: false,
 };
 
 const all: Expected = {
@@ -32,6 +33,7 @@ const all: Expected = {
   review: true,
   grantSystemRole: true,
   viewEvidence: true,
+  captainTeam: true,
 };
 
 const reviewerOnT1: Grants = {
@@ -84,10 +86,10 @@ describe("can", () => {
       { ...none, review: true, viewEvidence: true },
     ],
     [
-      "a Competition Manager on t1 may not review t1",
+      "a Competition Manager captaining t1 may not review t1 but captains it",
       managerOnT1,
       t1,
-      { ...none, viewDraft: true, manageCompetition: true, viewEvidence: true },
+      { ...none, viewDraft: true, manageCompetition: true, viewEvidence: true, captainTeam: true },
     ],
     [
       "a Competition Manager on t1 may review t2",
@@ -96,23 +98,23 @@ describe("can", () => {
       { ...none, viewDraft: true, manageCompetition: true, review: true, viewEvidence: true },
     ],
     [
-      "a member of t1 may view t1's evidence but not review it",
+      "a member of t1 may view t1's evidence but neither review nor captain it",
       memberOfT1,
       t1,
       { ...none, viewEvidence: true },
     ],
     ["a member of t1 may not view t2's evidence", memberOfT1, t2, none],
     [
-      "a captain of t1 may view t1's evidence but not review it",
+      "a captain of t1 may view t1's evidence and captain it, but not review it",
       captainOfT1,
       t1,
-      { ...none, viewEvidence: true },
+      { ...none, viewEvidence: true, captainTeam: true },
     ],
-    ["a captain of t1 may not view t2's evidence", captainOfT1, t2, none],
+    ["a captain of t1 may neither view t2's evidence nor captain t2", captainOfT1, t2, none],
   ])("%s", (_, grants, target, expected) => {
     for (const permission of PERMISSIONS) {
       const allowed =
-        permission === "review" || permission === "viewEvidence"
+        permission === "review" || permission === "viewEvidence" || permission === "captainTeam"
           ? can(grants, permission, target)
           : can(grants, permission);
       expect({ permission, allowed }).toEqual({ permission, allowed: expected[permission] });
@@ -125,6 +127,9 @@ describe("can", () => {
     // @ts-expect-error -- `review` without a TeamTarget is a compile error
     const untargeted = () => can({ systemRoles: [] }, "review");
     expect(untargeted).toBeFunction();
+    // @ts-expect-error -- `captainTeam` without a TeamTarget is a compile error
+    const uncaptained = () => can({ systemRoles: [] }, "captainTeam");
+    expect(uncaptained).toBeFunction();
   });
 });
 

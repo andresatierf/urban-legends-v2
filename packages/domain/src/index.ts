@@ -43,6 +43,17 @@ export const REFUSAL_CODES = [
   "configurationConflict",
   "timezoneLocked",
   "competitionEnded",
+  "registrationClosed",
+  "alreadyOnTeam",
+  "teamFull",
+  "teamClosed",
+  "requestPending",
+  "requestRejected",
+  "requestExpired",
+  "requestResolved",
+  "captainMustTransfer",
+  "invalidName",
+  "invalidMessage",
 ] as const;
 
 export type RefusalCode = (typeof REFUSAL_CODES)[number];
@@ -62,6 +73,7 @@ export type Refusal =
 
 export * from "./authority";
 export * from "./configuration";
+export * from "./teams";
 export * from "./timezones";
 
 export const UNNAMED_USER_NAME = "Unnamed user";

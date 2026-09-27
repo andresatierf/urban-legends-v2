@@ -113,7 +113,8 @@ export default defineSchema({
   // invariants, not validator rules.
   teams: defineTable({
     competitionId: v.id("competitions"),
-    // Unique within the Competition; enforced in the lifecycle module.
+    // Trimmed, 1–40 chars, unique case-insensitively among live Teams; enforced
+    // in teams.ts.
     name: v.string(),
     joinPolicy: v.union(v.literal("open"), v.literal("closed")),
     deletedAt: v.optional(v.number()),

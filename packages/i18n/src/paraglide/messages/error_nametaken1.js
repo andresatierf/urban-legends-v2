@@ -6,17 +6,17 @@ import { getLocale, experimentalStaticLocale } from '../runtime.js';
 /** @typedef {{}} Error_Nametaken1Inputs */
 
 const en_error_nametaken1 = /** @type {(inputs: Error_Nametaken1Inputs) => LocalizedString} */ () => {
-	return /** @type {LocalizedString} */ (`Another competition already has that name.`)
+	return /** @type {LocalizedString} */ (`That name is already taken.`)
 };
 
 const pt_error_nametaken1 = /** @type {(inputs: Error_Nametaken1Inputs) => LocalizedString} */ () => {
-	return /** @type {LocalizedString} */ (`Já existe outra competição com esse nome.`)
+	return /** @type {LocalizedString} */ (`Esse nome já está a ser usado.`)
 };
 
 /**
 * | output |
 * | --- |
-* | "Another competition already has that name." |
+* | "That name is already taken." |
 *
 * @param {Error_Nametaken1Inputs} inputs
 * @param {{ locale?: "en" | "pt" }} options

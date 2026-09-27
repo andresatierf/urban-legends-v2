@@ -251,6 +251,44 @@ describe("require", () => {
     ).toBe("forbidden");
   });
 
+  test("captainTeam: the Captain of A passes on A; forbidden on B; a member of A and a Competition manager are forbidden on A", async () => {
+    const t = convexTest(schema, modules);
+    const { registration, teamA, teamB } = await seed(t);
+    const captainId = await seedUser(t, "user_captain");
+    await seedTeamMember(t, captainId, teamA, "captain");
+    const memberId = await seedUser(t, "user_member");
+    await seedTeamMember(t, memberId, teamA, "member");
+    const managerId = await seedUser(t, "user_manager");
+    await seedCompetitionRole(t, managerId, registration, "competition_manager");
+    const asCaptain = as(t, "user_captain");
+
+    const user = await asCaptain.run((ctx) => require(ctx, "captainTeam", { teamId: teamA }));
+    expect(user._id).toBe(captainId);
+    expect(
+      await refusalCode(asCaptain.run((ctx) => require(ctx, "captainTeam", { teamId: teamB }))),
+    ).toBe("forbidden");
+    for (const clerkUserId of ["user_member", "user_manager"]) {
+      expect(
+        await refusalCode(
+          as(t, clerkUserId).run((ctx) => require(ctx, "captainTeam", { teamId: teamA })),
+        ),
+      ).toBe("forbidden");
+    }
+  });
+
+  test("captainTeam: an Admin passes on any Team", async () => {
+    const t = convexTest(schema, modules);
+    const { teamA, teamB } = await seed(t);
+    const adminId = await seedUser(t, "user_admin");
+    await seedSystemRole(t, adminId, "admin");
+    const asAdmin = as(t, "user_admin");
+
+    for (const teamId of [teamA, teamB]) {
+      const user = await asAdmin.run((ctx) => require(ctx, "captainTeam", { teamId }));
+      expect(user._id).toBe(adminId);
+    }
+  });
+
   describe("ended grants grant nothing", () => {
     test("a revoked Organizer is forbidden createCompetition", async () => {
       const t = convexTest(schema, modules);

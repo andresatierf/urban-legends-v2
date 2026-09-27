@@ -4,7 +4,7 @@ export type Error_Nametaken1Inputs = {};
 /**
 * | output |
 * | --- |
-* | "Another competition already has that name." |
+* | "That name is already taken." |
 *
 * @param {Error_Nametaken1Inputs} inputs
 * @param {{ locale?: "en" | "pt" }} options

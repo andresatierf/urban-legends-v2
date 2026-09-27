@@ -20,6 +20,7 @@ import type * as presets from "../presets.js";
 import type * as refusals from "../refusals.js";
 import type * as seasonFixtures from "../seasonFixtures.js";
 import type * as systemRoles from "../systemRoles.js";
+import type * as teams from "../teams.js";
 import type * as testing from "../testing.js";
 import type * as users from "../users.js";
 
@@ -42,6 +43,7 @@ declare const fullApi: ApiFromModules<{
   refusals: typeof refusals;
   seasonFixtures: typeof seasonFixtures;
   systemRoles: typeof systemRoles;
+  teams: typeof teams;
   testing: typeof testing;
   users: typeof users;
 }>;
