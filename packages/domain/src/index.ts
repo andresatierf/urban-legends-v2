@@ -23,6 +23,11 @@ export function canTransition(from: CompetitionStatus, to: CompetitionStatus): b
   return COMPETITION_TRANSITIONS[from].includes(to);
 }
 
+// The one status a Competition may move to next, or null once it has ended.
+export function nextLifecycleStep(status: CompetitionStatus): CompetitionStatus | null {
+  return COMPETITION_TRANSITIONS[status][0] ?? null;
+}
+
 export const REFUSAL_CODES = [
   "unauthenticated",
   "notProvisioned",

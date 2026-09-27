@@ -3,6 +3,7 @@ import {
   canTransition,
   displayName,
   isTimezone,
+  nextLifecycleStep,
   REFUSAL_CODES,
   TIMEZONES,
   UNNAMED_USER_NAME,
@@ -18,6 +19,17 @@ describe("canTransition", () => {
   test("never moves backwards or skips a phase", () => {
     expect(canTransition("draft", "active")).toBe(false);
     expect(canTransition("ended", "draft")).toBe(false);
+  });
+});
+
+describe("nextLifecycleStep", () => {
+  test.each([
+    ["draft", "registration"],
+    ["registration", "active"],
+    ["active", "ended"],
+    ["ended", null],
+  ] as const)("%s steps to %s", (from, to) => {
+    expect(nextLifecycleStep(from)).toBe(to);
   });
 });
 
