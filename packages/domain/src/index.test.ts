@@ -22,7 +22,7 @@ describe("canTransition", () => {
 });
 
 describe("REFUSAL_CODES", () => {
-  test("lists the six refusal codes in order", () => {
+  test("lists the fourteen refusal codes in order", () => {
     expect(REFUSAL_CODES).toEqual([
       "unauthenticated",
       "notProvisioned",
@@ -30,6 +30,14 @@ describe("REFUSAL_CODES", () => {
       "forbidden",
       "notFound",
       "invalidTimezone",
+      "nameTaken",
+      "invalidDates",
+      "invalidTransition",
+      "invalidConfiguration",
+      "tierInUse",
+      "configurationConflict",
+      "timezoneLocked",
+      "competitionEnded",
     ]);
   });
 });

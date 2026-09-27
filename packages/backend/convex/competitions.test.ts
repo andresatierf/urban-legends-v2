@@ -1,4 +1,7 @@
+import { BLANK_CONFIGURATION } from "@urban-legends/domain";
 import { convexTest, type TestConvex } from "convex-test";
+import type { FunctionArgs } from "convex/server";
+import { ConvexError } from "convex/values";
 import { describe, expect, test } from "vitest";
 
 import { type SeededRow, seedSeasonFixture } from "../testing/seasonFixtures";
@@ -387,5 +390,204 @@ describe("get", () => {
       expect(draft).toEqual(await detailOf(t, c2026));
       expect(draft!.status).toBe("draft");
     }
+  });
+});
+
+describe("create", () => {
+  const DATES = {
+    registrationOpensAt: 1_699_000_000_000,
+    registrationClosesAt: 1_699_900_000_000,
+    startsAt: 1_700_000_000_000,
+    endsAt: 1_700_600_000_000,
+  };
+
+  function create(
+    t: T,
+    clerkUserId: string,
+    args: Partial<FunctionArgs<typeof api.competitions.create>>,
+  ) {
+    return as(t, clerkUserId).mutation(api.competitions.create, {
+      name: "Urban Legends 2026",
+      description: "The annual run.",
+      start: { preset: "2026" },
+      ...DATES,
+      ...args,
+    });
+  }
+
+  async function refusalCode(promise: Promise<unknown>) {
+    try {
+      await promise;
+    } catch (error) {
+      expect(error).toBeInstanceOf(ConvexError);
+      return (error as ConvexError<{ code: string }>).data.code;
+    }
+    throw new Error("expected a refusal");
+  }
+
+  // A User holding a live Organizer System role, or a revoked one.
+  async function seedOrganizer(
+    t: T,
+    clerkUserId: string,
+    extra: { timezone?: string; revokedAt?: number } = {},
+  ) {
+    const { revokedAt, ...user } = extra;
+    return t.run(async (ctx) => {
+      const userId = await ctx.db.insert("users", {
+        clerkUserId,
+        clerkUpdatedAt: 1000,
+        updatedAt: 1000,
+        ...user,
+      });
+      await ctx.db.insert("systemRoles", {
+        userId,
+        role: "organizer",
+        createdBy: userId,
+        updatedAt: 1000,
+        ...(revokedAt !== undefined && { revokedAt }),
+      });
+      return userId;
+    });
+  }
+
+  function competitionRows(t: T) {
+    return t.run((ctx) => ctx.db.query("competitions").collect());
+  }
+
+  test.each(["2025", "2026"] as const)(
+    "the %s Preset makes a draft holding its Configuration, with the name trimmed",
+    async (key) => {
+      const t = convexTest(schema, modules);
+      const creator = await seedOrganizer(t, "user_organizer");
+
+      const id = await create(t, "user_organizer", {
+        name: "  Urban Legends 2026  ",
+        start: { preset: key },
+      });
+
+      const row = await t.run((ctx) => ctx.db.get("competitions", id));
+      expect(row).toMatchObject({
+        name: "Urban Legends 2026",
+        description: "The annual run.",
+        status: "draft",
+        presetKey: key,
+        configVersion: 1,
+        createdBy: creator,
+        ...DATES,
+      });
+      expect(row!.config).toEqual(PRESETS[key].config);
+    },
+  );
+
+  test("Blank uses the creator's timezone, or Europe/Lisbon without one, and has no presetKey", async () => {
+    const t = convexTest(schema, modules);
+    await seedOrganizer(t, "user_no_zone");
+    await seedOrganizer(t, "user_new_york", { timezone: "America/New_York" });
+
+    for (const [clerkUserId, name, timezone] of [
+      ["user_no_zone", "Lisbon run", "Europe/Lisbon"],
+      ["user_new_york", "New York run", "America/New_York"],
+    ] as const) {
+      const id = await create(t, clerkUserId, { name, start: { blank: true } });
+      const row = await t.run((ctx) => ctx.db.get("competitions", id));
+      expect(row!.config).toEqual(BLANK_CONFIGURATION(timezone));
+      expect("presetKey" in row!).toBe(false);
+    }
+  });
+
+  test("writes version 1 of the Configuration and makes the creator its manager", async () => {
+    const t = convexTest(schema, modules);
+    const creator = await seedOrganizer(t, "user_organizer");
+
+    const competitionId = await create(t, "user_organizer", {});
+
+    const competition = await t.run((ctx) => ctx.db.get("competitions", competitionId));
+    const versions = await t.run((ctx) => ctx.db.query("competitionConfigVersions").collect());
+    expect(versions).toHaveLength(1);
+    expect(versions[0]).toMatchObject({ competitionId, version: 1, createdBy: creator });
+    expect(versions[0]!.config).toEqual(competition!.config);
+
+    const roles = await t.run((ctx) => ctx.db.query("competitionRoles").collect());
+    expect(roles).toHaveLength(1);
+    expect(roles[0]).toMatchObject({
+      userId: creator,
+      competitionId,
+      role: "competition_manager",
+      createdBy: creator,
+    });
+    expect(roles[0]).not.toHaveProperty("revokedAt");
+  });
+
+  test("an Admin with no Organizer role creates and becomes the manager", async () => {
+    const t = convexTest(schema, modules);
+    await seedAdmin(t);
+
+    const competitionId = await create(t, "user_admin", {});
+
+    const admin = await t.run((ctx) =>
+      ctx.db
+        .query("users")
+        .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", "user_admin"))
+        .unique(),
+    );
+    const roles = await t.run((ctx) => ctx.db.query("competitionRoles").collect());
+    expect(roles).toEqual([
+      expect.objectContaining({
+        userId: admin!._id,
+        competitionId,
+        role: "competition_manager",
+      }),
+    ]);
+  });
+
+  test("refuses nameTaken for the same name in another case or with surrounding spaces", async () => {
+    const t = convexTest(schema, modules);
+    await seedOrganizer(t, "user_organizer");
+    await create(t, "user_organizer", { name: "Urban Legends 2026" });
+
+    for (const name of ["urban legends 2026", "  Urban Legends 2026  ", "URBAN LEGENDS 2026"]) {
+      expect({ name, code: await refusalCode(create(t, "user_organizer", { name })) }).toEqual({
+        name,
+        code: "nameTaken",
+      });
+    }
+    expect(await competitionRows(t)).toHaveLength(1);
+  });
+
+  test("rejects a name that trims to empty, not as a Refusal, and writes nothing", async () => {
+    const t = convexTest(schema, modules);
+    await seedOrganizer(t, "user_organizer");
+
+    const error = await create(t, "user_organizer", { name: "   " }).catch((e: unknown) => e);
+    expect(error).not.toBeInstanceOf(ConvexError);
+    expect(error).toHaveProperty("message", expect.stringMatching(/needs a name/));
+    expect(await competitionRows(t)).toEqual([]);
+  });
+
+  test.each([
+    ["registration closes before it opens", { registrationClosesAt: DATES.registrationOpensAt - 1 }],
+    ["registration closes as it opens", { registrationClosesAt: DATES.registrationOpensAt }],
+    ["it ends before it starts", { endsAt: DATES.startsAt - 1 }],
+    ["it ends as it starts", { endsAt: DATES.startsAt }],
+  ])("refuses invalidDates when %s and writes nothing", async (_, dates) => {
+    const t = convexTest(schema, modules);
+    await seedOrganizer(t, "user_organizer");
+
+    expect(await refusalCode(create(t, "user_organizer", dates))).toBe("invalidDates");
+    expect(await competitionRows(t)).toEqual([]);
+  });
+
+  test("refuses forbidden to a User with no System role and to a revoked Organizer", async () => {
+    const t = convexTest(schema, modules);
+    await seedUser(t, "user_plain");
+    await seedOrganizer(t, "user_former", { revokedAt: 2000 });
+
+    for (const caller of ["user_plain", "user_former"]) {
+      expect({ caller, code: await refusalCode(create(t, caller, {})) }).toEqual({
+        caller,
+        code: "forbidden",
+      });
+    }
+    expect(await competitionRows(t)).toEqual([]);
   });
 });

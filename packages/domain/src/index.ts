@@ -8,6 +8,8 @@
  * and the push text Convex sends go through one function and cannot drift.
  */
 
+import type { ConfigurationIssue } from "./configuration";
+
 export type CompetitionStatus = "draft" | "registration" | "active" | "ended";
 
 export const COMPETITION_TRANSITIONS: Record<CompetitionStatus, readonly CompetitionStatus[]> = {
@@ -28,16 +30,33 @@ export const REFUSAL_CODES = [
   "forbidden",
   "notFound",
   "invalidTimezone",
+  "nameTaken",
+  "invalidDates",
+  "invalidTransition",
+  "invalidConfiguration",
+  "tierInUse",
+  "configurationConflict",
+  "timezoneLocked",
+  "competitionEnded",
 ] as const;
 
 export type RefusalCode = (typeof REFUSAL_CODES)[number];
 
+// The codes a Refusal carries alone, with no payload.
+export type BareRefusalCode = Exclude<RefusalCode, "invalidConfiguration" | "configurationConflict">;
+
 // Thrown as `ConvexError` data by the backend. A `type` alias, not an
 // `interface`, so it satisfies Convex's `Value` constraint without importing
-// Convex here. Later codes and per-code params extend this union.
-export type Refusal = { code: RefusalCode };
+// Convex here. A union on `code`: most codes stand alone, `invalidConfiguration`
+// carries every `ConfigurationIssue` and `configurationConflict` the version the
+// edit lost to.
+export type Refusal =
+  | { code: BareRefusalCode }
+  | { code: "invalidConfiguration"; issues: ConfigurationIssue[] }
+  | { code: "configurationConflict"; currentVersion: number };
 
 export * from "./authority";
+export * from "./configuration";
 export * from "./timezones";
 
 export const UNNAMED_USER_NAME = "Unnamed user";

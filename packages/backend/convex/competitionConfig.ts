@@ -1,3 +1,4 @@
+import type { Configuration as DomainConfiguration } from "@urban-legends/domain";
 import { type Infer, v } from "convex/values";
 
 // The Configuration shape, in one place: `competitions.config` holds the live
@@ -7,9 +8,8 @@ import { type Infer, v } from "convex/values";
 //
 // Shape only. Numeric and cross-field invariants — `min ≤ max` on
 // `evidencePerParticipation` and `teamSize`, unique non-empty tier keys,
-// `groupRule.min` in range, `caps[].max ≥ 1`, non-zero integer points — are the
-// lifecycle modules' job per the Conventions section of that document; do not
-// add them here.
+// `groupRule.min` in range, `caps[].max ≥ 1`, non-zero integer points — belong
+// to `configurationIssues` in @urban-legends/domain; do not add them here.
 export const configValidator = v.object({
   // IANA zone, e.g. "Europe/Lisbon". Day and week bucketing converts at the edge
   // using this, never a User's own `timezone`.
@@ -29,7 +29,7 @@ export const configValidator = v.object({
     groupRule: v.union(
       // Fraction of team size, 0 < min ≤ 1.
       v.object({ kind: v.literal("ratio"), min: v.number() }),
-      // Head count, min ≥ 1.
+      // Head count, integer min ≥ 1 and min ≤ teamSize.max.
       v.object({ kind: v.literal("count"), min: v.number() }),
     ),
   }),
@@ -60,3 +60,8 @@ export const configValidator = v.object({
 });
 
 export type Configuration = Infer<typeof configValidator>;
+
+// The domain's hand-written `Configuration` must be this exact shape, both ways,
+// or `configurationIssues` could pass a Configuration the validator rejects.
+type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+true satisfies Same<Configuration, DomainConfiguration>;
