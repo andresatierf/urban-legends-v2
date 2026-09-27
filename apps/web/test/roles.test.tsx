@@ -1,0 +1,138 @@
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import type { Id } from "@urban-legends/backend/dataModel";
+import type { TestBackend } from "@urban-legends/backend/testing";
+import { ConvexError } from "convex/values";
+import { toast } from "sonner";
+import { afterEach, describe, expect, test } from "vitest";
+import { renderAt } from "./renderAt";
+import { seedFixtures, seedUser, setStatus } from "./seed";
+
+afterEach(() => {
+  toast.dismiss();
+});
+
+type Ids = Awaited<ReturnType<typeof seedFixtures>>;
+type Seeded = Ids & { rita: Id<"users"> };
+
+const CREATOR = "user_2026_creator";
+
+// Fixture Users have no name, so Rita is the one findable by name.
+async function openRoles(extra?: (t: TestBackend, seeded: Seeded) => Promise<unknown>) {
+  const rendered = await renderAt(({ c2026 }: Seeded) => `/c/${c2026}/manage/roles`, {
+    as: CREATOR,
+    seed: async (t) => {
+      const ids = await seedFixtures(t);
+      const rita = await seedUser(t, "user_rita", { firstName: "Rita", lastName: "Reis", email: "rita@example.com" });
+      const seeded = { ...ids, rita };
+      await extra?.(t, seeded);
+      return seeded;
+    },
+  });
+  await screen.findByRole("heading", { level: 1, name: "Roles" }, { timeout: 5000 });
+  await screen.findByRole("list", { name: "People with a role" });
+  return rendered;
+}
+
+function grantRole(t: TestBackend, { c2026, rita }: Seeded, role: "reviewer" | "competition_manager") {
+  return t.run((ctx) =>
+    ctx.db.insert("competitionRoles", { userId: rita, competitionId: c2026, role, createdBy: rita, updatedAt: 1000 }),
+  );
+}
+
+function ritaRoles(t: TestBackend, { c2026, rita }: Seeded) {
+  return t.run((ctx) =>
+    ctx.db
+      .query("competitionRoles")
+      .withIndex("by_competition_and_user", (q) => q.eq("competitionId", c2026).eq("userId", rita))
+      .collect(),
+  );
+}
+
+const live = <Row extends { revokedAt?: number }>(rows: Row[]) => rows.filter((row) => row.revokedAt === undefined);
+
+// Rita can sit in both lists, so every lookup is scoped to one of them.
+const holders = () => within(screen.getByRole("list", { name: "People with a role" }));
+const results = () => within(screen.getByRole("list", { name: "Search results" }));
+const ritaHolder = () => within(holders().getByRole("group", { name: "Rita Reis" }));
+const roleSelect = () => ritaHolder().getByRole("combobox", { name: "Role" }) as HTMLSelectElement;
+
+function search(query: string) {
+  fireEvent.change(screen.getByRole("searchbox", { name: "Search by name or email" }), { target: { value: query } });
+}
+
+async function addRitaFromSearch() {
+  search("rita");
+  const result = await results().findByRole("group", { name: "Rita Reis" });
+  expect(within(result).getByText("rita@example.com")).toBeTruthy();
+  fireEvent.click(within(result).getByRole("button", { name: "Add" }));
+}
+
+describe("the Roles page", () => {
+  test("searching and adding a person as Reviewer lists them with that role and writes one live row", async () => {
+    const { t, seeded } = await openRoles();
+
+    await addRitaFromSearch();
+
+    await waitFor(() => expect(roleSelect().value).toBe("reviewer"));
+    const rows = await ritaRoles(t, seeded);
+    expect(rows).toHaveLength(1);
+    expect(live(rows).map((row) => row.role)).toEqual(["reviewer"]);
+    expect((screen.getByRole("searchbox", { name: "Search by name or email" }) as HTMLInputElement).value).toBe("");
+  });
+
+  test("changing a holder's role revokes the old row and writes the new one", async () => {
+    const { t, seeded } = await openRoles((t, seeded) => grantRole(t, seeded, "reviewer"));
+    await holders().findByRole("group", { name: "Rita Reis" });
+
+    fireEvent.change(roleSelect(), { target: { value: "competition_manager" } });
+
+    await waitFor(() => expect(roleSelect().value).toBe("competition_manager"));
+    const rows = await ritaRoles(t, seeded);
+    expect(live(rows).map((row) => row.role)).toEqual(["competition_manager"]);
+    expect(rows.find((row) => row.role === "reviewer")?.revokedAt).toBeTypeOf("number");
+  });
+
+  test("Revoke removes the holder and leaves no live row", async () => {
+    const { t, seeded } = await openRoles((t, seeded) => grantRole(t, seeded, "competition_manager"));
+    await holders().findByRole("group", { name: "Rita Reis" });
+
+    fireEvent.click(ritaHolder().getByRole("button", { name: "Revoke" }));
+
+    await waitFor(() => expect(holders().queryByRole("group", { name: "Rita Reis" })).toBeNull());
+    expect(live(await ritaRoles(t, seeded))).toHaveLength(0);
+  });
+
+  test("a current holder is left out of the search results", async () => {
+    await openRoles((t, seeded) => grantRole(t, seeded, "reviewer"));
+    await holders().findByRole("group", { name: "Rita Reis" });
+
+    search("rita");
+
+    expect(await screen.findByText("No one matches that search.")).toBeTruthy();
+    expect(results().queryByRole("group", { name: "Rita Reis" })).toBeNull();
+  });
+
+  test("an ended Competition still opens and still takes a grant", async () => {
+    const { t, seeded } = await openRoles((t, { c2026 }) => setStatus(t, c2026, "ended"));
+    expect(screen.queryByRole("heading", { name: "You can't open this page" })).toBeNull();
+
+    await addRitaFromSearch();
+
+    await waitFor(() => expect(roleSelect().value).toBe("reviewer"));
+    expect(live(await ritaRoles(t, seeded)).map((row) => row.role)).toEqual(["reviewer"]);
+  });
+
+  test("a refused grant shows the refusal as a toast and writes nothing", async () => {
+    const { t, seeded, mutation } = await openRoles();
+    search("rita");
+    const result = await results().findByRole("group", { name: "Rita Reis" });
+    mutation.mockImplementationOnce(async () => {
+      throw new ConvexError({ code: "userDeleted" });
+    });
+
+    fireEvent.click(within(result).getByRole("button", { name: "Add" }));
+
+    expect(await screen.findByText("This account no longer exists.")).toBeTruthy();
+    expect(await ritaRoles(t, seeded)).toHaveLength(0);
+  });
+});

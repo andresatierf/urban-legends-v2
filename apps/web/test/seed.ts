@@ -73,10 +73,14 @@ export function seedPendingReviews(t: TestBackend, competitionId: Id<"competitio
   });
 }
 
-/** A User with no TeamMember and no role anywhere. */
-export function seedUser(t: TestBackend, clerkUserId: string) {
+/** A User with no TeamMember and no role anywhere, named Sam unless `fields` says otherwise. */
+export function seedUser(
+  t: TestBackend,
+  clerkUserId: string,
+  fields: { firstName?: string; lastName?: string; email?: string } = {},
+) {
   return t.run((ctx) =>
-    ctx.db.insert("users", { clerkUserId, firstName: "Sam", clerkUpdatedAt: 1000, updatedAt: 1000 }),
+    ctx.db.insert("users", { clerkUserId, firstName: "Sam", ...fields, clerkUpdatedAt: 1000, updatedAt: 1000 }),
   );
 }
 
