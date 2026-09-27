@@ -1,7 +1,8 @@
-import { convexTest, type TestConvex } from "convex-test";
+import type { TestConvex } from "convex-test";
 import { ConvexError } from "convex/values";
 import { afterEach, expect, test, vi } from "vitest";
 
+import { testConvex } from "../testing/client";
 import { internal } from "./_generated/api";
 import type { TableNames } from "./_generated/dataModel";
 import schema from "./schema";
@@ -60,7 +61,7 @@ async function seedEverything(t: TestConvex<typeof schema>) {
 test.each([[undefined], [""], ["false"], ["1"], ["TRUE"]])(
   "clearAll refuses forbidden when the variable is %j and deletes nothing",
   async (value) => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     await seedEverything(t);
     const before = await rowCounts(t);
     vi.stubEnv("ALLOW_DESTRUCTIVE_DEV_TOOLS", value);
@@ -71,7 +72,7 @@ test.each([[undefined], [""], ["false"], ["1"], ["TRUE"]])(
 );
 
 test("clearAll empties every table once the variable is exactly true", async () => {
-  const t = convexTest(schema, modules);
+  const t = testConvex(modules);
   await seedEverything(t);
   const before = await rowCounts(t);
   expect(before.users).toBeGreaterThan(0);

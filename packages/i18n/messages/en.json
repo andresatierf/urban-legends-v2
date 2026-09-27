@@ -264,5 +264,14 @@
   "newCompetition.startsAt": "Scoring starts",
   "newCompetition.endsAt": "Scoring ends",
   "newCompetition.nameRequired": "Give the competition a name.",
-  "newCompetition.create": "Create competition"
+  "newCompetition.create": "Create competition",
+  "pushPreferences.heading": "Push notifications",
+  "pushPreferences.hint": "Sent to the mobile app. Your inbox keeps everything.",
+  "pushPreferences.all": "All categories",
+  "pushPreferences.team": "Team",
+  "pushPreferences.review": "Review",
+  "pushPreferences.competition": "Competition",
+  "pushPreferences.roles": "Roles",
+  "pushPreferences.systemDenied": "Push notifications are off in your phone's system settings.",
+  "pushPreferences.openSettings": "Open system settings"
 }
