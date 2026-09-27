@@ -279,6 +279,12 @@ Invariants:
 
 Derived: member count, points, rank, recent activity.
 
+Authority: `captainTeam` (Team-scoped, so `can` and `require` take `{ teamId }`) holds for that Team's live Captain and for an Admin only. A member, the Captain of another Team and a Competition manager are refused `forbidden`.
+
+`teams.create` takes `{ competitionId, name, joinPolicy }` and refuses, in order: `unauthenticated` or `userDeleted`; `notFound` for a missing Competition, or a `draft` the caller lacks `viewDraft` on; `registrationClosed`; `alreadyOnTeam`; `invalidName`; `nameTaken`. A caller whose earlier stint in the Competition has `leftAt` set may create. It writes the Team and the creator's `captain` stint together, runs the `acceptedElsewhere` cascade, returns the id, and sends no Notification.
+
+The Team reads refuse `notFound` rather than returning null, unlike `competitions.get`. Both treat a missing Competition, or a `draft` without `viewDraft`, as `notFound`, and both work signed out. `teams.listForViewer` returns `{ teams }`: the live Teams by name ignoring case, then creation order, each as `{ teamId, name, joinPolicy, memberCount, max, captain }`, where `memberCount` counts live stints, `max` is `config.teamSize.max` and `captain` is the `UserIdentity` shape. A signed-in viewer also gets a `relation` on every row, in this precedence: `member` (their own Team); `invited` (`joinRequestId`, `expiresAt`, `message?`) for a pending invite; `requested` (`joinRequestId`, `expiresAt`) for a pending request; `rejected` for a request the Team rejected; otherwise `none`, which covers a declined invite and any cancelled or expired row. With `manageCompetition` the result also has `deleted: [{ teamId, name, joinPolicy, deletedAt }]` in the same order. `teams.get` returns `{ teamId, competitionId, name, joinPolicy, memberCount, teamSize, roster, deletedAt? }`. `roster` holds live stints only, as `{ userId, user, role, joinedAt }`, Captain first and then by `joinedAt`. A soft-deleted Team is `notFound` without `manageCompetition`, a former member included.
+
 ---
 
 ## `teamMembers`
