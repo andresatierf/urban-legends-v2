@@ -2,14 +2,17 @@ import { can, TEAM_NAME_MAX } from "@urban-legends/domain";
 import { v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
-import { type DatabaseReader, mutation, query } from "./_generated/server";
-import { loadGrants } from "./authority";
+import { type DatabaseReader, mutation, type MutationCtx, query } from "./_generated/server";
+import { loadGrants, require } from "./authority";
 import { grantsFor, viewerId } from "./competitions";
+import { notify } from "./notifications";
 import { refuse } from "./refusals";
 import { requireUser, userIdentity } from "./users";
 
 // Team creation and the Team reads. Unlike the Competition reads these refuse:
 // a Competition or Team the caller may not see is `notFound`, never null.
+// Roster changes (edit, leave, remove, transfer, soft-delete) are allowed until
+// the Competition has ended, and refused `competitionEnded` after.
 
 // A Team's live stints. A Team holds a handful of rows, so they are collected
 // and filtered here rather than with a query `.filter()`.
@@ -253,5 +256,189 @@ export const get = query({
       roster,
       ...(deletedAt !== undefined && { deletedAt }),
     };
+  },
+});
+
+// Soft-deletes the Team at `at`: ends every live stint and cancels the Team's
+// pending JoinRequests, silently and in the same mutation. Shared by the
+// manager's delete, a solo Captain's disband and the User deletion cascade, which
+// passes no `deletedBy`. Ledger rows are never touched. The caller notifies.
+export async function softDeleteTeam(
+  ctx: MutationCtx,
+  team: Doc<"teams">,
+  deletedBy: Id<"users"> | undefined,
+  at: number,
+): Promise<void> {
+  await ctx.db.patch(team._id, {
+    deletedAt: at,
+    updatedAt: at,
+    ...(deletedBy !== undefined && { deletedBy }),
+  });
+  for (const member of await liveRoster(ctx.db, team._id)) {
+    await ctx.db.patch(member._id, { leftAt: at, updatedAt: at });
+  }
+
+  const pending = (
+    await ctx.db
+      .query("joinRequests")
+      .withIndex("by_team", (q) => q.eq("teamId", team._id))
+      .collect()
+  ).filter((row) => row.status === "pending");
+  // `respondedAt` and `respondedBy` stay absent on a system resolution.
+  for (const row of pending) {
+    await ctx.db.patch(row._id, {
+      status: "cancelled",
+      resolutionReason: "teamDeleted",
+      updatedAt: at,
+    });
+  }
+}
+
+// The Team a Captain act targets, once `require(ctx, "captainTeam", …)` has
+// passed. A soft-deleted Team has no live Captain, so only an Admin reaches the
+// `notFound`.
+async function captainedTeam(db: DatabaseReader, teamId: Id<"teams">): Promise<Doc<"teams">> {
+  const team = await db.get("teams", teamId);
+  const competition = team === null ? null : await db.get("competitions", team.competitionId);
+  if (team === null || competition === null) return refuse("notFound");
+  if (competition.status === "ended") refuse("competitionEnded");
+  if (team.deletedAt !== undefined) refuse("notFound");
+  return team;
+}
+
+async function refuseIfEnded(db: DatabaseReader, competitionId: Id<"competitions">) {
+  if ((await db.get("competitions", competitionId))?.status === "ended") {
+    refuse("competitionEnded");
+  }
+}
+
+// The User's live stint on the Team, if any.
+async function liveStint(db: DatabaseReader, teamId: Id<"teams">, userId: Id<"users">) {
+  return (
+    await db
+      .query("teamMembers")
+      .withIndex("by_team_and_user", (q) => q.eq("teamId", teamId).eq("userId", userId))
+      .collect()
+  ).find((member) => member.leftAt === undefined);
+}
+
+// Edit Team: the name, under create's rules, and the joinPolicy. Silent.
+export const update = mutation({
+  args: {
+    teamId: v.id("teams"),
+    name: v.string(),
+    joinPolicy: v.union(v.literal("open"), v.literal("closed")),
+  },
+  handler: async (ctx, { teamId, name: rawName, joinPolicy }): Promise<null> => {
+    await require(ctx, "captainTeam", { teamId });
+    const team = await captainedTeam(ctx.db, teamId);
+    const name = await validatedTeamName(ctx.db, team.competitionId, rawName, teamId);
+
+    await ctx.db.patch(teamId, { name, joinPolicy, updatedAt: Date.now() });
+    return null;
+  },
+});
+
+// The caller ends their own stint. A Captain must transfer first, unless they
+// are the last one on the Team: then leaving disbands it, silently.
+export const leave = mutation({
+  args: { teamId: v.id("teams") },
+  handler: async (ctx, { teamId }): Promise<null> => {
+    const user = await requireUser(ctx);
+    const team = await ctx.db.get("teams", teamId);
+    if (team === null) return refuse("notFound");
+    const stint = await liveStint(ctx.db, teamId, user._id);
+    if (stint === undefined) return refuse("notFound");
+    await refuseIfEnded(ctx.db, team.competitionId);
+
+    const now = Date.now();
+    if (stint.role === "captain") {
+      const roster = await liveRoster(ctx.db, teamId);
+      if (roster.length > 1) refuse("captainMustTransfer");
+      await softDeleteTeam(ctx, team, user._id, now);
+      return null;
+    }
+
+    await ctx.db.patch(stint._id, { leftAt: now, updatedAt: now });
+    const captain = (await liveRoster(ctx.db, teamId)).find((member) => member.role === "captain");
+    await notify(ctx, {
+      competitionId: team.competitionId,
+      actorId: user._id,
+      recipients: captain === undefined ? [] : [captain.userId],
+      event: { kind: "memberLeft", teamId, userId: user._id },
+    });
+    return null;
+  },
+});
+
+// The Captain ends a member's stint. The Captain cannot be removed: captaincy
+// transfers first.
+export const removeMember = mutation({
+  args: { teamId: v.id("teams"), userId: v.id("users") },
+  handler: async (ctx, { teamId, userId }): Promise<null> => {
+    const actor = await require(ctx, "captainTeam", { teamId });
+    const team = await captainedTeam(ctx.db, teamId);
+    const stint = await liveStint(ctx.db, teamId, userId);
+    if (stint === undefined) return refuse("notFound");
+    if (stint.role === "captain") refuse("forbidden");
+
+    const now = Date.now();
+    await ctx.db.patch(stint._id, { leftAt: now, updatedAt: now });
+    await notify(ctx, {
+      competitionId: team.competitionId,
+      actorId: actor._id,
+      recipients: [userId],
+      event: { kind: "memberRemoved", teamId },
+    });
+    return null;
+  },
+});
+
+// Hands captaincy to a live member. The Captain demoted is read from the roster,
+// not from the actor, so an Admin's transfer still leaves exactly one.
+export const transferCaptaincy = mutation({
+  args: { teamId: v.id("teams"), userId: v.id("users") },
+  handler: async (ctx, { teamId, userId }): Promise<null> => {
+    const actor = await require(ctx, "captainTeam", { teamId });
+    const team = await captainedTeam(ctx.db, teamId);
+    const roster = await liveRoster(ctx.db, teamId);
+    const target = roster.find((member) => member.userId === userId);
+    if (target === undefined || target.role !== "member") return refuse("notFound");
+
+    const now = Date.now();
+    for (const member of roster.filter((row) => row.role === "captain")) {
+      await ctx.db.patch(member._id, { role: "member", updatedAt: now });
+    }
+    await ctx.db.patch(target._id, { role: "captain", updatedAt: now });
+    await notify(ctx, {
+      competitionId: team.competitionId,
+      actorId: actor._id,
+      recipients: [userId],
+      event: { kind: "captaincyTransferred", teamId },
+    });
+    return null;
+  },
+});
+
+// A Competition manager deletes a Team. Its live members are told before their
+// stints end; deleting an already-deleted Team is a no-op.
+export const softDelete = mutation({
+  args: { teamId: v.id("teams") },
+  handler: async (ctx, { teamId }): Promise<null> => {
+    const team = await ctx.db.get("teams", teamId);
+    if (team === null) return refuse("notFound");
+    const actor = await require(ctx, "manageCompetition", { competitionId: team.competitionId });
+    await refuseIfEnded(ctx.db, team.competitionId);
+    if (team.deletedAt !== undefined) return null;
+
+    const roster = await liveRoster(ctx.db, teamId);
+    await notify(ctx, {
+      competitionId: team.competitionId,
+      actorId: actor._id,
+      recipients: roster.map((member) => member.userId),
+      event: { kind: "teamDeleted", teamId },
+    });
+    await softDeleteTeam(ctx, team, actor._id, Date.now());
+    return null;
   },
 });
