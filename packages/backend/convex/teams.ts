@@ -1,4 +1,4 @@
-import { can, TEAM_NAME_MAX } from "@urban-legends/domain";
+import { can, displayName, TEAM_NAME_MAX } from "@urban-legends/domain";
 import { v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
@@ -7,7 +7,7 @@ import { loadGrants, require } from "./authority";
 import { grantsFor, viewerId } from "./competitions";
 import { notify } from "./notifications";
 import { refuse } from "./refusals";
-import { requireUser, userIdentity } from "./users";
+import { matchesInviteeQuery, requireUser, userIdentity } from "./users";
 
 // Team creation and the Team reads. Unlike the Competition reads these refuse:
 // a Competition or Team the caller may not see is `notFound`, never null.
@@ -16,7 +16,7 @@ import { requireUser, userIdentity } from "./users";
 
 // A Team's live stints. A Team holds a handful of rows, so they are collected
 // and filtered here rather than with a query `.filter()`.
-async function liveRoster(db: DatabaseReader, teamId: Id<"teams">) {
+export async function liveRoster(db: DatabaseReader, teamId: Id<"teams">) {
   return (
     await db
       .query("teamMembers")
@@ -92,6 +92,32 @@ function relation(
   return { kind: "none" as const };
 }
 
+// The `acceptedElsewhere` cascade: a User who is now on a Team has every other
+// pending request and invite in the Competition cancelled by the system,
+// silently. `exceptId` is the row being accepted, which is left alone.
+export async function cancelOtherPending(
+  ctx: MutationCtx,
+  userId: Id<"users">,
+  competitionId: Id<"competitions">,
+  now: number,
+  exceptId?: Id<"joinRequests">,
+) {
+  const pending = (
+    await ctx.db
+      .query("joinRequests")
+      .withIndex("by_user_and_status", (q) => q.eq("userId", userId).eq("status", "pending"))
+      .collect()
+  ).filter((row) => row.competitionId === competitionId && row._id !== exceptId);
+  // `respondedAt` and `respondedBy` stay absent on a system resolution.
+  for (const row of pending) {
+    await ctx.db.patch(row._id, {
+      status: "cancelled",
+      resolutionReason: "acceptedElsewhere",
+      updatedAt: now,
+    });
+  }
+}
+
 // Creates a Team during registration and makes the caller its Captain. Their
 // other pending requests and invites in the Competition are cancelled by the
 // system, silently: they are on a Team now.
@@ -130,20 +156,7 @@ export const create = mutation({
       updatedAt: now,
     });
 
-    const pending = (
-      await ctx.db
-        .query("joinRequests")
-        .withIndex("by_user_and_status", (q) => q.eq("userId", user._id).eq("status", "pending"))
-        .collect()
-    ).filter((row) => row.competitionId === competitionId);
-    // `respondedAt` and `respondedBy` stay absent on a system resolution.
-    for (const row of pending) {
-      await ctx.db.patch(row._id, {
-        status: "cancelled",
-        resolutionReason: "acceptedElsewhere",
-        updatedAt: now,
-      });
-    }
+    await cancelOtherPending(ctx, user._id, competitionId, now);
     return teamId;
   },
 });
@@ -512,3 +525,72 @@ export async function leaveTeamsOnDeletion(
     });
   }
 }
+
+// A Team's pending JoinRequests for its Captain, in creation order: the
+// requests Users sent and the invites the Team sent. A soft-deleted Team is
+// `notFound`, an Admin included.
+export const requests = query({
+  args: { teamId: v.id("teams") },
+  handler: async (ctx, { teamId }) => {
+    await require(ctx, "captainTeam", { teamId });
+    const team = await ctx.db.get("teams", teamId);
+    if (team === null || team.deletedAt !== undefined) return refuse("notFound");
+
+    const pending = (
+      await ctx.db
+        .query("joinRequests")
+        .withIndex("by_team", (q) => q.eq("teamId", teamId))
+        .collect()
+    ).filter((row) => row.status === "pending");
+    const entry = async (row: Doc<"joinRequests">) => ({
+      joinRequestId: row._id,
+      userId: row.userId,
+      user: userIdentity(await ctx.db.get("users", row.userId)),
+      ...(row.message !== undefined && { message: row.message }),
+      expiresAt: row.expiresAt,
+      createdBy: row.createdBy,
+    });
+
+    return {
+      requests: await Promise.all(pending.filter((row) => row.initiator === "user").map(entry)),
+      invites: await Promise.all(pending.filter((row) => row.initiator === "team").map(entry)),
+    };
+  },
+});
+
+const INVITEE_SEARCH_LIMIT = 20;
+
+// Live Users a Captain may invite: not deleted and without a live stint in the
+// Competition, matched by `matchesInviteeQuery`. Only the id and display name
+// leave, never an email. Hundreds of Users at most, so the full scan is fine.
+export const searchInvitees = query({
+  args: { teamId: v.id("teams"), query: v.string() },
+  handler: async (ctx, { teamId, query }) => {
+    await require(ctx, "captainTeam", { teamId });
+    if (query.trim() === "") return [];
+
+    const team = await ctx.db.get("teams", teamId);
+    if (team === null) return refuse("notFound");
+    const teams = await ctx.db
+      .query("teams")
+      .withIndex("by_competition", (q) => q.eq("competitionId", team.competitionId))
+      .collect();
+    const playing = new Set<Id<"users">>();
+    for (const { _id } of teams) {
+      for (const member of await liveRoster(ctx.db, _id)) playing.add(member.userId);
+    }
+
+    return (await ctx.db.query("users").collect())
+      .filter(
+        (user) =>
+          user.deletedAt === undefined &&
+          !playing.has(user._id) &&
+          matchesInviteeQuery(user, query),
+      )
+      .slice(0, INVITEE_SEARCH_LIMIT)
+      .map(({ _id, email, firstName, lastName }) => ({
+        userId: _id,
+        displayName: displayName({ email, firstName, lastName }),
+      }));
+  },
+});
