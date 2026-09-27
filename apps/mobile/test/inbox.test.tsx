@@ -1,0 +1,175 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
+import { expect, test } from "@jest/globals";
+import type { Id } from "@urban-legends/backend/dataModel";
+import type { TestBackend } from "@urban-legends/backend/testing";
+import { notificationText } from "@urban-legends/domain";
+import { router } from "expo-router";
+import { act, fireEvent, waitFor } from "expo-router/testing-library";
+import { renderAt } from "./renderAt";
+import { seedNotifications, seedSeason, seedUser, userIdOf } from "./seed";
+
+// `user_2026_member` has no fixture notifications, so every row these tests count
+// is one they seeded. The fixture's captain has its own: entryApproved,
+// adjustmentPosted and the rest.
+
+function teamOf(t: TestBackend, competitionId: Id<"competitions">) {
+  return t.run(async (ctx) => {
+    const team = await ctx.db
+      .query("teams")
+      .withIndex("by_competition", (q) => q.eq("competitionId", competitionId))
+      .first();
+    if (team === null) throw new Error("the fixture wrote no Team");
+    return team;
+  });
+}
+
+function notificationsOf(t: TestBackend, clerkUserId: string) {
+  return t.run(async (ctx) => {
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", clerkUserId))
+      .unique();
+    return ctx.db
+      .query("notifications")
+      .withIndex("by_user", (q) => q.eq("userId", user!._id))
+      .collect();
+  });
+}
+
+const started = (competitionId: Id<"competitions">, readAt?: number) => ({
+  competitionId,
+  event: { kind: "competitionStarted" as const },
+  ...(readAt !== undefined && { readAt }),
+});
+
+async function seedMemberRows(t: TestBackend, count: number, read = 0) {
+  const competitionId = await seedSeason(t, "2026");
+  const userId = await userIdOf(t, "user_2026_member");
+  await seedNotifications(t, userId, [
+    ...Array.from({ length: count }, () => started(competitionId)),
+    ...Array.from({ length: read }, () => started(competitionId, 1)),
+  ]);
+}
+
+test("the bell shows no badge and reads Inbox when nothing is unread", async () => {
+  const { screen } = await renderAt("/", { as: "user_2026_member", seed: (t) => seedMemberRows(t, 0, 1) });
+
+  expect(await screen.findByRole("link", { name: "Inbox" })).toBeTruthy();
+  await waitFor(() => expect(screen.queryByTestId("tab-entries")).not.toBeNull());
+  expect(screen.queryByTestId("inbox-badge")).toBeNull();
+});
+
+test.each([
+  [3, "3"],
+  [100, "99+"],
+])("with %d unread, the bell's badge reads %s", async (count, text) => {
+  const { screen } = await renderAt("/", { as: "user_2026_member", seed: (t) => seedMemberRows(t, count, 1) });
+
+  expect((await screen.findByTestId("inbox-badge")).props.children).toBe(text);
+  expect(screen.getByRole("link", { name: `Inbox, ${text} unread` })).toBeTruthy();
+});
+
+test("the Inbox lists each row's text and Competition, with a dot on the unread one", async () => {
+  let rows: { event: Parameters<typeof notificationText>[0]; team?: string }[] = [];
+  const { screen } = await renderAt("/inbox", {
+    as: "user_2026_member",
+    seed: async (t) => {
+      const competitionId = await seedSeason(t, "2026");
+      const team = await teamOf(t, competitionId);
+      const ended = { kind: "competitionEnded" as const, teamId: team._id, rank: 2, teamTotal: 30 };
+      rows = [{ event: { kind: "competitionStarted" } }, { event: ended, team: team.name }];
+      await seedNotifications(t, await userIdOf(t, "user_2026_member"), [
+        { competitionId, event: { kind: "competitionStarted" }, readAt: 1 },
+        { competitionId, event: ended },
+      ]);
+    },
+  });
+
+  for (const { event, team } of rows) {
+    const { title, body } = notificationText(
+      event,
+      { competition: "Urban Legends 2026", ...(team !== undefined && { team }) },
+      { locale: "en" },
+    );
+    expect(await screen.findByText(title)).toBeTruthy();
+    expect(screen.getByText(body)).toBeTruthy();
+  }
+  expect(screen.getAllByText("Urban Legends 2026")).toHaveLength(2);
+  expect(screen.getAllByLabelText("Unread")).toHaveLength(1);
+});
+
+test("with no notifications, the Inbox says so and offers nothing to mark", async () => {
+  const { screen } = await renderAt("/inbox", { as: "user_fresh", seed: (t) => seedUser(t, "user_fresh") });
+
+  expect(await screen.findByRole("header", { name: "No notifications yet" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Mark all read" })).toBeNull();
+});
+
+test("Show more loads the next page and goes once nothing is left", async () => {
+  const { screen } = await renderAt("/inbox", { as: "user_2026_member", seed: (t) => seedMemberRows(t, 21) });
+
+  await waitFor(() => expect(screen.getAllByText("Competition started")).toHaveLength(20));
+  fireEvent.press(screen.getByRole("button", { name: "Show more" }));
+
+  await waitFor(() => expect(screen.getAllByText("Competition started")).toHaveLength(21));
+  expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+});
+
+test("tapping a row marks it read and opens its target", async () => {
+  const { screen, t } = await renderAt("/inbox", { as: "user_2026_captain", seed: (t) => seedSeason(t, "2026") });
+  const row = (await notificationsOf(t, "user_2026_captain")).find((row) => row.event.kind === "entryApproved")!;
+  const entryId = row.event.kind === "entryApproved" ? row.event.entryId : undefined;
+
+  fireEvent.press(await screen.findByText("Entry approved"));
+
+  await waitFor(() => expect(screen.getPathname()).toBe(`/entries/${entryId}`));
+  expect((await t.run((ctx) => ctx.db.get(row._id)))?.readAt).toBeDefined();
+});
+
+test("an adjustment opens My Team at the Ledger", async () => {
+  const { screen } = await renderAt("/inbox", { as: "user_2026_captain", seed: (t) => seedSeason(t, "2026") });
+
+  fireEvent.press(await screen.findByText("Points adjusted"));
+
+  await waitFor(() => expect(screen.getPathname()).toBe("/team"));
+  expect(screen.getSearchParams()).toEqual({ focus: "ledger" });
+});
+
+test("a row from another Competition switches to it before opening its target", async () => {
+  let y2025: Id<"competitions"> | undefined;
+  const { screen } = await renderAt("/", {
+    as: "user_2026_member",
+    seed: async (t) => {
+      await seedSeason(t, "2026");
+      y2025 = await seedSeason(t, "2025");
+      const team = await teamOf(t, y2025);
+      await seedNotifications(t, await userIdOf(t, "user_2026_member"), [
+        { competitionId: y2025, event: { kind: "competitionEnded", teamId: team._id, rank: 1, teamTotal: 50 } },
+      ]);
+    },
+  });
+
+  expect(await screen.findByRole("header", { name: "Urban Legends 2026" })).toBeTruthy();
+  fireEvent.press(screen.getByRole("link", { name: "Inbox, 1 unread" }));
+  fireEvent.press(await screen.findByText("Competition ended"));
+
+  await waitFor(() => expect(screen.getPathname()).toBe("/standings"));
+  // A Spectator in 2025, so the tabs are 2025's.
+  await waitFor(() => expect(screen.queryByTestId("tab-teams")).not.toBeNull());
+  expect(screen.getPathname()).toBe("/standings");
+  expect(await AsyncStorage.getItem("selectedCompetition")).toBe(y2025);
+});
+
+test("Mark all read clears every dot and the bell's badge", async () => {
+  const { screen, t } = await renderAt("/", { as: "user_2026_member", seed: (t) => seedMemberRows(t, 2) });
+
+  expect((await screen.findByTestId("inbox-badge")).props.children).toBe("2");
+  fireEvent.press(screen.getByRole("link", { name: "Inbox, 2 unread" }));
+  fireEvent.press(await screen.findByRole("button", { name: "Mark all read" }));
+
+  await waitFor(() => expect(screen.queryByLabelText("Unread")).toBeNull());
+  await act(() => router.back());
+  await waitFor(() => expect(screen.getPathname()).toBe("/"));
+  expect(screen.queryByTestId("inbox-badge")).toBeNull();
+  for (const row of await notificationsOf(t, "user_2026_member")) expect(row.readAt).toBeDefined();
+});

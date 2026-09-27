@@ -128,7 +128,7 @@ src/app/
   (app)/(tabs)/standings.tsx         Standings
   (app)/entries/[entryId].tsx        Entry
   (app)/entries/new.tsx              Record Entry          (modal)
-  (app)/participations/[participationId]/fulfil.tsx   Fulfil Participation (modal)
+  (app)/entries/[entryId]/fulfil.tsx                  Fulfil Participation (modal)
   (app)/missions/[missionId].tsx     Mission
   (app)/missions/[missionId]/claim.tsx                Claim Mission (modal)
   (app)/claims/[claimId].tsx         MissionClaim
@@ -157,7 +157,7 @@ src/app/
   1. On mount, read `Notifications.getLastNotificationResponse()` (cold start).
   2. Subscribe with `Notifications.addNotificationResponseReceivedListener` (warm and foreground).
   3. Act only on `DEFAULT_ACTION_IDENTIFIER`.
-  4. Call `router.push(href, { withAnchor: true })` using `useRouter()`.
+  4. Call `useNotificationNavigation()`'s step, the one Inbox taps use: select the Competition if it differs, then `router.push(href)`. Not `withAnchor`: the (app) stack sets no anchor, so it would only write `initial: false` into the target's params.
   5. Call `Notifications.clearLastNotificationResponse()`.
 
   Expo Router's linking never reads notification responses, so nothing else does this.
