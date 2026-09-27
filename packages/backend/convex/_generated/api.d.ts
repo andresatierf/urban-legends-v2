@@ -10,6 +10,7 @@
 
 import type * as authority from "../authority.js";
 import type * as competitionConfig from "../competitionConfig.js";
+import type * as competitionRoles from "../competitionRoles.js";
 import type * as competitions from "../competitions.js";
 import type * as configVersions from "../configVersions.js";
 import type * as devTools from "../devTools.js";
@@ -31,6 +32,7 @@ import type {
 declare const fullApi: ApiFromModules<{
   authority: typeof authority;
   competitionConfig: typeof competitionConfig;
+  competitionRoles: typeof competitionRoles;
   competitions: typeof competitions;
   configVersions: typeof configVersions;
   devTools: typeof devTools;
