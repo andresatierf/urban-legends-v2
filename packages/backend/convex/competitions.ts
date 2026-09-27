@@ -4,12 +4,20 @@ import {
   DEFAULT_TIMEZONE,
   isTimezone,
   membershipOf,
+  nextLifecycleStep,
 } from "@urban-legends/domain";
 import { v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
-import { mutation, query, type QueryCtx } from "./_generated/server";
+import {
+  type DatabaseReader,
+  mutation,
+  type MutationCtx,
+  query,
+  type QueryCtx,
+} from "./_generated/server";
 import { type LoadedGrants, loadGrants, require } from "./authority";
+import { notify } from "./notifications";
 import { PRESETS } from "./presets";
 import { refuse } from "./refusals";
 import { getSession } from "./users";
@@ -116,6 +124,39 @@ export const get = query({
   },
 });
 
+type Dates = Pick<
+  Doc<"competitions">,
+  "registrationOpensAt" | "registrationClosesAt" | "startsAt" | "endsAt"
+>;
+
+// Negated, so a NaN date is refused too.
+function checkDates({ registrationOpensAt, registrationClosesAt, startsAt, endsAt }: Dates) {
+  if (!(registrationOpensAt < registrationClosesAt) || !(startsAt < endsAt)) {
+    refuse("invalidDates");
+  }
+}
+
+// The trimmed name, unless it is blank or another Competition holds it.
+// `excludeId` is the Competition being renamed, which may keep its own name.
+async function validatedName(
+  ctx: QueryCtx,
+  rawName: string,
+  excludeId?: Id<"competitions">,
+): Promise<string> {
+  // Clients refuse a blank name before sending, so there is no Refusal code
+  // for it.
+  const name = rawName.trim();
+  if (name === "") throw new Error("A Competition needs a name.");
+
+  // Unique across every status, ignoring case and surrounding spaces. A
+  // handful of Competitions: the full scan is fine.
+  const taken = (await ctx.db.query("competitions").collect()).some(
+    (c) => c._id !== excludeId && c.name.trim().toLowerCase() === name.toLowerCase(),
+  );
+  if (taken) refuse("nameTaken");
+  return name;
+}
+
 // Creates a draft Competition from a Preset or Blank, with version 1 of its
 // Configuration, and makes the creator its Competition manager. Presets and the
 // Blank Configuration are proven valid by the domain tests, so
@@ -137,22 +178,8 @@ export const create = mutation({
     const user = await require(ctx, "createCompetition");
     const { start, registrationOpensAt, registrationClosesAt, startsAt, endsAt } = args;
 
-    // Negated, so a NaN date is refused too.
-    if (!(registrationOpensAt < registrationClosesAt) || !(startsAt < endsAt)) {
-      return refuse("invalidDates");
-    }
-
-    // Clients refuse a blank name before sending, so there is no Refusal code
-    // for it.
-    const name = args.name.trim();
-    if (name === "") throw new Error("A Competition needs a name.");
-
-    // Unique across every status, ignoring case and surrounding spaces. A
-    // handful of Competitions: the full scan is fine.
-    const taken = (await ctx.db.query("competitions").collect()).some(
-      (c) => c.name.trim().toLowerCase() === name.toLowerCase(),
-    );
-    if (taken) return refuse("nameTaken");
+    checkDates(args);
+    const name = await validatedName(ctx, args.name);
 
     // A legacy alias on the User would make a Blank Configuration with issues.
     const config =
@@ -193,5 +220,173 @@ export const create = mutation({
       updatedAt: now,
     });
     return competitionId;
+  },
+});
+
+// Every write to a Competition's setup: its manager or an Admin, and never once
+// it has ended. Role grants do not come through here.
+async function requireWritable(ctx: QueryCtx, competitionId: Id<"competitions">) {
+  const user = await require(ctx, "manageCompetition", { competitionId });
+  const competition = await ctx.db.get("competitions", competitionId);
+  if (competition === null) return refuse("notFound");
+  if (competition.status === "ended") return refuse("competitionEnded");
+  return { user, competition };
+}
+
+// A Competition's live Teams, each with its live TeamMembers. `teamMembers` has
+// no Competition index, and a Competition holds tens of Teams, so it is one
+// roster read per Team.
+async function liveTeamsWithRosters(db: DatabaseReader, competitionId: Id<"competitions">) {
+  const teams = (
+    await db
+      .query("teams")
+      .withIndex("by_competition", (q) => q.eq("competitionId", competitionId))
+      .collect()
+  ).filter((team) => team.deletedAt === undefined);
+  return Promise.all(
+    teams.map(async (team) => ({
+      team,
+      members: (
+        await db
+          .query("teamMembers")
+          .withIndex("by_team", (q) => q.eq("teamId", team._id))
+          .collect()
+      ).filter((member) => member.leftAt === undefined),
+    })),
+  );
+}
+
+// Edits the name, description and four published dates, with `create`'s rules.
+export const updateDetails = mutation({
+  args: {
+    competitionId: v.id("competitions"),
+    name: v.string(),
+    description: v.string(),
+    registrationOpensAt: v.number(),
+    registrationClosesAt: v.number(),
+    startsAt: v.number(),
+    endsAt: v.number(),
+  },
+  handler: async (ctx, args) => {
+    const { competitionId, name: rawName, ...details } = args;
+    await requireWritable(ctx, competitionId);
+
+    checkDates(details);
+    const name = await validatedName(ctx, rawName, competitionId);
+
+    await ctx.db.patch(competitionId, { name, ...details, updatedAt: Date.now() });
+  },
+});
+
+const transitionArgs = {
+  competitionId: v.id("competitions"),
+  // The status the caller saw, so a stale screen cannot move it twice.
+  from: v.union(
+    v.literal("draft"),
+    v.literal("registration"),
+    v.literal("active"),
+    v.literal("ended"),
+  ),
+};
+
+// One step up the lifecycle: `from` must be the stored status and `to` its
+// only next step. The lifecycle never moves backwards.
+async function transition(
+  ctx: MutationCtx,
+  { competitionId, from }: { competitionId: Id<"competitions">; from: Status },
+  to: Status,
+) {
+  const { user, competition } = await requireWritable(ctx, competitionId);
+  if (competition.status !== from || nextLifecycleStep(from) !== to) {
+    refuse("invalidTransition");
+  }
+  const now = Date.now();
+  await ctx.db.patch(competitionId, { status: to, updatedAt: now });
+  return { user, now };
+}
+
+export const openRegistration = mutation({
+  args: transitionArgs,
+  handler: async (ctx, args) => {
+    await transition(ctx, args, "registration");
+  },
+});
+
+// Registration closes: every pending join request and invite is cancelled by
+// the system, silently, and every live TeamMember hears the Competition began.
+export const start = mutation({
+  args: transitionArgs,
+  handler: async (ctx, args) => {
+    const { competitionId } = args;
+    const { user, now } = await transition(ctx, args, "active");
+
+    const pending = await ctx.db
+      .query("joinRequests")
+      .withIndex("by_competition_and_status", (q) =>
+        q.eq("competitionId", competitionId).eq("status", "pending"),
+      )
+      .collect();
+    // `respondedAt` and `respondedBy` stay absent on a system resolution.
+    for (const row of pending) {
+      await ctx.db.patch(row._id, {
+        status: "cancelled",
+        resolutionReason: "registrationClosed",
+        updatedAt: now,
+      });
+    }
+
+    const rosters = await liveTeamsWithRosters(ctx.db, competitionId);
+    await notify(ctx, {
+      competitionId,
+      actorId: user._id,
+      recipients: rosters.flatMap(({ members }) => members.map((member) => member.userId)),
+      event: { kind: "competitionStarted" },
+    });
+  },
+});
+
+export const end = mutation({
+  args: transitionArgs,
+  handler: async (ctx, args) => {
+    await transition(ctx, args, "ended");
+  },
+});
+
+// What a manager may want settled before the next step. Advisory only: no
+// transition checks any of it.
+export const lifecycleWarnings = query({
+  args: { competitionId: v.id("competitions") },
+  handler: async (ctx, { competitionId }) => {
+    await require(ctx, "manageCompetition", { competitionId });
+    const competition = await ctx.db.get("competitions", competitionId);
+    if (competition === null) return refuse("notFound");
+
+    const { min } = competition.config.teamSize;
+    const teamsBelowMinimum = (await liveTeamsWithRosters(ctx.db, competitionId))
+      .filter(({ members }) => members.length < min)
+      .map(({ team, members }) => ({
+        teamId: team._id,
+        name: team.name,
+        memberCount: members.length,
+      }));
+
+    const pendingEntries = await ctx.db
+      .query("entries")
+      .withIndex("by_competition_and_status", (q) =>
+        q.eq("competitionId", competitionId).eq("status", "pending"),
+      )
+      .collect();
+    const pendingMissionClaims = await ctx.db
+      .query("missionClaims")
+      .withIndex("by_competition_and_status", (q) =>
+        q.eq("competitionId", competitionId).eq("status", "pending"),
+      )
+      .collect();
+
+    return {
+      teamsBelowMinimum,
+      pendingEntries: pendingEntries.length,
+      pendingMissionClaims: pendingMissionClaims.length,
+    };
   },
 });

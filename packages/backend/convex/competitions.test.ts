@@ -2,11 +2,13 @@ import { BLANK_CONFIGURATION } from "@urban-legends/domain";
 import { convexTest, type TestConvex } from "convex-test";
 import type { FunctionArgs } from "convex/server";
 import { ConvexError } from "convex/values";
-import { describe, expect, test } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
+import { testConvex } from "../testing/client";
 import { type SeededRow, seedSeasonFixture } from "../testing/seasonFixtures";
 import { api } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
+import { pushNotifications } from "./notifications";
 import { PRESETS } from "./presets";
 import schema from "./schema";
 import { fixtureClerkUserId } from "./seasonFixtures";
@@ -151,6 +153,16 @@ async function seedDeletedMember(t: T, teamId: Id<"teams">, competitionId: Id<"c
       updatedAt: 1000,
     }),
   );
+}
+
+async function refusalCode(promise: Promise<unknown>) {
+  try {
+    await promise;
+  } catch (error) {
+    expect(error).toBeInstanceOf(ConvexError);
+    return (error as ConvexError<{ code: string }>).data.code;
+  }
+  throw new Error("expected a refusal");
 }
 
 function list(t: T, clerkUserId?: string) {
@@ -473,16 +485,6 @@ describe("create", () => {
     });
   }
 
-  async function refusalCode(promise: Promise<unknown>) {
-    try {
-      await promise;
-    } catch (error) {
-      expect(error).toBeInstanceOf(ConvexError);
-      return (error as ConvexError<{ code: string }>).data.code;
-    }
-    throw new Error("expected a refusal");
-  }
-
   // A User holding a live Organizer System role, or a revoked one.
   async function seedOrganizer(
     t: T,
@@ -647,5 +649,511 @@ describe("create", () => {
       });
     }
     expect(await competitionRows(t)).toEqual([]);
+  });
+});
+
+// Start notifies the roster, so these build their backend with the push
+// component registered. Every send schedules the component's coordinator 250 ms
+// out, and a queued push would reach Expo over `fetch`. Timers are faked and
+// never advanced, so neither runs; the stub proves no request left the test.
+describe("managing a Competition", () => {
+  const fetchStub = vi.fn(() => Promise.reject(new Error("no network in tests")));
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", fetchStub);
+  });
+
+  afterEach(() => {
+    vi.clearAllTimers();
+    vi.useRealTimers();
+    expect(fetchStub).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  const TRANSITIONS = [
+    ["openRegistration", "draft", "registration"],
+    ["start", "registration", "active"],
+    ["end", "active", "ended"],
+  ] as const;
+
+  type Transition = (typeof TRANSITIONS)[number][0];
+  type Status = Doc<"competitions">["status"];
+
+  const DETAILS = {
+    name: "Urban Legends Autumn",
+    description: "The autumn run.",
+    registrationOpensAt: 1_800_000_000_000,
+    registrationClosesAt: 1_800_100_000_000,
+    startsAt: 1_800_200_000_000,
+    endsAt: 1_800_900_000_000,
+  };
+
+  async function seed2026(t: T) {
+    return fixtureIds((await seedSeasonFixture(t, "2026")).rows);
+  }
+
+  function competition(t: T, competitionId: Id<"competitions">) {
+    return t.run((ctx) => ctx.db.get("competitions", competitionId));
+  }
+
+  function setStatus(t: T, competitionId: Id<"competitions">, status: Status) {
+    return t.run((ctx) => ctx.db.patch(competitionId, { status }));
+  }
+
+  async function userIdOf(t: T, clerkUserId: string) {
+    const user = await t.run((ctx) =>
+      ctx.db
+        .query("users")
+        .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", clerkUserId))
+        .unique(),
+    );
+    if (user === null) throw new Error(`no user ${clerkUserId}`);
+    return user._id;
+  }
+
+  function transition(
+    t: T,
+    clerkUserId: string,
+    name: Transition,
+    competitionId: Id<"competitions">,
+    from: Status,
+  ) {
+    return as(t, clerkUserId).mutation(api.competitions[name], { competitionId, from });
+  }
+
+  function updateDetails(
+    t: T,
+    clerkUserId: string,
+    competitionId: Id<"competitions">,
+    details: Partial<typeof DETAILS> = {},
+  ) {
+    return as(t, clerkUserId).mutation(api.competitions.updateDetails, {
+      competitionId,
+      ...DETAILS,
+      ...details,
+    });
+  }
+
+  function lifecycleWarnings(t: T, clerkUserId: string, competitionId: Id<"competitions">) {
+    return as(t, clerkUserId).query(api.competitions.lifecycleWarnings, { competitionId });
+  }
+
+  function notificationRows(t: T) {
+    return t.run((ctx) => ctx.db.query("notifications").collect());
+  }
+
+  // The season fixture seeds notifications of its own, so a test snapshots
+  // them first and reads only the rows written after.
+  async function notificationsSince(t: T, before: Doc<"notifications">[]) {
+    const seen = new Set(before.map((row) => row._id));
+    return (await notificationRows(t)).filter((row) => !seen.has(row._id));
+  }
+
+  function joinRequestRows(t: T) {
+    return t.run((ctx) => ctx.db.query("joinRequests").collect());
+  }
+
+  // A live stint, or an ended one when `leftAt` is given.
+  function seedTeamMember(
+    t: T,
+    teamId: Id<"teams">,
+    competitionId: Id<"competitions">,
+    userId: Id<"users">,
+    extra: { leftAt?: number } = {},
+  ) {
+    return t.run((ctx) =>
+      ctx.db.insert("teamMembers", {
+        teamId,
+        userId,
+        competitionId,
+        role: "member",
+        joinedAt: 1000,
+        createdBy: userId,
+        updatedAt: 1000,
+        ...extra,
+      }),
+    );
+  }
+
+  function seedTeam(
+    t: T,
+    competitionId: Id<"competitions">,
+    createdBy: Id<"users">,
+    extra: { name?: string; deletedAt?: number } = {},
+  ) {
+    return t.run((ctx) =>
+      ctx.db.insert("teams", {
+        competitionId,
+        name: "Early Birds",
+        joinPolicy: "open",
+        createdBy,
+        updatedAt: 1000,
+        ...extra,
+      }),
+    );
+  }
+
+  describe("openRegistration, start and end", () => {
+    test.each(TRANSITIONS)(
+      "%s moves %s to %s for the Competition manager",
+      async (name, from, to) => {
+        const t = testConvex(modules);
+        const { competitionId } = await seed2026(t);
+        await setStatus(t, competitionId, from);
+        const before = await competition(t, competitionId);
+
+        await transition(t, CREATOR_2026, name, competitionId, from);
+
+        const after = await competition(t, competitionId);
+        expect(after!.status).toBe(to);
+        expect(after!.updatedAt).toBeGreaterThan(before!.updatedAt);
+      },
+    );
+
+    test("an Admin with no Competition role opens registration", async () => {
+      const t = testConvex(modules);
+      const { competitionId } = await seed2026(t);
+      await setStatus(t, competitionId, "draft");
+      await seedAdmin(t);
+
+      await transition(t, "user_admin", "openRegistration", competitionId, "draft");
+
+      expect((await competition(t, competitionId))!.status).toBe("registration");
+    });
+
+    test.each([
+      ["a stale from", "active", "start", "registration"],
+      ["a skip from draft", "draft", "start", "draft"],
+      ["a skip from registration", "registration", "end", "registration"],
+      ["a step from ended", "active", "end", "ended"],
+    ] as const)(
+      "refuses invalidTransition for %s and changes nothing",
+      async (_, status, name, from) => {
+        const t = testConvex(modules);
+        const { competitionId } = await seed2026(t);
+        await setStatus(t, competitionId, status);
+        const before = await competition(t, competitionId);
+
+        expect(await refusalCode(transition(t, CREATOR_2026, name, competitionId, from))).toBe(
+          "invalidTransition",
+        );
+        expect(await competition(t, competitionId)).toEqual(before);
+      },
+    );
+
+    test("openRegistration and end write no notifications", async () => {
+      const t = testConvex(modules);
+      const { competitionId } = await seed2026(t);
+      await setStatus(t, competitionId, "draft");
+      const before = await notificationRows(t);
+
+      await transition(t, CREATOR_2026, "openRegistration", competitionId, "draft");
+      await setStatus(t, competitionId, "active");
+      await transition(t, CREATOR_2026, "end", competitionId, "active");
+
+      expect((await competition(t, competitionId))!.status).toBe("ended");
+      expect(await notificationsSince(t, before)).toEqual([]);
+    });
+  });
+
+  describe("an ended Competition", () => {
+    test("refuses competitionEnded to every transition and updateDetails, and changes nothing", async () => {
+      const t = testConvex(modules);
+      const { competitionId } = await seed2026(t);
+      await setStatus(t, competitionId, "ended");
+      const before = await competition(t, competitionId);
+      const notifications = await notificationRows(t);
+
+      for (const [name, from] of TRANSITIONS) {
+        for (const status of ["ended", from] as const) {
+          expect({
+            name,
+            status,
+            code: await refusalCode(transition(t, CREATOR_2026, name, competitionId, status)),
+          }).toEqual({ name, status, code: "competitionEnded" });
+        }
+      }
+      expect(await refusalCode(updateDetails(t, CREATOR_2026, competitionId))).toBe(
+        "competitionEnded",
+      );
+      expect(await competition(t, competitionId)).toEqual(before);
+      expect(await notificationsSince(t, notifications)).toEqual([]);
+    });
+  });
+
+  describe("start", () => {
+    test("cancels every pending join request as registrationClosed and leaves resolved ones", async () => {
+      const t = testConvex(modules);
+      const { competitionId, teamId } = await seed2026(t);
+      await setStatus(t, competitionId, "registration");
+      const pending = (await joinRequestRows(t)).map((row) => row._id);
+      expect(pending).toHaveLength(2);
+
+      const resolved = [];
+      for (const status of ["accepted", "rejected"] as const) {
+        const userId = await seedUser(t, `user_${status}`);
+        resolved.push(
+          await t.run((ctx) =>
+            ctx.db.insert("joinRequests", {
+              teamId,
+              userId,
+              competitionId,
+              initiator: "user",
+              status,
+              expiresAt: 5000,
+              respondedAt: 2000,
+              respondedBy: userId,
+              createdBy: userId,
+              updatedAt: 2000,
+            }),
+          ),
+        );
+      }
+
+      const notifications = await notificationRows(t);
+      await transition(t, CREATOR_2026, "start", competitionId, "registration");
+
+      for (const id of pending) {
+        const row = await t.run((ctx) => ctx.db.get("joinRequests", id));
+        expect(row).toMatchObject({ status: "cancelled", resolutionReason: "registrationClosed" });
+        expect(row).not.toHaveProperty("respondedBy");
+        expect(row).not.toHaveProperty("respondedAt");
+      }
+      const [accepted, rejected] = await Promise.all(
+        resolved.map((id) => t.run((ctx) => ctx.db.get("joinRequests", id))),
+      );
+      expect(accepted!.status).toBe("accepted");
+      expect(rejected!.status).toBe("rejected");
+      for (const row of [accepted, rejected]) expect(row).not.toHaveProperty("resolutionReason");
+
+      const notified = new Set(
+        (await notificationsSince(t, notifications)).map((row) => row.userId),
+      );
+      for (const handle of ["requester", "invitee", "user_accepted", "user_rejected"]) {
+        const clerkUserId = handle.startsWith("user_")
+          ? handle
+          : fixtureClerkUserId("2026", handle as "requester" | "invitee");
+        expect({ handle, notified: notified.has(await userIdOf(t, clerkUserId)) }).toEqual({
+          handle,
+          notified: false,
+        });
+      }
+    });
+
+    test("notifies each live TeamMember once, but not the manager or a former member", async () => {
+      const t = testConvex(modules);
+      const { competitionId, teamId } = await seed2026(t);
+      await setStatus(t, competitionId, "registration");
+      const manager = await userIdOf(t, CREATOR_2026);
+      const captain = await userIdOf(t, CAPTAIN_2026);
+      const member = await userIdOf(t, MEMBER_2026);
+      const secondTeam = await seedTeam(t, competitionId, manager);
+      await seedTeamMember(t, secondTeam, competitionId, manager);
+      const former = await seedUser(t, "user_former");
+      await seedTeamMember(t, teamId, competitionId, former, { leftAt: 2000 });
+      const before = await notificationRows(t);
+
+      await transition(t, CREATOR_2026, "start", competitionId, "registration");
+
+      const rows = await notificationsSince(t, before);
+      expect(rows.map((row) => row.userId).sort()).toEqual([captain, member].sort());
+      for (const row of rows) {
+        expect(row).toMatchObject({
+          event: { kind: "competitionStarted" },
+          competitionId,
+          actorId: manager,
+        });
+      }
+    });
+
+    test("queues a push for a Player whose token was recorded before", async () => {
+      const t = testConvex(modules);
+      const { competitionId } = await seed2026(t);
+      await setStatus(t, competitionId, "registration");
+      const member = await userIdOf(t, MEMBER_2026);
+      await t.run((ctx) =>
+        pushNotifications.recordToken(ctx, {
+          userId: member,
+          pushToken: "ExponentPushToken[member]",
+        }),
+      );
+
+      await transition(t, CREATOR_2026, "start", competitionId, "registration");
+
+      const pushes = await t.run((ctx) =>
+        pushNotifications.getNotificationsForUser(ctx, { userId: member }),
+      );
+      expect(pushes).toHaveLength(1);
+    });
+  });
+
+  describe("updateDetails", () => {
+    test("writes the trimmed name, description and four dates, and bumps updatedAt", async () => {
+      const t = testConvex(modules);
+      const { competitionId } = await seed2026(t);
+      const before = await competition(t, competitionId);
+
+      await updateDetails(t, CREATOR_2026, competitionId, { name: "  Urban Legends Autumn  " });
+
+      const after = await competition(t, competitionId);
+      expect(after).toMatchObject(DETAILS);
+      expect(after!.updatedAt).toBeGreaterThan(before!.updatedAt);
+      expect(after!.config).toEqual(before!.config);
+      expect(after!.status).toBe(before!.status);
+    });
+
+    test("saves its own name in another case or with surrounding spaces", async () => {
+      const t = testConvex(modules);
+      const { competitionId } = await seed2026(t);
+      const { name } = (await competition(t, competitionId))!;
+
+      for (const own of [name.toUpperCase(), `  ${name}  `]) {
+        await updateDetails(t, CREATOR_2026, competitionId, { name: own });
+        expect((await competition(t, competitionId))!.name).toBe(own.trim());
+      }
+    });
+
+    test("refuses nameTaken for another Competition's name and writes nothing", async () => {
+      const t = testConvex(modules);
+      const { c2025, c2026 } = await seed(t);
+      const taken = (await competition(t, c2025))!.name;
+      const before = await competition(t, c2026);
+
+      for (const name of [taken, ` ${taken.toLowerCase()} `]) {
+        expect({
+          name,
+          code: await refusalCode(updateDetails(t, CREATOR_2026, c2026, { name })),
+        }).toEqual({ name, code: "nameTaken" });
+      }
+      expect(await competition(t, c2026)).toEqual(before);
+    });
+
+    test.each([
+      [
+        "registration closes before it opens",
+        { registrationClosesAt: DETAILS.registrationOpensAt - 1 },
+      ],
+      ["it ends before it starts", { endsAt: DETAILS.startsAt - 1 }],
+    ])("refuses invalidDates when %s and writes nothing", async (_, dates) => {
+      const t = testConvex(modules);
+      const { competitionId } = await seed2026(t);
+      const before = await competition(t, competitionId);
+
+      expect(await refusalCode(updateDetails(t, CREATOR_2026, competitionId, dates))).toBe(
+        "invalidDates",
+      );
+      expect(await competition(t, competitionId)).toEqual(before);
+    });
+
+    test("rejects a name that trims to empty, not as a Refusal, and writes nothing", async () => {
+      const t = testConvex(modules);
+      const { competitionId } = await seed2026(t);
+      const before = await competition(t, competitionId);
+
+      const error = await updateDetails(t, CREATOR_2026, competitionId, { name: "   " }).catch(
+        (e: unknown) => e,
+      );
+      expect(error).not.toBeInstanceOf(ConvexError);
+      expect(error).toHaveProperty("message", expect.stringMatching(/needs a name/));
+      expect(await competition(t, competitionId)).toEqual(before);
+    });
+  });
+
+  describe("lifecycleWarnings", () => {
+    test("names the live Teams below the minimum and counts pending Entries and MissionClaims", async () => {
+      const t = testConvex(modules);
+      const { competitionId, teamId } = await seed2026(t);
+      expect((await competition(t, competitionId))!.config.teamSize.min).toBe(3);
+      const captain = await userIdOf(t, CAPTAIN_2026);
+
+      const expected = { teamsBelowMinimum: [{ teamId, name: "Night Owls", memberCount: 2 }] };
+      expect(await lifecycleWarnings(t, CREATOR_2026, competitionId)).toEqual({
+        ...expected,
+        pendingEntries: 0,
+        pendingMissionClaims: 0,
+      });
+
+      // A former member does not count, and a soft-deleted Team never appears,
+      // even with a live stint left on it.
+      const former = await seedUser(t, "user_former");
+      await seedTeamMember(t, teamId, competitionId, former, { leftAt: 2000 });
+      const deletedTeam = await seedTeam(t, competitionId, captain, {
+        name: "Gone",
+        deletedAt: 2000,
+      });
+      await seedTeamMember(t, deletedTeam, competitionId, await seedUser(t, "user_stranded"));
+      await t.run(async (ctx) => {
+        await ctx.db.insert("entries", {
+          teamId,
+          competitionId,
+          tier: "regular",
+          occurredAt: 1000,
+          status: "pending",
+          createdBy: captain,
+          updatedAt: 1000,
+        });
+        const mission = await ctx.db.query("missions").first();
+        await ctx.db.insert("missionClaims", {
+          missionId: mission!._id,
+          teamId,
+          competitionId,
+          initiator: "team",
+          status: "pending",
+          linkedEntryIds: [],
+          createdBy: captain,
+          updatedAt: 1000,
+        });
+      });
+
+      expect(await lifecycleWarnings(t, CREATOR_2026, competitionId)).toEqual({
+        ...expected,
+        pendingEntries: 1,
+        pendingMissionClaims: 1,
+      });
+    });
+
+    test("a freshly created Competition has no warnings", async () => {
+      const t = testConvex(modules);
+      await seedAdmin(t);
+      const competitionId = await as(t, "user_admin").mutation(api.competitions.create, {
+        ...DETAILS,
+        start: { blank: true },
+      });
+
+      expect(await lifecycleWarnings(t, "user_admin", competitionId)).toEqual({
+        teamsBelowMinimum: [],
+        pendingEntries: 0,
+        pendingMissionClaims: 0,
+      });
+    });
+  });
+
+  test("a Reviewer and a Player are forbidden every management function", async () => {
+    const t = testConvex(modules);
+    const { competitionId } = await seed2026(t);
+    await setStatus(t, competitionId, "registration");
+    await seedReviewer(t, competitionId);
+    const before = await competition(t, competitionId);
+    const notifications = await notificationRows(t);
+
+    for (const caller of ["user_reviewer", MEMBER_2026]) {
+      const calls = {
+        updateDetails: () => updateDetails(t, caller, competitionId),
+        openRegistration: () => transition(t, caller, "openRegistration", competitionId, "draft"),
+        start: () => transition(t, caller, "start", competitionId, "registration"),
+        end: () => transition(t, caller, "end", competitionId, "active"),
+        lifecycleWarnings: () => lifecycleWarnings(t, caller, competitionId),
+      };
+      for (const [name, call] of Object.entries(calls)) {
+        expect({ caller, name, code: await refusalCode(call()) }).toEqual({
+          caller,
+          name,
+          code: "forbidden",
+        });
+      }
+    }
+    expect(await competition(t, competitionId)).toEqual(before);
+    expect(await notificationsSince(t, notifications)).toEqual([]);
   });
 });
