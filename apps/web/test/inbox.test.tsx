@@ -115,11 +115,8 @@ test("Show more reveals the older rows and goes once there are none", async () =
     seed: seeding(({ c2026 }) => [adminGranted, ...Array.from({ length: 20 }, () => started(c2026))]),
   });
   await shellReady();
-  // Each page joins a name per item in the in-memory backend, which runs past
-  // findBy's one second when the whole suite shares the machine.
-  const slow = { timeout: 5000 };
 
-  await main().findByRole("button", { name: "Show more" }, slow);
+  await main().findByRole("button", { name: "Show more" });
   expect(main().getAllByText("Competition started")).toHaveLength(20);
   expect(main().queryByText("Role granted")).toBeNull();
 
@@ -128,7 +125,7 @@ test("Show more reveals the older rows and goes once there are none", async () =
   // The first page stays while the longer one loads.
   expect(main().getAllByText("Competition started")).toHaveLength(20);
   expect(main().queryByRole("status")).toBeNull();
-  expect(await main().findByText("Role granted", {}, slow)).toBeTruthy();
+  expect(await main().findByText("Role granted")).toBeTruthy();
   expect(main().queryByRole("button", { name: "Show more" })).toBeNull();
 });
 

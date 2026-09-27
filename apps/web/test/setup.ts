@@ -1,9 +1,22 @@
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { createElement } from "react";
 import { afterEach, vi } from "vitest";
 
-// Vitest globals are off, so RTL cannot register its own cleanup.
-afterEach(cleanup);
+// A file's first render loads its route modules cold, and the suite shares the
+// machine with every other package's tests: one second is too tight for that.
+configure({ asyncUtilTimeout: 3000 });
+
+// Vitest globals are off, so RTL cannot register its own cleanup. Unmounting
+// comes first: it flushes pending effects, which can write the locale cookie
+// (LocaleSync) or the remembered Competition, and the clears below undo them.
+// (Vitest runs afterEach hooks in reverse, so separate hooks would clear first.)
+afterEach(() => {
+  cleanup();
+  // Each test starts with no locale mirror, whatever the last one resolved.
+  document.cookie = "locale=; path=/; max-age=0";
+  // Nor the remembered Competition, which `/c/:competitionId` writes on every visit.
+  localStorage.clear();
+});
 
 // jsdom has no matchMedia, which the root's theme sync subscribes to. A light,
 // never-changing OS preference is enough for screens.
@@ -21,11 +34,6 @@ window.matchMedia = (query: string): MediaQueryList => ({
 // Nor scrollTo, which the router's scroll restoration calls on every navigation.
 window.scrollTo = () => {};
 
-// Each test starts with no locale mirror, whatever the last one resolved.
-afterEach(() => {
-  document.cookie = "locale=; path=/; max-age=0";
-});
-
 // Screens never render Clerk's own UI: its forms are Clerk's to test. The stubs
 // expose the props a route chooses, so a test can read them.
 vi.mock("@clerk/react", () => ({
@@ -42,6 +50,3 @@ vi.mock("@clerk/react", () => ({
       "data-sign-in-url": signInUrl,
     }),
 }));
-
-// Nor the remembered Competition, which `/c/:competitionId` writes on every visit.
-afterEach(() => localStorage.clear());

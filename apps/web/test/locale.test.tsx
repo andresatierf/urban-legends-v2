@@ -73,7 +73,11 @@ test("choosing Português on the profile saves it on the User before the page re
     atReload = rowOf(t, seeded);
   });
 
-  fireEvent.click(await screen.findByRole("radio", { name: "Português" }));
+  const portugues = await screen.findByRole("radio", { name: "Português" });
+  // findBy resolves at the commit, before LocaleSync's effect for the stored
+  // "en" has run; a click landing in that gap would have it undo the switch.
+  await tick();
+  fireEvent.click(portugues);
 
   await waitFor(() => expect(reloadPage).toHaveBeenCalled());
   expect((await atReload)?.locale).toBe("pt");
