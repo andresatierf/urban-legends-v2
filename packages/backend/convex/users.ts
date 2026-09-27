@@ -64,6 +64,19 @@ export function matchesUserQuery(user: Doc<"users">, query: string): boolean {
   return name.includes(needle) || (email ?? "").toLowerCase().includes(needle);
 }
 
+// The invitee search rule, which any Captain can run: the trimmed query,
+// case-insensitively, as a substring of the display name, or as the whole
+// email. An email only ever matches exactly, so a Captain cannot probe
+// addresses by fragment. A blank query matches no one.
+export function matchesInviteeQuery(user: Doc<"users">, query: string): boolean {
+  const needle = query.trim().toLowerCase();
+  if (needle === "") return false;
+
+  const { email, firstName, lastName } = user;
+  const name = displayName({ email, firstName, lastName }).toLowerCase();
+  return name.includes(needle) || email?.toLowerCase() === needle;
+}
+
 // The one writer of Clerk fields, shared by the webhook and the lazy path. A
 // tombstone is never revived, and the deletion check runs before the timestamp
 // check because a tombstone's `clerkUpdatedAt` is 0. Never touches `deletedAt`,

@@ -11,6 +11,7 @@ export const modules: Record<string, () => Promise<unknown>> = {
   "../convex/convex.config.ts": async () => require("../convex/convex.config.ts"),
   "../convex/devTools.ts": async () => require("../convex/devTools.ts"),
   "../convex/http.ts": async () => require("../convex/http.ts"),
+  "../convex/joinRequests.ts": async () => require("../convex/joinRequests.ts"),
   "../convex/notifications.ts": async () => require("../convex/notifications.ts"),
   "../convex/presets.ts": async () => require("../convex/presets.ts"),
   "../convex/refusals.ts": async () => require("../convex/refusals.ts"),
