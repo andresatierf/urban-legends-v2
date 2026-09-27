@@ -54,7 +54,7 @@ _Avoid_: scrubbed, deactivated, removed.
 ### Teams and membership
 
 **Team**:
-A group of **Users** competing together in exactly one **Competition**, with one **Captain** and a **JoinPolicy**. Named uniquely within its Competition.
+A group of **Users** competing together in exactly one **Competition**, with one **Captain** and a **JoinPolicy**. Named uniquely within its Competition. Deleting a Team ends every live **TeamMember** stint in it, so its former members become **Spectators**; its **Ledger** rows stay.
 _Avoid_: squad, group.
 
 **TeamMember**:
