@@ -40,9 +40,19 @@ export function findByClerkUserId(db: DatabaseReader, clerkUserId: string) {
     .unique();
 }
 
+// A User as the role screens show them. competitionRoles and systemRoles share
+// it.
+export function userEntry({ _id, email, firstName, lastName }: Doc<"users">) {
+  return {
+    userId: _id,
+    displayName: displayName({ email, firstName, lastName }),
+    ...(email !== undefined && { email }),
+  };
+}
+
 // The User search rule: the trimmed query, case-insensitively, as a substring of
 // the display name or email. A blank query matches no one. Callers keep their
-// own scan, cap and projection; competitionRoles.searchUsers and #126's
+// own scan, cap and projection; competitionRoles.searchUsers and
 // systemRoles.listUsers share this.
 export function matchesUserQuery(user: Doc<"users">, query: string): boolean {
   const needle = query.trim().toLowerCase();

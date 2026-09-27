@@ -1,4 +1,3 @@
-import { displayName } from "@urban-legends/domain";
 import { v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
@@ -6,7 +5,7 @@ import { type DatabaseReader, mutation, type MutationCtx, query } from "./_gener
 import { require } from "./authority";
 import { notify } from "./notifications";
 import { refuse } from "./refusals";
-import { matchesUserQuery } from "./users";
+import { matchesUserQuery, userEntry } from "./users";
 
 // Who holds a CompetitionRole, and the manager's writes to it. Every function
 // needs manageCompetition, and none applies the ended freeze: roles stay
@@ -47,14 +46,6 @@ async function liveRole(
 function revokeRow(ctx: MutationCtx, row: Doc<"competitionRoles">, actorId: Id<"users">) {
   const now = Date.now();
   return ctx.db.patch(row._id, { revokedAt: now, revokedBy: actorId, updatedAt: now });
-}
-
-function userEntry({ _id, email, firstName, lastName }: Doc<"users">) {
-  return {
-    userId: _id,
-    displayName: displayName({ email, firstName, lastName }),
-    ...(email !== undefined && { email }),
-  };
 }
 
 // Every live role holder, in index order. The deletion cascade already revokes a
