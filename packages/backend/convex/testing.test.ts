@@ -1,8 +1,7 @@
-import type { TestConvex } from "convex-test";
 import { ConvexError } from "convex/values";
 import { afterEach, expect, test, vi } from "vitest";
 
-import { testConvex } from "../testing/client";
+import { type TestBackend, testConvex } from "../testing/client";
 import { internal } from "./_generated/api";
 import type { TableNames } from "./_generated/dataModel";
 import schema from "./schema";
@@ -37,7 +36,7 @@ async function refusalCode(promise: Promise<unknown>) {
 
 // Row count per table, so a wipe can be shown to have reached every table, and a
 // refused one none.
-function rowCounts(t: TestConvex<typeof schema>) {
+function rowCounts(t: TestBackend) {
   return t.run(async (ctx) => {
     const counts: Partial<Record<TableNames, number>> = {};
     for (const table of TABLE_NAMES) {
@@ -49,7 +48,7 @@ function rowCounts(t: TestConvex<typeof schema>) {
 
 // Both season fixtures, plus a live User made the first Admin, so `systemRoles`
 // has a row too.
-async function seedEverything(t: TestConvex<typeof schema>) {
+async function seedEverything(t: TestBackend) {
   vi.stubEnv("ALLOW_DESTRUCTIVE_DEV_TOOLS", "true");
   await t.action(internal.devTools.seed, {});
   await t.run((ctx) =>
