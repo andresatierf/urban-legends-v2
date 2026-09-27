@@ -1,7 +1,9 @@
 import { Link, useLocation } from "@tanstack/react-router";
+import { api } from "@urban-legends/backend/api";
 import type { Grants, SectionKey } from "@urban-legends/domain";
 import { sectionVisible } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
+import { useQuery } from "convex/react";
 import { Bell } from "lucide-react";
 import type { ComponentProps } from "react";
 import { LanguageToggle } from "~/components/LanguageToggle";
@@ -130,11 +132,27 @@ export function SignInLink() {
   );
 }
 
-// A plain link for now: the unread count lands with Notifications.
+// Rendered signed in only, so the count's `requireUser` never refuses here.
 export function InboxBell() {
+  const unread = useQuery(api.notifications.unreadCount);
+  const count = unread?.count ?? 0;
+  const badge = count === 0 ? null : count > 99 ? "99+" : String(count);
+
   return (
-    <Link to="/inbox" aria-label={m["shell.inbox"]()} className="rounded-md p-1.5 hover:bg-sidebar-accent">
+    <Link
+      to="/inbox"
+      aria-label={badge === null ? m["shell.inbox"]() : m["shell.inboxUnread"]({ count: badge })}
+      className="relative rounded-md p-1.5 hover:bg-sidebar-accent"
+    >
       <Bell aria-hidden="true" className="size-4" />
+      {badge !== null && (
+        <span
+          aria-hidden="true"
+          className="absolute -top-0.5 -right-0.5 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] leading-4 font-medium text-primary-foreground"
+        >
+          {badge}
+        </span>
+      )}
     </Link>
   );
 }

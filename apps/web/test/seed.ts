@@ -1,4 +1,4 @@
-import type { Id } from "@urban-legends/backend/dataModel";
+import type { Doc, Id } from "@urban-legends/backend/dataModel";
 import type { CompetitionStatus } from "@urban-legends/domain";
 import { type SeededRow, seedSeasonFixture, type TestBackend } from "@urban-legends/backend/testing";
 
@@ -98,4 +98,25 @@ export async function seedReviewer(t: TestBackend, competitionId: Id<"competitio
 export async function seedOrganizer(t: TestBackend) {
   const userId = await seedUser(t, "user_organizer");
   await t.run((ctx) => ctx.db.insert("systemRoles", { userId, role: "organizer", createdBy: userId, updatedAt: 1000 }));
+}
+
+export type SeededNotification = Pick<Doc<"notifications">, "competitionId" | "event" | "readAt">;
+
+/**
+ * Inbox rows for the User signed in as `clerkUserId`, written oldest first so
+ * `_creationTime` follows the array. Straight into the table: `notify` would
+ * also queue a real push. Every id an event carries must name a seeded row, or
+ * `notificationText` throws for the missing name.
+ */
+export function seedNotifications(t: TestBackend, clerkUserId: string, rows: SeededNotification[]) {
+  return t.run(async (ctx) => {
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", clerkUserId))
+      .unique();
+    if (user === null) throw new Error(`no User ${clerkUserId}`);
+    const ids: Id<"notifications">[] = [];
+    for (const row of rows) ids.push(await ctx.db.insert("notifications", { ...row, userId: user._id, updatedAt: 1000 }));
+    return ids;
+  });
 }

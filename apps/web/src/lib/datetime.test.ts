@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { formatInstant, wallTime, zonedInstant } from "./datetime";
+import { formatInstant, formatRelative, wallTime, zonedInstant } from "./datetime";
 
 const SEPT_1_UTC = Date.UTC(2026, 8, 1);
 
@@ -50,4 +50,30 @@ test("an instant reads as the wall time in a zone, the inverse of zonedInstant",
 // The seconds and milliseconds a datetime-local input cannot show are dropped.
 test("an instant off the minute reads as its minute", () => {
   expect(wallTime(Date.UTC(2026, 7, 1, 10, 15, 42, 500), "UTC")).toBe("2026-08-01T10:15");
+});
+
+const NOW = Date.UTC(2026, 8, 20, 12);
+const SECOND = 1000;
+const MINUTE = 60 * SECOND;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+test("a recent instant reads relative to now, in the largest unit under a week", () => {
+  expect(formatRelative(NOW - 30 * SECOND, NOW, undefined, "en")).toBe("now");
+  expect(formatRelative(NOW - 5 * MINUTE, NOW, undefined, "en")).toBe("5 minutes ago");
+  expect(formatRelative(NOW - 3 * HOUR, NOW, undefined, "en")).toBe("3 hours ago");
+  expect(formatRelative(NOW - 2 * DAY, NOW, undefined, "en")).toBe("2 days ago");
+});
+
+test("from a week on it is a date, in the locale", () => {
+  expect(formatRelative(NOW - 10 * DAY, NOW, "UTC", "en")).toBe("Sep 10, 2026");
+  expect(formatRelative(NOW - 10 * DAY, NOW, "UTC", "pt")).toContain("set");
+});
+
+test("the date falls on the viewer's calendar day", () => {
+  const nearMidnightUtc = Date.UTC(2026, 8, 1, 23, 30);
+  const later = nearMidnightUtc + 10 * DAY;
+
+  expect(formatRelative(nearMidnightUtc, later, "Pacific/Auckland", "en")).toBe("Sep 2, 2026");
+  expect(formatRelative(nearMidnightUtc, later, "America/Los_Angeles", "en")).toBe("Sep 1, 2026");
 });

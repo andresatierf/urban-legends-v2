@@ -50,3 +50,29 @@ export function wallTime(ms: number, timeZone: string): string {
   const instant = Math.floor(ms / 1000) * 1000;
   return new Date(instant + zoneOffset(instant, timeZone)).toISOString().slice(0, 16);
 }
+
+const MINUTE = 60 * 1000;
+const HOUR = 60 * MINUTE;
+const DAY = 24 * HOUR;
+
+// Each unit applies below the next one's size; a week or more is a date.
+const RELATIVE_UNITS: [unit: Intl.RelativeTimeFormatUnit, size: number, below: number][] = [
+  ["minute", MINUTE, HOUR],
+  ["hour", HOUR, DAY],
+  ["day", DAY, 7 * DAY],
+];
+
+/**
+ * A personal timestamp ("now", "5 minutes ago"), dated in the viewer's zone once
+ * it is a week old (docs/layouts/web.md section 7). `timeZone` absent is the device's.
+ */
+export function formatRelative(ms: number, now: number, timeZone?: string, locale: string = getLocale()): string {
+  // A clock running ahead of the server's reads as now, never as the future.
+  const elapsed = Math.max(now - ms, 0);
+  const relative = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+  if (elapsed < MINUTE) return relative.format(0, "second");
+  for (const [unit, size, below] of RELATIVE_UNITS) {
+    if (elapsed < below) return relative.format(-Math.floor(elapsed / size), unit);
+  }
+  return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone }).format(ms);
+}

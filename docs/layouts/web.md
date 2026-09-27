@@ -158,7 +158,12 @@ A **left sidebar**. The collapse point is the `lg` breakpoint (1024px).
 | `competitionStarted`, `competitionEnded`, `roleGranted` / `roleRevoked` with Competition scope | `/c/:id` |
 | `roleGranted` / `roleRevoked` with System scope | `/` |
 
-The mapping is one pure function from the Notification's `kind` and ids to a route. Push is mobile-only; the web receives Notifications through the inbox Channel alone.
+The mapping is one pure function from the Notification's `kind` and ids to a route, `notificationRoute` in `apps/web/src/lib/notificationRoute.ts`. Its `switch` has no `default`, so a kind added to the domain union fails the typecheck until it is routed. It returns a plain string, so it may point at routes not built yet; those open the not-found page until their screens land. Push is mobile-only; the web receives Notifications through the inbox Channel alone.
+
+- The **bell badge** reads `notifications.unreadCount`: hidden at zero and while loading, capped at `99+`. The badge itself is `aria-hidden`; the link's accessible name carries the count ("Inbox, 5 unread"), and is plain "Inbox" without one.
+- **`/inbox`** lists every Competition's Notifications newest first: title and body from the domain's `notificationText` in the current language, the Competition name when the item has one, a relative time and an unread marker. It is one reactive `notifications.list` query: "Show more" raises its `limit` by 20 rather than paginating, and the previous page stays on screen while the larger one loads.
+- **Opening an item** marks it read, then navigates to its route; a refused mark shows a toast and still navigates. "Mark all read" clears every unread row at once. Neither is optimistic: the list and the bell update when the query does.
+- An item whose kind needs a name that is gone (a hard-deleted row) makes `notificationText` throw and takes the inbox down. That is deliberate, not caught here.
 
 ## 7. Language
 
@@ -171,7 +176,7 @@ The mapping is one pure function from the Notification's `kind` and ids to a rou
 - **First signed-in page**: a User whose `locale` is unset gets the current resolved locale (cookie, then browser) written to `User.locale` once, by `LocaleSync` in `apps/web/src/convex.tsx`, on whatever route they land. It never writes `timezone`, which stays unset until the User picks one on `/profile`.
 - `<html lang>` is set from `getLocale()` on the client at boot. There is no `paraglideMiddleware` and no `server.ts` ([ADR-0010](../adr/0010-web-renders-client-side-only.md)).
 - **Translated**: every UI string, including lifecycle labels, role names, Notification kinds, validation and error text. **Never translated**: Competition, Team and Mission names, Mission criteria, Adjustment reasons, Evidence, Tier and Preset names (authored data).
-- **Clocks**: scoring-relevant instants (Caps, the Registration period, Mission windows, the scoring window) render in the **Competition's configured timezone** with the zone shown; personal timestamps ("2h ago", an Entry's recorded-at) render in the viewer's zone.
+- **Clocks**: scoring-relevant instants (Caps, the Registration period, Mission windows, the scoring window) render in the **Competition's configured timezone** with the zone shown; personal timestamps ("2h ago", an Entry's recorded-at) render in the viewer's zone. `formatRelative` in `apps/web/src/lib/datetime.ts` gives the relative form up to a week ("now", minutes, hours, days), then a medium date in `User.timezone`, or the device zone while that is unset. Times are computed at render and do not tick.
 - `pt` selects the plural category `one` for zero, so zero renders with the singular form ("0 membro"). This is correct CLDR, not a bug.
 
 ## 8. Theme and tokens
