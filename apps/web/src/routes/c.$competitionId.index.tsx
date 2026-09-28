@@ -4,9 +4,11 @@ import type { Id } from "@urban-legends/backend/dataModel";
 import { can, nextLifecycleStep } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
+import { type ReactNode, useId } from "react";
 import { StatusBadge } from "~/components/StatusBadge";
+import { CancelRequest, InviteAnswer } from "~/components/teams/JoinActions";
 import { buttonVariants } from "~/components/ui/button";
-import { Card, CardDescription, CardFooter, CardHeader, CardTitle } from "~/components/ui/card";
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "~/components/ui/card";
 import { type CompetitionScope, useCompetitionScope } from "~/lib/competitionScope";
 import { formatInstant } from "~/lib/datetime";
 
@@ -65,36 +67,94 @@ function Overview() {
 }
 
 // The caller's own Team, or for a Spectator the way into one while registration
-// is open and a read-only line after it. A draft has no Teams to show.
+// is open and a read-only line after it. Accepting an invite makes the live
+// scope a Player's, which swaps in the Team's card with no navigation. A draft has no Teams to show.
 function MembershipCard({ scope: { competition, membership, teamId } }: { scope: CompetitionScope }) {
   const competitionId = competition._id;
   if (membership !== "spectator" && teamId !== undefined) {
     return <TeamCard competitionId={competitionId} teamId={teamId} captain={membership === "captain"} />;
   }
-  if (competition.status === "registration") {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle>{m["overview.joinTitle"]()}</CardTitle>
-          <CardDescription>{m["overview.joinBody"]()}</CardDescription>
-        </CardHeader>
-        <CardFooter className="flex flex-wrap gap-2">
-          <Link to="/c/$competitionId/teams/new" params={{ competitionId }} className={buttonVariants()}>
-            {m["teams.create"]()}
-          </Link>
-          <Link
-            to="/c/$competitionId/teams"
-            params={{ competitionId }}
-            className={buttonVariants({ variant: "outline" })}
-          >
-            {m["teams.browse"]()}
-          </Link>
-        </CardFooter>
-      </Card>
-    );
-  }
+  if (competition.status === "registration") return <CreateOrJoinCard competitionId={competitionId} />;
   if (competition.status === "draft") return null;
   return <p className="text-sm text-muted-foreground">{m["overview.spectatorReadOnly"]()}</p>;
+}
+
+// The way into a Team, with what is already on its way: the invites waiting on
+// the caller and the requests they sent, each list only when it has rows.
+function CreateOrJoinCard({ competitionId }: { competitionId: Id<"competitions"> }) {
+  const data = useQuery(api.teams.listForViewer, { competitionId });
+  const teams = data?.teams ?? [];
+  const invited = teams.flatMap((team) =>
+    team.relation?.kind === "invited" ? [{ ...team, relation: team.relation }] : [],
+  );
+  const requested = teams.flatMap((team) =>
+    team.relation?.kind === "requested" ? [{ ...team, relation: team.relation }] : [],
+  );
+  const teamLink = (team: { teamId: string; name: string }) => (
+    <Link
+      to="/c/$competitionId/teams/$teamId"
+      params={{ competitionId, teamId: team.teamId }}
+      className="truncate font-medium text-primary underline-offset-4 hover:underline"
+    >
+      {team.name}
+    </Link>
+  );
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>{m["overview.joinTitle"]()}</CardTitle>
+        <CardDescription>{m["overview.joinBody"]()}</CardDescription>
+      </CardHeader>
+      {invited.length > 0 && (
+        <PendingList title={m["overview.invitesTitle"]()}>
+          {invited.map((team) => (
+            <li key={team.teamId} className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                {teamLink(team)}
+                {team.relation.message !== undefined && (
+                  <p className="text-sm text-muted-foreground">{team.relation.message}</p>
+                )}
+              </div>
+              <InviteAnswer joinRequestId={team.relation.joinRequestId} />
+            </li>
+          ))}
+        </PendingList>
+      )}
+      {requested.length > 0 && (
+        <PendingList title={m["overview.requestsTitle"]()}>
+          {requested.map((team) => (
+            <li key={team.teamId} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+              {teamLink(team)}
+              <CancelRequest joinRequestId={team.relation.joinRequestId} />
+            </li>
+          ))}
+        </PendingList>
+      )}
+      <CardFooter className="flex flex-wrap gap-2">
+        <Link to="/c/$competitionId/teams/new" params={{ competitionId }} className={buttonVariants()}>
+          {m["teams.create"]()}
+        </Link>
+        <Link to="/c/$competitionId/teams" params={{ competitionId }} className={buttonVariants({ variant: "outline" })}>
+          {m["teams.browse"]()}
+        </Link>
+      </CardFooter>
+    </Card>
+  );
+}
+
+function PendingList({ title, children }: { title: string; children: ReactNode }) {
+  const headingId = useId();
+  return (
+    <CardContent>
+      <section aria-labelledby={headingId} className="flex flex-col gap-2">
+        <h3 id={headingId} className="text-sm font-medium">
+          {title}
+        </h3>
+        <ul className="flex flex-col gap-3">{children}</ul>
+      </section>
+    </CardContent>
+  );
 }
 
 function TeamCard({ competitionId, teamId, captain }: { competitionId: string; teamId: string; captain: boolean }) {

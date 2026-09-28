@@ -3,6 +3,7 @@ import { api } from "@urban-legends/backend/api";
 import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
 import { EmptyState, LoadingView } from "~/components/states";
+import { RowAction } from "~/components/teams/JoinActions";
 import { buttonVariants } from "~/components/ui/button";
 import { UserIdentity } from "~/components/UserIdentity";
 import { useCompetitionScope } from "~/lib/competitionScope";
@@ -17,13 +18,15 @@ const nameLink = "truncate font-medium text-primary underline-offset-4 hover:und
 
 // The live Teams in name order, and for the Competition's managers the deleted
 // ones after them. A Spectator in registration may create one: signed out is a
-// Spectator too, and teams/new sends them through sign-in first.
+// Spectator too, and teams/new sends them through sign-in first. A signed-in
+// Spectator also gets each row's join action, which only they have a relation for.
 function TeamsList() {
   const { competition, membership } = useCompetitionScope();
   const data = useQuery(api.teams.listForViewer, { competitionId: competition._id });
   const competitionId = competition._id;
+  const joining = membership === "spectator" && competition.status === "registration";
 
-  const create = membership === "spectator" && competition.status === "registration" && (
+  const create = joining && (
     <Link to="/c/$competitionId/teams/new" params={{ competitionId }} className={buttonVariants()}>
       {m["teams.create"]()}
     </Link>
@@ -57,6 +60,7 @@ function TeamsList() {
                     {m["teams.memberCount"]({ count: team.memberCount, max: team.max })}
                   </span>
                   <span className="text-sm text-muted-foreground">{m[`teams.joinPolicy.${team.joinPolicy}`]()}</span>
+                  {joining && <RowAction team={team} />}
                 </li>
               ))}
             </ul>
