@@ -1,7 +1,7 @@
 import { beforeEach, expect, jest, test } from "@jest/globals";
 import type { Id } from "@urban-legends/backend/dataModel";
 import type { TestBackend } from "@urban-legends/backend/testing";
-import { fireEvent, waitFor, within } from "expo-router/testing-library";
+import { act, fireEvent, waitFor, within } from "expo-router/testing-library";
 import { ScrollView } from "react-native";
 import { renderAt } from "./renderAt";
 import {
@@ -20,7 +20,9 @@ import {
 // `user_2026_member` (Morgan) on its roster and a `teamSize.max` of 5. It also
 // holds a request and an invite whose `expiresAt` has passed on the real clock:
 // they still count, but accepting one is refused, so every flow here seeds its
-// own rows through the real mutations and looks inside a row's testID.
+// own rows through the real mutations and looks inside a row's testID. Every
+// call through `t` re-runs the screen's live queries, so a read after render
+// goes through act() to keep those re-renders inside the test.
 
 type Screen = Awaited<ReturnType<typeof renderAt>>["screen"];
 
@@ -45,11 +47,13 @@ async function seedSpectator(t: TestBackend, status: "registration" | "active" =
 }
 
 function teamNamed(t: TestBackend, name: string) {
-  return t.run(async (ctx) => {
-    const team = (await ctx.db.query("teams").collect()).find((row) => row.name === name);
-    if (team === undefined) throw new Error(`no Team ${name}`);
-    return team._id;
-  });
+  return act(() =>
+    t.run(async (ctx) => {
+      const team = (await ctx.db.query("teams").collect()).find((row) => row.name === name);
+      if (team === undefined) throw new Error(`no Team ${name}`);
+      return team._id;
+    }),
+  );
 }
 
 // An open Team 'Beavers' led by Blair, which sorts between Aardvarks and Night Owls.
@@ -61,14 +65,16 @@ async function seedBeavers(t: TestBackend, competitionId: Id<"competitions">, me
 }
 
 function joinRequest(t: TestBackend, joinRequestId: Id<"joinRequests">) {
-  return t.run((ctx) => ctx.db.get(joinRequestId));
+  return act(() => t.run((ctx) => ctx.db.get(joinRequestId)));
 }
 
 function stintsOf(t: TestBackend, userId: Id<"users">) {
-  return t.run(async (ctx) =>
-    (await ctx.db.query("teamMembers").collect())
-      .filter((row) => row.userId === userId && row.leftAt === undefined)
-      .map(({ teamId, role }) => ({ teamId, role })),
+  return act(() =>
+    t.run(async (ctx) =>
+      (await ctx.db.query("teamMembers").collect())
+        .filter((row) => row.userId === userId && row.leftAt === undefined)
+        .map(({ teamId, role }) => ({ teamId, role })),
+    ),
   );
 }
 
@@ -192,9 +198,11 @@ test("Request to join opens a sheet whose Send request writes the request and fl
   expect(await row.findByText("Requested")).toBeTruthy();
   expect(screen.queryByLabelText("Message (optional)")).toBeNull();
   const teamId = await teamNamed(t, "Night Owls");
-  const userId = await userIdOf(t, "user_fresh");
-  const rows = await t.run(async (ctx) =>
-    (await ctx.db.query("joinRequests").collect()).filter((r) => r.userId === userId && r.teamId === teamId),
+  const userId = await act(() => userIdOf(t, "user_fresh"));
+  const rows = await act(() =>
+    t.run(async (ctx) =>
+      (await ctx.db.query("joinRequests").collect()).filter((r) => r.userId === userId && r.teamId === teamId),
+    ),
   );
   expect(rows).toEqual([expect.objectContaining({ initiator: "user", status: "pending", message: "Hi" })]);
 });
@@ -231,7 +239,7 @@ test("accepting an invite on the Teams tab puts the Spectator on the Team and op
 
   await waitFor(() => expect(screen.getPathname()).toBe("/team"));
   const teamId = await teamNamed(t, "Night Owls");
-  expect(await stintsOf(t, await userIdOf(t, "user_fresh"))).toEqual([{ teamId, role: "member" }]);
+  expect(await stintsOf(t, await act(() => userIdOf(t, "user_fresh")))).toEqual([{ teamId, role: "member" }]);
 });
 
 test("?invite= selects the invited row and scrolls to it once laid out", async () => {
@@ -309,7 +317,7 @@ test("accepting an invite on Home swaps the join block for the Team card", async
   expect(screen.queryByText("Join the competition")).toBeNull();
   expect(screen.getPathname()).toBe("/");
   const teamId = await teamNamed(t, "Night Owls");
-  expect(await stintsOf(t, await userIdOf(t, "user_fresh"))).toEqual([{ teamId, role: "member" }]);
+  expect(await stintsOf(t, await act(() => userIdOf(t, "user_fresh")))).toEqual([{ teamId, role: "member" }]);
 });
 
 test("declining an invite on Home rejects it and drops it from the block", async () => {
@@ -366,7 +374,7 @@ test("the Captain accepts a join request on My Team, and the requester joins the
   expect(request.getByText("Let me in")).toBeTruthy();
   fireEvent.press(request.getByRole("button", { name: "Accept" }));
 
-  const frankieId = await userIdOf(t, "user_fresh");
+  const frankieId = await act(() => userIdOf(t, "user_fresh"));
   expect(await screen.findByTestId(`roster-${frankieId}`)).toBeTruthy();
   expect(screen.getByText("3 / 5")).toBeTruthy();
   expect(screen.queryByTestId(`request-${joinRequestId}`)).toBeNull();
@@ -427,13 +435,11 @@ test("the Captain finds a Spectator in the Send invite sheet and invites them", 
   fireEvent.press(send());
 
   await waitFor(() => expect(screen.queryByLabelText("Search by name or email")).toBeNull());
-  const frankieId = await userIdOf(t, "user_fresh");
-  const rows = await t.run(async (ctx) =>
-    (await ctx.db.query("joinRequests").collect()).filter((row) => row.userId === frankieId),
+  const frankieId = await act(() => userIdOf(t, "user_fresh"));
+  const rows = await act(() =>
+    t.run(async (ctx) => (await ctx.db.query("joinRequests").collect()).filter((row) => row.userId === frankieId)),
   );
-  expect(rows).toEqual([
-    expect.objectContaining({ initiator: "team", status: "pending", message: "Join the owls" }),
-  ]);
+  expect(rows).toEqual([expect.objectContaining({ initiator: "team", status: "pending", message: "Join the owls" })]);
   const invite = within(await screen.findByTestId(`invite-${rows[0]!._id}`));
   expect(invite.getByLabelText("Frankie")).toBeTruthy();
 });
@@ -453,7 +459,7 @@ test("a member's My Team shows no Captain section", async () => {
     seed: (t) => seedNamedSeason(t, "registration"),
   });
 
-  expect(await screen.findByTestId(`roster-${await userIdOf(t, "user_2026_member")}`)).toBeTruthy();
+  expect(await screen.findByTestId(`roster-${await act(() => userIdOf(t, "user_2026_member"))}`)).toBeTruthy();
   expect(screen.queryByText("Join requests")).toBeNull();
   expect(screen.queryByText("Sent invites")).toBeNull();
   expect(screen.queryByRole("button", { name: "Send invite" })).toBeNull();
@@ -491,7 +497,7 @@ test("accepting a request into a full Team is refused inside its row", async () 
   fireEvent.press(request.getByRole("button", { name: "Accept" }));
 
   expect(await request.findByText("That team is full.")).toBeTruthy();
-  expect(await stintsOf(t, await userIdOf(t, "user_fresh"))).toEqual([]);
+  expect(await stintsOf(t, await act(() => userIdOf(t, "user_fresh")))).toEqual([]);
 });
 
 // The Captain's Team with a pending request, once registration has closed.
@@ -504,7 +510,7 @@ async function seedClosedCaptain(t: TestBackend) {
 test("once registration has closed, the Captain's My Team shows no Captain section", async () => {
   const { screen, t } = await renderAt("/team", { as: "user_2026_captain", seed: seedClosedCaptain });
 
-  expect(await screen.findByTestId(`roster-${await userIdOf(t, "user_2026_captain")}`)).toBeTruthy();
+  expect(await screen.findByTestId(`roster-${await act(() => userIdOf(t, "user_2026_captain"))}`)).toBeTruthy();
   expect(screen.queryByText("Join requests")).toBeNull();
   expect(screen.queryByText("Sent invites")).toBeNull();
   expect(screen.queryByRole("button", { name: "Send invite" })).toBeNull();
