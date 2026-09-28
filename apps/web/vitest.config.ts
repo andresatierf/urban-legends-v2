@@ -14,8 +14,9 @@ export default defineConfig({
     environment: "jsdom",
     include: ["test/**/*.test.tsx"],
     setupFiles: ["./test/setup.ts"],
-    // A cold first render while turbo runs every workspace's tests at once can
-    // take several seconds; the default 5 s cut off tests that pass in one.
-    testTimeout: 15_000,
+    // A screen test awaits several async queries of up to 3s each (test/setup.ts),
+    // on a machine shared with every other package's tests: 5s per test is less
+    // than two of them.
+    testTimeout: 20_000,
   },
 });
