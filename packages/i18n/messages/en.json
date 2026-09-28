@@ -502,6 +502,41 @@
   "teams.joinPolicyOpenDescription": "Anyone can ask to join, and the Captain accepts or rejects each request.",
   "teams.joinPolicyClosedDescription": "Only people the Captain invites can join.",
   "teams.submit": "Create team",
+  "teams.leave": "Leave team",
+  "teams.leaveTitle": "Leave {name}?",
+  "teams.leaveBody": "You stop being a member of this Team.",
+  "teams.transferFirst": "Transfer captaincy first",
+  "teams.disband": "Leave and disband",
+  "teams.disbandTitle": "Leave and disband {name}?",
+  "teams.disbandBody": "You're its only member, so leaving deletes the Team and frees its name.",
+  "teams.memberActions": "Actions for {name}",
+  "teams.transfer": "Transfer captaincy",
+  "teams.transferTitle": "Make {name} the Captain?",
+  "teams.transferBody": "You stay on the Team as a member.",
+  "teams.remove": "Remove",
+  "teams.removeTitle": "Remove {name} from the Team?",
+  "teams.removeBody": "They stop being a member and are told they were removed.",
+  "teams.edit": "Edit team",
+  "teams.save": "Save",
+  "teams.softDelete": "Delete team",
+  "teams.softDeleteTitle": "Delete {name}?",
+  "teams.softDeleteBody": "Its members leave it, its pending requests and invites are cancelled and its name is freed. Members are notified.",
+  "teams.belowMinimum": [
+    {
+      "declarations": [
+        "input min",
+        "input needed",
+        "local neededPlural = needed: plural"
+      ],
+      "selectors": [
+        "neededPlural"
+      ],
+      "match": {
+        "neededPlural=one": "Below the minimum of {min}: {needed} more needed",
+        "neededPlural=other": "Below the minimum of {min}: {needed} more needed"
+      }
+    }
+  ],
   "overview.teamCardLink": "Open team",
   "overview.joinTitle": "Join the competition",
   "overview.joinBody": "Registration is open: create a Team and become its Captain, or find a Team to join.",
