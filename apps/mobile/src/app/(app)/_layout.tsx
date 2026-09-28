@@ -134,6 +134,7 @@ function ShellNavigator() {
         <Stack.Screen name="claims/[claimId]" options={{ ...pushed, title: m["shell.missionClaim"]() }} />
         <Stack.Screen name="teams/[teamId]" options={{ ...pushed, title: m["shell.team"]() }} />
         <Stack.Screen name="teams/new" options={{ ...pushed, presentation: "modal", title: m["teams.newTitle"]() }} />
+        <Stack.Screen name="team/edit" options={{ ...pushed, presentation: "modal", title: m["teams.edit"]() }} />
       </Stack.Protected>
       <Stack.Protected guard={competition === null}>
         <Stack.Screen name="no-competition" />
