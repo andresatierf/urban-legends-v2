@@ -111,14 +111,14 @@ The append-only record of every point **Award** and **Reversal** in a **Competit
 _Avoid_: points table, score log, team points.
 
 **Award**:
-A positive **Ledger** row attributed to a **Team** and optionally a **User**, produced by approving an **Entry** (one per fulfilled **Participation**), approving a **MissionClaim** (one, Team-level) or an **Adjustment**.
+A **Ledger** row that is not a **Reversal**, attributed to a **Team** and optionally a **User**, produced by approving an **Entry** (one per fulfilled **Participation**), approving a **MissionClaim** (one, Team-level) or an **Adjustment**. Positive, except a penalty Adjustment.
 
 **Reversal**:
 A negative **Ledger** row that undoes exactly one earlier row and is the only way points leave the Ledger. Approved scores are never edited.
 _Avoid_: void, delete, revoke (as a row state), rescore.
 
 **Adjustment**:
-A **Competition manager**-authored **Award** with a mandatory reason, tied to no **Entry** or **Mission**.
+A **Competition manager**-authored **Award**, positive or negative, with a mandatory reason, tied to no **Entry** or **Mission**. Aimed at a **Team**, and optionally at a **User** who has been on it. Possible until the **Competition** ends; undone only by its own **Reversal**.
 _Avoid_: bonus, penalty (an Adjustment may be either), correction.
 
 **Basis**:
@@ -128,7 +128,7 @@ The snapshot of scoring inputs a **Ledger** row was computed from; written once 
 An **Entry**, **MissionClaim** or **Adjustment** whose **Ledger** rows sum to a non-zero amount.
 
 **Standings**:
-The ranked sum of the **Ledger** per **Team**, and per **User** within a Team, for a **Competition**. Always derived, never stored as truth.
+The ranked sum of the **Ledger** per **Team**, and per **User** within a Team, for a **Competition**. Always derived, never stored as truth. Teams with equal totals share a rank; deleted Teams are left out, their rows kept.
 _Avoid_: leaderboard (UI term), points, rank (as a stored field).
 
 ### Notifications
