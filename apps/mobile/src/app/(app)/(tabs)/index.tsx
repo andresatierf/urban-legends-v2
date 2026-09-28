@@ -8,6 +8,7 @@ import { formatInstant } from "../../../competition/format";
 import { type CompetitionRow, useCompetition } from "../../../competition/SelectedCompetitionProvider";
 import { STATUS_LABEL } from "../../../competition/status";
 import { LinkButton } from "../../../components/LinkButton";
+import { InviteActions, RequestedActions } from "../../../teams/JoinActions";
 
 type Viewer = FunctionReturnType<typeof api.users.viewer>;
 
@@ -50,6 +51,11 @@ export default function Home() {
 
       <MembershipCard competition={competition} viewer={viewer} />
 
+      {competition.status === "registration" &&
+        viewer !== undefined &&
+        "membership" in viewer &&
+        viewer.membership === "captain" && <NeedsYou teamId={viewer.teamId as Id<"teams">} />}
+
       {holdsRole && (
         <View className="gap-2 rounded-lg border border-border bg-card p-4">
           <Text className="font-sans text-card-foreground">{m["competition.roleHolder"]()}</Text>
@@ -72,14 +78,79 @@ function MembershipCard({ competition, viewer }: { competition: CompetitionRow; 
   if (competition.status !== "registration") {
     return <Text className="font-sans text-muted-foreground">{m["overview.spectatorReadOnly"]()}</Text>;
   }
+  return <JoinCard competitionId={competition._id} />;
+}
+
+// A Spectator's way onto a Team: their pending invites and requests, read from
+// the same relations the Teams tab shows, then Create and Browse.
+function JoinCard({ competitionId }: { competitionId: Id<"competitions"> }) {
+  const list = useQuery(api.teams.listForViewer, { competitionId });
+  const invites = [];
+  const requests = [];
+  for (const row of list?.teams ?? []) {
+    if (row.relation?.kind === "invited") invites.push({ ...row, relation: row.relation });
+    if (row.relation?.kind === "requested") requests.push({ ...row, relation: row.relation });
+  }
+
   return (
     <View className="gap-3 rounded-lg border border-border bg-card p-4">
       <View className="gap-1">
         <Text className="font-sans font-medium text-card-foreground">{m["overview.joinTitle"]()}</Text>
         <Text className="font-sans text-muted-foreground">{m["overview.joinBody"]()}</Text>
       </View>
+      {invites.length > 0 && (
+        <View className="gap-2">
+          <Text accessibilityRole="header" className="font-sans font-medium text-card-foreground">
+            {m["overview.invitesHeading"]()}
+          </Text>
+          {invites.map(({ teamId, name, relation }) => (
+            <View
+              key={teamId}
+              testID={`invite-${relation.joinRequestId}`}
+              className="gap-2 rounded-md border border-border p-3"
+            >
+              <Text className="font-sans font-medium text-card-foreground">{name}</Text>
+              <InviteActions joinRequestId={relation.joinRequestId} message={relation.message} />
+            </View>
+          ))}
+        </View>
+      )}
+      {requests.length > 0 && (
+        <View className="gap-2">
+          <Text accessibilityRole="header" className="font-sans font-medium text-card-foreground">
+            {m["overview.requestsHeading"]()}
+          </Text>
+          {requests.map(({ teamId, name, relation }) => (
+            <View
+              key={teamId}
+              testID={`request-${relation.joinRequestId}`}
+              className="gap-2 rounded-md border border-border p-3"
+            >
+              <Text className="font-sans font-medium text-card-foreground">{name}</Text>
+              <RequestedActions joinRequestId={relation.joinRequestId} />
+            </View>
+          ))}
+        </View>
+      )}
       <LinkButton href="/teams/new" label={m["teams.create"]()} />
       <LinkButton href="/teams" label={m["teams.browse"]()} />
+    </View>
+  );
+}
+
+// What waits on the Captain: the join requests their Team has to answer.
+// Mounted only for a Captain, since teams.requests refuses anyone else, and
+// only in registration, the only time a request can still be accepted.
+function NeedsYou({ teamId }: { teamId: Id<"teams"> }) {
+  const pending = useQuery(api.teams.requests, { teamId });
+  if (pending === undefined || pending.requests.length === 0) return null;
+
+  return (
+    <View className="gap-3 rounded-lg border border-border bg-card p-4">
+      <Text accessibilityRole="header" className="font-sans font-medium text-card-foreground">
+        {m["home.needsYou"]()}
+      </Text>
+      <LinkButton href="/team" label={m["home.pendingRequests"]({ count: pending.requests.length })} />
     </View>
   );
 }

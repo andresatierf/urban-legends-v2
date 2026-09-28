@@ -1,0 +1,116 @@
+import { api } from "@urban-legends/backend/api";
+import type { Id } from "@urban-legends/backend/dataModel";
+import { JOIN_MESSAGE_MAX } from "@urban-legends/domain";
+import { m } from "@urban-legends/i18n";
+import { useMutation } from "convex/react";
+import { useState } from "react";
+import { Text, TextInput, View } from "react-native";
+import { ActionButton } from "../components/ActionButton";
+import { InlineRefusal, useInlineRefusal } from "../components/InlineRefusal";
+import { Sheet } from "../components/Sheet";
+
+// A Spectator's side of a JoinRequest, shared by the Teams tab and Home. Each
+// row gets its own refusal, shown under the row that caused it.
+
+/** A pending invite: its message as the Team wrote it, then Accept and Decline. */
+export function InviteActions({
+  joinRequestId,
+  message,
+  onAccepted,
+}: {
+  joinRequestId: Id<"joinRequests">;
+  message?: string;
+  onAccepted?: () => void;
+}) {
+  const accept = useMutation(api.joinRequests.accept);
+  const reject = useMutation(api.joinRequests.reject);
+  const refusal = useInlineRefusal();
+
+  const onAccept = async () => {
+    if (await refusal.run(() => accept({ joinRequestId }))) onAccepted?.();
+  };
+
+  return (
+    <View className="gap-2">
+      {message !== undefined && <Text className="font-sans text-card-foreground">{message}</Text>}
+      <View className="flex-row gap-2">
+        <View className="flex-1">
+          <ActionButton label={m["teams.accept"]()} pending={refusal.pending} onPress={() => void onAccept()} />
+        </View>
+        <View className="flex-1">
+          <ActionButton
+            label={m["teams.decline"]()}
+            variant="outline"
+            pending={refusal.pending}
+            onPress={() => void refusal.run(() => reject({ joinRequestId }))}
+          />
+        </View>
+      </View>
+      <InlineRefusal message={refusal.message} />
+    </View>
+  );
+}
+
+/** A pending request the viewer sent, which they may withdraw. */
+export function RequestedActions({ joinRequestId }: { joinRequestId: Id<"joinRequests"> }) {
+  const cancel = useMutation(api.joinRequests.cancel);
+  const refusal = useInlineRefusal();
+
+  return (
+    <View className="gap-2">
+      <Text className="font-sans text-muted-foreground">{m["teams.requested"]()}</Text>
+      <ActionButton
+        label={m["teams.cancelRequest"]()}
+        variant="outline"
+        pending={refusal.pending}
+        onPress={() => void refusal.run(() => cancel({ joinRequestId }))}
+      />
+      <InlineRefusal message={refusal.message} />
+    </View>
+  );
+}
+
+/** Asks to join `teamId` with an optional message; closes once the request lands. */
+export function RequestSheet({
+  teamId,
+  teamName,
+  onClose,
+}: {
+  teamId: Id<"teams">;
+  teamName: string;
+  onClose: () => void;
+}) {
+  const request = useMutation(api.joinRequests.request);
+  const refusal = useInlineRefusal();
+  const [message, setMessage] = useState("");
+
+  const send = async () => {
+    const trimmed = message.trim();
+    if (await refusal.run(() => request({ teamId, message: trimmed || undefined }))) onClose();
+  };
+
+  return (
+    <Sheet title={m["teams.requestSheetTitle"]({ team: teamName })} onClose={onClose}>
+      <MessageInput value={message} onChangeText={setMessage} />
+      <ActionButton label={m["teams.sendRequest"]()} pending={refusal.pending} onPress={() => void send()} />
+      <InlineRefusal message={refusal.message} />
+    </Sheet>
+  );
+}
+
+/** The optional message a request or invite carries, capped where the server caps it. */
+export function MessageInput({ value, onChangeText }: { value: string; onChangeText: (text: string) => void }) {
+  return (
+    <View className="gap-2">
+      <Text className="font-sans font-medium text-foreground">{m["teams.messageLabel"]()}</Text>
+      <TextInput
+        accessibilityLabel={m["teams.messageLabel"]()}
+        value={value}
+        onChangeText={onChangeText}
+        maxLength={JOIN_MESSAGE_MAX}
+        multiline
+        className="rounded-md border border-input bg-background px-3 py-2 font-sans text-foreground"
+      />
+    </View>
+  );
+}

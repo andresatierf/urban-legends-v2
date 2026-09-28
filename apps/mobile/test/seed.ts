@@ -6,6 +6,7 @@ import {
   seedSeasonFixture,
   type TestBackend,
 } from "@urban-legends/backend/testing";
+import { api } from "@urban-legends/backend/api";
 import type { Doc, Id } from "@urban-legends/backend/dataModel";
 
 // Seeds for the shell's screen tests, over the season fixture. Its Users are
@@ -113,4 +114,33 @@ export function seedTeam(
 export async function nameUser(t: TestBackend, clerkUserId: string, firstName: string) {
   const userId = await userIdOf(t, clerkUserId);
   await t.run((ctx) => ctx.db.patch(userId, { firstName }));
+}
+
+// JoinRequests go through the real mutations, so each row gets a future
+// `expiresAt`: the fixture's own pending rows have expired on the real clock.
+
+/** A pending request by the User signed in as `subject` to join `teamId`. */
+export function requestToJoin(
+  t: TestBackend,
+  subject: string,
+  teamId: Id<"teams">,
+  message?: string,
+): Promise<Id<"joinRequests">> {
+  return t.withIdentity({ subject }).mutation(api.joinRequests.request, { teamId, message });
+}
+
+/** A pending invite to `userId` from `teamId`, sent by its Captain signed in as `captainSubject`. */
+export function inviteUser(
+  t: TestBackend,
+  captainSubject: string,
+  teamId: Id<"teams">,
+  userId: Id<"users">,
+  message?: string,
+): Promise<Id<"joinRequests">> {
+  return t.withIdentity({ subject: captainSubject }).mutation(api.joinRequests.invite, { teamId, userId, message });
+}
+
+/** Rejects a pending request, as the Team's Captain signed in as `captainSubject`. */
+export function rejectRequest(t: TestBackend, captainSubject: string, joinRequestId: Id<"joinRequests">) {
+  return t.withIdentity({ subject: captainSubject }).mutation(api.joinRequests.reject, { joinRequestId });
 }
