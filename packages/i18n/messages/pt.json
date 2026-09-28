@@ -498,6 +498,41 @@
   "teams.joinPolicyOpenDescription": "Qualquer pessoa pode pedir para entrar, e o Capitão aceita ou recusa cada pedido.",
   "teams.joinPolicyClosedDescription": "Só entra quem o Capitão convidar.",
   "teams.submit": "Criar equipa",
+  "teams.leave": "Sair da equipa",
+  "teams.leaveTitle": "Sair de {name}?",
+  "teams.leaveBody": "Deixas de ser membro desta Equipa.",
+  "teams.transferFirst": "Passa primeiro a capitania",
+  "teams.disband": "Sair e dissolver",
+  "teams.disbandTitle": "Sair e dissolver {name}?",
+  "teams.disbandBody": "És o único membro, por isso sair elimina a Equipa e liberta o nome.",
+  "teams.memberActions": "Ações para {name}",
+  "teams.transfer": "Passar a capitania",
+  "teams.transferTitle": "Tornar {name} Capitão?",
+  "teams.transferBody": "Continuas na Equipa como membro.",
+  "teams.remove": "Remover",
+  "teams.removeTitle": "Remover {name} da Equipa?",
+  "teams.removeBody": "Deixa de ser membro e é avisado de que foi removido.",
+  "teams.edit": "Editar equipa",
+  "teams.save": "Guardar",
+  "teams.softDelete": "Eliminar equipa",
+  "teams.softDeleteTitle": "Eliminar {name}?",
+  "teams.softDeleteBody": "Os membros saem, os pedidos e convites pendentes são cancelados e o nome fica livre. Os membros são avisados.",
+  "teams.belowMinimum": [
+    {
+      "declarations": [
+        "input min",
+        "input needed",
+        "local neededPlural = needed: plural"
+      ],
+      "selectors": [
+        "neededPlural"
+      ],
+      "match": {
+        "neededPlural=one": "Abaixo do mínimo de {min}: falta {needed}",
+        "neededPlural=other": "Abaixo do mínimo de {min}: faltam {needed}"
+      }
+    }
+  ],
   "overview.teamCardLink": "Abrir equipa",
   "overview.joinTitle": "Participa na competição",
   "overview.joinBody": "As inscrições estão abertas: cria uma Equipa e torna-te o seu Capitão, ou encontra uma Equipa para entrar.",

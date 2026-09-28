@@ -9,12 +9,17 @@ type Props = {
   showName?: boolean;
 };
 
+/** The name a User is shown by: the translated label for a Deleted User. */
+export function userName(user: Props["user"]): string {
+  return "deleted" in user ? m["user.deleted"]() : user.displayName;
+}
+
 /**
  * A User's avatar and name, wherever one is shown. A Deleted User gets a neutral
  * glyph and the translated label, never an initial of the placeholder.
  */
 export function UserIdentity({ user, showName = true }: Props) {
-  const name = "deleted" in user ? m["user.deleted"]() : user.displayName;
+  const name = userName(user);
 
   return (
     <span className="inline-flex min-w-0 items-center gap-2">
@@ -25,7 +30,8 @@ export function UserIdentity({ user, showName = true }: Props) {
 }
 
 function Avatar({ user }: Pick<Props, "user">) {
-  const circle = "inline-flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted text-muted-foreground";
+  const circle =
+    "inline-flex size-7 shrink-0 items-center justify-center overflow-hidden rounded-full bg-muted text-muted-foreground";
 
   if ("deleted" in user) {
     return (
