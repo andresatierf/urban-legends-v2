@@ -1,5 +1,5 @@
 import type { Doc, Id } from "@urban-legends/backend/dataModel";
-import type { CompetitionStatus } from "@urban-legends/domain";
+import { type CompetitionStatus, JOIN_REQUEST_TTL_MS } from "@urban-legends/domain";
 import { type SeededRow, seedSeasonFixture, type TestBackend } from "@urban-legends/backend/testing";
 
 // Screen-test seeds over the season fixtures. They mirror the helpers in
@@ -133,6 +133,42 @@ export async function seedTeam(
       });
     }
     return teamId;
+  });
+}
+
+type SeededJoinRequest = Partial<Pick<Doc<"joinRequests">, "initiator" | "status" | "message">>;
+
+/**
+ * A JoinRequest between `teamId` and the User signed in as `clerkUserId`,
+ * straight into the table, so a test can build a state the mutations refuse
+ * to create, such as a pending request on a full Team. It expires a TTL from
+ * now, as `open` sets it, but no expiry is scheduled.
+ */
+export function seedJoinRequest(
+  t: TestBackend,
+  teamId: Id<"teams">,
+  clerkUserId: string,
+  { initiator = "user", status = "pending", message }: SeededJoinRequest = {},
+) {
+  return t.run(async (ctx) => {
+    const team = await ctx.db.get(teamId);
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", clerkUserId))
+      .unique();
+    if (team === null || user === null) throw new Error(`no Team ${teamId} or User ${clerkUserId}`);
+    const now = Date.now();
+    return ctx.db.insert("joinRequests", {
+      teamId,
+      userId: user._id,
+      competitionId: team.competitionId,
+      initiator,
+      status,
+      ...(message !== undefined && { message }),
+      expiresAt: now + JOIN_REQUEST_TTL_MS,
+      createdBy: initiator === "user" ? user._id : team.createdBy,
+      updatedAt: now,
+    });
   });
 }
 
