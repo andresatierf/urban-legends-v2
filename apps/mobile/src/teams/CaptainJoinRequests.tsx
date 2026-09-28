@@ -112,11 +112,14 @@ function InviteSheet({ teamId, onClose }: { teamId: Id<"teams">; onClose: () => 
   const [picked, setPicked] = useState<Id<"users"> | undefined>(undefined);
   const [message, setMessage] = useState("");
   const results = useQuery(api.teams.searchInvitees, query.trim() === "" ? "skip" : { teamId, query });
+  // A pick counts only while its radio is on screen, so a changed search never
+  // invites someone the Captain can no longer see.
+  const invitee = results?.find(({ userId }) => userId === picked)?.userId;
 
   const send = async () => {
-    if (picked === undefined) return;
+    if (invitee === undefined) return;
     const trimmed = message.trim();
-    if (await refusal.run(() => invite({ teamId, userId: picked, message: trimmed || undefined }))) onClose();
+    if (await refusal.run(() => invite({ teamId, userId: invitee, message: trimmed || undefined }))) onClose();
   };
 
   return (
@@ -136,7 +139,7 @@ function InviteSheet({ teamId, onClose }: { teamId: Id<"teams">; onClose: () => 
       {results !== undefined && results.length > 0 && (
         <View accessibilityRole="radiogroup" className="gap-2">
           {results.map(({ userId, displayName }) => {
-            const checked = picked === userId;
+            const checked = invitee === userId;
             return (
               <Pressable
                 key={userId}
@@ -156,7 +159,7 @@ function InviteSheet({ teamId, onClose }: { teamId: Id<"teams">; onClose: () => 
       <ActionButton
         label={m["teams.sendInvite"]()}
         pending={refusal.pending}
-        disabled={picked === undefined}
+        disabled={invitee === undefined}
         onPress={() => void send()}
       />
       <InlineRefusal message={refusal.message} />

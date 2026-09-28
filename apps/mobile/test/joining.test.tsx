@@ -1,6 +1,8 @@
 import { beforeEach, expect, jest, test } from "@jest/globals";
+import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
 import type { TestBackend } from "@urban-legends/backend/testing";
+import { getFunctionName } from "convex/server";
 import { act, fireEvent, waitFor, within } from "expo-router/testing-library";
 import { ScrollView } from "react-native";
 import { renderAt } from "./renderAt";
@@ -442,6 +444,28 @@ test("the Captain finds a Spectator in the Send invite sheet and invites them", 
   expect(rows).toEqual([expect.objectContaining({ initiator: "team", status: "pending", message: "Join the owls" })]);
   const invite = within(await screen.findByTestId(`invite-${rows[0]!._id}`));
   expect(invite.getByLabelText("Frankie")).toBeTruthy();
+});
+
+test("changing the search after a pick leaves the Send invite submit disabled", async () => {
+  const { screen, mutation } = await renderAt("/team", { as: "user_2026_captain", seed: (t) => seedSpectator(t) });
+
+  fireEvent.press(await screen.findByRole("button", { name: "Send invite" }));
+  const search = await screen.findByLabelText("Search by name or email");
+  const send = () => screen.getAllByRole("button", { name: "Send invite" }).at(-1)!;
+  fireEvent.changeText(search, "Frank");
+  fireEvent.press(await screen.findByRole("radio", { name: "Frankie" }));
+  expect(send().props.accessibilityState).toMatchObject({ disabled: false });
+
+  fireEvent.changeText(search, "zzzz");
+  expect(await screen.findByText("No one to invite matches that.")).toBeTruthy();
+  expect(send().props.accessibilityState).toMatchObject({ disabled: true });
+
+  fireEvent.changeText(search, "");
+  await waitFor(() => expect(screen.queryByText("No one to invite matches that.")).toBeNull());
+  expect(send().props.accessibilityState).toMatchObject({ disabled: true });
+  fireEvent.press(send());
+  const sent = mutation.mock.calls.map(([reference]) => getFunctionName(reference));
+  expect(sent).not.toContain(getFunctionName(api.joinRequests.invite));
 });
 
 test("the Send invite sheet says so when no one matches", async () => {
