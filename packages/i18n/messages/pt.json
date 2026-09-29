@@ -557,5 +557,34 @@
   "teams.invite": "Convidar",
   "teams.inviteTitle": "Convidar para {name}",
   "overview.invitesTitle": "Convites",
-  "overview.requestsTitle": "Os teus pedidos"
+  "overview.requestsTitle": "Os teus pedidos",
+  "teams.requestToJoin": "Pedir para entrar",
+  "teams.requestSheetTitle": "Pedir para entrar em {team}",
+  "teams.messageLabel": "Mensagem (opcional)",
+  "teams.sendRequest": "Enviar pedido",
+  "teams.cancelRequest": "Cancelar pedido",
+  "teams.requestsHeading": "Pedidos de entrada",
+  "teams.invitesHeading": "Convites enviados",
+  "teams.cancelInvite": "Cancelar convite",
+  "teams.sendInvite": "Enviar convite",
+  "teams.inviteSearch": "Procurar por nome ou email",
+  "teams.noInvitees": "Ninguém para convidar corresponde a isso.",
+  "overview.invitesHeading": "Os teus convites",
+  "overview.requestsHeading": "Os teus pedidos",
+  "home.needsYou": "Precisa de ti",
+  "home.pendingRequests": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} pedido de entrada pendente",
+        "countPlural=other": "{count} pedidos de entrada pendentes"
+      }
+    }
+  ]
 }

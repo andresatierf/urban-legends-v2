@@ -17,11 +17,11 @@ type SendMutation = (
   options?: unknown,
 ) => Promise<unknown>;
 
-type RenderAtOptions = {
+type RenderAtOptions<Seeded> = {
   /** The Clerk subject signed in, or `null` for signed out. */
   as?: string | null;
   /** Writes to the fresh backend before the first render. */
-  seed?: (t: TestBackend) => Promise<unknown>;
+  seed?: (t: TestBackend) => Promise<Seeded>;
   /**
    * Parks every mutation the app sends until `releaseMutations()`. RNTL polls rather
    * than watching renders, so a screen that lasts only as long as its own mutation
@@ -32,13 +32,17 @@ type RenderAtOptions = {
 
 /**
  * Renders the whole app at `url` over a fresh in-memory backend, signed in to
- * Clerk as `as`. Only the root layout's Providers differ from production: the real
+ * Clerk as `as`. A `url` function gets what `seed` resolved to, for a URL that
+ * names a seeded row. Only the root layout's Providers differ from production: the real
  * `SessionProviders` over convex-test and a fake Clerk `useAuth`, so the real
  * src/app/_layout.tsx, with its ClerkProvider, never loads.
  */
-export async function renderAt(url: string, { as = null, seed, holdMutations = false }: RenderAtOptions = {}) {
+export async function renderAt<Seeded = unknown>(
+  url: string | ((seeded: Seeded | undefined) => string),
+  { as = null, seed, holdMutations = false }: RenderAtOptions<Seeded> = {},
+) {
   const { client, t } = createTestClient(testConvex(modules));
-  await seed?.(t);
+  const seeded = await seed?.(t);
 
   let releaseMutations = () => {};
   const held = holdMutations ? new Promise<void>((resolve) => (releaseMutations = resolve)) : Promise.resolve();
@@ -67,7 +71,7 @@ export async function renderAt(url: string, { as = null, seed, holdMutations = f
       appDir: path.resolve(__dirname, "../src/app"),
       overrides: { _layout: () => <RootLayout Providers={TestProviders} /> },
     },
-    { initialUrl: url },
+    { initialUrl: typeof url === "string" ? url : url(seeded) },
   );
 
   return { screen, t, signOut, mutation, releaseMutations };

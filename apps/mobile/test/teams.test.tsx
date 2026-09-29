@@ -10,7 +10,9 @@ import { nameUser, remember, seedSeason, seedTeam, seedUser, userIdOf } from "./
 
 // The 2026 fixture's Night Owls is open, with `user_2026_captain` and
 // `user_2026_member` on its roster and a `teamSize.max` of 5. Its Users are
-// named here so each row can be told apart.
+// named here so each row can be told apart. Every call through `t` re-runs the
+// screen's live queries, so a read after render goes through act() to keep
+// those re-renders inside the test.
 
 type Screen = Awaited<ReturnType<typeof renderAt>>["screen"];
 
@@ -33,23 +35,27 @@ async function seedSpectator(t: TestBackend, status: "registration" | "active" =
 }
 
 function nightOwlsOf(t: TestBackend) {
-  return t.run(async (ctx) => {
-    const team = (await ctx.db.query("teams").collect()).find((row) => row.name === "Night Owls");
-    if (team === undefined) throw new Error("the fixture wrote no Night Owls");
-    return team._id;
-  });
+  return act(() =>
+    t.run(async (ctx) => {
+      const team = (await ctx.db.query("teams").collect()).find((row) => row.name === "Night Owls");
+      if (team === undefined) throw new Error("the fixture wrote no Night Owls");
+      return team._id;
+    }),
+  );
 }
 
 function teamsNamed(t: TestBackend, name: string) {
-  return t.run(async (ctx) => (await ctx.db.query("teams").collect()).filter((row) => row.name === name));
+  return act(() =>
+    t.run(async (ctx) => (await ctx.db.query("teams").collect()).filter((row) => row.name === name)),
+  );
 }
 
 async function expectNightOwlsRoster(screen: Screen, t: TestBackend) {
   expect(await screen.findByRole("header", { name: "Night Owls" })).toBeTruthy();
   expect(screen.getByText("2 / 5")).toBeTruthy();
   expect(screen.getByText("Open")).toBeTruthy();
-  const captain = screen.getByTestId(`roster-${await userIdOf(t, "user_2026_captain")}`);
-  const member = screen.getByTestId(`roster-${await userIdOf(t, "user_2026_member")}`);
+  const captain = screen.getByTestId(`roster-${await act(() => userIdOf(t, "user_2026_captain"))}`);
+  const member = screen.getByTestId(`roster-${await act(() => userIdOf(t, "user_2026_member"))}`);
   expect(within(captain).getByLabelText("Casey")).toBeTruthy();
   expect(within(captain).getByText("Captain")).toBeTruthy();
   expect(within(member).getByLabelText("Morgan")).toBeTruthy();
@@ -158,7 +164,7 @@ test.each([
   expect(await screen.findByText("A team name needs 1 to 40 characters.")).toBeTruthy();
   const sent = mutation.mock.calls.map(([reference]) => getFunctionName(reference));
   expect(sent).not.toContain(getFunctionName(api.teams.create));
-  expect(await t.run((ctx) => ctx.db.query("teams").collect())).toHaveLength(2);
+  expect(await act(() => t.run((ctx) => ctx.db.query("teams").collect()))).toHaveLength(2);
   expect(screen.getPathname()).toBe("/teams/new");
 });
 
@@ -174,12 +180,14 @@ test("creating a Team makes the creator its Captain and opens My Team", async ()
   await waitFor(() => expect(screen.getPathname()).toBe("/team"));
   const [zebras] = await teamsNamed(t, "Zebras");
   expect(zebras?.joinPolicy).toBe("closed");
-  const creatorId = await userIdOf(t, "user_fresh");
-  const stints = await t.run((ctx) =>
-    ctx.db
-      .query("teamMembers")
-      .withIndex("by_team", (q) => q.eq("teamId", zebras!._id))
-      .collect(),
+  const creatorId = await act(() => userIdOf(t, "user_fresh"));
+  const stints = await act(() =>
+    t.run((ctx) =>
+      ctx.db
+        .query("teamMembers")
+        .withIndex("by_team", (q) => q.eq("teamId", zebras!._id))
+        .collect(),
+    ),
   );
   expect(stints.map(({ userId, role }) => ({ userId, role }))).toEqual([{ userId: creatorId, role: "captain" }]);
 

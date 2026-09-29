@@ -561,5 +561,34 @@
   "teams.invite": "Invite",
   "teams.inviteTitle": "Invite to {name}",
   "overview.invitesTitle": "Invitations",
-  "overview.requestsTitle": "Your requests"
+  "overview.requestsTitle": "Your requests",
+  "teams.requestToJoin": "Request to join",
+  "teams.requestSheetTitle": "Request to join {team}",
+  "teams.messageLabel": "Message (optional)",
+  "teams.sendRequest": "Send request",
+  "teams.cancelRequest": "Cancel request",
+  "teams.requestsHeading": "Join requests",
+  "teams.invitesHeading": "Sent invites",
+  "teams.cancelInvite": "Cancel invite",
+  "teams.sendInvite": "Send invite",
+  "teams.inviteSearch": "Search by name or email",
+  "teams.noInvitees": "No one to invite matches that.",
+  "overview.invitesHeading": "Your invites",
+  "overview.requestsHeading": "Your requests",
+  "home.needsYou": "Needs you",
+  "home.pendingRequests": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} pending join request",
+        "countPlural=other": "{count} pending join requests"
+      }
+    }
+  ]
 }
