@@ -9,11 +9,11 @@
     "sdlc": "bun workflows/sdlc.mts",
     "spec": "bun workflows/spec.mts",
     "triage": "bun workflows/triage.mts",
-    "open-pr": "bun node_modules/sandcastle-factory/core/open-pr.mts",
+    "open-pr": "bun node_modules/@sandcastle-factory/core/open-pr.mts",
     "typecheck": "tsc -p ."
   },
   "dependencies": {
-    "sandcastle-factory": "link:sandcastle-factory"
+    "@sandcastle-factory/core": "file:../../sandcastle-factory/.sandcastle/worktrees/chore-31-urban-legends-core/packages/core"
   },
   "devDependencies": {
     "@types/bun": "^1.4.0",

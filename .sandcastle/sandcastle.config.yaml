@@ -228,7 +228,7 @@ multiplexer:
   kind: herdr
   panes:
     - runs: nvim .
-    - runs: claude
+    - types: claude
       split: { direction: right, ratio: 0.7, focus: false }
     - types: bun run dev:web
       split: { direction: down, ratio: 0.8, focus: false }
