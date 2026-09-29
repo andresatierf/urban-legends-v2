@@ -2,6 +2,8 @@ import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
 import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
+import type { ReactNode } from "react";
 import { Text, View } from "react-native";
 import { formatInstant } from "../competition/format";
 import { useCompetition } from "../competition/SelectedCompetitionProvider";
@@ -9,12 +11,25 @@ import { EmptyState } from "../components/EmptyState";
 import { LoadingView } from "../components/LoadingView";
 import { UserIdentity } from "../components/UserIdentity";
 
+export type Team = FunctionReturnType<typeof api.teams.get>;
+export type RosterMember = Team["roster"][number];
+
 /**
  * One Team of the selected Competition and its live roster, Captain first: the
  * body of both the Team screen and My Team. teams.get refuses a Team the viewer
- * may not see, and useQuery throws that to the (app) ErrorBoundary.
+ * may not see, and useQuery throws that to the (app) ErrorBoundary. My Team adds
+ * its actions through `memberActions`, at the end of each roster row, and
+ * `children`, after the roster; the Team screen passes neither.
  */
-export function TeamDetails({ teamId }: { teamId: Id<"teams"> }) {
+export function TeamDetails({
+  teamId,
+  memberActions,
+  children,
+}: {
+  teamId: Id<"teams">;
+  memberActions?: (member: RosterMember, team: Team) => ReactNode;
+  children?: (team: Team) => ReactNode;
+}) {
   const competition = useCompetition();
   const team = useQuery(api.teams.get, { teamId });
 
@@ -56,9 +71,11 @@ export function TeamDetails({ teamId }: { teamId: Id<"teams"> }) {
             <Text className="font-sans text-sm text-muted-foreground">
               {m["teams.joinedOn"]({ date: formatInstant(member.joinedAt, competition.timezone) })}
             </Text>
+            {memberActions?.(member, team)}
           </View>
         ))}
       </View>
+      {children?.(team)}
     </View>
   );
 }

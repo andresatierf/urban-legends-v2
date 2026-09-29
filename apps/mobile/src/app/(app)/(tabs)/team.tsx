@@ -1,28 +1,39 @@
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
 import { useQuery } from "convex/react";
+import { Redirect } from "expo-router";
 import { ScrollView } from "react-native";
 import { useCompetition } from "../../../competition/SelectedCompetitionProvider";
 import { LoadingView } from "../../../components/LoadingView";
 import { CaptainJoinRequests } from "../../../teams/CaptainJoinRequests";
+import { MemberActions, MyTeamFooter } from "../../../teams/RosterActions";
 import { TeamDetails } from "../../../teams/TeamDetails";
 
-// The viewer's own Team. The tab shows only for a Player or Captain, so a
-// viewer without a Team is still loading. The Captain answers join requests
-// and sends invites here while registration is open, the only time either lands.
+// The viewer's own Team, with its roster actions. The tab shows only for a
+// Player or Captain; once the viewer has no Team (they left, disbanded it, or
+// were removed or had it deleted from elsewhere) the tab, while focused,
+// replaces itself with Home. The Team is read by TeamDetails alone, and only
+// once the viewer names it: a read here could reach a deleted Team's notFound
+// before the viewer's own update does. The Captain answers join requests and
+// sends invites here while registration is open, the only time either lands.
 export default function MyTeam() {
   const competition = useCompetition();
   const viewer = useQuery(api.users.viewer, { competitionId: competition._id });
 
-  if (viewer === undefined || !("teamId" in viewer) || viewer.teamId === undefined) return <LoadingView />;
+  if (viewer === undefined) return <LoadingView />;
+  if (!("teamId" in viewer) || viewer.teamId === undefined) return <Redirect href="/" />;
+  const { membership } = viewer;
   const teamId = viewer.teamId as Id<"teams">;
 
   return (
     <ScrollView className="flex-1 bg-background" contentContainerClassName="grow gap-6 p-6">
-      <TeamDetails teamId={teamId} />
-      {viewer.membership === "captain" && competition.status === "registration" && (
-        <CaptainJoinRequests teamId={teamId} />
-      )}
+      <TeamDetails
+        teamId={teamId}
+        memberActions={(member, team) => <MemberActions member={member} team={team} membership={membership} />}
+      >
+        {(team) => <MyTeamFooter team={team} membership={membership} />}
+      </TeamDetails>
+      {membership === "captain" && competition.status === "registration" && <CaptainJoinRequests teamId={teamId} />}
     </ScrollView>
   );
 }
