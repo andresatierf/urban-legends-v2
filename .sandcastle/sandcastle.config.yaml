@@ -110,6 +110,7 @@ agents:
   # renders it into the builder's and every reviewer's prompt, so what they work to
   # and are judged against cannot drift. No spec file lands in the repo.
   - name: planner
+    model: claude-sonnet-5-5
     effort: high
     purpose: Plan the change in its report — no spec file — for the builder to implement as-is.
     prompt: planner.md
