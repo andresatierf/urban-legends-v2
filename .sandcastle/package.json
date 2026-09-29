@@ -1,19 +1,16 @@
 {
   "name": "sandcastle-project",
   "private": true,
-  "description": "This repo's factory layer. The machinery is the linked `sandcastle-factory` package: run `bun link` in that checkout once per machine, then `bun install` here symlinks it (`link:sandcastle-factory`).",
+  "description": "This repo's factory layer. The machinery is the linked `@sandcastle-factory/core` package: `npm install` here symlinks it. `packages/core/init.mts` rewrites the `file:` path to wherever sandcastle-factory is checked out.",
   "type": "module",
   "scripts": {
-    "scout": "bun workflows/scout.mts",
-    "quality": "bun workflows/quality.mts",
-    "sdlc": "bun workflows/sdlc.mts",
-    "spec": "bun workflows/spec.mts",
-    "triage": "bun workflows/triage.mts",
+    "wf": "bun node_modules/@sandcastle-factory/core/wf.mts",
     "open-pr": "bun node_modules/@sandcastle-factory/core/open-pr.mts",
-    "typecheck": "tsc -p ."
+    "typecheck": "bun node_modules/@sandcastle-factory/core/typecheck.mts",
+    "eject": "bun node_modules/@sandcastle-factory/core/eject.mts"
   },
   "dependencies": {
-    "@sandcastle-factory/core": "file:../../sandcastle-factory/.sandcastle/worktrees/chore-31-urban-legends-core/packages/core"
+    "@sandcastle-factory/core": "file:../../sandcastle-factory/packages/core"
   },
   "devDependencies": {
     "@types/bun": "^1.4.0",

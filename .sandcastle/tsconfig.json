@@ -1,8 +1,9 @@
 {
-  // Typecheck for the workflows — `bun run --cwd .sandcastle typecheck`. Bun strips types
-  // without checking them, so this is the only thing that catches a broken call into
-  // sandcastle-factory before a paid run does. `include` is a glob so a new workflow is
-  // covered the moment it is created.
+  // Typecheck for the project's own workflows — `bun run --cwd .sandcastle typecheck`. Bun
+  // strips types without checking them, so this is the only thing that catches a broken
+  // call into sandcastle-factory before a paid run does. `include` is a glob so a new
+  // workflow is covered the moment it is created; with none at all, core's typecheck.mts
+  // passes without running tsc, which would refuse an `include` that matches nothing.
   "compilerOptions": {
     "strict": true,
     "module": "nodenext",

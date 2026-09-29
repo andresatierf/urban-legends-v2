@@ -17,10 +17,11 @@
 #   agents.documenter.writes   where this repo keeps its docs
 
 # The task-runner shortcut shown in help text, `{task}` substituted. Optional — omitted
-# here, so core prints the raw `bun .sandcastle/workflows/<task>.mts` form.
+# here, so core prints the raw `bun run --cwd .sandcastle wf <task>` form.
 # taskHint: "mise run sc:{task} --"
 
-# The workflows under `workflows/`. Core whitelists an untrusted `workflow` field from
+# The workflows this repo runs: its own `workflows/<name>.mts` when it has one, else
+# sandcastle-factory's shared one. Core whitelists an untrusted `workflow` field from
 # the trace UI against this list before it can reach a spawn.
 workflows:
   - scout
