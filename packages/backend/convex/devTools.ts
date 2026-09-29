@@ -40,7 +40,7 @@ export const seedSeason = internalMutation({
     if (creator !== null) return "skipped";
 
     const pool = [...storageIds];
-    await writeSeasonFixture(ctx.db, presetKey, async () => {
+    await writeSeasonFixture(ctx, presetKey, async () => {
       const storageId = pool.shift();
       if (storageId === undefined) {
         throw new Error(`the season fixture wants more than ${storageIds.length} files`);

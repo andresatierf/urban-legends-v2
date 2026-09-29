@@ -16,6 +16,7 @@ import type * as configVersions from "../configVersions.js";
 import type * as devTools from "../devTools.js";
 import type * as http from "../http.js";
 import type * as joinRequests from "../joinRequests.js";
+import type * as ledger from "../ledger.js";
 import type * as notifications from "../notifications.js";
 import type * as presets from "../presets.js";
 import type * as refusals from "../refusals.js";
@@ -40,6 +41,7 @@ declare const fullApi: ApiFromModules<{
   devTools: typeof devTools;
   http: typeof http;
   joinRequests: typeof joinRequests;
+  ledger: typeof ledger;
   notifications: typeof notifications;
   presets: typeof presets;
   refusals: typeof refusals;
@@ -78,4 +80,5 @@ export declare const internal: FilterApi<
 
 export declare const components: {
   pushNotifications: import("@convex-dev/expo-push-notifications/_generated/component.js").ComponentApi<"pushNotifications">;
+  aggregate: import("@convex-dev/aggregate/_generated/component.js").ComponentApi<"aggregate">;
 };

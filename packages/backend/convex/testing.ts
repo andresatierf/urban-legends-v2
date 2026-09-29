@@ -1,6 +1,7 @@
 import type { TableNames } from "./_generated/dataModel";
 import { internalMutation } from "./_generated/server";
 import { requireDestructiveDevTools } from "./devTools";
+import { ledgerAggregate } from "./ledger";
 import schema from "./schema";
 
 // Tools for the E2E harness's own local deployment (apps/web/e2e). Never run
@@ -8,8 +9,9 @@ import schema from "./schema";
 
 const TABLE_NAMES = Object.keys(schema.tables) as TableNames[];
 
-// `convex run testing:clearAll`: deletes every row of every table, so each E2E
-// run starts from an empty deployment. Stored files are left alone.
+// `convex run testing:clearAll`: deletes every row of every table, then empties
+// the Standings aggregate those ledger rows fed, so each E2E run starts from an
+// empty deployment. Stored files are left alone.
 export const clearAll = internalMutation({
   args: {},
   handler: async (ctx) => {
@@ -20,5 +22,6 @@ export const clearAll = internalMutation({
         await ctx.db.delete(row._id);
       }
     }
+    await ledgerAggregate.clearAll(ctx);
   },
 });

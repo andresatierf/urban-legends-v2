@@ -1,8 +1,9 @@
-import { convexTest } from "convex-test";
 import { expect, test } from "vitest";
 
+import { testConvex } from "../testing/client";
 import { type PresetKey, type SeededRow, seedSeasonFixture } from "../testing/seasonFixtures";
 import type { Id, TableNames } from "./_generated/dataModel";
+import { ledgerAggregate } from "./ledger";
 import type { NotificationEvent, NotificationKind } from "./notifications";
 import { PRESETS } from "./presets";
 import schema from "./schema";
@@ -75,7 +76,7 @@ const presetKeys = ["2025", "2026"] as const;
 test.each(presetKeys)(
   "every row of the %s season fixture reads back as it was written",
   async (presetKey) => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const { rows } = await seedSeasonFixture(t, presetKey);
 
     const stored = await t.run((ctx) =>
@@ -97,7 +98,7 @@ test.each(presetKeys)(
 test.each(presetKeys)(
   "the %s season fixture's rows point at one another",
   async (presetKey) => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const { rows } = await seedSeasonFixture(t, presetKey);
 
     const competition = onlyRow(rows, "competitions");
@@ -267,10 +268,33 @@ test.each(presetKeys)(
   },
 );
 
+test.each(presetKeys)(
+  "the %s season fixture's ledger rows are all in the Standings aggregate",
+  async (presetKey) => {
+    const t = testConvex(modules);
+    const { rows } = await seedSeasonFixture(t, presetKey);
+    const competition = onlyRow(rows, "competitions");
+    const team = onlyRow(rows, "teams");
+    const ledger = rowsOf(rows, "ledger");
+
+    const total = await t.run((ctx) =>
+      ledgerAggregate.sum(ctx, {
+        namespace: competition.id,
+        bounds: { prefix: [team.id] },
+      }),
+    );
+
+    expect(ledger.length).toBeGreaterThan(0);
+    expect(total).toBe(
+      ledger.reduce((sum, row) => sum + row.payload.amount, 0),
+    );
+  },
+);
+
 test("the 2026 fixture touches all 17 tables, 2025 all but the two Mission ones", async () => {
   const tablesTouched = async (presetKey: PresetKey) => {
     const { rows } = await seedSeasonFixture(
-      convexTest(schema, modules),
+      testConvex(modules),
       presetKey,
     );
 
@@ -302,7 +326,7 @@ test("the 2026 fixture touches all 17 tables, 2025 all but the two Mission ones"
 test.each(TABLE_NAMES)(
   "a row in %s carrying an extra createdAt field is rejected",
   async (table) => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const { rows } = await seedSeasonFixture(t, "2026");
     const row = rows.find((candidate) => candidate.table === table);
     if (row === undefined) throw new Error(`the fixture seeded no ${table} row`);

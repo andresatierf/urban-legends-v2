@@ -23,6 +23,9 @@ module.exports = {
     // which only Vite provides; testConvex registers the component through it.
     "^@convex-dev/expo-push-notifications/test$":
       "<rootDir>/../../packages/backend/testing/pushNotifications.jest.ts",
+    // The aggregate component's `/test` entry is the same raw TypeScript; the
+    // Standings cache testConvex registers through it.
+    "^@convex-dev/aggregate/test$": "<rootDir>/../../packages/backend/testing/aggregate.jest.ts",
   },
   // jest-expo's pattern, plus the optional `.bun/<pkg>@<version>/node_modules/` prefix:
   // Bun's isolated install keeps real package paths there, so the untranspiled React

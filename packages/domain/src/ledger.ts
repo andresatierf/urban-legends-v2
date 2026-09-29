@@ -1,0 +1,23 @@
+// How an Entry's points split into its ledger rows: one integer share per
+// fulfilled Participation, by largest remainder in roster order, so 100 points
+// across three is 34, 33, 33 and the shares always add back up to the whole
+// (docs/adr/0003-integer-per-participation-award-split.md).
+
+/**
+ * Splits `points` into `count` integer shares, the first `|points| % count` of
+ * them one larger in magnitude. A negative total splits the same way with every
+ * share negated; a share that comes out zero is 0, never -0.
+ */
+export function splitAward(points: number, count: number): number[] {
+  if (!Number.isInteger(count) || count < 1) {
+    throw new Error(`cannot split an award across ${count} recipients`);
+  }
+  if (!Number.isInteger(points)) throw new Error(`cannot split ${points} points`);
+
+  const sign = Math.sign(points);
+  const magnitude = Math.abs(points);
+  const base = Math.floor(magnitude / count);
+  const remainder = magnitude - base * count;
+
+  return Array.from({ length: count }, (_, i) => sign * (base + (i < remainder ? 1 : 0)) || 0);
+}

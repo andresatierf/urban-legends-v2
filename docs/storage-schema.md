@@ -512,7 +512,7 @@ No `updatedAt`: rows never change.
 
 Indexes: `by_competition_and_team [competitionId, teamId]`, `by_competition_and_user [competitionId, userId]`, `by_entry [source.entryId]`, `by_mission_claim [source.missionClaimId]`, `by_reversal_of [reversalOf]`.
 
-Writers: Entry approval and rejection, MissionClaim approval and rejection, manual adjustment and its reversal. Nothing else inserts. All go through the single Trigger-wrapped `mutation` so aggregates stay in sync. [T6, T8]
+Writers: Entry approval and rejection, MissionClaim approval and rejection, manual adjustment and its reversal. Every insert goes through `convex/ledger.ts` (`awardEntry`, `awardMissionClaim`, `writeAdjustment`, `reverseSource`), whose one private insert updates the [aggregate](#aggregates) in the same transaction; nothing else inserts, and there are no Triggers. `testing/ledgerWriters.test.ts` fails on a ledger insert anywhere else under `convex/`. [T6, T8]
 
 Invariants:
 - Entry approval writes **one row per fulfilled Participation**, `userId` set, splitting the Entry's points (tier × individual/group per `groupRule`) by largest remainder in roster declaration order (creator first). No Team-only remainder row. [T8]
@@ -527,7 +527,7 @@ Derived (from this table only): team total, per-User total within a Team, rank, 
 
 ### Aggregates
 
-Standings are served by two `@convex-dev/aggregate` `TableAggregate`s over `ledger`, `namespace: competitionId`, `sumValue: amount`, keyed `[teamId]` and `[teamId, userId]`, maintained by convex-helpers Triggers inside the same mutation as every insert. Rank and gap-to-next are computed in JS over tens of teams. The aggregate is a cache of the ledger, rebuildable via `clear` + backfill; it is never the truth. No per-Competition sequence counter; never lead an aggregate key with `_creationTime`. `collect()`-and-sum is a safe fallback at thousands of rows. [T6]
+Standings are served by one `@convex-dev/aggregate` `TableAggregate` over `ledger` (`ledgerAggregate` in `convex/ledger.ts`, registered as the `aggregate` component), `namespace: competitionId`, key `[teamId, userId ?? ""]`, `sumValue: amount`. A Team total is the prefix `[teamId]`, a User's total within a Team `[teamId, userId]`, and the Team-level rows (MissionClaim awards, Team-wide Adjustments) sit under `[teamId, ""]`. The aggregate is written synchronously by the ledger module's single insert, in the same transaction as the row. This contradicts and replaces the earlier design of two aggregates keyed `[teamId]` and `[teamId, userId]` and maintained by convex-helpers Triggers: one key serves both totals by prefix, and one write path needs no Triggers. `internal.ledger.rebuildAggregate` repairs one Competition's namespace, clearing it and re-inserting its rows a page at a time. Rank and gap-to-next are computed in JS over tens of teams. The aggregate is a cache of the ledger, never the truth. No per-Competition sequence counter; never lead an aggregate key with `_creationTime`. `collect()`-and-sum is a safe fallback at thousands of rows. [T6]
 
 ---
 

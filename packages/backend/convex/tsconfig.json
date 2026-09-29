@@ -8,6 +8,7 @@
     "allowJs": true,
     "types": ["node"],
     "paths": {
+      "@convex-dev/aggregate/test": ["../testing/aggregateTest.d.ts"],
       "@convex-dev/expo-push-notifications/test": ["../testing/pushNotificationsTest.d.ts"]
     }
   },

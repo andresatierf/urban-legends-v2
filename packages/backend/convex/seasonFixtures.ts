@@ -1,7 +1,8 @@
 import type { WithoutSystemFields } from "convex/server";
 
 import type { Doc, Id, TableNames } from "./_generated/dataModel";
-import type { DatabaseWriter } from "./_generated/server";
+import type { MutationCtx } from "./_generated/server";
+import { awardEntry, awardMissionClaim, reverseSource, writeAdjustment } from "./ledger";
 import { PRESETS } from "./presets";
 
 // One cross-table season per Preset, wired together the way a real season is.
@@ -13,7 +14,8 @@ import { PRESETS } from "./presets";
 export type PresetKey = keyof typeof PRESETS;
 
 // One row the fixture wrote: its table, its id and the exact payload handed to
-// `db.insert`. Distributed over the table names so `payload` stays the
+// `db.insert` (for ledger rows, the stored row the writer returned, minus its
+// system fields). Distributed over the table names so `payload` stays the
 // document type of `table` rather than the fields all seventeen tables share.
 export type SeededRow = {
   [Table in TableNames]: {
@@ -63,7 +65,8 @@ export function fixtureClerkUserId(presetKey: PresetKey, handle: string) {
 /**
  * Writes one grounded season for `presetKey` and returns every row it wrote.
  * Each Evidence and pending upload takes its blob from `newStorageId`, since
- * only an action can store one and this runs inside a mutation too.
+ * only an action can store one and this runs inside a mutation too. The ledger
+ * rows go through convex/ledger.ts, so the Standings aggregate counts them.
  *
  * The 2026 run touches all seventeen tables; the 2025 run is deliberately
  * `missions`/`missionClaims`-short, because the 2025 format had no Missions
@@ -71,10 +74,11 @@ export function fixtureClerkUserId(presetKey: PresetKey, handle: string) {
  * convex/seasonFixtures.test.ts, not a hole to be filled.
  */
 export async function writeSeasonFixture(
-  db: DatabaseWriter,
+  ctx: MutationCtx,
   presetKey: PresetKey,
   newStorageId: () => Promise<Id<"_storage">>,
 ) {
+  const db = ctx.db;
   const rows: SeededRow[] = [];
 
   // Captures the payload beside the id, so the round-trip assertions compare
@@ -89,6 +93,13 @@ export async function writeSeasonFixture(
     rows.push({ table, id, payload } as unknown as SeededRow);
 
     return id;
+  }
+
+  // Records the rows a ledger writer returned, as `insert` records its own.
+  function recordLedger(docs: Doc<"ledger">[]) {
+    for (const { _id, _creationTime, ...payload } of docs) {
+      rows.push({ table: "ledger", id: _id, payload });
+    }
   }
 
   const clock = seasonClock(presetKey);
@@ -214,7 +225,6 @@ export async function writeSeasonFixture(
   // of two satisfies both group rules (2025's `ratio 0.5`, 2026's `count 2`).
   const fulfilledCount = roster.length;
   const teamAmount = tier.points.group;
-  const shareAmount = teamAmount / fulfilledCount;
 
   const entryId = await insert("entries", {
     teamId,
@@ -262,7 +272,7 @@ export async function writeSeasonFixture(
   let missionAward:
     | {
         missionId: Id<"missions">;
-        missionClaimId: Id<"missionClaims">;
+        claim: Doc<"missionClaims">;
         points: number;
       }
     | undefined;
@@ -294,76 +304,68 @@ export async function writeSeasonFixture(
       updatedAt: clock.missionReviewedAt,
     });
 
-    missionAward = { missionId, missionClaimId, points };
+    const claim = await db.get("missionClaims", missionClaimId);
+    if (claim === null) throw new Error("the MissionClaim just written is gone");
+    missionAward = { missionId, claim, points };
   }
+
+  const entry = await db.get("entries", entryId);
+  if (entry === null) throw new Error("the Entry just written is gone");
 
   // One award row per fulfilled Participation, the split of the Team's tier
-  // points; `shareIndex` is the row's place in the largest-remainder split.
-  for (const [
-    shareIndex,
-    { userId, participationId },
-  ] of fulfilments.entries()) {
-    await insert("ledger", {
-      competitionId,
-      teamId,
-      userId,
-      amount: shareAmount,
-      source: { kind: "entry", entryId, participationId },
-      basis: {
-        configVersion: 1,
-        tierKey: tier.key,
-        tierPoints: teamAmount,
-        groupQualified: true,
-        fulfilledCount,
-        teamSize: roster.length,
-        shareIndex,
-      },
-      // Copied from the Entry, not the approval instant.
-      occurredAt: clock.occurredAt,
-      createdBy: creatorId,
-    });
-  }
+  // points; `shareIndex` is the row's place in the largest-remainder split, and
+  // `occurredAt` is copied from the Entry, not the approval instant.
+  const awards = await awardEntry(ctx, {
+    entry,
+    points: teamAmount,
+    basis: {
+      configVersion: 1,
+      tierKey: tier.key,
+      tierPoints: teamAmount,
+      groupQualified: true,
+      fulfilledCount,
+      teamSize: roster.length,
+    },
+    recipients: fulfilments,
+    createdBy: creatorId,
+  });
+  recordLedger(awards);
+  const captainAward = awards.find((row) => row.userId === captainUserId);
+  if (captainAward === undefined) throw new Error("the captain was awarded nothing");
 
   if (missionAward !== undefined) {
-    // Team-level, so no `userId`; the basis is the Mission's own points.
-    await insert("ledger", {
-      competitionId,
-      teamId,
-      amount: missionAward.points,
-      source: {
-        kind: "missionClaim",
-        missionClaimId: missionAward.missionClaimId,
-      },
-      basis: { missionPoints: missionAward.points },
-      occurredAt: clock.missionReviewedAt,
-      createdBy: creatorId,
-    });
+    // Team-level, so no `userId`; the basis is the Mission's own points, and
+    // `occurredAt` the write instant, as an approval's is.
+    recordLedger(
+      await awardMissionClaim(ctx, {
+        claim: missionAward.claim,
+        points: missionAward.points,
+        createdBy: creatorId,
+      }),
+    );
   }
 
-  const adjustmentId = await insert("ledger", {
+  // Stamped with the write instant, not the fixture clock.
+  const adjustment = await writeAdjustment(ctx, {
     competitionId,
     teamId,
     amount: ADJUSTMENT_AMOUNT,
-    source: { kind: "adjustment", reason: ADJUSTMENT_REASON },
-    basis: {},
-    occurredAt: clock.adjustedAt,
+    reason: ADJUSTMENT_REASON,
     createdBy: creatorId,
   });
+  recordLedger([adjustment]);
+  const adjustmentId = adjustment._id;
   // The Adjustment is what gets reversed, never an award: reversing an award
   // would leave the Entry and the MissionClaim `approved` with their points
   // zeroed. The reversal copies `source`, `teamId`, `userId`, `occurredAt`
   // and `basis`, negates `amount` and carries the manager's words in `reason`.
-  await insert("ledger", {
-    competitionId,
-    teamId,
-    amount: -ADJUSTMENT_AMOUNT,
-    source: { kind: "adjustment", reason: ADJUSTMENT_REASON },
-    basis: {},
-    reversalOf: adjustmentId,
-    reason: "Posted against the wrong Team.",
-    occurredAt: clock.adjustedAt,
-    createdBy: creatorId,
-  });
+  recordLedger(
+    await reverseSource(
+      ctx,
+      { kind: "adjustment", ledgerId: adjustmentId },
+      { reason: "Posted against the wrong Team.", createdBy: creatorId },
+    ),
+  );
 
   // One row per kind the transitions above actually imply, each addressed to
   // the User it concerns, with `actorId` naming who acted.
@@ -395,7 +397,7 @@ export async function writeSeasonFixture(
       entryId,
       teamId,
       // The recipient's own Award; `teamAmount` is the Entry total.
-      amount: shareAmount,
+      amount: captainAward.amount,
       teamAmount,
       groupQualified: true,
     },
@@ -408,7 +410,7 @@ export async function writeSeasonFixture(
       actorId: creatorId,
       event: {
         kind: "missionClaimApproved",
-        missionClaimId: missionAward.missionClaimId,
+        missionClaimId: missionAward.claim._id,
         missionId: missionAward.missionId,
         teamId,
         amount: missionAward.points,
