@@ -1,6 +1,22 @@
-import { m } from "@urban-legends/i18n";
-import { EmptyState } from "../../../components/EmptyState";
+import { api } from "@urban-legends/backend/api";
+import type { Id } from "@urban-legends/backend/dataModel";
+import { useQuery } from "convex/react";
+import { ScrollView } from "react-native";
+import { useCompetition } from "../../../competition/SelectedCompetitionProvider";
+import { LoadingView } from "../../../components/LoadingView";
+import { TeamDetails } from "../../../teams/TeamDetails";
 
+// The viewer's own Team. The tab shows only for a Player or Captain, so a
+// viewer without a Team is still loading.
 export default function MyTeam() {
-  return <EmptyState title={m["shell.tabMyTeam"]()} body={m["shell.comingSoon"]()} />;
+  const competition = useCompetition();
+  const viewer = useQuery(api.users.viewer, { competitionId: competition._id });
+
+  if (viewer === undefined || !("teamId" in viewer) || viewer.teamId === undefined) return <LoadingView />;
+
+  return (
+    <ScrollView className="flex-1 bg-background" contentContainerClassName="grow p-6">
+      <TeamDetails teamId={viewer.teamId as Id<"teams">} />
+    </ScrollView>
+  );
 }
