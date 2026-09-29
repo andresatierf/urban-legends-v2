@@ -22,6 +22,7 @@ import { configValidator } from "./competitionConfig";
 import { notify } from "./notifications";
 import { PRESETS } from "./presets";
 import { refuse } from "./refusals";
+import { rankedTeams } from "./standings";
 import { getSession } from "./users";
 
 // The Competition reads and writes. The reads never refuse: a caller who is not
@@ -428,10 +429,24 @@ export const start = mutation({
   },
 });
 
+// The Competition ends: every live TeamMember hears their Team's final rank and total.
 export const end = mutation({
   args: transitionArgs,
   handler: async (ctx, args) => {
-    await transition(ctx, args, "ended");
+    const { competitionId } = args;
+    const { user } = await transition(ctx, args, "ended");
+
+    const ranked = await rankedTeams(ctx, competitionId);
+    const rosters = await liveTeamsWithRosters(ctx.db, competitionId);
+    for (const { team, members } of rosters) {
+      const row = ranked.find((standing) => standing.teamId === team._id)!;
+      await notify(ctx, {
+        competitionId,
+        actorId: user._id,
+        recipients: members.map((member) => member.userId),
+        event: { kind: "competitionEnded", teamId: team._id, rank: row.rank, teamTotal: row.total },
+      });
+    }
   },
 });
 

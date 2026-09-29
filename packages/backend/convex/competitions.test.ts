@@ -7,10 +7,11 @@ import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { testConvex } from "../testing/client";
 import { type SeededRow, seedSeasonFixture } from "../testing/seasonFixtures";
 import { api } from "./_generated/api";
-import type { Doc, Id } from "./_generated/dataModel";
+import type { Doc, Id, TableNames } from "./_generated/dataModel";
+import { writeAdjustment } from "./ledger";
 import { pushNotifications } from "./notifications";
 import { PRESETS } from "./presets";
-import type schema from "./schema";
+import schema from "./schema";
 import { fixtureClerkUserId } from "./seasonFixtures";
 
 // Vite provides `import.meta.glob`; typing it here keeps the Convex tsconfig
@@ -922,17 +923,15 @@ describe("managing a Competition", () => {
       },
     );
 
-    test("openRegistration and end write no notifications", async () => {
+    test("openRegistration writes no notifications", async () => {
       const t = testConvex(modules);
       const { competitionId } = await seed2026(t);
       await setStatus(t, competitionId, "draft");
       const before = await notificationRows(t);
 
       await transition(t, CREATOR_2026, "openRegistration", competitionId, "draft");
-      await setStatus(t, competitionId, "active");
-      await transition(t, CREATOR_2026, "end", competitionId, "active");
 
-      expect((await competition(t, competitionId))!.status).toBe("ended");
+      expect((await competition(t, competitionId))!.status).toBe("registration");
       expect(await notificationsSince(t, before)).toEqual([]);
     });
   });
@@ -1067,6 +1066,159 @@ describe("managing a Competition", () => {
       );
 
       await transition(t, CREATOR_2026, "start", competitionId, "registration");
+
+      const pushes = await t.run((ctx) =>
+        pushNotifications.getNotificationsForUser(ctx, { userId: member }),
+      );
+      expect(pushes).toHaveLength(1);
+    });
+  });
+
+  describe("end", () => {
+    // Every table but the two `end` writes, so a test can show nothing else moved.
+    function otherTables(t: T) {
+      return t.run(async (ctx) => {
+        const rows: Partial<Record<TableNames, unknown[]>> = {};
+        for (const table of Object.keys(schema.tables) as TableNames[]) {
+          if (table === "notifications" || table === "competitions") continue;
+          rows[table] = await ctx.db.query(table).collect();
+        }
+        return rows;
+      });
+    }
+
+    // The fixture Team, a second Team tied with it through an Adjustment, and a
+    // third with no ledger rows; each with a live member. The manager plays on
+    // the second, a former member left the first, and a soft-deleted Team keeps
+    // a live stint.
+    async function seedEnding(t: T) {
+      const { competitionId, teamId } = await seed2026(t);
+      const manager = await userIdOf(t, CREATOR_2026);
+      const standings = await as(t, CREATOR_2026).query(api.standings.forCompetition, {
+        competitionId,
+      });
+      const fixtureTotal = only(
+        standings.rows.filter((row) => row.teamId === teamId),
+        "fixture Team row",
+      ).total;
+      expect(fixtureTotal).not.toBe(0);
+
+      const tied = await seedTeam(t, competitionId, manager, { name: "Tied Team" });
+      const tiedPlayer = await seedUser(t, "user_tied");
+      await seedTeamMember(t, tied, competitionId, tiedPlayer);
+      await seedTeamMember(t, tied, competitionId, manager);
+      await t.run((ctx) =>
+        writeAdjustment(ctx, {
+          competitionId,
+          teamId: tied,
+          amount: fixtureTotal,
+          reason: "Level with the fixture Team.",
+          createdBy: manager,
+        }),
+      );
+
+      const empty = await seedTeam(t, competitionId, manager, { name: "Empty Team" });
+      const emptyPlayer = await seedUser(t, "user_empty");
+      await seedTeamMember(t, empty, competitionId, emptyPlayer);
+
+      const former = await seedUser(t, "user_former");
+      await seedTeamMember(t, teamId, competitionId, former, { leftAt: 2000 });
+
+      const deletedTeam = await seedTeam(t, competitionId, manager, {
+        name: "Gone Team",
+        deletedAt: 2000,
+      });
+      const deletedTeamPlayer = await seedUser(t, "user_gone");
+      await seedTeamMember(t, deletedTeam, competitionId, deletedTeamPlayer);
+
+      return {
+        competitionId,
+        manager,
+        former,
+        deletedTeamPlayer,
+        members: new Map<Id<"users">, Id<"teams">>([
+          [await userIdOf(t, CAPTAIN_2026), teamId],
+          [await userIdOf(t, MEMBER_2026), teamId],
+          [tiedPlayer, tied],
+          [emptyPlayer, empty],
+        ]),
+        teams: { fixture: teamId, tied, empty },
+      };
+    }
+
+    test("tells each live member of each live Team their Team's final rank and total", async () => {
+      const t = testConvex(modules);
+      const { competitionId, manager, members, teams } = await seedEnding(t);
+      const before = await notificationRows(t);
+
+      await transition(t, CREATOR_2026, "end", competitionId, "active");
+
+      const { rows: standings } = await as(t, CREATOR_2026).query(api.standings.forCompetition, {
+        competitionId,
+      });
+      const standingOf = (teamId: Id<"teams">) =>
+        only(
+          standings.filter((row) => row.teamId === teamId),
+          "standings row",
+        );
+      expect(standingOf(teams.fixture).rank).toBe(1);
+      expect(standingOf(teams.tied).rank).toBe(1);
+      expect(standingOf(teams.tied).total).toBe(standingOf(teams.fixture).total);
+      expect(standingOf(teams.empty)).toMatchObject({ rank: 3, total: 0 });
+
+      const rows = await notificationsSince(t, before);
+      expect(rows.map((row) => row.userId).sort()).toEqual([...members.keys()].sort());
+      for (const row of rows) {
+        const teamId = members.get(row.userId)!;
+        const { rank, total } = standingOf(teamId);
+        expect(row).toMatchObject({
+          event: { kind: "competitionEnded", teamId, rank, teamTotal: total },
+          competitionId,
+          actorId: manager,
+        });
+      }
+    });
+
+    test("tells no former member, no member of a deleted Team and not the manager", async () => {
+      const t = testConvex(modules);
+      const { competitionId, manager, former, deletedTeamPlayer } = await seedEnding(t);
+      const before = await notificationRows(t);
+
+      await transition(t, CREATOR_2026, "end", competitionId, "active");
+
+      const notified = new Set((await notificationsSince(t, before)).map((row) => row.userId));
+      expect(notified.has(former)).toBe(false);
+      expect(notified.has(deletedTeamPlayer)).toBe(false);
+      expect(notified.has(manager)).toBe(false);
+    });
+
+    test("writes only competitionEnded notifications and the Competition's status", async () => {
+      const t = testConvex(modules);
+      const { competitionId, members } = await seedEnding(t);
+      const before = await notificationRows(t);
+      const others = await otherTables(t);
+
+      await transition(t, CREATOR_2026, "end", competitionId, "active");
+
+      const rows = await notificationsSince(t, before);
+      expect(rows).toHaveLength(members.size);
+      for (const row of rows) expect(row.event.kind).toBe("competitionEnded");
+      expect(await otherTables(t)).toEqual(others);
+    });
+
+    test("queues a push for a Player whose token was recorded before", async () => {
+      const t = testConvex(modules);
+      const { competitionId } = await seed2026(t);
+      await setStatus(t, competitionId, "active");
+      const member = await userIdOf(t, MEMBER_2026);
+      await t.run((ctx) =>
+        pushNotifications.recordToken(ctx, {
+          userId: member,
+          pushToken: "ExponentPushToken[member]",
+        }),
+      );
+
+      await transition(t, CREATOR_2026, "end", competitionId, "active");
 
       const pushes = await t.run((ctx) =>
         pushNotifications.getNotificationsForUser(ctx, { userId: member }),
