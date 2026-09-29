@@ -6,6 +6,7 @@ import { testConvex } from "../testing/client";
 import { internal } from "./_generated/api";
 import type { TableNames } from "./_generated/dataModel";
 import { SEASON_FIXTURE_FILES } from "./devTools";
+import { ledgerAggregate } from "./ledger";
 import schema from "./schema";
 
 // Vite provides `import.meta.glob`; typing it here keeps the Convex tsconfig
@@ -22,7 +23,22 @@ const modules = import.meta.glob("./**/*.*s");
 
 const TABLE_NAMES = Object.keys(schema.tables) as TableNames[];
 
+// The seed posts Adjustments and bootstrapAdmin notifies the new Admin, and
+// every push send schedules the component's coordinator 250 ms out; a queued
+// push would reach Expo over `fetch`. Timers are faked and never advanced, so
+// neither runs.
+const fetchStub = vi.fn(() => Promise.reject(new Error("no network in tests")));
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  vi.stubGlobal("fetch", fetchStub);
+});
+
 afterEach(() => {
+  vi.clearAllTimers();
+  vi.useRealTimers();
+  expect(fetchStub).not.toHaveBeenCalled();
+  vi.unstubAllGlobals();
   vi.unstubAllEnvs();
 });
 
@@ -101,6 +117,8 @@ test("seed loads both Presets' seasons once the variable is exactly true", async
     evidence: await ctx.db.query("evidence").collect(),
     pendingUploads: await ctx.db.query("pendingUploads").collect(),
     missions: await ctx.db.query("missions").collect(),
+    teams: await ctx.db.query("teams").collect(),
+    ledger: await ctx.db.query("ledger").collect(),
   }));
 
   expect(tables.competitions.map((row) => row.presetKey).sort()).toEqual(["2025", "2026"]);
@@ -119,6 +137,40 @@ test("seed loads both Presets' seasons once the variable is exactly true", async
   expect(new Set(storageIds).size).toBe(storageIds.length);
   const urls = await t.run((ctx) => Promise.all(storageIds.map((id) => ctx.storage.getUrl(id))));
   expect(urls.every((url) => url !== null)).toBe(true);
+
+  // Each seeded Team's Standings total is the hand sum of its rows.
+  expect(tables.teams).toHaveLength(2);
+  for (const team of tables.teams) {
+    const handSum = tables.ledger
+      .filter((row) => row.teamId === team._id)
+      .reduce((total, row) => total + row.amount, 0);
+    const total = await t.run((ctx) =>
+      ledgerAggregate.sum(ctx, {
+        namespace: team.competitionId,
+        bounds: { prefix: [team._id] },
+      }),
+    );
+    expect(total).not.toBe(0);
+    expect(total).toBe(handSum);
+  }
+
+  // Per Preset the seed's own Adjustments, told apart from the fixture's by
+  // their reason (a Reversal copies it), cover both signs and both targets, and
+  // exactly one of them is reversed by hand.
+  for (const competition of tables.competitions) {
+    const rows = tables.ledger.filter(
+      (row) =>
+        row.competitionId === competition._id &&
+        row.source.kind === "adjustment" &&
+        row.source.reason.startsWith("Seed:"),
+    );
+    const originals = rows.filter((row) => row.reversalOf === undefined);
+    expect(originals.some((row) => row.amount > 0)).toBe(true);
+    expect(originals.some((row) => row.amount < 0)).toBe(true);
+    expect(originals.some((row) => row.userId === undefined)).toBe(true);
+    expect(originals.some((row) => row.userId !== undefined)).toBe(true);
+    expect(rows.filter((row) => row.reversalOf !== undefined)).toHaveLength(1);
+  }
 });
 
 test("a second seed skips both Presets and changes no table", async () => {
@@ -158,23 +210,6 @@ test.each([
 );
 
 describe("bootstrapAdmin after the seed", () => {
-  // bootstrapAdmin notifies the new Admin, and every push send schedules the
-  // component's coordinator 250 ms out; a queued push would reach Expo over
-  // `fetch`. Timers are faked and never advanced, so neither runs.
-  const fetchStub = vi.fn(() => Promise.reject(new Error("no network in tests")));
-
-  beforeEach(() => {
-    vi.useFakeTimers();
-    vi.stubGlobal("fetch", fetchStub);
-  });
-
-  afterEach(() => {
-    vi.clearAllTimers();
-    vi.useRealTimers();
-    expect(fetchStub).not.toHaveBeenCalled();
-    vi.unstubAllGlobals();
-  });
-
   test("the seed grants no Admin, so bootstrapAdmin still works for a live User", async () => {
     const t = testConvex(modules);
     allowDestructiveDevTools();

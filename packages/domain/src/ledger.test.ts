@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { splitAward } from "./ledger";
+import { ADJUSTMENT_AMOUNT_MAX, ADJUSTMENT_REASON_MAX, splitAward } from "./ledger";
 
 describe("splitAward", () => {
   // `toEqual` tells -0 from 0, so the negative rows also prove no share is -0.
@@ -20,5 +20,12 @@ describe("splitAward", () => {
     [1.5, 2],
   ])("refuses %p points across %p recipients", (points, count) => {
     expect(() => splitAward(points, count)).toThrow();
+  });
+});
+
+describe("Adjustment constants", () => {
+  test("an Adjustment is at most 10,000 points either way, with a reason of up to 200 characters", () => {
+    expect(ADJUSTMENT_AMOUNT_MAX).toBe(10_000);
+    expect(ADJUSTMENT_REASON_MAX).toBe(200);
   });
 });

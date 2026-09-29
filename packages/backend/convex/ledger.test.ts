@@ -2,7 +2,7 @@ import { ConvexError } from "convex/values";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { type TestBackend, testConvex } from "../testing/client";
-import { internal } from "./_generated/api";
+import { api, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import {
   awardEntry,
@@ -13,6 +13,7 @@ import {
   reverseSource,
   writeAdjustment,
 } from "./ledger";
+import { pushNotifications } from "./notifications";
 import { PRESETS } from "./presets";
 
 // Vite provides `import.meta.glob`; typing it here keeps the Convex tsconfig
@@ -28,14 +29,21 @@ declare global {
 const modules = import.meta.glob("./**/*.*s");
 
 // MissionClaim and Adjustment rows stamp `Date.now()`, and the rebuild schedules
-// its next page: both run on faked timers.
+// its next page: both run on faked timers. An Adjustment notifies, and every push
+// send schedules the component's coordinator 250 ms out; a queued push would
+// reach Expo over `fetch`. Timers are never advanced, so neither runs.
+const fetchStub = vi.fn(() => Promise.reject(new Error("no network in tests")));
+
 beforeEach(() => {
   vi.useFakeTimers();
+  vi.stubGlobal("fetch", fetchStub);
 });
 
 afterEach(() => {
   vi.clearAllTimers();
   vi.useRealTimers();
+  expect(fetchStub).not.toHaveBeenCalled();
+  vi.unstubAllGlobals();
 });
 
 // Everything but the `shareIndex` awardEntry adds per row.
@@ -52,18 +60,27 @@ type Recipient = { userId: Id<"users">; participationId: Id<"participations"> };
 
 // Seed helpers stay in this file: a non-test module under convex/ would be
 // bundled by Convex.
-function seedUser(t: TestBackend, clerkUserId: string) {
+function seedUser(
+  t: TestBackend,
+  clerkUserId: string,
+  extra: Partial<Pick<Doc<"users">, "firstName" | "lastName">> = {},
+) {
   return t.run((ctx) =>
-    ctx.db.insert("users", { clerkUserId, clerkUpdatedAt: 1000, updatedAt: 1000 }),
+    ctx.db.insert("users", { clerkUserId, clerkUpdatedAt: 1000, updatedAt: 1000, ...extra }),
   );
 }
 
-async function seedCompetition(t: TestBackend, createdBy: Id<"users">, name: string) {
+async function seedCompetition(
+  t: TestBackend,
+  createdBy: Id<"users">,
+  name: string,
+  status: Doc<"competitions">["status"] = "active",
+) {
   return t.run((ctx) =>
     ctx.db.insert("competitions", {
       name,
       description: "The annual run.",
-      status: "active",
+      status,
       startsAt: 1_700_000_000_000,
       endsAt: 1_700_600_000_000,
       registrationOpensAt: 1_699_000_000_000,
@@ -76,9 +93,15 @@ async function seedCompetition(t: TestBackend, createdBy: Id<"users">, name: str
   );
 }
 
-function seedTeam(t: TestBackend, competitionId: Id<"competitions">, createdBy: Id<"users">, name: string) {
+function seedTeam(
+  t: TestBackend,
+  competitionId: Id<"competitions">,
+  createdBy: Id<"users">,
+  name: string,
+  extra: { deletedAt?: number } = {},
+) {
   return t.run((ctx) =>
-    ctx.db.insert("teams", { competitionId, name, joinPolicy: "open", createdBy, updatedAt: 1000 }),
+    ctx.db.insert("teams", { competitionId, name, joinPolicy: "open", createdBy, updatedAt: 1000, ...extra }),
   );
 }
 
@@ -596,5 +619,659 @@ describe("the aggregate", () => {
 
     const totals = await expectAggregateMatchesLedger(t, world.competitionId);
     expect(totals).toMatchObject({ [world.teamA]: REBUILD_PAGE_SIZE + 5, [world.teamB]: 4 });
+  });
+});
+
+// ── the Adjustment endpoints and the Ledger reads ─────────────────────────────
+
+const NOW = 1_700_300_000_000;
+
+async function refusalCode(promise: Promise<unknown>) {
+  try {
+    await promise;
+  } catch (error) {
+    expect(error).toBeInstanceOf(ConvexError);
+    return (error as ConvexError<{ code: string }>).data.code;
+  }
+  throw new Error("expected a refusal");
+}
+
+function as(t: TestBackend, clerkUserId: string) {
+  return t.withIdentity({ subject: clerkUserId });
+}
+
+function seedCompetitionRole(
+  t: TestBackend,
+  userId: Id<"users">,
+  competitionId: Id<"competitions">,
+  role: Doc<"competitionRoles">["role"],
+) {
+  return t.run((ctx) =>
+    ctx.db.insert("competitionRoles", { userId, competitionId, role, createdBy: userId, updatedAt: 1000 }),
+  );
+}
+
+function seedTeamMember(
+  t: TestBackend,
+  userId: Id<"users">,
+  teamId: Id<"teams">,
+  role: Doc<"teamMembers">["role"],
+  extra: { leftAt?: number } = {},
+) {
+  return t.run(async (ctx) => {
+    const team = (await ctx.db.get("teams", teamId))!;
+    return ctx.db.insert("teamMembers", {
+      teamId,
+      userId,
+      competitionId: team.competitionId,
+      role,
+      joinedAt: 1000,
+      createdBy: userId,
+      updatedAt: 1000,
+      ...extra,
+    });
+  });
+}
+
+// A manager, a Reviewer and an Admin of one Competition. Team A has a Captain, a
+// member and a former member; Team B one Player. The stranger was never on a
+// Team.
+async function seedAdjustmentWorld(t: TestBackend, status: Doc<"competitions">["status"] = "active") {
+  const managerId = await seedUser(t, "user_manager");
+  const competitionId = await seedCompetition(t, managerId, "Urban Legends", status);
+  await seedCompetitionRole(t, managerId, competitionId, "competition_manager");
+  const reviewerId = await seedUser(t, "user_reviewer");
+  await seedCompetitionRole(t, reviewerId, competitionId, "reviewer");
+  const adminId = await seedUser(t, "user_admin");
+  await t.run((ctx) =>
+    ctx.db.insert("systemRoles", { userId: adminId, role: "admin", createdBy: adminId, updatedAt: 1000 }),
+  );
+
+  const teamA = await seedTeam(t, competitionId, managerId, "Night Owls");
+  const teamB = await seedTeam(t, competitionId, managerId, "Early Birds");
+  const captainId = await seedUser(t, "user_captain", { firstName: "Ana", lastName: "Reis" });
+  await seedTeamMember(t, captainId, teamA, "captain");
+  const memberId = await seedUser(t, "user_member", { firstName: "Mia" });
+  await seedTeamMember(t, memberId, teamA, "member");
+  const formerId = await seedUser(t, "user_former");
+  await seedTeamMember(t, formerId, teamA, "member", { leftAt: 2000 });
+  const playerId = await seedUser(t, "user_player");
+  await seedTeamMember(t, playerId, teamB, "captain");
+  const strangerId = await seedUser(t, "user_stranger");
+
+  return {
+    managerId,
+    reviewerId,
+    adminId,
+    competitionId,
+    teamA,
+    teamB,
+    captainId,
+    memberId,
+    formerId,
+    playerId,
+    strangerId,
+  };
+}
+
+function ledgerAndNotifications(t: TestBackend) {
+  return t.run(async (ctx) => ({
+    ledger: await ctx.db.query("ledger").collect(),
+    notifications: await ctx.db.query("notifications").collect(),
+  }));
+}
+
+function notificationsFor(t: TestBackend, userId: Id<"users">) {
+  return t.run((ctx) =>
+    ctx.db
+      .query("notifications")
+      .withIndex("by_user", (q) => q.eq("userId", userId))
+      .collect(),
+  );
+}
+
+// An id of the table that names nothing: a row inserted and deleted again.
+function missingTeamId(t: TestBackend, competitionId: Id<"competitions">, createdBy: Id<"users">) {
+  return t.run(async (ctx) => {
+    const id = await ctx.db.insert("teams", {
+      competitionId,
+      name: "Gone",
+      joinPolicy: "open",
+      createdBy,
+      updatedAt: 1000,
+    });
+    await ctx.db.delete(id);
+    return id;
+  });
+}
+
+function setStatus(t: TestBackend, competitionId: Id<"competitions">, status: Doc<"competitions">["status"]) {
+  return t.run((ctx) => ctx.db.patch(competitionId, { status }));
+}
+
+describe("postAdjustment", () => {
+  test("a manager posts a Team-wide Adjustment with the trimmed reason, stamped now", async () => {
+    vi.setSystemTime(NOW);
+    const t = testConvex(modules);
+    const world = await seedAdjustmentWorld(t);
+
+    const ledgerId = await as(t, "user_manager").mutation(api.ledger.postAdjustment, {
+      teamId: world.teamA,
+      amount: 25,
+      reason: "  Bonus  ",
+    });
+
+    const row = await t.run((ctx) => ctx.db.get("ledger", ledgerId));
+    expect(row).toEqual({
+      _id: ledgerId,
+      _creationTime: expect.any(Number),
+      competitionId: world.competitionId,
+      teamId: world.teamA,
+      amount: 25,
+      source: { kind: "adjustment", reason: "Bonus" },
+      basis: {},
+      occurredAt: NOW,
+      createdBy: world.managerId,
+    });
+  });
+
+  test("an Admin may adjust, and so may a manager during registration", async () => {
+    const t = testConvex(modules);
+    const world = await seedAdjustmentWorld(t, "registration");
+
+    for (const caller of ["user_manager", "user_admin"]) {
+      const ledgerId = await as(t, caller).mutation(api.ledger.postAdjustment, {
+        teamId: world.teamA,
+        amount: -3,
+        reason: "Late",
+      });
+      expect(await t.run((ctx) => ctx.db.get("ledger", ledgerId))).toMatchObject({ amount: -3 });
+    }
+  });
+
+  test("each refusal is triggered by the state it names and writes nothing", async () => {
+    const t = testConvex(modules);
+    const world = await seedAdjustmentWorld(t);
+    const deletedTeam = await seedTeam(t, world.competitionId, world.managerId, "Gone Owls", {
+      deletedAt: 1500,
+    });
+    const missingTeam = await missingTeamId(t, world.competitionId, world.managerId);
+    const valid = { teamId: world.teamA, amount: 5, reason: "Bonus" };
+    const before = await ledgerAndNotifications(t);
+
+    const cases: [string, typeof valid & { userId?: Id<"users"> }, string][] = [
+      ["user_reviewer", valid, "forbidden"],
+      ["user_captain", valid, "forbidden"],
+      ["user_manager", { ...valid, teamId: missingTeam }, "notFound"],
+      ["user_manager", { ...valid, teamId: deletedTeam }, "notFound"],
+      ["user_manager", { ...valid, amount: 0 }, "invalidAmount"],
+      ["user_manager", { ...valid, amount: 1.5 }, "invalidAmount"],
+      ["user_manager", { ...valid, amount: 10_001 }, "invalidAmount"],
+      ["user_manager", { ...valid, amount: -10_001 }, "invalidAmount"],
+      ["user_manager", { ...valid, reason: "   " }, "invalidReason"],
+      ["user_manager", { ...valid, reason: "a".repeat(201) }, "invalidReason"],
+      ["user_manager", { ...valid, userId: world.strangerId }, "notOnTeam"],
+      ["user_manager", { ...valid, userId: world.playerId }, "notOnTeam"],
+    ];
+    for (const [caller, args, code] of cases) {
+      expect(await refusalCode(as(t, caller).mutation(api.ledger.postAdjustment, args))).toBe(code);
+    }
+
+    await setStatus(t, world.competitionId, "ended");
+    expect(await refusalCode(as(t, "user_manager").mutation(api.ledger.postAdjustment, valid))).toBe(
+      "competitionEnded",
+    );
+
+    expect(await ledgerAndNotifications(t)).toEqual(before);
+  });
+
+  test("accepts the bounds, and a User whose only stint on the Team has ended", async () => {
+    const t = testConvex(modules);
+    const world = await seedAdjustmentWorld(t);
+    const manager = as(t, "user_manager");
+
+    for (const args of [
+      { teamId: world.teamA, amount: 10_000, reason: "Max" },
+      { teamId: world.teamA, amount: -10_000, reason: "Min" },
+      { teamId: world.teamA, amount: 1, reason: "a".repeat(200) },
+      { teamId: world.teamA, userId: world.formerId, amount: 2, reason: "Before leaving" },
+    ]) {
+      await manager.mutation(api.ledger.postAdjustment, args);
+    }
+
+    const rows = await ledgerRows(t);
+    expect(rows.map((row) => row.amount)).toEqual([10_000, -10_000, 1, 2]);
+    expect(rows[3]).toMatchObject({ userId: world.formerId });
+  });
+
+  test("a User-targeted Adjustment and its Reversal move the Team and User totals together", async () => {
+    const t = testConvex(modules);
+    const world = await seedAdjustmentWorld(t);
+    const manager = as(t, "user_manager");
+    await manager.mutation(api.ledger.postAdjustment, { teamId: world.teamA, amount: 10, reason: "Bonus" });
+    const keys = [world.teamA, `${world.teamA}/${world.memberId}`];
+    const totals = () => aggregateTotals(t, world.competitionId, keys);
+    const prior = await totals();
+
+    const ledgerId = await manager.mutation(api.ledger.postAdjustment, {
+      teamId: world.teamA,
+      userId: world.memberId,
+      amount: -7,
+      reason: "Penalty",
+    });
+    expect(await totals()).toEqual({ [keys[0]!]: prior[keys[0]!]! - 7, [keys[1]!]: prior[keys[1]!]! - 7 });
+
+    await manager.mutation(api.ledger.reverseAdjustment, { ledgerId, reason: "Wrong member" });
+    expect(await totals()).toEqual(prior);
+    await expectAggregateMatchesLedger(t, world.competitionId);
+  });
+
+  test("a User-targeted Adjustment notifies that User alone, and queues their push", async () => {
+    const t = testConvex(modules);
+    const world = await seedAdjustmentWorld(t);
+    await t.run((ctx) =>
+      pushNotifications.recordToken(ctx, { userId: world.memberId, pushToken: "ExponentPushToken[m]" }),
+    );
+
+    const ledgerId = await as(t, "user_manager").mutation(api.ledger.postAdjustment, {
+      teamId: world.teamA,
+      userId: world.memberId,
+      amount: 4,
+      reason: " Photos ",
+    });
+
+    const rows = (await ledgerAndNotifications(t)).notifications;
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({
+      userId: world.memberId,
+      competitionId: world.competitionId,
+      actorId: world.managerId,
+      event: {
+        kind: "adjustmentPosted",
+        ledgerId,
+        teamId: world.teamA,
+        amount: 4,
+        reason: "Photos",
+        reversal: false,
+      },
+    });
+    const pushes = await t.run((ctx) =>
+      pushNotifications.getNotificationsForUser(ctx, { userId: world.memberId }),
+    );
+    expect(pushes).toHaveLength(1);
+  });
+
+  test("a Team-wide Adjustment notifies the live roster, not an ended stint or the posting Admin", async () => {
+    const t = testConvex(modules);
+    const world = await seedAdjustmentWorld(t);
+    await seedTeamMember(t, world.adminId, world.teamA, "member");
+
+    const ledgerId = await as(t, "user_admin").mutation(api.ledger.postAdjustment, {
+      teamId: world.teamA,
+      amount: 15,
+      reason: "Bonus",
+    });
+
+    const rows = (await ledgerAndNotifications(t)).notifications;
+    expect(rows.map((row) => row.userId).sort()).toEqual([world.captainId, world.memberId].sort());
+    for (const row of rows) {
+      expect(row.event).toEqual({
+        kind: "adjustmentPosted",
+        ledgerId,
+        teamId: world.teamA,
+        amount: 15,
+        reason: "Bonus",
+        reversal: false,
+      });
+    }
+    expect(await notificationsFor(t, world.formerId)).toEqual([]);
+    expect(await notificationsFor(t, world.adminId)).toEqual([]);
+  });
+});
+
+describe("reverseAdjustment", () => {
+  // An Entry award and a MissionClaim award on Team A, and a reversed Adjustment.
+  async function seedRows(t: TestBackend, world: Awaited<ReturnType<typeof seedAdjustmentWorld>>) {
+    const entry = await seedEntry(t, world.teamA, [world.captainId, world.memberId]);
+    const claim = await seedClaim(t, world.teamA, world.captainId);
+    const createdBy = world.managerId;
+    const [entryRow, claimRow] = await t.run(async (ctx) => [
+      (await awardEntry(ctx, { ...entry, points: 10, basis: BASIS, createdBy }))[0]!,
+      (await awardMissionClaim(ctx, { claim, points: 50, createdBy }))[0]!,
+    ]);
+    const manager = as(t, "user_manager");
+    const reversedId = await manager.mutation(api.ledger.postAdjustment, {
+      teamId: world.teamA,
+      amount: 3,
+      reason: "Typo",
+    });
+    const reversalId = await manager.mutation(api.ledger.reverseAdjustment, {
+      ledgerId: reversedId,
+      reason: "Undo",
+    });
+    const adjustmentId = await manager.mutation(api.ledger.postAdjustment, {
+      teamId: world.teamA,
+      amount: 8,
+      reason: "Bonus",
+    });
+
+    return { entryId: entryRow._id, claimId: claimRow._id, reversedId, reversalId, adjustmentId };
+  }
+
+  test("each refusal is triggered by the state it names and writes nothing", async () => {
+    const t = testConvex(modules);
+    const world = await seedAdjustmentWorld(t);
+    const rows = await seedRows(t, world);
+    const before = await ledgerAndNotifications(t);
+    const valid = { ledgerId: rows.adjustmentId, reason: "Undo" };
+
+    const cases: [string, typeof valid, string][] = [
+      ["user_reviewer", valid, "forbidden"],
+      ["user_player", valid, "forbidden"],
+      ["user_manager", { ...valid, ledgerId: rows.entryId }, "notFound"],
+      ["user_manager", { ...valid, ledgerId: rows.claimId }, "notFound"],
+      ["user_manager", { ...valid, ledgerId: rows.reversalId }, "notFound"],
+      ["user_manager", { ...valid, reason: "  " }, "invalidReason"],
+      ["user_manager", { ...valid, reason: "a".repeat(201) }, "invalidReason"],
+      ["user_manager", { ...valid, ledgerId: rows.reversedId }, "alreadyReversed"],
+    ];
+    for (const [caller, args, code] of cases) {
+      expect(await refusalCode(as(t, caller).mutation(api.ledger.reverseAdjustment, args))).toBe(code);
+    }
+
+    await setStatus(t, world.competitionId, "ended");
+    expect(await refusalCode(as(t, "user_manager").mutation(api.ledger.reverseAdjustment, valid))).toBe(
+      "competitionEnded",
+    );
+
+    expect(await ledgerAndNotifications(t)).toEqual(before);
+  });
+
+  test("a missing row is notFound", async () => {
+    const t = testConvex(modules);
+    const world = await seedAdjustmentWorld(t);
+    const ledgerId = await t.run(async (ctx) => {
+      const row = await writeAdjustment(ctx, {
+        competitionId: world.competitionId,
+        teamId: world.teamA,
+        amount: 1,
+        reason: "Raw",
+        createdBy: world.managerId,
+      });
+      const { _id, _creationTime, ...payload } = row;
+      const missingId = await ctx.db.insert("ledger", payload);
+      await ctx.db.delete(missingId);
+      return missingId;
+    });
+
+    expect(
+      await refusalCode(
+        as(t, "user_manager").mutation(api.ledger.reverseAdjustment, { ledgerId, reason: "Undo" }),
+      ),
+    ).toBe("notFound");
+  });
+
+  test("reverses an Adjustment on a Team soft-deleted after posting, and only once", async () => {
+    const t = testConvex(modules);
+    const world = await seedAdjustmentWorld(t);
+    const manager = as(t, "user_manager");
+    const ledgerId = await manager.mutation(api.ledger.postAdjustment, {
+      teamId: world.teamA,
+      amount: -4,
+      reason: "Penalty",
+    });
+    await t.run((ctx) => ctx.db.patch(world.teamA, { deletedAt: 3000 }));
+
+    const reversalId = await manager.mutation(api.ledger.reverseAdjustment, { ledgerId, reason: " Undo " });
+
+    expect(await t.run((ctx) => ctx.db.get("ledger", reversalId))).toMatchObject({
+      amount: 4,
+      reversalOf: ledgerId,
+      reason: "Undo",
+      createdBy: world.managerId,
+    });
+    const again = manager.mutation(api.ledger.reverseAdjustment, { ledgerId, reason: "Again" });
+    expect(await refusalCode(again)).toBe("alreadyReversed");
+    expect(await ledgerRows(t)).toHaveLength(2);
+  });
+
+  test("tells the same audience, carrying the Reversal's id, negated amount and own reason", async () => {
+    const t = testConvex(modules);
+    const world = await seedAdjustmentWorld(t);
+    const manager = as(t, "user_manager");
+    const teamWideId = await manager.mutation(api.ledger.postAdjustment, {
+      teamId: world.teamA,
+      amount: 6,
+      reason: "Bonus",
+    });
+    const targetedId = await manager.mutation(api.ledger.postAdjustment, {
+      teamId: world.teamA,
+      userId: world.memberId,
+      amount: -2,
+      reason: "Penalty",
+    });
+    const before = (await ledgerAndNotifications(t)).notifications.map((row) => row._id);
+
+    const teamWideReversal = await manager.mutation(api.ledger.reverseAdjustment, {
+      ledgerId: teamWideId,
+      reason: " Double counted ",
+    });
+    const targetedReversal = await manager.mutation(api.ledger.reverseAdjustment, {
+      ledgerId: targetedId,
+      reason: "Wrong member",
+    });
+
+    const added = (await ledgerAndNotifications(t)).notifications.filter((row) => !before.includes(row._id));
+    const event = (ledgerId: Id<"ledger">, amount: number, reason: string) => ({
+      kind: "adjustmentPosted",
+      ledgerId,
+      teamId: world.teamA,
+      amount,
+      reason,
+      reversal: true,
+    });
+    expect(added.map((row) => [row.userId, row.event])).toEqual([
+      [world.captainId, event(teamWideReversal, -6, "Double counted")],
+      [world.memberId, event(teamWideReversal, -6, "Double counted")],
+      [world.memberId, event(targetedReversal, 2, "Wrong member")],
+    ]);
+  });
+});
+
+describe("listForTeam", () => {
+  // A Team-wide +5, a User-targeted -7 and the Reversal of the -7, in that order.
+  async function seedThreeRows(t: TestBackend, world: Awaited<ReturnType<typeof seedAdjustmentWorld>>) {
+    const manager = as(t, "user_manager");
+    const teamWideId = await manager.mutation(api.ledger.postAdjustment, {
+      teamId: world.teamA,
+      amount: 5,
+      reason: "Bonus",
+    });
+    const reversedId = await manager.mutation(api.ledger.postAdjustment, {
+      teamId: world.teamA,
+      userId: world.captainId,
+      amount: -7,
+      reason: "Penalty",
+    });
+    const reversalId = await manager.mutation(api.ledger.reverseAdjustment, {
+      ledgerId: reversedId,
+      reason: "Wrong member",
+    });
+    return { teamWideId, reversedId, reversalId };
+  }
+
+  test("refuses a signed-out caller, and any signed-in User reads newest first", async () => {
+    vi.setSystemTime(NOW);
+    const t = testConvex(modules);
+    const world = await seedAdjustmentWorld(t);
+    const { teamWideId, reversedId, reversalId } = await seedThreeRows(t, world);
+
+    expect(await refusalCode(t.query(api.ledger.listForTeam, { teamId: world.teamA, limit: 10 }))).toBe(
+      "unauthenticated",
+    );
+
+    const page = await as(t, "user_player").query(api.ledger.listForTeam, { teamId: world.teamA, limit: 10 });
+    expect(page).toEqual({
+      rows: [
+        {
+          ledgerId: reversalId,
+          occurredAt: NOW,
+          sourceKind: "adjustment",
+          amount: 7,
+          user: { displayName: "Ana Reis" },
+          reason: "Wrong member",
+          reversal: true,
+          reversed: false,
+        },
+        {
+          ledgerId: reversedId,
+          occurredAt: NOW,
+          sourceKind: "adjustment",
+          amount: -7,
+          user: { displayName: "Ana Reis" },
+          reason: "Penalty",
+          reversal: false,
+          reversed: true,
+        },
+        {
+          ledgerId: teamWideId,
+          occurredAt: NOW,
+          sourceKind: "adjustment",
+          amount: 5,
+          reason: "Bonus",
+          reversal: false,
+          reversed: false,
+        },
+      ],
+      hasMore: false,
+    });
+  });
+
+  test("a limit below the row count reports more", async () => {
+    const t = testConvex(modules);
+    const world = await seedAdjustmentWorld(t);
+    const { reversedId, reversalId } = await seedThreeRows(t, world);
+    const player = as(t, "user_player");
+
+    const two = await player.query(api.ledger.listForTeam, { teamId: world.teamA, limit: 2 });
+    expect(two.rows.map((row) => row.ledgerId)).toEqual([reversalId, reversedId]);
+    expect(two.hasMore).toBe(true);
+    const three = await player.query(api.ledger.listForTeam, { teamId: world.teamA, limit: 3 });
+    expect(three.rows).toHaveLength(3);
+    expect(three.hasMore).toBe(false);
+  });
+
+  test("an Entry row carries no reason, and a Deleted User's row the marker", async () => {
+    const t = testConvex(modules);
+    const world = await seedAdjustmentWorld(t);
+    const entry = await seedEntry(t, world.teamA, [world.memberId]);
+    await t.run((ctx) => awardEntry(ctx, { ...entry, points: 10, basis: BASIS, createdBy: world.managerId }));
+    await t.run((ctx) => ctx.db.patch(world.memberId, { deletedAt: 3000 }));
+
+    const { rows } = await as(t, "user_player").query(api.ledger.listForTeam, {
+      teamId: world.teamA,
+      limit: 10,
+    });
+    expect(rows).toEqual([
+      expect.objectContaining({ sourceKind: "entry", amount: 10, user: { deleted: true } }),
+    ]);
+    expect(rows[0]).not.toHaveProperty("reason");
+  });
+
+  test("a soft-deleted Team is seen by the manager alone, and a draft's Team by no Player", async () => {
+    const t = testConvex(modules);
+    const world = await seedAdjustmentWorld(t);
+    await seedThreeRows(t, world);
+    await t.run((ctx) => ctx.db.patch(world.teamA, { deletedAt: 3000 }));
+
+    const args = { teamId: world.teamA, limit: 10 };
+    expect(await refusalCode(as(t, "user_player").query(api.ledger.listForTeam, args))).toBe("notFound");
+    expect((await as(t, "user_manager").query(api.ledger.listForTeam, args)).rows).toHaveLength(3);
+
+    await setStatus(t, world.competitionId, "draft");
+    const draftArgs = { teamId: world.teamB, limit: 10 };
+    expect(await refusalCode(as(t, "user_player").query(api.ledger.listForTeam, draftArgs))).toBe("notFound");
+    expect(await as(t, "user_manager").query(api.ledger.listForTeam, draftArgs)).toEqual({
+      rows: [],
+      hasMore: false,
+    });
+  });
+});
+
+describe("listForCompetition", () => {
+  // Rows alternate between the Teams, so newest first is not grouped by Team: an
+  // Entry award on B, then Adjustments on A, B and A, and a Reversal on B.
+  async function seedMixedRows(t: TestBackend, world: Awaited<ReturnType<typeof seedAdjustmentWorld>>) {
+    const entry = await seedEntry(t, world.teamB, [world.playerId]);
+    const [entryRow] = await t.run((ctx) =>
+      awardEntry(ctx, { ...entry, points: 20, basis: BASIS, createdBy: world.managerId }),
+    );
+    const manager = as(t, "user_manager");
+    const post = (teamId: Id<"teams">, amount: number) =>
+      manager.mutation(api.ledger.postAdjustment, { teamId, amount, reason: "Adjusted" });
+    const a1 = await post(world.teamA, 1);
+    const b1 = await post(world.teamB, 2);
+    const a2 = await post(world.teamA, 3);
+    const b1Reversal = await manager.mutation(api.ledger.reverseAdjustment, { ledgerId: b1, reason: "Undo" });
+    return { entryId: entryRow!._id, a1, b1, a2, b1Reversal };
+  }
+
+  test("is forbidden to a Reviewer and a Player", async () => {
+    const t = testConvex(modules);
+    const world = await seedAdjustmentWorld(t);
+    const args = { competitionId: world.competitionId, limit: 10 };
+
+    for (const caller of ["user_reviewer", "user_player"]) {
+      expect(await refusalCode(as(t, caller).query(api.ledger.listForCompetition, args))).toBe("forbidden");
+    }
+  });
+
+  test("mixes the Teams newest first, each row naming its Team", async () => {
+    const t = testConvex(modules);
+    const world = await seedAdjustmentWorld(t);
+    const ids = await seedMixedRows(t, world);
+    const args = { competitionId: world.competitionId, limit: 10 };
+
+    for (const caller of ["user_manager", "user_admin"]) {
+      const page = await as(t, caller).query(api.ledger.listForCompetition, args);
+      expect(page.hasMore).toBe(false);
+      expect(page.rows.map((row) => row.ledgerId)).toEqual([
+        ids.b1Reversal,
+        ids.a2,
+        ids.b1,
+        ids.a1,
+        ids.entryId,
+      ]);
+      expect(page.rows.map((row) => row.team)).toEqual([
+        { teamId: world.teamB, name: "Early Birds" },
+        { teamId: world.teamA, name: "Night Owls" },
+        { teamId: world.teamB, name: "Early Birds" },
+        { teamId: world.teamA, name: "Night Owls" },
+        { teamId: world.teamB, name: "Early Birds" },
+      ]);
+    }
+
+    const four = await as(t, "user_manager").query(api.ledger.listForCompetition, { ...args, limit: 4 });
+    expect(four.rows).toHaveLength(4);
+    expect(four.hasMore).toBe(true);
+  });
+
+  test("filters by Team and by source kind, each with its own hasMore", async () => {
+    const t = testConvex(modules);
+    const world = await seedAdjustmentWorld(t);
+    const ids = await seedMixedRows(t, world);
+    const manager = as(t, "user_manager");
+    const list = (args: { limit: number; teamId?: Id<"teams">; sourceKind?: "adjustment" }) =>
+      manager.query(api.ledger.listForCompetition, { competitionId: world.competitionId, ...args });
+
+    const teamB = await list({ teamId: world.teamB, limit: 3 });
+    expect(teamB.rows.map((row) => row.ledgerId)).toEqual([ids.b1Reversal, ids.b1, ids.entryId]);
+    expect(teamB.hasMore).toBe(false);
+    expect((await list({ teamId: world.teamB, limit: 2 })).hasMore).toBe(true);
+
+    const adjustments = await list({ sourceKind: "adjustment", limit: 4 });
+    expect(adjustments.rows.map((row) => row.ledgerId)).toEqual([ids.b1Reversal, ids.a2, ids.b1, ids.a1]);
+    expect(adjustments.hasMore).toBe(false);
+    expect((await list({ sourceKind: "adjustment", limit: 3 })).hasMore).toBe(true);
   });
 });

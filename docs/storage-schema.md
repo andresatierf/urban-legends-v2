@@ -512,7 +512,7 @@ No `updatedAt`: rows never change.
 
 Indexes: `by_competition_and_team [competitionId, teamId]`, `by_competition_and_user [competitionId, userId]`, `by_entry [source.entryId]`, `by_mission_claim [source.missionClaimId]`, `by_reversal_of [reversalOf]`.
 
-Writers: Entry approval and rejection, MissionClaim approval and rejection, manual adjustment and its reversal. Every insert goes through `convex/ledger.ts` (`awardEntry`, `awardMissionClaim`, `writeAdjustment`, `reverseSource`), whose one private insert updates the [aggregate](#aggregates) in the same transaction; nothing else inserts, and there are no Triggers. `testing/ledgerWriters.test.ts` fails on a ledger insert anywhere else under `convex/`. [T6, T8]
+Writers: Entry approval and rejection, MissionClaim approval and rejection, manual adjustment and its reversal (`ledger.postAdjustment` and `ledger.reverseAdjustment`). Every insert goes through `convex/ledger.ts` (`awardEntry`, `awardMissionClaim`, `writeAdjustment`, `reverseSource`), whose one private insert updates the [aggregate](#aggregates) in the same transaction; nothing else inserts, and there are no Triggers. `testing/ledgerWriters.test.ts` fails on a ledger insert anywhere else under `convex/`. [T6, T8]
 
 Invariants:
 - Entry approval writes **one row per fulfilled Participation**, `userId` set, splitting the Entry's points (tier × individual/group per `groupRule`) by largest remainder in roster declaration order (creator first). No Team-only remainder row. [T8]
@@ -520,7 +520,8 @@ Invariants:
 - Zero-amount rows are never written; a 0-point award is an approval with no rows.
 - **Reversal, never voiding**: undoing a source appends one negative row per original row; original rows are untouched; a row is reversed at most once; a reversal's `amount` is the exact negation.
 - At most one live award-set per source (sum of a source's rows is either the full award or zero).
-- Adjustments: Competition manager or above, signed non-zero integer, `reason` mandatory, Team required, User optional, reversible like any row.
+- Adjustments: Competition manager or above; allowed until the Competition is `ended`; a non-zero integer with |amount| ≤ `ADJUSTMENT_AMOUNT_MAX` (10,000); a trimmed `reason` of 1–`ADJUSTMENT_REASON_MAX` (200) characters; Team required and live; an optional User who must have had a `teamMembers` stint on the Team, live or ended.
+- Only Adjustments are reversed by hand (`ledger.reverseAdjustment`, under the same role, `ended` and `reason` rules, and allowed on a soft-deleted Team's Adjustment); Entry and MissionClaim rows are reversed only through rejection.
 - Team soft-delete and TeamMember departure never touch ledger rows; filtering deleted Teams out of standings is a read-model concern.
 
 Derived (from this table only): team total, per-User total within a Team, rank, gap to next, sliced standings by `occurredAt` bucket, whether a source is live.

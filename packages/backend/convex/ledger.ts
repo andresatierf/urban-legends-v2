@@ -1,11 +1,27 @@
 import { TableAggregate } from "@convex-dev/aggregate";
-import { splitAward } from "@urban-legends/domain";
+import {
+  ADJUSTMENT_AMOUNT_MAX,
+  ADJUSTMENT_REASON_MAX,
+  can,
+  splitAward,
+} from "@urban-legends/domain";
 import type { WithoutSystemFields } from "convex/server";
 import { v } from "convex/values";
 
 import { components, internal } from "./_generated/api";
 import type { DataModel, Doc, Id } from "./_generated/dataModel";
-import { internalMutation, type MutationCtx } from "./_generated/server";
+import {
+  internalMutation,
+  mutation,
+  type MutationCtx,
+  query,
+  type QueryCtx,
+} from "./_generated/server";
+import { loadGrants, require } from "./authority";
+import { notify } from "./notifications";
+import { refuse } from "./refusals";
+import { liveRoster } from "./teams";
+import { requireUser, userIdentity } from "./users";
 
 // The ledger's writers, and the only module that inserts a ledger row
 // (testing/ledgerWriters.test.ts scans for any other). Every write goes through
@@ -15,6 +31,10 @@ import { internalMutation, type MutationCtx } from "./_generated/server";
 // MutationCtx, called from the approval, rejection and adjustment mutations.
 // Broken invariants throw plain Errors: they are bugs in the caller, not
 // Refusals.
+//
+// The module also holds the Adjustment endpoints, a manager's hand-posted
+// points and their Reversals, which refuse like any other mutation, and the
+// Ledger reads for a Team and a Competition.
 
 // One tree per Competition. A Team total is the prefix `[teamId]`, a User's
 // total within it `[teamId, userId]`, and the Team-level rows `[teamId, ""]`.
@@ -54,7 +74,7 @@ async function insertRow(ctx: MutationCtx, row: WithoutSystemFields<Doc<"ledger"
   return doc;
 }
 
-function reversalsOf(ctx: MutationCtx, ledgerId: Id<"ledger">) {
+function reversalsOf(ctx: QueryCtx, ledgerId: Id<"ledger">) {
   return ctx.db
     .query("ledger")
     .withIndex("by_reversal_of", (q) => q.eq("reversalOf", ledgerId))
@@ -231,6 +251,262 @@ export async function reverseSource(
 
   return written;
 }
+
+// ── Adjustments ───────────────────────────────────────────────────────────────
+
+// The trimmed reason, unless it is blank or too long.
+function validatedReason(rawReason: string): string {
+  const reason = rawReason.trim();
+  if (reason === "" || reason.length > ADJUSTMENT_REASON_MAX) refuse("invalidReason");
+  return reason;
+}
+
+async function refuseIfEnded(ctx: QueryCtx, competitionId: Id<"competitions">) {
+  if ((await ctx.db.get("competitions", competitionId))?.status === "ended") {
+    refuse("competitionEnded");
+  }
+}
+
+// The words shown beside a row. A Reversal copies the original's `source`, so
+// its own `reason` comes first; only an original Adjustment reads `source`.
+function reasonOf(row: Doc<"ledger">): string | undefined {
+  if (row.reversalOf !== undefined) return row.reason;
+  return row.source.kind === "adjustment" ? row.source.reason : undefined;
+}
+
+// Tells an Adjustment's audience about the row, an original or its Reversal:
+// its User, or the Team's live roster when it is Team-wide.
+async function notifyAdjustment(ctx: MutationCtx, actorId: Id<"users">, row: Doc<"ledger">) {
+  const recipients =
+    row.userId !== undefined
+      ? [row.userId]
+      : (await liveRoster(ctx.db, row.teamId)).map((member) => member.userId);
+  await notify(ctx, {
+    competitionId: row.competitionId,
+    actorId,
+    recipients,
+    event: {
+      kind: "adjustmentPosted",
+      ledgerId: row._id,
+      teamId: row.teamId,
+      amount: row.amount,
+      reason: reasonOf(row)!,
+      reversal: row.reversalOf !== undefined,
+    },
+  });
+}
+
+/**
+ * Posts an Adjustment as `actorId`, who has passed `manageCompetition` on the
+ * Team's Competition, and notifies its audience. The `postAdjustment` mutation
+ * and devTools:seed both go through here.
+ */
+export async function postAdjustmentAs(
+  ctx: MutationCtx,
+  actorId: Id<"users">,
+  {
+    team,
+    userId,
+    amount,
+    reason: rawReason,
+  }: { team: Doc<"teams">; userId?: Id<"users">; amount: number; reason: string },
+): Promise<Id<"ledger">> {
+  if (team.deletedAt !== undefined) refuse("notFound");
+  await refuseIfEnded(ctx, team.competitionId);
+  if (!Number.isInteger(amount) || amount === 0 || Math.abs(amount) > ADJUSTMENT_AMOUNT_MAX) {
+    refuse("invalidAmount");
+  }
+  const reason = validatedReason(rawReason);
+  // Any stint counts, live or ended: points may land on someone who has left.
+  if (userId !== undefined) {
+    const stint = await ctx.db
+      .query("teamMembers")
+      .withIndex("by_team_and_user", (q) => q.eq("teamId", team._id).eq("userId", userId))
+      .first();
+    if (stint === null) refuse("notOnTeam");
+  }
+
+  const row = await writeAdjustment(ctx, {
+    competitionId: team.competitionId,
+    teamId: team._id,
+    ...(userId !== undefined && { userId }),
+    amount,
+    reason,
+    createdBy: actorId,
+  });
+  await notifyAdjustment(ctx, actorId, row);
+  return row._id;
+}
+
+/**
+ * Reverses one Adjustment as `actorId`, who has passed `manageCompetition` on
+ * its Competition, and notifies the Adjustment's audience. Allowed on a
+ * soft-deleted Team's Adjustment. Entry and MissionClaim rows are reversed only
+ * by rejection, so they are `notFound` here.
+ */
+export async function reverseAdjustmentAs(
+  ctx: MutationCtx,
+  actorId: Id<"users">,
+  { row, reason: rawReason }: { row: Doc<"ledger">; reason: string },
+): Promise<Id<"ledger">> {
+  if (row.source.kind !== "adjustment" || row.reversalOf !== undefined) refuse("notFound");
+  await refuseIfEnded(ctx, row.competitionId);
+  const reason = validatedReason(rawReason);
+  if ((await reversalsOf(ctx, row._id)).length > 0) refuse("alreadyReversed");
+
+  const [reversal] = await reverseSource(
+    ctx,
+    { kind: "adjustment", ledgerId: row._id },
+    { reason, createdBy: actorId },
+  );
+  await notifyAdjustment(ctx, actorId, reversal!);
+  return reversal!._id;
+}
+
+// A Competition manager (or an Admin) posts points to a Team, or to one User
+// who has been on it, until the Competition ends.
+export const postAdjustment = mutation({
+  args: {
+    teamId: v.id("teams"),
+    userId: v.optional(v.id("users")),
+    amount: v.number(),
+    reason: v.string(),
+  },
+  handler: async (ctx, { teamId, ...adjustment }): Promise<Id<"ledger">> => {
+    const team = await ctx.db.get("teams", teamId);
+    if (team === null) return refuse("notFound");
+    const actor = await require(ctx, "manageCompetition", { competitionId: team.competitionId });
+    return postAdjustmentAs(ctx, actor._id, { team, ...adjustment });
+  },
+});
+
+// Undoes one Adjustment with a Reversal carrying the manager's own reason.
+export const reverseAdjustment = mutation({
+  args: { ledgerId: v.id("ledger"), reason: v.string() },
+  handler: async (ctx, { ledgerId, reason }): Promise<Id<"ledger">> => {
+    const row = await ctx.db.get("ledger", ledgerId);
+    if (row === null) return refuse("notFound");
+    const actor = await require(ctx, "manageCompetition", { competitionId: row.competitionId });
+    return reverseAdjustmentAs(ctx, actor._id, { row, reason });
+  },
+});
+
+// ── Ledger reads ──────────────────────────────────────────────────────────────
+
+export const LEDGER_LIST_MAX = 100;
+
+// One ledger row as the Ledger screens show it. `label` and `href`, naming the
+// Entry or Mission behind a row, are not filled yet.
+type LedgerRowView = {
+  ledgerId: Id<"ledger">;
+  occurredAt: number;
+  sourceKind: Doc<"ledger">["source"]["kind"];
+  amount: number;
+  user?: ReturnType<typeof userIdentity>;
+  reason?: string;
+  reversal: boolean;
+  reversed: boolean;
+  label?: string;
+  href?: string;
+};
+
+type CompetitionLedgerRowView = LedgerRowView & { team: { teamId: Id<"teams">; name: string } };
+
+async function ledgerRowView(ctx: QueryCtx, row: Doc<"ledger">): Promise<LedgerRowView> {
+  const reason = reasonOf(row);
+  return {
+    ledgerId: row._id,
+    occurredAt: row.occurredAt,
+    sourceKind: row.source.kind,
+    amount: row.amount,
+    ...(row.userId !== undefined && { user: userIdentity(await ctx.db.get("users", row.userId)) }),
+    ...(reason !== undefined && { reason }),
+    reversal: row.reversalOf !== undefined,
+    reversed: (await reversalsOf(ctx, row._id)).length > 0,
+  };
+}
+
+function clampedLimit(limit: number) {
+  return Math.min(Math.max(Math.floor(limit), 1), LEDGER_LIST_MAX);
+}
+
+// A Team's rows, newest first by insertion; one row past the limit is read to
+// learn whether more remain. Any signed-in User may read a Team they can see: a
+// draft's Team needs `viewDraft`, a soft-deleted one `manageCompetition`.
+export const listForTeam = query({
+  args: { teamId: v.id("teams"), limit: v.number() },
+  handler: async (ctx, { teamId, limit }): Promise<{ rows: LedgerRowView[]; hasMore: boolean }> => {
+    const user = await requireUser(ctx);
+    const team = await ctx.db.get("teams", teamId);
+    const competition = team === null ? null : await ctx.db.get("competitions", team.competitionId);
+    if (team === null || competition === null) return refuse("notFound");
+
+    const grants = await loadGrants(ctx.db, user._id, competition._id);
+    if (competition.status === "draft" && !can(grants, "viewDraft")) return refuse("notFound");
+    if (team.deletedAt !== undefined && !can(grants, "manageCompetition")) return refuse("notFound");
+
+    const clamped = clampedLimit(limit);
+    const rows = await ctx.db
+      .query("ledger")
+      .withIndex("by_competition_and_team", (q) =>
+        q.eq("competitionId", competition._id).eq("teamId", teamId),
+      )
+      .order("desc")
+      .take(clamped + 1);
+    return {
+      rows: await Promise.all(rows.slice(0, clamped).map((row) => ledgerRowView(ctx, row))),
+      hasMore: rows.length > clamped,
+    };
+  },
+});
+
+// A Competition's rows for its manager, newest first across Teams, optionally
+// one Team's or one source kind's. The index sorts by Team before
+// `_creationTime`, so the rows are collected and sorted here: fine at MVP scale
+// (thousands of rows), but past ~16k rows this read passes Convex's per-query
+// limits and wants an index that leads with the time.
+export const listForCompetition = query({
+  args: {
+    competitionId: v.id("competitions"),
+    limit: v.number(),
+    teamId: v.optional(v.id("teams")),
+    sourceKind: v.optional(
+      v.union(v.literal("entry"), v.literal("missionClaim"), v.literal("adjustment")),
+    ),
+  },
+  handler: async (
+    ctx,
+    { competitionId, limit, teamId, sourceKind },
+  ): Promise<{ rows: CompetitionLedgerRowView[]; hasMore: boolean }> => {
+    await require(ctx, "manageCompetition", { competitionId });
+
+    const clamped = clampedLimit(limit);
+    const rows = (
+      await ctx.db
+        .query("ledger")
+        .withIndex("by_competition_and_team", (q) =>
+          teamId === undefined
+            ? q.eq("competitionId", competitionId)
+            : q.eq("competitionId", competitionId).eq("teamId", teamId),
+        )
+        .collect()
+    )
+      .filter((row) => sourceKind === undefined || row.source.kind === sourceKind)
+      .sort((a, b) => b._creationTime - a._creationTime);
+    return {
+      rows: await Promise.all(
+        rows.slice(0, clamped).map(async (row) => ({
+          ...(await ledgerRowView(ctx, row)),
+          // Teams are soft-deleted, never removed, so every row's Team exists.
+          team: { teamId: row.teamId, name: (await ctx.db.get("teams", row.teamId))!.name },
+        })),
+      ),
+      hasMore: rows.length > clamped,
+    };
+  },
+});
+
+// ── Aggregate repair ──────────────────────────────────────────────────────────
 
 export const REBUILD_PAGE_SIZE = 100;
 

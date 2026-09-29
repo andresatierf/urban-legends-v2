@@ -54,6 +54,10 @@ export const REFUSAL_CODES = [
   "captainMustTransfer",
   "invalidName",
   "invalidMessage",
+  "invalidAmount",
+  "invalidReason",
+  "notOnTeam",
+  "alreadyReversed",
 ] as const;
 
 export type RefusalCode = (typeof REFUSAL_CODES)[number];

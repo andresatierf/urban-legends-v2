@@ -37,7 +37,7 @@ describe("nextLifecycleStep", () => {
 });
 
 describe("REFUSAL_CODES", () => {
-  test("lists the twenty-five refusal codes in order", () => {
+  test("lists the twenty-nine refusal codes in order", () => {
     expect(REFUSAL_CODES).toEqual([
       "unauthenticated",
       "notProvisioned",
@@ -64,6 +64,10 @@ describe("REFUSAL_CODES", () => {
       "captainMustTransfer",
       "invalidName",
       "invalidMessage",
+      "invalidAmount",
+      "invalidReason",
+      "notOnTeam",
+      "alreadyReversed",
     ]);
   });
 });
