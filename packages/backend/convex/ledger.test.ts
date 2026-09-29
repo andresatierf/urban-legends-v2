@@ -535,6 +535,8 @@ describe("the aggregate", () => {
     });
   });
 
+  // Over a hundred writes and two paged rebuilds: alone it takes under a second,
+  // but beside the web suite in one turbo run it has passed the default 5s timeout.
   test("rebuildAggregate pages through the Competition and restores its totals", async () => {
     const t = testConvex(modules);
     const world = await seedWorld(t);
@@ -584,7 +586,7 @@ describe("the aggregate", () => {
 
     expect(await expectAggregateMatchesLedger(t, world.competitionId)).toEqual(totals);
     expect(await expectAggregateMatchesLedger(t, otherCompetitionId)).toEqual(otherTotals);
-  });
+  }, 20_000);
 
   test("a row written between rebuild pages is counted once", async () => {
     const t = testConvex(modules);
