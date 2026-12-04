@@ -3,6 +3,11 @@
 // across three is 34, 33, 33 and the shares always add back up to the whole
 // (docs/adr/0003-integer-per-participation-award-split.md).
 
+// The largest Adjustment either way, in points.
+export const ADJUSTMENT_AMOUNT_MAX = 10_000;
+// The longest Adjustment or Reversal reason, trimmed, in characters.
+export const ADJUSTMENT_REASON_MAX = 200;
+
 /**
  * Splits `points` into `count` integer shares, the first `|points| % count` of
  * them one larger in magnitude. A negative total splits the same way with every

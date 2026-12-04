@@ -2,7 +2,8 @@ import { v } from "convex/values";
 
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { internalAction, internalMutation } from "./_generated/server";
+import { internalAction, internalMutation, type MutationCtx } from "./_generated/server";
+import { postAdjustmentAs, reverseAdjustmentAs } from "./ledger";
 import { refuse } from "./refusals";
 import { fixtureClerkUserId, type PresetKey, writeSeasonFixture } from "./seasonFixtures";
 import { findByClerkUserId } from "./users";
@@ -25,6 +26,40 @@ export const SEASON_FIXTURE_FILES = 3;
 
 const PRESET_KEYS: PresetKey[] = ["2025", "2026"];
 
+// Adjustments on the fixture's Team through the same code as the real
+// mutations, so they are validated and notify: a Team-wide bonus, a penalty on
+// the Captain, a bonus for the member, and a Team-wide penalty the creator then
+// reverses. The creator is the fixture's competition_manager.
+async function postSeedAdjustments(ctx: MutationCtx, presetKey: PresetKey, teamId: Id<"teams">) {
+  const team = await ctx.db.get("teams", teamId);
+  if (team === null) throw new Error("the season fixture's Team is missing");
+  const handle = async (name: string) => {
+    const user = await findByClerkUserId(ctx.db, fixtureClerkUserId(presetKey, name));
+    if (user === null) throw new Error(`the season fixture wrote no ${name}`);
+    return user._id;
+  };
+  const creatorId = await handle("creator");
+  const captainId = await handle("captain");
+  const memberId = await handle("member");
+
+  const post = (amount: number, reason: string, userId?: Id<"users">) =>
+    postAdjustmentAs(ctx, creatorId, {
+      team,
+      amount,
+      reason,
+      ...(userId !== undefined && { userId }),
+    });
+  await post(15, "Seed: bonus for the whole Team's photo series.");
+  await post(-3, "Seed: late check-in.", captainId);
+  await post(8, "Seed: bonus for spotting a rare legend.", memberId);
+  const penaltyId = await post(-20, "Seed: penalty for a disputed entry.");
+  const penalty = await ctx.db.get("ledger", penaltyId);
+  await reverseAdjustmentAs(ctx, creatorId, {
+    row: penalty!,
+    reason: "Seed: the dispute was settled in the Team's favour.",
+  });
+}
+
 // Writes one Preset's season from blobs the calling action already stored, since
 // a mutation cannot store one. Skips a Preset whose creator already exists: a
 // second copy would break `users.by_clerk_user_id`'s `.unique()`.
@@ -40,7 +75,7 @@ export const seedSeason = internalMutation({
     if (creator !== null) return "skipped";
 
     const pool = [...storageIds];
-    await writeSeasonFixture(ctx, presetKey, async () => {
+    const { rows } = await writeSeasonFixture(ctx, presetKey, async () => {
       const storageId = pool.shift();
       if (storageId === undefined) {
         throw new Error(`the season fixture wants more than ${storageIds.length} files`);
@@ -52,6 +87,10 @@ export const seedSeason = internalMutation({
         `the season fixture left ${pool.length} of ${storageIds.length} files unused`,
       );
     }
+
+    const teamRow = rows.find((row) => row.table === "teams");
+    if (teamRow === undefined) throw new Error("the season fixture wrote no Team");
+    await postSeedAdjustments(ctx, presetKey, teamRow.id);
 
     return "seeded";
   },
