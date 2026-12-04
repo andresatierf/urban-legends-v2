@@ -1,0 +1,12 @@
+diff --git a/dist/index.js b/dist/index.js
+index d73d7382d4ec08d1fc378cd565f4f266c5bcf684..a5a733bbd9b3e229a1e6cdc39b92768e9744d599 100644
+--- a/dist/index.js
++++ b/dist/index.js
+@@ -1394,6 +1394,7 @@ function jsSyscallImpl() {
+                     return db.insert("_storage", {
+                         size: blob.size,
+                         sha256: await blobSha(blob),
++                        ...(blob.type ? { contentType: blob.type } : {}),
+                     });
+                 });
+                 db.storeFile(storageId, blob);
