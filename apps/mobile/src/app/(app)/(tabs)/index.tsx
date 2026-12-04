@@ -9,6 +9,7 @@ import { type CompetitionRow, useCompetition } from "../../../competition/Select
 import { STATUS_LABEL } from "../../../competition/status";
 import { LinkButton } from "../../../components/LinkButton";
 import { InviteActions, RequestedActions } from "../../../teams/JoinActions";
+import { TeamPoints } from "../../../teams/TeamPoints";
 
 type Viewer = FunctionReturnType<typeof api.users.viewer>;
 
@@ -155,13 +156,15 @@ function NeedsYou({ teamId }: { teamId: Id<"teams"> }) {
   );
 }
 
-// On the phone the card opens My Team, not the Team screen.
+// On the phone the card opens My Team, not the Team screen. Its rank and total
+// come from the Standings aggregate, so a ledger write updates them in place.
 function TeamCard({ teamId, captain }: { teamId: Id<"teams">; captain: boolean }) {
   const team = useQuery(api.teams.get, { teamId });
+  const points = useQuery(api.standings.forTeam, { teamId });
 
   return (
-    <View className="gap-3 rounded-lg border border-border bg-card p-4">
-      {team === undefined ? (
+    <View testID="team-card" className="gap-3 rounded-lg border border-border bg-card p-4">
+      {team === undefined || points === undefined ? (
         <Text accessibilityLiveRegion="polite" className="font-sans text-muted-foreground">
           {m["common.loading"]()}
         </Text>
@@ -177,6 +180,7 @@ function TeamCard({ teamId, captain }: { teamId: Id<"teams">; captain: boolean }
                 {captain ? m["teams.role.captain"]() : m["teams.role.member"]()}
               </Text>
             </View>
+            <TeamPoints rank={points.rank} total={points.total} onCard />
           </View>
           <LinkButton href="/team" label={m["overview.teamCardLink"]()} />
         </>
