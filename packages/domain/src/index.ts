@@ -9,6 +9,7 @@
  */
 
 import type { ConfigurationIssue } from "./configuration";
+import type { CapBreach } from "./entries";
 
 export type CompetitionStatus = "draft" | "registration" | "active" | "ended";
 
@@ -58,25 +59,39 @@ export const REFUSAL_CODES = [
   "invalidReason",
   "notOnTeam",
   "alreadyReversed",
+  "competitionNotActive",
+  "occurredOutsideWindow",
+  "unknownTier",
+  "invalidDescription",
+  "invalidUpload",
+  "invalidEvidenceCount",
+  "capReached",
 ] as const;
 
 export type RefusalCode = (typeof REFUSAL_CODES)[number];
 
 // The codes a Refusal carries alone, with no payload.
-export type BareRefusalCode = Exclude<RefusalCode, "invalidConfiguration" | "configurationConflict">;
+export type BareRefusalCode = Exclude<
+  RefusalCode,
+  "invalidConfiguration" | "configurationConflict" | "invalidEvidenceCount" | "capReached"
+>;
 
 // Thrown as `ConvexError` data by the backend. A `type` alias, not an
 // `interface`, so it satisfies Convex's `Value` constraint without importing
 // Convex here. A union on `code`: most codes stand alone, `invalidConfiguration`
-// carries every `ConfigurationIssue` and `configurationConflict` the version the
-// edit lost to.
+// carries every `ConfigurationIssue`, `configurationConflict` the version the
+// edit lost to, `invalidEvidenceCount` the Configuration's bounds and
+// `capReached` the `CapBreach`.
 export type Refusal =
   | { code: BareRefusalCode }
   | { code: "invalidConfiguration"; issues: ConfigurationIssue[] }
-  | { code: "configurationConflict"; currentVersion: number };
+  | { code: "configurationConflict"; currentVersion: number }
+  | { code: "invalidEvidenceCount"; min: number; max: number }
+  | ({ code: "capReached" } & CapBreach);
 
 export * from "./authority";
 export * from "./configuration";
+export * from "./entries";
 export * from "./ledger";
 export * from "./standings";
 export * from "./teams";
