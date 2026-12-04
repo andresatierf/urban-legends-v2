@@ -508,12 +508,18 @@ export const listForCompetition = query({
 
 // The Users an Adjustment on a Team may name: everyone with a stint on it, live
 // or ended, as `postAdjustment`'s `notOnTeam` check allows. For its managers.
+// The session is checked before the Team is read, and the permission before
+// its deletion, so neither a signed-out caller nor a non-manager learns which
+// Teams exist; a deleted Team is notFound to its managers, as it is to
+// `postAdjustment`.
 export const adjustmentTargets = query({
   args: { teamId: v.id("teams") },
   handler: async (ctx, { teamId }) => {
+    await requireUser(ctx);
     const team = await ctx.db.get("teams", teamId);
     if (team === null) return refuse("notFound");
     await require(ctx, "manageCompetition", { competitionId: team.competitionId });
+    if (team.deletedAt !== undefined) return refuse("notFound");
 
     const stints = await ctx.db
       .query("teamMembers")

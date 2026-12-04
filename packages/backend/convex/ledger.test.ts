@@ -1307,4 +1307,25 @@ describe("adjustmentTargets", () => {
       "notFound",
     );
   });
+
+  test("the session and permission are checked before the Team, so no caller learns whether one exists", async () => {
+    const t = testConvex(modules);
+    const world = await seedAdjustmentWorld(t);
+    const missing = await missingTeamId(t, world.competitionId, world.managerId);
+    const deleted = await seedTeam(t, world.competitionId, world.managerId, "Gone Owls", { deletedAt: 1500 });
+
+    for (const teamId of [missing, world.teamA, deleted]) {
+      expect(await refusalCode(t.query(api.ledger.adjustmentTargets, { teamId }))).toBe("unauthenticated");
+    }
+    // A live Team and a deleted one look alike to a non-manager.
+    for (const teamId of [world.teamA, deleted]) {
+      expect(await refusalCode(as(t, "user_player").query(api.ledger.adjustmentTargets, { teamId }))).toBe(
+        "forbidden",
+      );
+    }
+    // A deleted Team takes no Adjustment, so its managers get notFound, as postAdjustment refuses it.
+    expect(await refusalCode(as(t, "user_manager").query(api.ledger.adjustmentTargets, { teamId: deleted }))).toBe(
+      "notFound",
+    );
+  });
 });
