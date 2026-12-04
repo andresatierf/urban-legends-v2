@@ -371,7 +371,7 @@ describe("the Team page's points", () => {
     await waitFor(() =>
       expect(router.state.location.pathname).toBe(`/c/${seeded.c2026}/teams/${seeded.alpha}/entries`),
     );
-    expect(await mainHeading("Entries")).toBeTruthy();
+    expect(await mainHeading("Alpha")).toBeTruthy();
     expect(screen.getAllByRole("navigation", { name: "Sections" }).length).toBeGreaterThan(0);
   });
 
