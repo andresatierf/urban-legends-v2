@@ -10,14 +10,13 @@ import { input } from "~/components/CompetitionDetailsFields";
 import { Forbidden, LoadingView, NotFound, RouteError } from "~/components/states";
 import {
   CancelRequest,
-  DialogActions,
-  JoinDialog,
   MessageField,
   messageArg,
   messageError,
   RequestAnswer,
 } from "~/components/teams/JoinActions";
 import { buttonVariants } from "~/components/ui/button";
+import { DialogActions, FormDialog } from "~/components/ui/dialog";
 import { UserIdentity } from "~/components/UserIdentity";
 import { useCompetitionScope } from "~/lib/competitionScope";
 import { refusalCode, toastRefusal } from "~/lib/refusal";
@@ -125,9 +124,9 @@ function PendingSection({
 function InviteDialog({ teamId, name }: { teamId: Id<"teams">; name: string }) {
   const [open, setOpen] = useState(false);
   return (
-    <JoinDialog trigger={m["teams.invite"]()} title={m["teams.inviteTitle"]({ name })} open={open} onOpenChange={setOpen}>
+    <FormDialog trigger={m["teams.invite"]()} title={m["teams.inviteTitle"]({ name })} open={open} onOpenChange={setOpen}>
       <InviteForm teamId={teamId} onDone={() => setOpen(false)} />
-    </JoinDialog>
+    </FormDialog>
   );
 }
 
