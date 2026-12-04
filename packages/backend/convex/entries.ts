@@ -1,0 +1,558 @@
+import {
+  type CapEntry,
+  can,
+  capBreach,
+  capWindow,
+  ENTRY_DESCRIPTION_MAX,
+  scoreEntry,
+} from "@urban-legends/domain";
+import { v } from "convex/values";
+
+import type { Doc, Id } from "./_generated/dataModel";
+import { type DatabaseReader, mutation, type MutationCtx, query, type QueryCtx } from "./_generated/server";
+import { loadGrants } from "./authority";
+import { consumeUploads } from "./evidence";
+import { awardEntry } from "./ledger";
+import { notify } from "./notifications";
+import { refuse } from "./refusals";
+import { liveRoster } from "./teams";
+import { requireUser, userIdentity } from "./users";
+
+// Entries: recording, Fulfilment, the Caps check and approval (CONTEXT.md:
+// Entry, Participation, Evidence, Cap). Every write refuses in one order:
+// Authority, `notFound`, `competitionEnded`, then `competitionNotActive` for any
+// other status but `active`.
+
+type OpenStatus = "incomplete" | "pending";
+
+function isOpen(entry: Doc<"entries">): entry is Doc<"entries"> & { status: OpenStatus } {
+  return entry.status === "incomplete" || entry.status === "pending";
+}
+
+// The Competition-status refusals every Entry write shares, after Authority and
+// `notFound`.
+function requireActive(competition: Doc<"competitions">) {
+  if (competition.status === "ended") refuse("competitionEnded");
+  if (competition.status !== "active") refuse("competitionNotActive");
+}
+
+// An Entry's Participations in roster order, the creator first.
+function participationsOf(db: DatabaseReader, entryId: Id<"entries">) {
+  return db
+    .query("participations")
+    .withIndex("by_entry", (q) => q.eq("entryId", entryId))
+    .collect();
+}
+
+function evidenceOf(db: DatabaseReader, participationId: Id<"participations">) {
+  return db
+    .query("evidence")
+    .withIndex("by_participation", (q) => q.eq("owner.participationId", participationId))
+    .collect();
+}
+
+// `occurredAt` within the scoring window and not in the future.
+function checkOccurredAt(competition: Doc<"competitions">, occurredAt: number) {
+  if (occurredAt < competition.startsAt || occurredAt > competition.endsAt || occurredAt > Date.now()) {
+    refuse("occurredOutsideWindow");
+  }
+}
+
+function checkTier(competition: Doc<"competitions">, tier: string) {
+  if (!competition.config.scoring.tiers.some((t) => t.key === tier)) refuse("unknownTier");
+}
+
+// The trimmed description, absent when blank.
+function checkedDescription(raw: string | undefined): string | undefined {
+  const description = raw?.trim();
+  if (description === undefined || description === "") return undefined;
+  if (description.length > ENTRY_DESCRIPTION_MAX) refuse("invalidDescription");
+  return description;
+}
+
+function checkEvidenceCount(competition: Doc<"competitions">, count: number) {
+  const { min, max } = competition.config.entry.evidencePerParticipation;
+  if (count < min || count > max) refuse({ code: "invalidEvidenceCount", min, max });
+}
+
+function tierLabel(competition: Doc<"competitions">, tier: string): string {
+  return competition.config.scoring.tiers.find((t) => t.key === tier)?.label ?? tier;
+}
+
+// ── Caps ─────────────────────────────────────────────────────────────────────
+
+// The Entry a Cap check judges: an existing one on an edit or re-approval
+// (`entryId`, left out of the count), or one about to be written.
+type CapCandidate = {
+  entryId?: Id<"entries">;
+  teamId: Id<"teams">;
+  roster: Id<"users">[];
+  occurredAt: number;
+  tier: string;
+};
+
+/**
+ * Refuses `capReached` when `candidate` would break one of the Competition's
+ * Caps. Counts the `incomplete`, `pending` and `approved` Entries of the
+ * candidate's Team and of each roster member (on any Team) in the widest
+ * window a Cap reads. An approved Entry is group by its Basis; any other by
+ * `scoreEntry` over its declared roster against its Team's live size now.
+ */
+export async function checkCaps(
+  ctx: MutationCtx,
+  competition: Doc<"competitions">,
+  candidate: CapCandidate,
+): Promise<void> {
+  const { caps, timezone } = competition.config;
+  if (caps.length === 0) return;
+
+  const liveSizes = new Map<Id<"teams">, number>();
+  const liveSize = async (teamId: Id<"teams">) => {
+    let size = liveSizes.get(teamId);
+    if (size === undefined) {
+      size = (await liveRoster(ctx.db, teamId)).length;
+      liveSizes.set(teamId, size);
+    }
+    return size;
+  };
+  const isGroup = (tier: string, rosterSize: number, teamSize: number) =>
+    scoreEntry(competition.config, { tierKey: tier, fulfilledCount: rosterSize, teamSize }).groupQualified;
+
+  // The week window always contains the day window.
+  const windows = caps.map((cap) => capWindow(cap.window, candidate.occurredAt, timezone));
+  const start = Math.min(...windows.map((w) => w.start));
+  const end = Math.max(...windows.map((w) => w.end));
+  const inRange = (entry: Doc<"entries">) =>
+    entry._id !== candidate.entryId &&
+    entry.occurredAt >= start &&
+    entry.occurredAt < end &&
+    (isOpen(entry) || entry.status === "approved");
+
+  const entries = new Map<Id<"entries">, Doc<"entries">>();
+  for (const entry of await ctx.db
+    .query("entries")
+    .withIndex("by_team_and_occurredAt", (q) =>
+      q.eq("teamId", candidate.teamId).gte("occurredAt", start).lt("occurredAt", end),
+    )
+    .collect()) {
+    if (inRange(entry)) entries.set(entry._id, entry);
+  }
+  if (caps.some((cap) => cap.scope === "user")) {
+    for (const userId of candidate.roster) {
+      const participations = await ctx.db
+        .query("participations")
+        .withIndex("by_user_and_competition", (q) =>
+          q.eq("userId", userId).eq("competitionId", competition._id),
+        )
+        .collect();
+      for (const { entryId } of participations) {
+        if (entries.has(entryId)) continue;
+        const entry = await ctx.db.get("entries", entryId);
+        if (entry !== null && inRange(entry)) entries.set(entryId, entry);
+      }
+    }
+  }
+
+  const counted: CapEntry[] = [];
+  for (const entry of entries.values()) {
+    const roster = (await participationsOf(ctx.db, entry._id)).map((p) => p.userId);
+    counted.push({
+      teamId: entry.teamId,
+      roster,
+      occurredAt: entry.occurredAt,
+      group: (await approvedGroupQualified(ctx.db, entry)) ?? isGroup(entry.tier, roster.length, await liveSize(entry.teamId)),
+    });
+  }
+
+  const breach = capBreach({
+    caps,
+    timeZone: timezone,
+    candidate: {
+      teamId: candidate.teamId,
+      roster: candidate.roster,
+      occurredAt: candidate.occurredAt,
+      group: isGroup(candidate.tier, candidate.roster.length, await liveSize(candidate.teamId)),
+    },
+    counted,
+  });
+  if (breach !== null) refuse({ code: "capReached", ...breach });
+}
+
+// An approved Entry's Basis `groupQualified`, read from its first award row.
+// Undefined for an unapproved Entry, or an approved one that awarded nothing.
+async function approvedGroupQualified(db: DatabaseReader, entry: Doc<"entries">) {
+  if (entry.status !== "approved") return undefined;
+  const row = await db
+    .query("ledger")
+    .withIndex("by_entry", (q) => q.eq("source.entryId", entry._id))
+    .first();
+  return row !== null && "groupQualified" in row.basis ? row.basis.groupQualified : undefined;
+}
+
+// ── Approval ─────────────────────────────────────────────────────────────────
+
+/**
+ * Approves an Entry, the manual and the auto path alike: scores it with every
+ * Participation counted against the Team's live size now, awards the split in
+ * roster order, and tells every Participation User their own Award. Under auto
+ * review `reviewedBy` is absent and `createdBy` is the member whose fulfilment
+ * triggered it.
+ */
+export async function approveEntry(
+  ctx: MutationCtx,
+  entry: Doc<"entries">,
+  { reviewedBy, createdBy }: { reviewedBy?: Id<"users">; createdBy: Id<"users"> },
+): Promise<void> {
+  const competition = (await ctx.db.get("competitions", entry.competitionId))!;
+  const participations = await participationsOf(ctx.db, entry._id);
+  const teamSize = (await liveRoster(ctx.db, entry.teamId)).length;
+  const score = scoreEntry(competition.config, {
+    tierKey: entry.tier,
+    fulfilledCount: participations.length,
+    teamSize,
+  });
+
+  const rows = await awardEntry(ctx, {
+    entry,
+    points: score.points,
+    basis: {
+      configVersion: competition.configVersion,
+      tierKey: entry.tier,
+      tierPoints: score.tierPoints,
+      groupQualified: score.groupQualified,
+      fulfilledCount: participations.length,
+      teamSize,
+    },
+    recipients: participations.map((p) => ({ userId: p.userId, participationId: p._id })),
+    createdBy,
+  });
+
+  const now = Date.now();
+  await ctx.db.patch("entries", entry._id, {
+    status: "approved",
+    reviewedAt: now,
+    updatedAt: now,
+    ...(reviewedBy !== undefined && { reviewedBy }),
+  });
+
+  for (const { userId } of participations) {
+    await notify(ctx, {
+      competitionId: entry.competitionId,
+      ...(reviewedBy !== undefined && { actorId: reviewedBy }),
+      recipients: [userId],
+      event: {
+        kind: "entryApproved",
+        entryId: entry._id,
+        teamId: entry.teamId,
+        amount: rows.filter((row) => row.userId === userId).reduce((sum, row) => sum + row.amount, 0),
+        teamAmount: score.points,
+        groupQualified: score.groupQualified,
+      },
+    });
+  }
+}
+
+// Moves an `incomplete` Entry whose every Participation is fulfilled to
+// `pending`, and through auto approval under `review.entries: auto`.
+// `triggeredBy` is the member whose act completed it.
+async function settleIfComplete(ctx: MutationCtx, entryId: Id<"entries">, triggeredBy: Id<"users">) {
+  const entry = (await ctx.db.get("entries", entryId))!;
+  if (entry.status !== "incomplete") return;
+  const participations = await participationsOf(ctx.db, entryId);
+  if (participations.some((p) => p.fulfilledAt === undefined)) return;
+
+  await ctx.db.patch("entries", entryId, { status: "pending", updatedAt: Date.now() });
+  const competition = (await ctx.db.get("competitions", entry.competitionId))!;
+  if (competition.config.review.entries === "auto") {
+    await approveEntry(ctx, (await ctx.db.get("entries", entryId))!, { createdBy: triggeredBy });
+  }
+}
+
+async function insertEvidence(
+  ctx: MutationCtx,
+  participation: Doc<"participations">,
+  storageIds: readonly Id<"_storage">[],
+) {
+  for (const storageId of await consumeUploads(ctx, participation.userId, storageIds)) {
+    await ctx.db.insert("evidence", {
+      owner: { kind: "participation", participationId: participation._id },
+      competitionId: participation.competitionId,
+      kind: "image",
+      storageId,
+      createdBy: participation.userId,
+      updatedAt: Date.now(),
+    });
+  }
+}
+
+// ── Writes ───────────────────────────────────────────────────────────────────
+
+/**
+ * Records an Entry for the caller's Team. The caller is the first roster
+ * member, fulfilled by their own Evidence; `roster` lists the others, and a
+ * repeat is dropped. Caps are checked before anything is written. Each other
+ * member is asked to fulfil.
+ */
+export const create = mutation({
+  args: {
+    competitionId: v.id("competitions"),
+    tier: v.string(),
+    occurredAt: v.number(),
+    description: v.optional(v.string()),
+    roster: v.array(v.id("users")),
+    storageIds: v.array(v.id("_storage")),
+  },
+  handler: async (ctx, args): Promise<Id<"entries">> => {
+    const user = await requireUser(ctx);
+    const { teamMember } = await loadGrants(ctx.db, user._id, args.competitionId);
+    if (teamMember === undefined) return refuse("forbidden");
+    const team = await ctx.db.get("teams", teamMember.teamId);
+    const competition = await ctx.db.get("competitions", args.competitionId);
+    if (team === null || team.deletedAt !== undefined || competition === null) return refuse("notFound");
+    requireActive(competition);
+
+    checkOccurredAt(competition, args.occurredAt);
+    checkTier(competition, args.tier);
+    const description = checkedDescription(args.description);
+    const liveIds = new Set((await liveRoster(ctx.db, team._id)).map((m) => m.userId));
+    const roster = [...new Set([user._id, ...args.roster])];
+    if (roster.some((userId) => !liveIds.has(userId))) refuse("notOnTeam");
+    checkEvidenceCount(competition, args.storageIds.length);
+
+    await checkCaps(ctx, competition, {
+      teamId: team._id,
+      roster,
+      occurredAt: args.occurredAt,
+      tier: args.tier,
+    });
+
+    const now = Date.now();
+    const entryId = await ctx.db.insert("entries", {
+      teamId: team._id,
+      competitionId: competition._id,
+      tier: args.tier,
+      occurredAt: args.occurredAt,
+      ...(description !== undefined && { description }),
+      status: "incomplete",
+      createdBy: user._id,
+      updatedAt: now,
+    });
+    for (const userId of roster) {
+      const participationId = await ctx.db.insert("participations", {
+        entryId,
+        userId,
+        teamId: team._id,
+        competitionId: competition._id,
+        ...(userId === user._id && { fulfilledAt: now }),
+        createdBy: user._id,
+        updatedAt: now,
+      });
+      if (userId === user._id) {
+        await insertEvidence(ctx, (await ctx.db.get("participations", participationId))!, args.storageIds);
+      }
+    }
+
+    await notify(ctx, {
+      competitionId: competition._id,
+      actorId: user._id,
+      recipients: roster.slice(1),
+      event: { kind: "participationRequested", entryId, teamId: team._id },
+    });
+    await settleIfComplete(ctx, entryId, user._id);
+    return entryId;
+  },
+});
+
+// ── Visibility ───────────────────────────────────────────────────────────────
+
+// An Entry the caller may read, with what decides it: the Team's live members
+// and anyone with `review` on the Team see every status, any signed-in User an
+// `approved` one. Anyone else, and a deleted Entry, is `notFound`.
+async function readableEntry(ctx: QueryCtx, entryId: Id<"entries">, userId: Id<"users">) {
+  const entry = await ctx.db.get("entries", entryId);
+  if (entry === null || entry.status === "deleted") return refuse("notFound");
+  const competition = (await ctx.db.get("competitions", entry.competitionId))!;
+  const grants = await loadGrants(ctx.db, userId, competition._id);
+  const onTeam = grants.teamMember?.teamId === entry.teamId;
+  if (!onTeam && !can(grants, "review", { teamId: entry.teamId }) && entry.status !== "approved") {
+    return refuse("notFound");
+  }
+  return { entry, competition, grants, onTeam };
+}
+
+/**
+ * Fulfils the caller's Participation with their Evidence, or, once fulfilled,
+ * replaces its Evidence set: the old rows and objects are deleted and
+ * `fulfilledAt` kept. The last fulfilment moves the Entry to `pending`, and
+ * through auto approval under `review.entries: auto`.
+ */
+export const fulfil = mutation({
+  args: { entryId: v.id("entries"), storageIds: v.array(v.id("_storage")) },
+  handler: async (ctx, { entryId, storageIds }): Promise<null> => {
+    const user = await requireUser(ctx);
+    const { entry, competition } = await readableEntry(ctx, entryId, user._id);
+    const participation = await ctx.db
+      .query("participations")
+      .withIndex("by_entry_and_user", (q) => q.eq("entryId", entryId).eq("userId", user._id))
+      .unique();
+    if (participation === null) return refuse("forbidden");
+    const team = await ctx.db.get("teams", entry.teamId);
+    if (team === null || team.deletedAt !== undefined) return refuse("notFound");
+    requireActive(competition);
+    if (!isOpen(entry)) return refuse("invalidTransition");
+    checkEvidenceCount(competition, storageIds.length);
+
+    for (const evidence of await evidenceOf(ctx.db, participation._id)) {
+      await ctx.db.delete("evidence", evidence._id);
+      await ctx.storage.delete(evidence.storageId);
+    }
+    await insertEvidence(ctx, participation, storageIds);
+    if (participation.fulfilledAt === undefined) {
+      const now = Date.now();
+      await ctx.db.patch("participations", participation._id, { fulfilledAt: now, updatedAt: now });
+    }
+
+    await settleIfComplete(ctx, entryId, user._id);
+    return null;
+  },
+});
+
+// ── Reads ────────────────────────────────────────────────────────────────────
+
+type RosterMember = {
+  userId: Id<"users">;
+  user: ReturnType<typeof userIdentity>;
+  fulfilled: boolean;
+};
+
+async function rosterView(db: DatabaseReader, participations: Doc<"participations">[]): Promise<RosterMember[]> {
+  return Promise.all(
+    participations.map(async (p) => ({
+      userId: p.userId,
+      user: userIdentity(await db.get("users", p.userId)),
+      fulfilled: p.fulfilledAt !== undefined,
+    })),
+  );
+}
+
+/**
+ * One Entry with its roster and what the viewer may do with it. Evidence ids
+ * come only with `viewEvidence` on the Team; a viewer with `review` on it also
+ * gets what approving would award now.
+ */
+export const get = query({
+  args: { entryId: v.id("entries") },
+  handler: async (ctx, { entryId }) => {
+    const user = await requireUser(ctx);
+    const { entry, competition, grants, onTeam } = await readableEntry(ctx, entryId, user._id);
+    const target = { teamId: entry.teamId };
+    const participations = await participationsOf(ctx.db, entryId);
+    const roster = await rosterView(ctx.db, participations);
+    const viewEvidence = can(grants, "viewEvidence", target);
+    const review = can(grants, "review", target);
+
+    const writable = competition.status === "active" && isOpen(entry);
+    const own = participations.find((p) => p.userId === user._id);
+    const isCreator = entry.createdBy === user._id;
+    const teamSize = (await liveRoster(ctx.db, entry.teamId)).length;
+
+    return {
+      entryId: entry._id,
+      teamId: entry.teamId,
+      competitionId: entry.competitionId,
+      tier: entry.tier,
+      tierLabel: tierLabel(competition, entry.tier),
+      occurredAt: entry.occurredAt,
+      timezone: competition.config.timezone,
+      ...(entry.description !== undefined && { description: entry.description }),
+      status: entry.status,
+      ...(entry.rejectionReason !== undefined && { rejectionReason: entry.rejectionReason }),
+      ...(entry.reviewedAt !== undefined && { reviewedAt: entry.reviewedAt }),
+      createdBy: entry.createdBy,
+      participations: await Promise.all(
+        participations.map(async (p, i) => ({
+          participationId: p._id,
+          ...roster[i]!,
+          ...(viewEvidence && { evidenceIds: (await evidenceOf(ctx.db, p._id)).map((row) => row._id) }),
+        })),
+      ),
+      canEdit: writable && onTeam && (isCreator || can(grants, "captainTeam", target)),
+      canWithdraw: writable && own !== undefined && !isCreator && own.fulfilledAt === undefined,
+      canFulfil: writable && own !== undefined,
+      canReview: review && competition.status === "active" && entry.status !== "incomplete",
+      ...(review && {
+        preview: {
+          ...scoreEntry(competition.config, {
+            tierKey: entry.tier,
+            fulfilledCount: participations.length,
+            teamSize,
+          }),
+          fulfilledCount: participations.length,
+          teamSize,
+        },
+      }),
+    };
+  },
+});
+
+export const ENTRY_LIST_MAX = 100;
+
+const listFilter = v.union(
+  v.literal("all"),
+  v.literal("needsMe"),
+  v.literal("incomplete"),
+  v.literal("pending"),
+  v.literal("approved"),
+  v.literal("rejected"),
+);
+
+/**
+ * The viewer's own Team's Entries, newest `occurredAt` first, deleted ones left
+ * out. `needsMe` keeps the open Entries waiting on the viewer's Fulfilment;
+ * a status keeps that status. One row past the limit is read to learn whether
+ * more remain.
+ */
+export const listForTeam = query({
+  args: { competitionId: v.id("competitions"), filter: listFilter, limit: v.number() },
+  handler: async (ctx, { competitionId, filter, limit }) => {
+    const user = await requireUser(ctx);
+    const { teamMember } = await loadGrants(ctx.db, user._id, competitionId);
+    if (teamMember === undefined) return refuse("forbidden");
+    const competition = await ctx.db.get("competitions", competitionId);
+    if (competition === null) return refuse("notFound");
+
+    const clamped = Math.min(Math.max(Math.floor(limit), 1), ENTRY_LIST_MAX);
+    const picked: { entry: Doc<"entries">; participations: Doc<"participations">[] }[] = [];
+    for await (const entry of ctx.db
+      .query("entries")
+      .withIndex("by_team_and_occurredAt", (q) => q.eq("teamId", teamMember.teamId))
+      .order("desc")) {
+      if (entry.status === "deleted") continue;
+      if (filter !== "all" && filter !== "needsMe" && entry.status !== filter) continue;
+      const participations = await participationsOf(ctx.db, entry._id);
+      if (
+        filter === "needsMe" &&
+        !(isOpen(entry) && participations.some((p) => p.userId === user._id && p.fulfilledAt === undefined))
+      ) {
+        continue;
+      }
+      picked.push({ entry, participations });
+      if (picked.length > clamped) break;
+    }
+
+    return {
+      rows: await Promise.all(
+        picked.slice(0, clamped).map(async ({ entry, participations }) => ({
+          entryId: entry._id,
+          tier: entry.tier,
+          tierLabel: tierLabel(competition, entry.tier),
+          occurredAt: entry.occurredAt,
+          status: entry.status,
+          ...(entry.rejectionReason !== undefined && { rejectionReason: entry.rejectionReason }),
+          roster: await rosterView(ctx.db, participations),
+        })),
+      ),
+      hasMore: picked.length > clamped,
+    };
+  },
+});
