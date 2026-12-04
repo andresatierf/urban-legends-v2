@@ -12,6 +12,6 @@ export type { PresetKey, SeededRow } from "../convex/seasonFixtures";
 export async function seedSeasonFixture(t: TestConvex<typeof schema>, presetKey: PresetKey) {
   // `t.run` hands out action storage, so the blobs are stored inline.
   return t.run((ctx) =>
-    writeSeasonFixture(ctx.db, presetKey, () => ctx.storage.store(new Blob(["proof"]))),
+    writeSeasonFixture(ctx, presetKey, () => ctx.storage.store(new Blob(["proof"]))),
   );
 }

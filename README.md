@@ -75,3 +75,15 @@ Generated Convex types (`packages/backend/convex/_generated/`) are committed; `b
 The convex-test module map for Jest (`packages/backend/testing/modules.jest.ts`) is committed too. `bun run codegen` regenerates it after `convex codegen`. If you add or remove a Convex file, rerun that, or run `bun run codegen:jest-modules` in `packages/backend` when there is no deployment access. Otherwise `testing/modules.test.ts` fails because the map no longer matches the Vite glob.
 
 The push component (`@convex-dev/expo-push-notifications`, pinned exactly) is registered in every convex-test backend by `testConvex` in `packages/backend/testing/client.ts`. Its `/test` entry only loads under Vite, so Jest maps it to `packages/backend/testing/pushNotifications.jest.ts`, which lists the component's built `dist/component` files by hand. When you bump the package version, update that list if its files changed: `testing/modules.test.ts` fails until it matches the package's own `/test` entry. A test whose mutation can queue a push needs `vi.useFakeTimers()`, cleared in `afterEach`, and a stubbed global `fetch`. Every send schedules the component's coordinator 250 ms out, even for a User with no token. `convex/notifications.test.ts` shows the setup.
+
+The Standings aggregate component (`@convex-dev/aggregate`, pinned exactly) is wired up the same way. `testConvex` registers it, Jest maps its `/test` entry to `packages/backend/testing/aggregate.jest.ts`, and `testing/modules.test.ts` checks that list against the package's entry, leaving out the package's own `.test.ts` files. A backend test that writes the ledger must build its backend with `testConvex`; bare `convexTest(schema, modules)` fails on the missing `aggregate` component. Write ledger rows only through `convex/ledger.ts`, which keeps the aggregate in step; `testing/ledgerWriters.test.ts` fails on a ledger insert anywhere else under `convex/`. Aggregate writes stay synchronous: the component's batch worker is not registered in convex-test, so `{ async: true }` breaks the tests.
+
+## Standings aggregate repair
+
+The aggregate is a cache of the `ledger` table ([storage schema §Aggregates](docs/storage-schema.md#aggregates)). If a Competition's Standings disagree with its ledger rows, rebuild that Competition's totals from `packages/backend`:
+
+```sh
+bunx convex run ledger:rebuildAggregate '{"competitionId":"<competitionId>"}'
+```
+
+It clears the Competition's namespace, then re-inserts its ledger rows 100 at a time, each page scheduling the next. Until the last page lands, that Competition's totals read low. Other Competitions are untouched. Ledger writes during the rebuild are counted once.

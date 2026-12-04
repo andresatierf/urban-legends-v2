@@ -1,6 +1,8 @@
+import aggregateVite from "@convex-dev/aggregate/test";
 import pushVite from "@convex-dev/expo-push-notifications/test";
 import { expect, test } from "vitest";
 
+import aggregateJest from "./aggregate.jest";
 import { modules as jestModules } from "./modules.jest";
 import { modules as viteModules } from "./modules.vite";
 import pushJest from "./pushNotifications.jest";
@@ -22,13 +24,24 @@ test.each([
   expect(keys.filter((key) => key.endsWith(".test.ts") || key.endsWith(".d.ts"))).toEqual([]);
 });
 
+// A component module key, relative to its `component/` directory and without
+// its extension, so a dist `.js` key and a src `.ts` key compare equal.
+const normalise = (modules: Record<string, unknown>) =>
+  Object.keys(modules)
+    .map((key) => key.slice(key.indexOf("component/") + "component/".length).replace(/\.(ts|js)$/, ""))
+    .sort();
+
 // testing/pushNotifications.jest.ts spells out the component's files by hand;
 // this fails when a version bump adds, removes or renames one.
 test("the Jest push component stand-in lists the files the package's /test entry globs", () => {
-  const normalise = (modules: Record<string, unknown>) =>
-    Object.keys(modules)
-      .map((key) => key.slice(key.indexOf("component/") + "component/".length).replace(/\.(ts|js)$/, ""))
-      .sort();
-
   expect(normalise(pushJest.modules)).toEqual(normalise(pushVite.modules));
+});
+
+// The same for testing/aggregate.jest.ts. The package's glob also picks up its
+// own `*.test.ts` files, which dist does not ship and nothing registers.
+test("the Jest aggregate component stand-in lists the files the package's /test entry globs", () => {
+  const withoutTests = (modules: Record<string, unknown>) =>
+    Object.fromEntries(Object.entries(modules).filter(([key]) => !key.includes(".test")));
+
+  expect(normalise(aggregateJest.modules)).toEqual(normalise(withoutTests(aggregateVite.modules)));
 });

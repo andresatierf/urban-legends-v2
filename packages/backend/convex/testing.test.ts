@@ -4,6 +4,8 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { type TestBackend, testConvex } from "../testing/client";
 import { internal } from "./_generated/api";
 import type { TableNames } from "./_generated/dataModel";
+import { awardMissionClaim, ledgerAggregate } from "./ledger";
+import { PRESETS } from "./presets";
 import schema from "./schema";
 
 // Vite provides `import.meta.glob`; typing it here keeps the Convex tsconfig
@@ -96,4 +98,68 @@ test("clearAll empties every table once the variable is exactly true", async () 
   const after = await rowCounts(t);
   expect(Object.keys(after).sort()).toEqual([...TABLE_NAMES].sort());
   expect(Object.values(after).every((count) => count === 0)).toBe(true);
+});
+
+test("clearAll empties the Standings aggregate along with the ledger", async () => {
+  const t = testConvex(modules);
+  vi.stubEnv("ALLOW_DESTRUCTIVE_DEV_TOOLS", "true");
+  // One MissionClaim award, written through the ledger module as the app writes
+  // one, so the aggregate holds it.
+  const namespace = await t.run(async (ctx) => {
+    const userId = await ctx.db.insert("users", {
+      clerkUserId: "user_me",
+      clerkUpdatedAt: 1000,
+      updatedAt: 1000,
+    });
+    const competitionId = await ctx.db.insert("competitions", {
+      name: "Urban Legends",
+      description: "The annual run.",
+      status: "active",
+      startsAt: 1_700_000_000_000,
+      endsAt: 1_700_600_000_000,
+      registrationOpensAt: 1_699_000_000_000,
+      registrationClosesAt: 1_699_900_000_000,
+      config: PRESETS["2026"].config,
+      configVersion: 1,
+      createdBy: userId,
+      updatedAt: 1000,
+    });
+    const teamId = await ctx.db.insert("teams", {
+      competitionId,
+      name: "Night Owls",
+      joinPolicy: "open",
+      createdBy: userId,
+      updatedAt: 1000,
+    });
+    const missionId = await ctx.db.insert("missions", {
+      competitionId,
+      title: "Climb every stair",
+      description: "Whole Team in frame.",
+      startsAt: 1_700_000_000_000,
+      endsAt: 1_700_600_000_000,
+      points: 50,
+      maxCompletionsPerTeam: 1,
+      status: "open",
+      createdBy: userId,
+      updatedAt: 1000,
+    });
+    const claimId = await ctx.db.insert("missionClaims", {
+      missionId,
+      teamId,
+      competitionId,
+      initiator: "team",
+      status: "approved",
+      linkedEntryIds: [],
+      createdBy: userId,
+      updatedAt: 1000,
+    });
+    const claim = (await ctx.db.get("missionClaims", claimId))!;
+    await awardMissionClaim(ctx, { claim, points: 50, createdBy: userId });
+    return competitionId;
+  });
+  expect(await t.run((ctx) => ledgerAggregate.sum(ctx, { namespace }))).toBe(50);
+
+  await t.mutation(internal.testing.clearAll, {});
+
+  expect(await t.run((ctx) => ledgerAggregate.sum(ctx, { namespace }))).toBe(0);
 });

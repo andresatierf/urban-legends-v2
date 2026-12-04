@@ -1,3 +1,4 @@
+import registerAggregate from "@convex-dev/aggregate/test";
 import registerPushNotifications from "@convex-dev/expo-push-notifications/test";
 import type { ConvexReactClient } from "convex/react";
 import { type FunctionReference, getFunctionName } from "convex/server";
@@ -12,15 +13,17 @@ export type TestBackend = TestConvex<typeof schema>;
 type Accessor = TestConvexForDataModel<DataModel>;
 
 /**
- * A fresh in-memory backend over this package's schema, with the push component
- * registered. `modules` is one of the two module maps:
+ * A fresh in-memory backend over this package's schema, with the push and
+ * aggregate components registered. `modules` is one of the two module maps:
  * `@urban-legends/backend/testing/modules.vite` under Vite, or `…/modules.jest`
- * where `import.meta.glob` does not exist (Jest maps the component's `/test`
- * entry to testing/pushNotifications.jest.ts for the same reason).
+ * where `import.meta.glob` does not exist (Jest maps each component's `/test`
+ * entry to testing/pushNotifications.jest.ts and testing/aggregate.jest.ts for
+ * the same reason).
  */
 export function testConvex(modules: Record<string, () => Promise<unknown>>): TestBackend {
   const t = convexTest(schema, modules as Record<string, () => Promise<any>>);
   registerPushNotifications.register(t);
+  registerAggregate.register(t);
   return t;
 }
 

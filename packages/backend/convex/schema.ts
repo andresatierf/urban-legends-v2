@@ -359,12 +359,11 @@ export default defineSchema({
   // discriminant (Entry, MissionClaim, and the empty object an adjustment has),
   // written for the audit trail and never read for scoring
   // ([ADR-0003](../../../docs/adr/0003-integer-per-participation-award-split.md)).
-  // The two `@convex-dev/aggregate` TableAggregates that serve standings, and the
-  // convex-helpers Triggers that maintain them, are not installed here; the
-  // indexes only leave room for them, which is why none leads with
-  // `_creationTime`. One-row-per-fulfilled-Participation, the non-zero integer
-  // amount, reverse-at-most-once and who may adjust are lifecycle invariants, not
-  // validator rules.
+  // Standings read one `@convex-dev/aggregate` TableAggregate over this table,
+  // maintained by direct calls from convex/ledger.ts, the sole inserter; no
+  // index leads with `_creationTime`. One-row-per-fulfilled-Participation, the
+  // non-zero integer amount, reverse-at-most-once and who may adjust are
+  // lifecycle invariants, not validator rules.
   ledger: defineTable({
     competitionId: v.id("competitions"),
     // Every row is attributed to a Team.

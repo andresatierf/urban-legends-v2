@@ -1,5 +1,5 @@
 import { BLANK_CONFIGURATION, type Configuration, configurationIssues } from "@urban-legends/domain";
-import { convexTest, type TestConvex } from "convex-test";
+import type { TestConvex } from "convex-test";
 import type { FunctionArgs } from "convex/server";
 import { ConvexError } from "convex/values";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -10,7 +10,7 @@ import { api } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { pushNotifications } from "./notifications";
 import { PRESETS } from "./presets";
-import schema from "./schema";
+import type schema from "./schema";
 import { fixtureClerkUserId } from "./seasonFixtures";
 
 // Vite provides `import.meta.glob`; typing it here keeps the Convex tsconfig
@@ -194,7 +194,7 @@ async function rowFor(t: T, clerkUserId: string, competitionId: Id<"competitions
 
 describe("listForViewer", () => {
   test("a draft is listed for its manager and an Admin only", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const { c2025, c2026 } = await seed(t);
     await makeDraft(t, c2026);
     await seedAdmin(t);
@@ -210,7 +210,7 @@ describe("listForViewer", () => {
   });
 
   test("home order: active and registration by start, ended by latest end, drafts newest first", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const DAY = 86_400_000;
     const at = (days: number) => 1_700_000_000_000 + days * DAY;
     // Each pair is inserted against home order, so a rank left unsorted fails,
@@ -263,7 +263,7 @@ describe("listForViewer", () => {
   });
 
   test("the 2026 captain is Captain on 2026 with its Team and a Spectator on 2025", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const { c2025, c2026, team2026 } = await seed(t);
 
     const { systemRoles, competitions } = await list(t, CAPTAIN_2026);
@@ -277,7 +277,7 @@ describe("listForViewer", () => {
   });
 
   test("the 2026 member is a Player with its Team", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const { c2026, team2026 } = await seed(t);
 
     expect(await rowFor(t, MEMBER_2026, c2026)).toMatchObject({
@@ -287,7 +287,7 @@ describe("listForViewer", () => {
   });
 
   test("a Reviewer is a Spectator with competitionRole and no systemRoles", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const { c2026 } = await seed(t);
     await seedReviewer(t, c2026);
 
@@ -299,7 +299,7 @@ describe("listForViewer", () => {
   });
 
   test("the 2026 creator's row names competition_manager", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const { c2026 } = await seed(t);
 
     expect(await rowFor(t, CREATOR_2026, c2026)).toMatchObject({
@@ -310,7 +310,7 @@ describe("listForViewer", () => {
   });
 
   test("an Admin sees every row, drafts included, each as a Spectator with no role", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const { c2025, c2026 } = await seed(t);
     const ended = await seedCompetition(t, "ended");
     const draft = await seedCompetition(t, "draft");
@@ -327,7 +327,7 @@ describe("listForViewer", () => {
   });
 
   test("a plain User sees every non-draft row as a Spectator", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const { c2025, c2026 } = await seed(t);
     const registration = await seedCompetition(t, "registration");
     await seedCompetition(t, "draft");
@@ -340,7 +340,7 @@ describe("listForViewer", () => {
   });
 
   test("a row holds exactly the listed keys, with the Competition's own timezone", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const { c2026 } = await seed(t);
     await seedReviewer(t, c2026);
     await seedCompetition(t, "ended");
@@ -370,7 +370,7 @@ describe("listForViewer", () => {
   });
 
   test("signed out: registration, active and ended rows as Spectator, no roles, no drafts", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const registration = await seedCompetition(t, "registration");
     const active = await seedCompetition(t, "active");
     const ended = await seedCompetition(t, "ended");
@@ -387,7 +387,7 @@ describe("listForViewer", () => {
   });
 
   test("a deleted User with a live TeamMember row, and a provisioning one, get the signed-out shape", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const { c2025, c2026, team2026 } = await seed(t);
     await seedDeletedMember(t, team2026, c2026);
     await seedCompetition(t, "draft");
@@ -437,7 +437,7 @@ describe("get", () => {
   }
 
   test("null for a deleted id and for a string that is no id", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const gone = await seedCompetition(t, "active");
     await t.run((ctx) => ctx.db.delete("competitions", gone));
 
@@ -446,7 +446,7 @@ describe("get", () => {
   });
 
   test("null for a draft to a signed-out caller, a plain User, another manager and a Reviewer", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const { c2026 } = await seed(t);
     await makeDraft(t, c2026);
     await seedReviewer(t, c2026);
@@ -458,7 +458,7 @@ describe("get", () => {
   });
 
   test("an active Competition to a signed-out caller, and the draft to its manager and an Admin", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const { c2025, c2026 } = await seed(t);
     await makeDraft(t, c2026);
     await seedAdmin(t);
@@ -475,7 +475,7 @@ describe("get", () => {
   });
 
   test("the Preset a Competition started from, and no presetKey for a Blank one", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const { c2026 } = await seed(t);
     await seedAdmin(t);
     const blank = await as(t, "user_admin").mutation(api.competitions.create, {
@@ -548,7 +548,7 @@ describe("create", () => {
   test.each(["2025", "2026"] as const)(
     "the %s Preset makes a draft holding its Configuration, with the name trimmed",
     async (key) => {
-      const t = convexTest(schema, modules);
+      const t = testConvex(modules);
       const creator = await seedOrganizer(t, "user_organizer");
 
       const id = await create(t, "user_organizer", {
@@ -571,7 +571,7 @@ describe("create", () => {
   );
 
   test("Blank uses the creator's timezone, or Europe/Lisbon without one, and has no presetKey", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     await seedOrganizer(t, "user_no_zone");
     await seedOrganizer(t, "user_new_york", { timezone: "America/New_York" });
 
@@ -587,7 +587,7 @@ describe("create", () => {
   });
 
   test("writes version 1 of the Configuration and makes the creator its manager", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     const creator = await seedOrganizer(t, "user_organizer");
 
     const competitionId = await create(t, "user_organizer", {});
@@ -610,7 +610,7 @@ describe("create", () => {
   });
 
   test("an Admin with no Organizer role creates and becomes the manager", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     await seedAdmin(t);
 
     const competitionId = await create(t, "user_admin", {});
@@ -632,7 +632,7 @@ describe("create", () => {
   });
 
   test("refuses nameTaken for the same name in another case or with surrounding spaces", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     await seedOrganizer(t, "user_organizer");
     await create(t, "user_organizer", { name: "Urban Legends 2026" });
 
@@ -646,7 +646,7 @@ describe("create", () => {
   });
 
   test("rejects a name that trims to empty, not as a Refusal, and writes nothing", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     await seedOrganizer(t, "user_organizer");
 
     const error = await create(t, "user_organizer", { name: "   " }).catch((e: unknown) => e);
@@ -661,7 +661,7 @@ describe("create", () => {
     ["it ends before it starts", { endsAt: DATES.startsAt - 1 }],
     ["it ends as it starts", { endsAt: DATES.startsAt }],
   ])("refuses invalidDates when %s and writes nothing", async (_, dates) => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     await seedOrganizer(t, "user_organizer");
 
     expect(await refusalCode(create(t, "user_organizer", dates))).toBe("invalidDates");
@@ -669,7 +669,7 @@ describe("create", () => {
   });
 
   test("refuses forbidden to a User with no System role and to a revoked Organizer", async () => {
-    const t = convexTest(schema, modules);
+    const t = testConvex(modules);
     await seedUser(t, "user_plain");
     await seedOrganizer(t, "user_former", { revokedAt: 2000 });
 
