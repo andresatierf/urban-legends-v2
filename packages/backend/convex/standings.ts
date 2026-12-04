@@ -1,0 +1,124 @@
+import { can, type DeletedUser, rankStandings } from "@urban-legends/domain";
+import { v } from "convex/values";
+
+import type { Id } from "./_generated/dataModel";
+import { query, type QueryCtx } from "./_generated/server";
+import { grantsFor, viewerId } from "./competitions";
+import { ledgerAggregate } from "./ledger";
+import { refuse } from "./refusals";
+import { userIdentity } from "./users";
+
+// The Standings reads. Every total comes from the Standings aggregate, read
+// inside the query so the result is reactive to each ledger write; nothing is
+// cached or stored (docs/storage-schema.md §Aggregates). Like the Team reads
+// these refuse: a Competition or Team the caller may not see is `notFound`.
+
+/**
+ * A Competition's live Teams, each with its total, in Standings order. A
+ * soft-deleted Team keeps its ledger rows but is left out, so the ranks close
+ * up. Shared with the competitionEnded notification.
+ */
+export async function rankedTeams(ctx: QueryCtx, competitionId: Id<"competitions">) {
+  const teams = (
+    await ctx.db
+      .query("teams")
+      .withIndex("by_competition", (q) => q.eq("competitionId", competitionId))
+      .collect()
+  ).filter((team) => team.deletedAt === undefined);
+  const totals =
+    teams.length === 0
+      ? []
+      : await ledgerAggregate.sumBatch(
+          ctx,
+          teams.map((team) => ({ namespace: competitionId, bounds: { prefix: [team._id] } })),
+        );
+
+  return rankStandings(
+    teams.map((team, index) => ({ teamId: team._id, name: team.name, total: totals[index]! })),
+  );
+}
+
+// A Competition's Standings. `final` once it has ended.
+export const forCompetition = query({
+  args: { competitionId: v.id("competitions") },
+  handler: async (ctx, { competitionId }) => {
+    const grants = await grantsFor(ctx, await viewerId(ctx), competitionId);
+    const competition = await ctx.db.get("competitions", competitionId);
+    if (competition === null) return refuse("notFound");
+    if (competition.status === "draft" && !can(grants, "viewDraft")) return refuse("notFound");
+
+    return { final: competition.status === "ended", rows: await rankedTeams(ctx, competitionId) };
+  },
+});
+
+type Person = { userId: Id<"users">; user: DeletedUser | { displayName: string }; total: number };
+
+// Most points first, then by display name ignoring case. A Deleted User comes
+// after the named at an equal total, and Deleted Users by id.
+function byPoints(a: Person, b: Person): number {
+  const byName =
+    "deleted" in a.user || "deleted" in b.user
+      ? Number("deleted" in a.user) - Number("deleted" in b.user)
+      : a.user.displayName.toLowerCase().localeCompare(b.user.displayName.toLowerCase());
+  return b.total - a.total || byName || (a.userId < b.userId ? -1 : a.userId > b.userId ? 1 : 0);
+}
+
+// One Team's total, split into its Team-level awards and each person's points:
+// its live members with their role, and the Users who have left with points
+// still on it. A User who left and rejoined is a member. A soft-deleted Team is
+// seen only by its Competition's manager and an Admin, and has no `rank`.
+export const forTeam = query({
+  args: { teamId: v.id("teams") },
+  handler: async (ctx, { teamId }) => {
+    const team = await ctx.db.get("teams", teamId);
+    const competition = team === null ? null : await ctx.db.get("competitions", team.competitionId);
+    if (team === null || competition === null) return refuse("notFound");
+
+    const grants = await grantsFor(ctx, await viewerId(ctx), competition._id);
+    if (competition.status === "draft" && !can(grants, "viewDraft")) return refuse("notFound");
+    if (team.deletedAt !== undefined && !can(grants, "manageCompetition")) return refuse("notFound");
+
+    const stints = await ctx.db
+      .query("teamMembers")
+      .withIndex("by_team", (q) => q.eq("teamId", teamId))
+      .collect();
+    const live = stints.filter((stint) => stint.leftAt === undefined);
+    const liveIds = new Set(live.map((stint) => stint.userId));
+    const formerIds = [...new Set(stints.map((stint) => stint.userId))].filter(
+      (userId) => !liveIds.has(userId),
+    );
+
+    // One batch, read back by index: the Team, its Team-level rows, then each
+    // live stint and each former member in the order listed here.
+    const people = [...live.map((stint) => stint.userId), ...formerIds];
+    const [total, teamAwards, ...personal] = await ledgerAggregate.sumBatch(ctx, [
+      { namespace: competition._id, bounds: { prefix: [teamId] } },
+      { namespace: competition._id, bounds: { prefix: [teamId, ""] } },
+      ...people.map((userId) => ({
+        namespace: competition._id,
+        bounds: { prefix: [teamId, userId] as [Id<"teams">, string] },
+      })),
+    ]);
+    const person = async (userId: Id<"users">, index: number) => ({
+      userId,
+      user: userIdentity(await ctx.db.get("users", userId)),
+      total: personal[index]!,
+    });
+
+    const members = await Promise.all(
+      live.map(async (stint, index) => ({ ...(await person(stint.userId, index)), role: stint.role })),
+    );
+    const formerMembers = (
+      await Promise.all(formerIds.map((userId, index) => person(userId, live.length + index)))
+    ).filter((former) => former.total !== 0);
+    const rank = (await rankedTeams(ctx, competition._id)).find((row) => row.teamId === teamId)?.rank;
+
+    return {
+      total: total!,
+      teamAwards: teamAwards!,
+      members: members.sort(byPoints),
+      formerMembers: formerMembers.sort(byPoints),
+      ...(rank !== undefined && { rank }),
+    };
+  },
+});
