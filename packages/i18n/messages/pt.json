@@ -614,5 +614,13 @@
   "standings.yourTeam": "A tua equipa",
   "teams.formerMembers": "Antigos membros",
   "teams.teamAwards": "Prémios da equipa",
-  "teams.ledgerLink": "Histórico de pontos"
+  "teams.ledgerLink": "Histórico de pontos",
+  "ledger.team": "Equipa",
+  "ledger.source.entry": "Entrada",
+  "ledger.source.missionClaim": "Missão",
+  "ledger.source.adjustment": "Ajuste",
+  "ledger.reversal": "Reversão",
+  "ledger.reversed": "Revertido",
+  "ledger.empty": "Ainda não houve movimentos de pontos.",
+  "ledger.showMore": "Mostrar mais"
 }

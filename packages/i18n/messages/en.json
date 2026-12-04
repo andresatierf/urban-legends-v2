@@ -618,5 +618,13 @@
   "standings.yourTeam": "Your team",
   "teams.formerMembers": "Former members",
   "teams.teamAwards": "Team awards",
-  "teams.ledgerLink": "Points history"
+  "teams.ledgerLink": "Points history",
+  "ledger.team": "Team",
+  "ledger.source.entry": "Entry",
+  "ledger.source.missionClaim": "Mission",
+  "ledger.source.adjustment": "Adjustment",
+  "ledger.reversal": "Reversal",
+  "ledger.reversed": "Reversed",
+  "ledger.empty": "No points have moved yet.",
+  "ledger.showMore": "Show more"
 }
