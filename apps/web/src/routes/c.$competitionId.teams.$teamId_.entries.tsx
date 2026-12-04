@@ -49,7 +49,7 @@ function TeamEntries() {
 // Show more raises the limit of one reactive query rather than paginating.
 function TeamLedger({ teamId, timeZone }: { teamId: Id<"teams">; timeZone: string }) {
   const [limit, setLimit] = useState(LEDGER_PAGE);
-  const page = useLastPage(useQuery(api.ledger.listForTeam, { teamId, limit }));
+  const page = useLastPage(useQuery(api.ledger.listForTeam, { teamId, limit }), teamId);
 
   if (page === undefined) return <LoadingView />;
   return (

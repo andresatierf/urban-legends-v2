@@ -16,25 +16,31 @@ type LedgerPage<Row> = { rows: Row[]; hasMore: boolean };
 /** How many rows each Ledger list shows at first, and how many more each "Show more" adds. */
 export const LEDGER_PAGE = 20;
 
-const SOURCE_NAME: Record<LedgerRowView["sourceKind"], () => string> = {
-  entry: m["ledger.source.entry"],
-  missionClaim: m["ledger.source.missionClaim"],
-  adjustment: m["ledger.source.adjustment"],
-};
+export type SourceKind = LedgerRowView["sourceKind"];
+
+/** Every source a ledger row comes from, in filter order, with its name. */
+export const LEDGER_SOURCES: readonly (readonly [SourceKind, () => string])[] = [
+  ["entry", m["ledger.source.entry"]],
+  ["missionClaim", m["ledger.source.missionClaim"]],
+  ["adjustment", m["ledger.source.adjustment"]],
+];
+const SOURCE_NAME = Object.fromEntries(LEDGER_SOURCES) as Record<SourceKind, () => string>;
 
 /**
- * The last page a Ledger read returned: new args (a raised limit, a filter)
- * make `useQuery` undefined until they load, and the old rows stay up meanwhile.
+ * The last page a Ledger read returned for the same `key`: a raised limit
+ * makes `useQuery` undefined until the longer page loads, and the old rows stay
+ * up meanwhile. A new `key` (another filter) never shows the old rows: it is
+ * undefined until its own page arrives.
  */
-export function useLastPage<Page>(page: Page | undefined): Page | undefined {
-  const last = useRef<Page | undefined>(undefined);
-  if (page !== undefined) last.current = page;
-  return page ?? last.current;
+export function useLastPage<Page>(page: Page | undefined, key: string): Page | undefined {
+  const last = useRef<{ key: string; page: Page } | undefined>(undefined);
+  if (page !== undefined) last.current = { key, page };
+  return page ?? (last.current?.key === key ? last.current.page : undefined);
 }
 
-// Amounts are never zero, so every one carries its sign.
+// A signed amount in the app's locale: "+20", "-5". Amounts are never zero.
 function signedAmount(amount: number): string {
-  return new Intl.NumberFormat(getLocale(), { signDisplay: "always" }).format(amount);
+  return new Intl.NumberFormat(getLocale(), { signDisplay: "exceptZero" }).format(amount);
 }
 
 /**

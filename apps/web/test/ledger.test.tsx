@@ -236,6 +236,8 @@ describe("manage/ledger", () => {
 
   test("a manager posts a penalty on a former member, picked from the Team's past and present members", async () => {
     const { t, seeded } = await openLedger();
+    filterTeam(seeded.alpha);
+    expect(await main().findByText("2 points")).toBeTruthy();
 
     const post = await openPost();
     select(post.getByLabelText("Team"), seeded.alpha);
@@ -249,8 +251,27 @@ describe("manage/ledger", () => {
     expect(top.getByText("-4")).toBeTruthy();
     expect(top.getByText("Leo Former")).toBeTruthy();
     expect(top.getByText("Left with the flag")).toBeTruthy();
+    expect(await main().findByText("-2 points")).toBeTruthy();
     const written = (await rowsOf(t, seeded.alpha)).find((row) => row.amount === -4);
     expect(written?.userId).toBe(seeded.former);
+  });
+
+  test("Deleted Users in the User picker are told apart, and each names its own User", async () => {
+    const { t, seeded } = await openLedger();
+    await t.run(async (ctx) => {
+      await ctx.db.patch(seeded.member, { deletedAt: 5000 });
+      await ctx.db.patch(seeded.former, { deletedAt: 5000 });
+    });
+
+    const post = await openPost();
+    select(post.getByLabelText("Team"), seeded.alpha);
+    const user = post.getByLabelText("User");
+    await waitFor(() => expect(optionNames(user)).toEqual(["Whole team", "Alpha Lead", "Deleted user 1", "Deleted user 2"]));
+    const values = within(user)
+      .getAllByRole("option")
+      .slice(2)
+      .map((option) => (option as HTMLOptionElement).value);
+    expect([...values].sort()).toEqual([seeded.member, seeded.former].sort());
   });
 
   test("the User picker follows the Team, back to Whole team", async () => {
@@ -270,7 +291,7 @@ describe("manage/ledger", () => {
     const { mutation } = await openLedger();
 
     const post = await openPost();
-    for (const amount of ["0", "1.5", "10001", "-10001", ""]) {
+    for (const amount of ["0", "1.5", "10001", "-10001", "", "1e3", "0x10", "+-5", "5."]) {
       fillPost(post, { amount, reason: "Fine" });
       expect(
         await post.findByText("An adjustment needs a non-zero whole number of points, up to 10,000 either way."),
@@ -352,6 +373,22 @@ describe("manage/ledger", () => {
     expect(main().queryByText("This tab")).toBeNull();
   });
 
+  test("a Reverse that fails for no known reason is a toast, and the dialog keeps the typed reason", async () => {
+    const { mutation } = await openLedger();
+
+    fireEvent.click(rowWith(await ledgerRows(), "Filler 1").getByRole("button", { name: "Reverse" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Reverse this adjustment?" }));
+    fireEvent.change(dialog.getByLabelText("Reason"), { target: { value: "Double counted" } });
+    mutation.mockImplementationOnce(async () => {
+      throw new Error("Connection lost");
+    });
+    fireEvent.click(dialog.getByRole("button", { name: "Reverse" }));
+
+    expect(await screen.findByText("Something went wrong. Try again.")).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Reverse this adjustment?" })).toBeTruthy();
+    expect((dialog.getByLabelText("Reason") as HTMLTextAreaElement).value).toBe("Double counted");
+  });
+
   test("a Reverse with no reason is refused on its field", async () => {
     const { mutation } = await openLedger();
 
@@ -397,6 +434,21 @@ describe("manage/ledger", () => {
     filterTeam("");
     await waitFor(() => expect(listed().queryAllByText("Night Owls").length).toBeGreaterThan(0));
     expect(listed().queryAllByText("Alpha").length).toBeGreaterThan(0);
+  });
+
+  test("a new filter never shows the last filter's rows while its own load", async () => {
+    const { seeded } = await openLedger();
+    expect(listed().queryAllByText("Night Owls").length).toBeGreaterThan(0);
+
+    filterTeam(seeded.alpha);
+
+    // Before the new read lands: no Night Owls row, and the filters stay up.
+    expect(main().queryAllByRole("listitem").some((row) => within(row).queryByText("Night Owls") !== null)).toBe(
+      false,
+    );
+    expect(main().getByLabelText("Team")).toBeTruthy();
+    await waitFor(() => expect(listed().queryAllByText("Alpha").length).toBeGreaterThan(0));
+    expect(listed().queryByText("Night Owls")).toBeNull();
   });
 
   test("once ended, the Ledger is read-only: no Post and no Reverse", async () => {
