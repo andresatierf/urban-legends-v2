@@ -155,13 +155,15 @@ function NeedsYou({ teamId }: { teamId: Id<"teams"> }) {
   );
 }
 
-// On the phone the card opens My Team, not the Team screen.
+// On the phone the card opens My Team, not the Team screen. Its rank and total
+// come from the Standings aggregate, so a ledger write updates them in place.
 function TeamCard({ teamId, captain }: { teamId: Id<"teams">; captain: boolean }) {
   const team = useQuery(api.teams.get, { teamId });
+  const points = useQuery(api.standings.forTeam, { teamId });
 
   return (
-    <View className="gap-3 rounded-lg border border-border bg-card p-4">
-      {team === undefined ? (
+    <View testID="team-card" className="gap-3 rounded-lg border border-border bg-card p-4">
+      {team === undefined || points === undefined ? (
         <Text accessibilityLiveRegion="polite" className="font-sans text-muted-foreground">
           {m["common.loading"]()}
         </Text>
@@ -175,6 +177,16 @@ function TeamCard({ teamId, captain }: { teamId: Id<"teams">; captain: boolean }
               </Text>
               <Text className="font-sans text-muted-foreground">
                 {captain ? m["teams.role.captain"]() : m["teams.role.member"]()}
+              </Text>
+            </View>
+            <View className="flex-row gap-4">
+              {points.rank !== undefined && (
+                <Text className="font-sans font-medium text-card-foreground">
+                  {m["standings.rank"]({ rank: points.rank })}
+                </Text>
+              )}
+              <Text className="font-sans font-medium text-card-foreground">
+                {m["standings.points"]({ count: points.total })}
               </Text>
             </View>
           </View>
