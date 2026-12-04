@@ -15,6 +15,7 @@ import type * as competitions from "../competitions.js";
 import type * as configVersions from "../configVersions.js";
 import type * as crons from "../crons.js";
 import type * as devTools from "../devTools.js";
+import type * as entries from "../entries.js";
 import type * as evidence from "../evidence.js";
 import type * as http from "../http.js";
 import type * as joinRequests from "../joinRequests.js";
@@ -43,6 +44,7 @@ declare const fullApi: ApiFromModules<{
   configVersions: typeof configVersions;
   crons: typeof crons;
   devTools: typeof devTools;
+  entries: typeof entries;
   evidence: typeof evidence;
   http: typeof http;
   joinRequests: typeof joinRequests;
