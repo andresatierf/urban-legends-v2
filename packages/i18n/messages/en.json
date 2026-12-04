@@ -51,6 +51,48 @@
   "error.invalidReason": "A reason needs 1 to 200 characters.",
   "error.notOnTeam": "That user has never been on this team.",
   "error.alreadyReversed": "That adjustment has already been reversed.",
+  "error.competitionNotActive": "Entries can only be recorded or changed while the competition is running.",
+  "error.occurredOutsideWindow": "That time is outside the scoring window, or still in the future.",
+  "error.unknownTier": "That tier doesn't exist in this competition.",
+  "error.invalidDescription": "The description can be at most 280 characters.",
+  "error.invalidUpload": "Images must be JPEG, PNG or WebP, up to 10 MB.",
+  "error.invalidEvidenceCount": "That isn't the number of images this competition asks for.",
+  "error.invalidEvidenceCount.range": "Add {min} to {max} images.",
+  "error.capReached": "That would go over one of this competition's limits on entries.",
+  "error.capReached.entries": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "entry",
+        "countPlural=other": "entries"
+      }
+    }
+  ],
+  "error.capReached.groupEntries": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "group entry",
+        "countPlural=other": "group entries"
+      }
+    }
+  ],
+  "error.capReached.userDay": "{member} already has {count} {entries} on {date} (limit: {count} per person per day).",
+  "error.capReached.userWeek": "{member} already has {count} {entries} in the week of {date} (limit: {count} per person per week).",
+  "error.capReached.teamDay": "Your team already has {count} {entries} on {date} (limit: {count} per team per day).",
+  "error.capReached.teamWeek": "Your team already has {count} {entries} in the week of {date} (limit: {count} per team per week).",
   "error.unknown": "Something went wrong. Try again.",
   "session.settingUp": "Setting up your account…",
   "session.signedInAs": "Signed in as {name}",

@@ -51,6 +51,46 @@
   "error.invalidReason": "O motivo tem de ter entre 1 e 200 caracteres.",
   "error.notOnTeam": "Esse utilizador nunca esteve nesta equipa.",
   "error.alreadyReversed": "Esse ajuste já foi revertido.",
+  "error.competitionNotActive": "Só é possível registar ou alterar registos enquanto a competição está a decorrer.",
+  "error.occurredOutsideWindow": "Essa hora está fora do período de pontuação, ou ainda no futuro.",
+  "error.unknownTier": "Esse escalão não existe nesta competição.",
+  "error.invalidDescription": "A descrição pode ter no máximo 280 caracteres.",
+  "error.invalidUpload": "As imagens têm de ser JPEG, PNG ou WebP, até 10 MB.",
+  "error.invalidEvidenceCount": "Esse não é o número de imagens que esta competição pede.",
+  "error.invalidEvidenceCount.range": "Adiciona entre {min} e {max} imagens.",
+  "error.capReached": "Isso ultrapassaria um dos limites de registos desta competição.",
+  "error.capReached.entries": [
+    {
+      "declarations": [
+        "input count"
+      ],
+      "selectors": [
+        "count"
+      ],
+      "match": {
+        "count=1": "registo",
+        "count=*": "registos"
+      }
+    }
+  ],
+  "error.capReached.groupEntries": [
+    {
+      "declarations": [
+        "input count"
+      ],
+      "selectors": [
+        "count"
+      ],
+      "match": {
+        "count=1": "registo de grupo",
+        "count=*": "registos de grupo"
+      }
+    }
+  ],
+  "error.capReached.userDay": "{member} já tem {count} {entries} a {date} (limite: {count} por pessoa por dia).",
+  "error.capReached.userWeek": "{member} já tem {count} {entries} na semana de {date} (limite: {count} por pessoa por semana).",
+  "error.capReached.teamDay": "A tua equipa já tem {count} {entries} a {date} (limite: {count} por equipa por dia).",
+  "error.capReached.teamWeek": "A tua equipa já tem {count} {entries} na semana de {date} (limite: {count} por equipa por semana).",
   "error.unknown": "Algo correu mal. Tenta novamente.",
   "session.settingUp": "A configurar a tua conta…",
   "session.signedInAs": "Sessão iniciada como {name}",
