@@ -58,6 +58,8 @@ export const REFUSAL_CODES = [
   "invalidReason",
   "notOnTeam",
   "alreadyReversed",
+  "competitionNotActive",
+  "invalidUpload",
 ] as const;
 
 export type RefusalCode = (typeof REFUSAL_CODES)[number];
@@ -77,6 +79,7 @@ export type Refusal =
 
 export * from "./authority";
 export * from "./configuration";
+export * from "./evidence";
 export * from "./ledger";
 export * from "./standings";
 export * from "./teams";

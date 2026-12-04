@@ -37,7 +37,7 @@ describe("nextLifecycleStep", () => {
 });
 
 describe("REFUSAL_CODES", () => {
-  test("lists the twenty-nine refusal codes in order", () => {
+  test("lists the thirty-one refusal codes in order", () => {
     expect(REFUSAL_CODES).toEqual([
       "unauthenticated",
       "notProvisioned",
@@ -68,6 +68,8 @@ describe("REFUSAL_CODES", () => {
       "invalidReason",
       "notOnTeam",
       "alreadyReversed",
+      "competitionNotActive",
+      "invalidUpload",
     ]);
   });
 });

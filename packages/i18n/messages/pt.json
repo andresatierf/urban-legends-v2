@@ -51,6 +51,8 @@
   "error.invalidReason": "O motivo tem de ter entre 1 e 200 caracteres.",
   "error.notOnTeam": "Esse utilizador nunca esteve nesta equipa.",
   "error.alreadyReversed": "Esse ajuste já foi revertido.",
+  "error.competitionNotActive": "Isso só pode ser feito enquanto a competição está a decorrer.",
+  "error.invalidUpload": "Carrega uma imagem JPEG, PNG ou WebP com no máximo 10 MB.",
   "error.unknown": "Algo correu mal. Tenta novamente.",
   "session.settingUp": "A configurar a tua conta…",
   "session.signedInAs": "Sessão iniciada como {name}",

@@ -51,6 +51,8 @@
   "error.invalidReason": "A reason needs 1 to 200 characters.",
   "error.notOnTeam": "That user has never been on this team.",
   "error.alreadyReversed": "That adjustment has already been reversed.",
+  "error.competitionNotActive": "That can only be done while the competition is running.",
+  "error.invalidUpload": "Upload a JPEG, PNG or WebP image of at most 10 MB.",
   "error.unknown": "Something went wrong. Try again.",
   "session.settingUp": "Setting up your account…",
   "session.signedInAs": "Signed in as {name}",
