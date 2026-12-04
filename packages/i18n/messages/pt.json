@@ -590,5 +590,29 @@
         "countPlural=other": "{count} pedidos de entrada pendentes"
       }
     }
-  ]
+  ],
+  "standings.finalTitle": "Classificação final",
+  "standings.emptyTitle": "Ainda sem classificação",
+  "standings.emptyBody": "As equipas aparecem aqui, ordenadas por pontos, assim que forem criadas.",
+  "standings.rank": "#{rank}",
+  "standings.points": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} ponto",
+        "countPlural=other": "{count} pontos"
+      }
+    }
+  ],
+  "standings.gap": "−{gap} para o #{rank}",
+  "standings.yourTeam": "A tua equipa",
+  "teams.formerMembers": "Antigos membros",
+  "teams.teamAwards": "Prémios da equipa",
+  "teams.ledgerLink": "Histórico de pontos"
 }

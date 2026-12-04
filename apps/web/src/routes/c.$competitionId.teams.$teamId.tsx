@@ -21,8 +21,8 @@ import { refusalCode, toastRefusal } from "~/lib/refusal";
 
 export const Route = createFileRoute("/c/$competitionId/teams/$teamId")({
   component: TeamPage,
-  // teams.get refuses a Team the caller may not see, a deleted one included, and
-  // useQuery rethrows it here. Caught at this route, it stays inside the shell
+  // teams.get and standings.forTeam refuse a Team the caller may not see, a
+  // deleted one included, and useQuery rethrows it here. Caught at this route, it stays inside the shell
   // rather than replacing the Competition's layout.
   errorComponent: (props) => (refusalCode(props.error) === "notFound" ? <NotFound /> : <RouteError {...props} />),
 });
@@ -34,8 +34,10 @@ type Confirming = { kind: "leave" | "disband" | "softDelete" } | { kind: "transf
 const menuItem =
   "flex cursor-default items-center rounded-sm px-2 py-1.5 text-sm outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground";
 
-// One Team and its live roster, Captain first. Only the Competition's managers
-// get a deleted Team back, so the flag is theirs alone. Its Captain also gets
+// One Team and its live roster, Captain first, with its rank and total from the
+// Standings aggregate: each member's points, the Users who left with points
+// still on it, and its Team-level awards. Only the Competition's managers get a
+// deleted Team back, so the flag is theirs alone, and it has no rank. Its Captain also gets
 // the way to its requests and invites while the Team is live. Every write lands
 // in the live queries, so the page never navigates: a member who leaves stays
 // on it as the public view, and a Team gone for the viewer becomes not-found.
@@ -44,14 +46,16 @@ function TeamPage() {
   const scope = useCompetitionScope();
   const { competition, grants, membership } = scope;
   const team = useQuery(api.teams.get, { teamId: teamId as Id<"teams"> });
+  const points = useQuery(api.standings.forTeam, { teamId: teamId as Id<"teams"> });
   const [confirming, setConfirming] = useState<Confirming | null>(null);
   const [editing, setEditing] = useState(false);
   const hintId = useId();
 
-  if (team === undefined) return <LoadingView />;
+  if (team === undefined || points === undefined) return <LoadingView />;
   // Ids never cross Competitions: another one's Team is not this one's.
   if (team.competitionId !== competition._id) return <NotFound />;
   const at = (ms: number) => formatInstant(ms, competition.timezone);
+  const memberPoints = new Map(points.members.map((member) => [member.userId, member.total]));
 
   // An ended Competition or a deleted Team changes no more.
   const actionable = competition.status !== "ended" && team.deletedAt === undefined;
@@ -84,6 +88,10 @@ function TeamPage() {
         <p className="flex gap-4 text-sm text-muted-foreground">
           <span>{m["teams.memberCount"]({ count: team.memberCount, max: team.teamSize.max })}</span>
           <span>{m[`teams.joinPolicy.${team.joinPolicy}`]()}</span>
+        </p>
+        <p className="flex gap-4 text-sm font-medium">
+          {points.rank !== undefined && <span>{m["standings.rank"]({ rank: points.rank })}</span>}
+          <span>{m["standings.points"]({ count: points.total })}</span>
         </p>
         {team.deletedAt !== undefined && (
           <p className="text-sm text-muted-foreground">{m["teams.deletedOn"]({ date: at(team.deletedAt) })}</p>
@@ -140,6 +148,9 @@ function TeamPage() {
               <span className="ml-auto text-sm text-muted-foreground">
                 {m["teams.joinedOn"]({ date: at(member.joinedAt) })}
               </span>
+              <span className="text-sm tabular-nums">
+                {m["standings.points"]({ count: memberPoints.get(member.userId) ?? 0 })}
+              </span>
               {captains && member.role !== "captain" && (
                 <MemberMenu member={member} onPick={(kind) => setConfirming({ kind, member })} />
               )}
@@ -147,6 +158,32 @@ function TeamPage() {
           ))}
         </ul>
       </section>
+      {points.formerMembers.length > 0 && (
+        <section aria-labelledby="team-former" className="flex flex-col gap-2">
+          <h2 id="team-former" className="font-heading text-lg font-semibold">
+            {m["teams.formerMembers"]()}
+          </h2>
+          <ul className="flex flex-col divide-y rounded-lg ring-1 ring-foreground/10">
+            {points.formerMembers.map((former) => (
+              <li key={former.userId} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
+                <UserIdentity user={former.user} />
+                <span className="ml-auto text-sm tabular-nums">{m["standings.points"]({ count: former.total })}</span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <p className="flex gap-4 text-sm">
+        <span className="text-muted-foreground">{m["teams.teamAwards"]()}</span>
+        <span className="tabular-nums">{m["standings.points"]({ count: points.teamAwards })}</span>
+      </p>
+      <Link
+        to="/c/$competitionId/teams/$teamId/entries"
+        params={{ competitionId, teamId }}
+        className="self-start text-sm font-medium text-primary underline-offset-4 hover:underline"
+      >
+        {m["teams.ledgerLink"]()}
+      </Link>
       <TeamConfirm team={team} confirming={confirming} onClose={() => setConfirming(null)} />
       <EditTeamDialog team={team} open={editing} onClose={() => setEditing(false)} />
     </div>

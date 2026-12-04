@@ -594,5 +594,29 @@
         "countPlural=other": "{count} pending join requests"
       }
     }
-  ]
+  ],
+  "standings.finalTitle": "Final standings",
+  "standings.emptyTitle": "No standings yet",
+  "standings.emptyBody": "Teams appear here, ranked by points, once they are created.",
+  "standings.rank": "#{rank}",
+  "standings.points": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} point",
+        "countPlural=other": "{count} points"
+      }
+    }
+  ],
+  "standings.gap": "−{gap} to #{rank}",
+  "standings.yourTeam": "Your team",
+  "teams.formerMembers": "Former members",
+  "teams.teamAwards": "Team awards",
+  "teams.ledgerLink": "Points history"
 }

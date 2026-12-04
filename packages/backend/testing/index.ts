@@ -6,3 +6,4 @@
 export { createTestClient, type TestBackend, testConvex } from "./client";
 export { fakeUseAuth } from "./fakeUseAuth";
 export { type PresetKey, type SeededRow, seedSeasonFixture } from "./seasonFixtures";
+export { writeAdjustment } from "../convex/ledger";

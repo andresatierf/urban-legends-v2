@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { afterEach, describe, expect, test } from "vitest";
 import { formatInstant } from "~/lib/datetime";
 import { renderAt } from "./renderAt";
-import { seedFixtures, seedTeam, seedUser, setStatus } from "./seed";
+import { ledgerTotal, seedAdjustment, seedFixtures, seedFormerMember, seedTeam, seedUser, setStatus } from "./seed";
 
 afterEach(() => {
   toast.dismiss();
@@ -288,6 +288,113 @@ describe("the Team page", () => {
   });
 });
 
+describe("the Team page's points", () => {
+  // Alpha's total split every way it can be: its Captain +20, its member Sam +5,
+  // a former member Rui +7, a Team-wide +30, and a former member Zé with none.
+  function breakdown() {
+    return async (t: TestBackend) => {
+      const seeded = await seeding()(t);
+      const [captain, sam] = await t.run(async (ctx) =>
+        (
+          await ctx.db
+            .query("teamMembers")
+            .withIndex("by_team", (q) => q.eq("teamId", seeded.alpha))
+            .collect()
+        ).map((stint) => stint.userId),
+      );
+      const rui = await seedFormerMember(t, seeded.alpha, "user_rui", { firstName: "Rui" });
+      await seedFormerMember(t, seeded.alpha, "user_ze", { firstName: "Zé" });
+      await seedAdjustment(t, seeded.alpha, 20, captain);
+      await seedAdjustment(t, seeded.alpha, 5, sam);
+      await seedAdjustment(t, seeded.alpha, 7, rui);
+      await seedAdjustment(t, seeded.alpha, 30);
+      return seeded;
+    };
+  }
+  const points = (text: string | null | undefined) => Number(/^(-?\d+) points?$/.exec(text ?? "")?.[1]);
+
+  test("breaks the total down by member, former member and Team award", async () => {
+    const { t, seeded } = await renderAt(({ c2026, alpha }: Seeded) => `/c/${c2026}/teams/${alpha}`, {
+      seed: breakdown(),
+    });
+
+    expect(await mainHeading("Alpha")).toBeTruthy();
+    expect(await main().findByText("62 points")).toBeTruthy();
+    const owls = await ledgerTotal(t, seeded.team2026);
+    expect(main().getByText(`#${owls > 62 ? 2 : 1}`)).toBeTruthy();
+
+    const [captain, member, ...rest] = main()
+      .getAllByRole("listitem")
+      .map((row) => within(row));
+    expect(captain!.getByText("Alpha Lead")).toBeTruthy();
+    expect(captain!.getByText("20 points")).toBeTruthy();
+    expect(member!.getByText("Sam")).toBeTruthy();
+    expect(member!.getByText("5 points")).toBeTruthy();
+
+    const former = within(main().getByRole("region", { name: "Former members" }));
+    const [rui, ...others] = former.getAllByRole("listitem");
+    expect(others).toHaveLength(0);
+    expect(rest).toHaveLength(1);
+    expect(within(rui!).getByText("Rui")).toBeTruthy();
+    expect(within(rui!).getByText("7 points")).toBeTruthy();
+    expect(main().queryByText("Zé")).toBeNull();
+
+    const awards = main().getByText("Team awards").parentElement!;
+    expect(within(awards).getByText("30 points")).toBeTruthy();
+
+    const shown = [
+      captain!.getByText(/points$/),
+      member!.getByText(/points$/),
+      within(rui!).getByText(/points$/),
+      within(awards).getByText(/points$/),
+    ].map((node) => points(node.textContent));
+    expect(shown.reduce((total, amount) => total + amount, 0)).toBe(62);
+  });
+
+  test("with no former member with points, has no Former members section", async () => {
+    await renderAt(({ c2026, alpha }: Seeded) => `/c/${c2026}/teams/${alpha}`, { seed: seeding() });
+
+    expect(await mainHeading("Alpha")).toBeTruthy();
+    await main().findByText("Team awards");
+    expect(main().queryByRole("heading", { name: "Former members" })).toBeNull();
+  });
+
+  test("links to the Team's points history, which opens inside the shell", async () => {
+    const { router, seeded } = await renderAt(({ c2026, alpha }: Seeded) => `/c/${c2026}/teams/${alpha}`, {
+      seed: seeding(),
+    });
+
+    const link = await (await mainSoon()).findByRole("link", { name: "Points history" });
+    expect(href(link)).toBe(`/c/${seeded.c2026}/teams/${seeded.alpha}/entries`);
+    fireEvent.click(link);
+
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(`/c/${seeded.c2026}/teams/${seeded.alpha}/entries`),
+    );
+    expect(await mainHeading("Entries")).toBeTruthy();
+    expect(screen.getAllByRole("navigation", { name: "Sections" }).length).toBeGreaterThan(0);
+  });
+
+  test("the Competition manager sees a deleted Team's total, with no rank and no actions", async () => {
+    await renderAt(({ c2026, ghosts }: Seeded) => `/c/${c2026}/teams/${ghosts}`, {
+      as: "user_2026_creator",
+      seed: async (t) => {
+        const seeded = await seeding()(t);
+        // Its Captain left when it was deleted, so their 3 is a former member's.
+        const captain = await t.run(async (ctx) => (await ctx.db.get(seeded.ghosts))!.createdBy);
+        await seedAdjustment(t, seeded.ghosts, 12);
+        await seedAdjustment(t, seeded.ghosts, 3, captain);
+        return seeded;
+      },
+    });
+
+    expect(await mainHeading("Ghosts")).toBeTruthy();
+    expect(await main().findByText("15 points")).toBeTruthy();
+    expect(screen.getByRole("main").textContent).not.toMatch(/#\d/);
+    expect(main().queryAllByRole("button")).toHaveLength(0);
+  });
+});
+
 describe("the Overview's membership card", () => {
   for (const [as, role] of [
     ["user_2026_captain", "Captain"],
@@ -323,6 +430,25 @@ describe("the Overview's membership card", () => {
     ).toBeTruthy();
     expect(main().queryByRole("link", { name: "Create a Team" })).toBeNull();
     expect(main().queryByRole("link", { name: "Open team" })).toBeNull();
+  });
+});
+
+describe("the Overview's Team card points", () => {
+  test("shows the Team's rank and total beside its head count and role", async () => {
+    const { t, seeded } = await renderAt(({ c2026 }: Seeded) => `/c/${c2026}`, {
+      as: "user_2026_captain",
+      seed: seeding(),
+    });
+
+    await (await mainSoon()).findByRole("link", { name: "Open team" });
+    const { rows } = await t.query(api.standings.forCompetition, { competitionId: seeded.c2026 });
+    const rank = rows.find((row) => row.teamId === seeded.team2026)!.rank;
+    const total = await ledgerTotal(t, seeded.team2026);
+
+    expect(await main().findByText(`#${rank}`)).toBeTruthy();
+    expect(main().getByText(`${total} points`)).toBeTruthy();
+    expect(main().getByText("2 / 5")).toBeTruthy();
+    expect(main().getByText("Captain")).toBeTruthy();
   });
 });
 

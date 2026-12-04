@@ -78,6 +78,8 @@ The push component (`@convex-dev/expo-push-notifications`, pinned exactly) is re
 
 The Standings aggregate component (`@convex-dev/aggregate`, pinned exactly) is wired up the same way. `testConvex` registers it, Jest maps its `/test` entry to `packages/backend/testing/aggregate.jest.ts`, and `testing/modules.test.ts` checks that list against the package's entry, leaving out the package's own `.test.ts` files. A backend test that writes the ledger must build its backend with `testConvex`; bare `convexTest(schema, modules)` fails on the missing `aggregate` component. Write ledger rows only through `convex/ledger.ts`, which keeps the aggregate in step; `testing/ledgerWriters.test.ts` fails on a ledger insert anywhere else under `convex/`. Aggregate writes stay synchronous: the component's batch worker is not registered in convex-test, so `{ async: true }` breaks the tests.
 
+App screen tests follow the same rule. `@urban-legends/backend/testing` re-exports `writeAdjustment` from the ledger module, and `seedAdjustment` in `apps/web/test/seed.ts` calls it inside `t.run`. That run re-runs every live query, so a write after the first render shows whether a page re-ranks without a reload. The season fixtures already put ledger rows on their Teams. Compare a Team's shown total against `ledgerTotal`, which sums its raw ledger rows by hand, and never against a hard-coded number.
+
 ## Standings aggregate repair
 
 The aggregate is a cache of the `ledger` table ([storage schema §Aggregates](docs/storage-schema.md#aggregates)). If a Competition's Standings disagree with its ledger rows, rebuild that Competition's totals from `packages/backend`:

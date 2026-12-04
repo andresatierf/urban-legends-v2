@@ -159,9 +159,10 @@ function PendingList({ title, children }: { title: string; children: ReactNode }
 
 function TeamCard({ competitionId, teamId, captain }: { competitionId: string; teamId: string; captain: boolean }) {
   const team = useQuery(api.teams.get, { teamId: teamId as Id<"teams"> });
+  const points = useQuery(api.standings.forTeam, { teamId: teamId as Id<"teams"> });
   return (
     <Card>
-      {team === undefined ? (
+      {team === undefined || points === undefined ? (
         <CardHeader>
           <p role="status" className="text-sm text-muted-foreground">
             {m["common.loading"]()}
@@ -174,6 +175,8 @@ function TeamCard({ competitionId, teamId, captain }: { competitionId: string; t
             <CardDescription className="flex gap-4">
               <span>{m["teams.memberCount"]({ count: team.memberCount, max: team.teamSize.max })}</span>
               <span>{captain ? m["teams.role.captain"]() : m["teams.role.member"]()}</span>
+              {points.rank !== undefined && <span>{m["standings.rank"]({ rank: points.rank })}</span>}
+              <span>{m["standings.points"]({ count: points.total })}</span>
             </CardDescription>
           </CardHeader>
           <CardFooter>
