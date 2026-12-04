@@ -9,6 +9,7 @@ import { type CompetitionRow, useCompetition } from "../../../competition/Select
 import { STATUS_LABEL } from "../../../competition/status";
 import { LinkButton } from "../../../components/LinkButton";
 import { InviteActions, RequestedActions } from "../../../teams/JoinActions";
+import { TeamPoints } from "../../../teams/TeamPoints";
 
 type Viewer = FunctionReturnType<typeof api.users.viewer>;
 
@@ -179,16 +180,7 @@ function TeamCard({ teamId, captain }: { teamId: Id<"teams">; captain: boolean }
                 {captain ? m["teams.role.captain"]() : m["teams.role.member"]()}
               </Text>
             </View>
-            <View className="flex-row gap-4">
-              {points.rank !== undefined && (
-                <Text className="font-sans font-medium text-card-foreground">
-                  {m["standings.rank"]({ rank: points.rank })}
-                </Text>
-              )}
-              <Text className="font-sans font-medium text-card-foreground">
-                {m["standings.points"]({ count: points.total })}
-              </Text>
-            </View>
+            <TeamPoints rank={points.rank} total={points.total} onCard />
           </View>
           <LinkButton href="/team" label={m["overview.teamCardLink"]()} />
         </>

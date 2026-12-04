@@ -10,6 +10,7 @@ import { useCompetition } from "../competition/SelectedCompetitionProvider";
 import { EmptyState } from "../components/EmptyState";
 import { LoadingView } from "../components/LoadingView";
 import { UserIdentity } from "../components/UserIdentity";
+import { TeamPoints } from "./TeamPoints";
 
 export type Team = FunctionReturnType<typeof api.teams.get>;
 export type RosterMember = Team["roster"][number];
@@ -56,12 +57,7 @@ export function TeamDetails({
           </Text>
           <Text className="font-sans text-muted-foreground">{m[`teams.joinPolicy.${team.joinPolicy}`]()}</Text>
         </View>
-        <View testID="team-points" className="flex-row gap-4">
-          {points.rank !== undefined && (
-            <Text className="font-sans font-medium text-foreground">{m["standings.rank"]({ rank: points.rank })}</Text>
-          )}
-          <Text className="font-sans font-medium text-foreground">{m["standings.points"]({ count: points.total })}</Text>
-        </View>
+        <TeamPoints testID="team-points" rank={points.rank} total={points.total} />
       </View>
       <View className="gap-3">
         <Text accessibilityRole="header" className="font-heading text-lg font-semibold text-foreground">

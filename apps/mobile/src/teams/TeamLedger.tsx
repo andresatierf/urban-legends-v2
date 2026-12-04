@@ -7,6 +7,7 @@ import { useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { formatInstant } from "../competition/format";
 import { useCompetition } from "../competition/SelectedCompetitionProvider";
+import { EmptyState } from "../components/EmptyState";
 import { LoadingView } from "../components/LoadingView";
 import { UserIdentity } from "../components/UserIdentity";
 
@@ -25,10 +26,10 @@ export function TeamLedger({ teamId, onLayout }: { teamId: Id<"teams">; onLayout
   const [limit, setLimit] = useState(PAGE_SIZE);
   const result = useQuery(api.ledger.listForTeam, { teamId, limit });
   // Show more changes the args, which drops the result to undefined until the
-  // longer page arrives; the last page stays up meanwhile.
-  const last = useRef<Page | undefined>(undefined);
-  if (result !== undefined) last.current = result;
-  const page = result ?? last.current;
+  // longer page arrives; the last page stays up meanwhile, but never another Team's.
+  const last = useRef<{ teamId: Id<"teams">; page: Page } | undefined>(undefined);
+  if (result !== undefined) last.current = { teamId, page: result };
+  const page = result ?? (last.current?.teamId === teamId ? last.current.page : undefined);
 
   return (
     <View
@@ -40,12 +41,9 @@ export function TeamLedger({ teamId, onLayout }: { teamId: Id<"teams">; onLayout
         {m["ledger.title"]()}
       </Text>
       {page === undefined ? (
-        <LoadingView />
+        <LoadingView section />
       ) : page.rows.length === 0 ? (
-        <View className="gap-1">
-          <Text className="font-sans font-medium text-foreground">{m["ledger.emptyTitle"]()}</Text>
-          <Text className="font-sans text-muted-foreground">{m["ledger.emptyBody"]()}</Text>
-        </View>
+        <EmptyState section title={m["ledger.emptyTitle"]()} body={m["ledger.emptyBody"]()} />
       ) : (
         page.rows.map((row) => <LedgerRowView key={row.ledgerId} row={row} />)
       )}
@@ -62,13 +60,14 @@ export function TeamLedger({ teamId, onLayout }: { teamId: Id<"teams">; onLayout
   );
 }
 
-const SOURCE_KIND = {
+/** The one name of each source a ledger row comes from, as web's LEDGER_SOURCES. */
+const SOURCE_NAME = {
   entry: () => m["ledger.source.entry"](),
   missionClaim: () => m["ledger.source.missionClaim"](),
   adjustment: () => m["ledger.source.adjustment"](),
 } satisfies Record<LedgerRow["sourceKind"], () => string>;
 
-/** A signed amount in the app's locale: "+20", "-5". */
+/** A signed amount in the app's locale: "+20", "-5". Amounts are never zero; as on web. */
 function signedAmount(amount: number) {
   return new Intl.NumberFormat(getLocale(), { signDisplay: "exceptZero" }).format(amount);
 }
@@ -96,7 +95,7 @@ function LedgerRowView({ row }: { row: LedgerRow }) {
         </Text>
       </View>
       <View className="flex-row flex-wrap gap-x-2">
-        <Text className="font-sans text-sm text-muted-foreground">{row.label ?? SOURCE_KIND[row.sourceKind]()}</Text>
+        <Text className="font-sans text-sm text-muted-foreground">{row.label ?? SOURCE_NAME[row.sourceKind]()}</Text>
         <Text className="font-sans text-sm text-muted-foreground">
           {formatInstant(row.occurredAt, competition.timezone)}
         </Text>
