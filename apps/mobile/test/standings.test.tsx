@@ -1,4 +1,4 @@
-import { expect, test } from "@jest/globals";
+import { expect, jest, test } from "@jest/globals";
 import type { Id } from "@urban-legends/backend/dataModel";
 import type { TestBackend } from "@urban-legends/backend/testing";
 import type { CompetitionStatus } from "@urban-legends/domain";
@@ -124,6 +124,24 @@ test("a Player's own Team is the only row marked as theirs", async () => {
   for (const row of items.filter((row) => row !== marked[0])) {
     expect(row.props.accessibilityState?.selected).not.toBe(true);
   }
+});
+
+test("the Standings wait for the viewer, so the own Team is marked from the first rows", async () => {
+  let seeded: Seeded | undefined;
+  const { screen, releaseQueries } = await renderAt("/standings", {
+    as: "user_2026_member",
+    seed: async (t) => (seeded = await seeding()(t)),
+    // The Competition's viewer read alone: the session's own, with no args, lets the app in.
+    holdQueries: (name, args) => name === "users:viewer" && "competitionId" in args,
+  });
+
+  // Long enough for the Standings read itself to land (the router's timers are fake).
+  await act(() => jest.advanceTimersByTimeAsync(500));
+  expect(screen.queryAllByTestId(/^standing-/)).toHaveLength(0);
+
+  await act(async () => releaseQueries());
+  const marked = (await rows(screen)).filter((row) => within(row).queryByText("Your team") !== null);
+  expect(idsOf(marked)).toEqual([`standing-${seeded!.nightOwls}`]);
 });
 
 test("a Spectator sees no row marked as theirs, and no Final standings heading while active", async () => {

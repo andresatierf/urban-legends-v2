@@ -19,11 +19,12 @@ export default function Standings() {
   const viewer = useQuery(api.users.viewer, { competitionId: competition._id });
   const standings = useQuery(api.standings.forCompetition, { competitionId: competition._id });
 
-  if (standings === undefined) return <LoadingView />;
+  // The viewer too, so the own Team is marked from the first rows.
+  if (standings === undefined || viewer === undefined) return <LoadingView />;
   if (standings.rows.length === 0) {
     return <EmptyState title={m["standings.emptyTitle"]()} body={m["standings.emptyBody"]()} />;
   }
-  const ownTeamId = viewer !== undefined && "teamId" in viewer ? viewer.teamId : undefined;
+  const ownTeamId = "teamId" in viewer ? viewer.teamId : undefined;
 
   return (
     <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-3 p-6">

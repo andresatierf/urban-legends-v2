@@ -161,6 +161,17 @@ test("?focus=ledger scrolls My Team to the Ledger once it is laid out", async ()
   expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ y: 640 }));
 });
 
+test("?focus=ledger scrolls once: a later layout (Show more, a new row) leaves the scroll alone", async () => {
+  const { screen } = await renderAt("/team?focus=ledger", { as: "user_sam", seed: seedPostedAndReversed });
+
+  const ledger = await screen.findByTestId("team-ledger");
+  fireEvent(ledger, "layout", { nativeEvent: { layout: { x: 0, y: 640, width: 320, height: 400 } } });
+  fireEvent(ledger, "layout", { nativeEvent: { layout: { x: 0, y: 700, width: 320, height: 800 } } });
+
+  expect(scrollTo).toHaveBeenCalledTimes(1);
+  expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ y: 640 }));
+});
+
 test("without ?focus=ledger, My Team stays at the top", async () => {
   const { screen } = await renderAt("/team", { as: "user_sam", seed: seedPostedAndReversed });
 

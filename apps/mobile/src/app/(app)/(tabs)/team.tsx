@@ -19,12 +19,16 @@ import { TeamLedger } from "../../../teams/TeamLedger";
 // before the viewer's own update does. The Captain answers join requests and
 // sends invites here while registration is open, the only time either lands.
 // The Team's Ledger closes the screen; `?focus=ledger`, where an
-// adjustmentPosted tap lands, scrolls to it each time it is laid out.
+// adjustmentPosted tap lands, scrolls to it once, when it is first laid out.
 export default function MyTeam() {
   const competition = useCompetition();
   const viewer = useQuery(api.users.viewer, { competitionId: competition._id });
   const { focus } = useLocalSearchParams<{ focus?: string }>();
   const scrollRef = useRef<ScrollView>(null);
+  // Scrolled once per focus: a later layout (Show more, a new row, a roster
+  // change) must not yank the viewer back. Leaving the focus re-arms it.
+  const scrolled = useRef(false);
+  if (focus !== "ledger") scrolled.current = false;
 
   if (viewer === undefined) return <LoadingView />;
   if (!("teamId" in viewer) || viewer.teamId === undefined) return <Redirect href="/" />;
@@ -42,7 +46,15 @@ export default function MyTeam() {
       {membership === "captain" && competition.status === "registration" && <CaptainJoinRequests teamId={teamId} />}
       <TeamLedger
         teamId={teamId}
-        onLayout={focus === "ledger" ? (y) => scrollRef.current?.scrollTo({ y, animated: true }) : undefined}
+        onLayout={
+          focus === "ledger"
+            ? (y) => {
+                if (scrolled.current) return;
+                scrolled.current = true;
+                scrollRef.current?.scrollTo({ y, animated: true });
+              }
+            : undefined
+        }
       />
     </ScrollView>
   );
