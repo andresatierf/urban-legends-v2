@@ -506,6 +506,26 @@ export const listForCompetition = query({
   },
 });
 
+// The Users an Adjustment on a Team may name: everyone with a stint on it, live
+// or ended, as `postAdjustment`'s `notOnTeam` check allows. For its managers.
+export const adjustmentTargets = query({
+  args: { teamId: v.id("teams") },
+  handler: async (ctx, { teamId }) => {
+    const team = await ctx.db.get("teams", teamId);
+    if (team === null) return refuse("notFound");
+    await require(ctx, "manageCompetition", { competitionId: team.competitionId });
+
+    const stints = await ctx.db
+      .query("teamMembers")
+      .withIndex("by_team", (q) => q.eq("teamId", teamId))
+      .collect();
+    const userIds = [...new Set(stints.map((stint) => stint.userId))];
+    return Promise.all(
+      userIds.map(async (userId) => ({ userId, user: userIdentity(await ctx.db.get("users", userId)) })),
+    );
+  },
+});
+
 // ── Aggregate repair ──────────────────────────────────────────────────────────
 
 export const REBUILD_PAGE_SIZE = 100;

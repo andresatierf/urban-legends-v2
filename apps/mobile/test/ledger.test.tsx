@@ -70,7 +70,7 @@ test("My Team lists its Ledger newest first: a Reversal, a User's penalty, and t
   });
   const { bonus, penalty, reversal } = seeded!;
 
-  expect(await screen.findByRole("header", { name: "Ledger" })).toBeTruthy();
+  expect(await screen.findByRole("header", { name: "Points history" })).toBeTruthy();
   const rows = await ledgerRows(screen);
   expect(idsOf(rows)).toEqual([`ledger-row-${reversal}`, `ledger-row-${penalty}`, `ledger-row-${bonus}`]);
   const [undo, fine, original] = rows.map((row) => within(row));
@@ -78,8 +78,11 @@ test("My Team lists its Ledger newest first: a Reversal, a User's penalty, and t
   expect(undo!.getByText("Team")).toBeTruthy();
   expect(undo!.getByText("Adjustment")).toBeTruthy();
   expect(undo!.getByText("-20")).toBeTruthy();
+  // Muted: the Reversal's amount takes the muted colour token, an original's does not.
+  expect(undo!.getByText("-20").props.className).toContain("text-muted-foreground");
+  expect(original!.getByText("+20").props.className).not.toContain("text-muted-foreground");
+  expect(fine!.getByText("-5").props.className).not.toContain("text-muted-foreground");
   expect(undo!.getByText("Posted twice")).toBeTruthy();
-  expect(undo!.getByText("Reversal")).toBeTruthy();
   expect(undo!.queryByText("Reversed")).toBeNull();
   expect(undo!.getByText(/2026/)).toBeTruthy();
 
@@ -89,20 +92,18 @@ test("My Team lists its Ledger newest first: a Reversal, a User's penalty, and t
   expect(fine!.getByText("-5")).toBeTruthy();
   expect(fine!.getByText("Late check-in")).toBeTruthy();
   expect(fine!.queryByText("Reversed")).toBeNull();
-  expect(fine!.queryByText("Reversal")).toBeNull();
 
   expect(original!.getByText("Team")).toBeTruthy();
   expect(original!.getByText("+20")).toBeTruthy();
   expect(original!.getByText("Parade bonus")).toBeTruthy();
   expect(original!.getByText("Reversed")).toBeTruthy();
-  expect(original!.queryByText("Reversal")).toBeNull();
 });
 
 test("a Team with no ledger rows says so", async () => {
   const { screen } = await renderAt("/team", { as: "user_sam", seed: seedAlpha });
 
-  expect(await screen.findByRole("header", { name: "Ledger" })).toBeTruthy();
-  expect(await screen.findByText("No points have moved yet.")).toBeTruthy();
+  expect(await screen.findByRole("header", { name: "Points history" })).toBeTruthy();
+  expect(await screen.findByText("No points yet")).toBeTruthy();
   expect(screen.queryAllByTestId(/^ledger-row-/)).toHaveLength(0);
 });
 

@@ -37,12 +37,15 @@ export function TeamLedger({ teamId, onLayout }: { teamId: Id<"teams">; onLayout
       onLayout={onLayout && ((event) => onLayout(event.nativeEvent.layout.y))}
     >
       <Text accessibilityRole="header" className="font-heading text-lg font-semibold text-foreground">
-        {m["section.ledger"]()}
+        {m["ledger.title"]()}
       </Text>
       {page === undefined ? (
         <LoadingView />
       ) : page.rows.length === 0 ? (
-        <Text className="font-sans text-muted-foreground">{m["ledger.empty"]()}</Text>
+        <View className="gap-1">
+          <Text className="font-sans font-medium text-foreground">{m["ledger.emptyTitle"]()}</Text>
+          <Text className="font-sans text-muted-foreground">{m["ledger.emptyBody"]()}</Text>
+        </View>
       ) : (
         page.rows.map((row) => <LedgerRowView key={row.ledgerId} row={row} />)
       )}
@@ -72,9 +75,9 @@ function signedAmount(amount: number) {
 
 /**
  * One ledger row: its date, its User or "Team", its source (or the label an
- * Entry or Mission gives it), the signed amount, muted and marked on a
- * Reversal, the reason when it has one (authored, so never translated), and
- * "Reversed" on an original that has been undone.
+ * Entry or Mission gives it), the signed amount, muted on a Reversal, the
+ * reason when it has one (authored, so never translated), and "Reversed" on an
+ * original that has been undone: what web's LedgerRow shows.
  */
 function LedgerRowView({ row }: { row: LedgerRow }) {
   const competition = useCompetition();
@@ -97,7 +100,6 @@ function LedgerRowView({ row }: { row: LedgerRow }) {
         <Text className="font-sans text-sm text-muted-foreground">
           {formatInstant(row.occurredAt, competition.timezone)}
         </Text>
-        {row.reversal && <Text className="font-sans text-sm text-muted-foreground">{m["ledger.reversal"]()}</Text>}
         {row.reversed && <Text className="font-sans text-sm font-medium text-primary">{m["ledger.reversed"]()}</Text>}
       </View>
       {row.reason !== undefined && <Text className="font-sans text-sm text-card-foreground">{row.reason}</Text>}

@@ -10,7 +10,7 @@ const en_ledger_source_entry = /** @type {(inputs: Ledger_Source_EntryInputs) =>
 };
 
 const pt_ledger_source_entry = /** @type {(inputs: Ledger_Source_EntryInputs) => LocalizedString} */ () => {
-	return /** @type {LocalizedString} */ (`Entrada`)
+	return /** @type {LocalizedString} */ (`Registo`)
 };
 
 /**
