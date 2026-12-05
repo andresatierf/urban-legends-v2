@@ -13,7 +13,7 @@ import { ConfirmDialog } from "~/components/ConfirmDialog";
 import { Button, buttonVariants } from "~/components/ui/button";
 import { userName } from "~/components/UserIdentity";
 import { wallTime, zonedInstant } from "~/lib/datetime";
-import { entryRefusalText, refusalCode } from "~/lib/refusal";
+import { entryRefusalText } from "~/lib/refusal";
 
 // Correcting an open Entry in place on its detail page. The creator or Captain
 // (`canEdit`) edits the Tier, description and `occurredAt`, adds and removes
@@ -28,13 +28,8 @@ type Team = FunctionReturnType<typeof api.teams.get>;
 const popup =
   "fixed top-1/2 left-1/2 z-50 flex w-md max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-lg bg-background p-6 shadow-lg ring-1 ring-foreground/10 outline-none";
 
-/**
- * A refusal as a sentence, naming a capped member from the Team or the roster.
- * `invalidTransition` here means the Entry was reviewed, deleted or otherwise
- * moved on since the page loaded.
- */
+/** A refusal as a sentence, naming a capped member from the Team or the roster. */
 function refusalText(thrown: unknown, entry: Entry, team?: Team): string {
-  if (refusalCode(thrown) === "invalidTransition") return m["entries.changedMeanwhile"]();
   const memberName = (userId: string) => {
     const member =
       team?.roster.find((row) => row.userId === userId) ?? entry.participations.find((row) => row.userId === userId);
