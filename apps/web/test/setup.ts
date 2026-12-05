@@ -31,6 +31,10 @@ window.matchMedia = (query: string): MediaQueryList => ({
   dispatchEvent: () => false,
 });
 
+// Nor object URLs, which the Evidence picker previews files through.
+URL.createObjectURL = () => "blob:preview";
+URL.revokeObjectURL = () => {};
+
 // Nor scrollTo, which the router's scroll restoration calls on every navigation.
 window.scrollTo = () => {};
 
