@@ -1,15 +1,16 @@
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
 import { m } from "@urban-legends/i18n";
-import { useQueries, useQuery } from "convex/react";
-import { Link, useLocalSearchParams } from "expo-router";
+import { useQueries } from "convex/react";
+import { useLocalSearchParams } from "expo-router";
 import { useMemo, useRef } from "react";
-import { Image, Pressable, ScrollView, Text, View } from "react-native";
+import { ScrollView, Text, View } from "react-native";
 import { formatInstant } from "../../../competition/format";
 import { LinkButton } from "../../../components/LinkButton";
 import { LoadingView } from "../../../components/LoadingView";
 import { type Entry as EntryView, EntryActions } from "../../../entries/EntryEditing";
 import { ENTRY_STATUS_LABEL, RosterMark } from "../../../entries/EntryParts";
+import { EvidenceThumbnail } from "../../../entries/EvidenceThumbnail";
 import { useSession } from "../../../session/session";
 
 // One Entry, gated by entries.get rather than by Membership: the Team's members
@@ -83,7 +84,7 @@ export default function Entry() {
               {participation.evidenceIds !== undefined && participation.evidenceIds.length > 0 && (
                 <View className="flex-row flex-wrap gap-2">
                   {participation.evidenceIds.map((evidenceId, index) => (
-                    <Thumbnail key={evidenceId} evidenceId={evidenceId} index={index + 1} />
+                    <EvidenceThumbnail key={evidenceId} evidenceId={evidenceId} index={index + 1} />
                   ))}
                 </View>
               )}
@@ -92,22 +93,5 @@ export default function Entry() {
         ))}
       </View>
     </ScrollView>
-  );
-}
-
-// One item of Evidence, opening the viewer. A gone object (null url) still
-// opens it, so the viewer can say so.
-function Thumbnail({ evidenceId, index }: { evidenceId: Id<"evidence">; index: number }) {
-  const url = useQuery(api.evidence.url, { evidenceId });
-  return (
-    <Link href={{ pathname: "/evidence/[evidenceId]", params: { evidenceId } }} asChild>
-      <Pressable
-        accessibilityRole="link"
-        accessibilityLabel={m["entry.openEvidence"]({ index })}
-        className="size-20 overflow-hidden rounded-md bg-muted"
-      >
-        {typeof url === "string" && <Image source={{ uri: url }} className="size-20" />}
-      </Pressable>
-    </Link>
   );
 }
