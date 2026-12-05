@@ -17,10 +17,10 @@ export default function EvidenceViewer() {
   return (
     <View className="flex-1 items-center justify-center bg-background p-6">
       {url === null ? (
-        <Text className="text-center font-sans text-muted-foreground">{m["entries.evidenceGone"]()}</Text>
+        <Text className="text-center font-sans text-muted-foreground">{m["entry.evidenceGone"]()}</Text>
       ) : (
         <Image
-          accessibilityLabel={m["entries.evidence"]()}
+          accessibilityLabel={m["entry.evidence"]()}
           source={{ uri: url }}
           resizeMode="contain"
           className="size-full"

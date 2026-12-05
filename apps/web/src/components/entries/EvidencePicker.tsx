@@ -34,7 +34,7 @@ export function EvidencePicker({
   return (
     <div className="flex flex-col gap-2">
       <label htmlFor={id} className="text-sm font-medium">
-        {m["entries.yourEvidence"]()}
+        {m["entry.yourEvidence"]()}
       </label>
       <input
         id={id}
@@ -50,11 +50,11 @@ export function EvidencePicker({
         className="text-sm file:mr-3 file:rounded-md file:border file:border-input file:bg-transparent file:px-3 file:py-1.5 file:text-sm"
       />
       <p id={`${id}-hint`} className="text-xs text-muted-foreground">
-        {m["entries.evidenceHint"]()}
+        {m["entry.evidenceHint"]()}
       </p>
       {refused.map((name) => (
         <p key={name} role="alert" className="text-sm text-destructive">
-          {m["entries.evidenceRefused"]({ name })}
+          {m["entry.evidenceRefused"]({ name })}
         </p>
       ))}
       {value.length > 0 && (
@@ -64,7 +64,7 @@ export function EvidencePicker({
               <Thumbnail file={file} />
               <button
                 type="button"
-                aria-label={m["entries.removeImage"]({ name: file.name })}
+                aria-label={m["entry.removeImage"]({ name: file.name })}
                 onClick={() => onChange((current) => current.filter((image) => image.key !== key))}
                 className="absolute -top-1.5 -right-1.5 inline-flex size-5 items-center justify-center rounded-full bg-foreground text-background"
               >

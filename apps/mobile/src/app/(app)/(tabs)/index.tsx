@@ -193,7 +193,7 @@ function EntriesNeedingYou({ competition }: { competition: CompetitionRow }) {
           </Link>
         );
       })}
-      <LinkButton href={{ pathname: "/entries", params: { needsMe: "1" } }} label={m["entries.seeAll"]()} />
+      <LinkButton href={{ pathname: "/entries", params: { needsMe: "1" } }} label={m["entry.seeAll"]()} />
     </View>
   );
 }

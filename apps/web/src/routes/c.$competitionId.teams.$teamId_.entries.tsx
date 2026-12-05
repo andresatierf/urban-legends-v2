@@ -40,7 +40,7 @@ function TeamEntries() {
       <h1 className="font-heading text-3xl font-semibold tracking-tight">{team.name}</h1>
       <section aria-labelledby="team-approved-entries" className="flex flex-col gap-3">
         <h2 id="team-approved-entries" className="font-heading text-lg font-semibold">
-          {m["entries.approvedTitle"]()}
+          {m["entry.approvedTitle"]()}
         </h2>
         <ApprovedEntries teamId={team.teamId} timeZone={competition.timezone} />
       </section>
@@ -83,11 +83,11 @@ function ApprovedEntries({ teamId, timeZone }: { teamId: Id<"teams">; timeZone: 
 
   if (page === undefined) return <LoadingView />;
   if (page.rows.length === 0) {
-    return <EmptyState title={m["entries.approvedEmptyTitle"]()} body={m["entries.approvedEmptyBody"]()} />;
+    return <EmptyState title={m["entry.approvedEmptyTitle"]()} body={m["entry.approvedEmptyBody"]()} />;
   }
   return (
     <>
-      <ul aria-label={m["entries.approvedTitle"]()} className="flex flex-col divide-y rounded-lg ring-1 ring-foreground/10">
+      <ul aria-label={m["entry.approvedTitle"]()} className="flex flex-col divide-y rounded-lg ring-1 ring-foreground/10">
         {page.rows.map((row) => (
           <ApprovedEntry key={row.entryId} row={row} timeZone={timeZone} />
         ))}
@@ -95,7 +95,7 @@ function ApprovedEntries({ teamId, timeZone }: { teamId: Id<"teams">; timeZone: 
       {page.hasMore && (
         <div>
           <Button variant="outline" onClick={() => setLimit((current) => current + ENTRY_PAGE)}>
-            {m["entries.showMore"]()}
+            {m["entry.showMore"]()}
           </Button>
         </div>
       )}

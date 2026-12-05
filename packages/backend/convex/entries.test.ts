@@ -755,7 +755,8 @@ describe("entries.get", () => {
       canEdit: false,
       canWithdraw: false,
       canFulfil: false,
-      canReview: false,
+      canApprove: false,
+      canReject: false,
     });
     expect(view.participations).toEqual([
       expect.objectContaining({ userId: anaId, user: { displayName: "Ana" }, fulfilled: true, evidenceIds }),
@@ -790,11 +791,36 @@ describe("entries.get", () => {
 
     const view = await get(t, "user_reviewer", entryId);
 
-    expect(view).toMatchObject({ status: "pending", canReview: true, canEdit: false, canFulfil: false });
+    expect(view).toMatchObject({
+      status: "pending",
+      canApprove: true,
+      canReject: true,
+      canEdit: false,
+      canFulfil: false,
+    });
     expect(view.participations.every((p) => p.evidenceIds?.length === 1)).toBe(true);
     // Two of three fulfilled meet the 2026 count rule.
     expect(view.preview).toEqual({ points: 20, tierPoints: 20, groupQualified: true, fulfilledCount: 2, teamSize: 3 });
-    expect(await get(t, "user_admin", entryId)).toMatchObject({ canReview: true });
+    expect(await get(t, "user_admin", entryId)).toMatchObject({ canApprove: true, canReject: true });
+  });
+
+  test("tells a Reviewer which review each status allows", async () => {
+    const t = testConvex(modules);
+    const { entryId, competitionId } = await seedEntry(t);
+    const review = async () => {
+      const { canApprove, canReject } = await get(t, "user_reviewer", entryId);
+      return { canApprove, canReject };
+    };
+
+    // Incomplete: nothing to review yet.
+    expect(await review()).toEqual({ canApprove: false, canReject: false });
+    await t.run((ctx) => ctx.db.patch(entryId, { status: "approved" }));
+    expect(await review()).toEqual({ canApprove: false, canReject: true });
+    await t.run((ctx) => ctx.db.patch(entryId, { status: "rejected" }));
+    expect(await review()).toEqual({ canApprove: true, canReject: false });
+    // Nothing is reviewable once the Competition has ended.
+    await t.run((ctx) => ctx.db.patch(competitionId, { status: "ended" }));
+    expect(await review()).toEqual({ canApprove: false, canReject: false });
   });
 
   test("a Reviewer on the Team sees it as a member, without review", async () => {
@@ -803,7 +829,7 @@ describe("entries.get", () => {
     await seedCompetitionRole(t, caioId, competitionId, "reviewer");
 
     const view = await get(t, "user_caio", entryId);
-    expect(view).toMatchObject({ canReview: false });
+    expect(view).toMatchObject({ canApprove: false, canReject: false });
     expect(view.preview).toBeUndefined();
   });
 

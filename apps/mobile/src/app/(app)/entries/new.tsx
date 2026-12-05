@@ -1,6 +1,6 @@
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
-import { ENTRY_DESCRIPTION_MAX } from "@urban-legends/domain";
+import { ENTRY_DESCRIPTION_MAX, entryRefusalText } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -15,7 +15,6 @@ import { LoadingView } from "../../../components/LoadingView";
 import { type EntryDraft, EntryFields, entryDescriptionValid, RosterPicker } from "../../../entries/EntryFields";
 import { EvidencePicker } from "../../../entries/EvidencePicker";
 import { type PickedImage, useUploadImage } from "../../../entries/uploadImage";
-import { entryRefusalText } from "../../../session/refusal";
 import { useSession } from "../../../session/session";
 
 type Options = FunctionReturnType<typeof api.entries.formOptions>;
@@ -33,7 +32,7 @@ export default function RecordEntry() {
   const options = useQuery(api.entries.formOptions, { competitionId: competition._id });
 
   if (competition.status !== "active") {
-    return <EmptyState title={m["entries.recordEntry"]()} body={m["error.competitionNotActive"]()} />;
+    return <EmptyState title={m["entry.record"]()} body={m["error.competitionNotActive"]()} />;
   }
   if (viewer === undefined) return <LoadingView />;
   if (teamId === undefined) return <Redirect href="/" />;
@@ -77,7 +76,7 @@ function RecordEntryForm({
 
   const clientRefusal = () => {
     if (!entryDescriptionValid(draft.description)) {
-      return m["entries.descriptionTooLong"]({ max: ENTRY_DESCRIPTION_MAX });
+      return m["entry.descriptionTooLong"]({ max: ENTRY_DESCRIPTION_MAX });
     }
     if (images.length < min || images.length > max) return m["error.invalidEvidenceCount.range"]({ min, max });
     return undefined;
@@ -113,7 +112,7 @@ function RecordEntryForm({
       <RosterPicker team={team.roster} viewerId={viewerId} value={roster} onChange={setRoster} />
       <EvidencePicker images={images} onChange={setImages} max={max} />
       <View className="gap-2">
-        <ActionButton label={m["entries.recordEntry"]()} pending={pending} onPress={() => void submit()} />
+        <ActionButton label={m["entry.record"]()} pending={pending} onPress={() => void submit()} />
         <InlineRefusal message={message} />
       </View>
     </ScrollView>

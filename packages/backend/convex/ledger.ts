@@ -3,6 +3,7 @@ import {
   ADJUSTMENT_AMOUNT_MAX,
   ADJUSTMENT_REASON_MAX,
   can,
+  findTier,
   splitAward,
 } from "@urban-legends/domain";
 import type { WithoutSystemFields } from "convex/server";
@@ -420,8 +421,7 @@ async function entrySource(ctx: QueryCtx, row: Doc<"ledger">): Promise<Pick<Ledg
   if (row.source.kind !== "entry") return {};
   const entry = (await ctx.db.get("entries", row.source.entryId))!;
   const competition = (await ctx.db.get("competitions", row.competitionId))!;
-  const tier = competition.config.scoring.tiers.find((t) => t.key === entry.tier);
-  return { label: tier?.label ?? entry.tier, href: `entries/${entry._id}` };
+  return { label: findTier(competition.config, entry.tier)?.label ?? entry.tier, href: `entries/${entry._id}` };
 }
 
 async function ledgerRowView(ctx: QueryCtx, row: Doc<"ledger">): Promise<LedgerRowView> {

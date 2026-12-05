@@ -13,7 +13,7 @@ import { InlineRefusal } from "../../../../components/InlineRefusal";
 import { LoadingView } from "../../../../components/LoadingView";
 import { EvidencePicker } from "../../../../entries/EvidencePicker";
 import { type PickedImage, useUploadImage } from "../../../../entries/uploadImage";
-import { entryRefusalText } from "../../../../session/refusal";
+import { entryRefusalText } from "@urban-legends/domain";
 import { useSession } from "../../../../session/session";
 
 type Entry = FunctionReturnType<typeof api.entries.get>;
@@ -35,7 +35,7 @@ export default function FulfilParticipation() {
   if (entry === undefined || options === undefined || session.state !== "signedIn") return <LoadingView />;
   const own = entry.participations.find((p) => p.userId === session.viewer.user._id);
   if (!entry.canFulfil || own === undefined) {
-    return <EmptyState title={m["shell.fulfilParticipation"]()} body={m["entries.nothingToFulfil"]()} />;
+    return <EmptyState title={m["shell.fulfilParticipation"]()} body={m["entry.nothingToFulfil"]()} />;
   }
   return <FulfilForm entry={entry} options={options} replacing={own.fulfilled} />;
 }
@@ -48,7 +48,7 @@ function FulfilForm({ entry, options, replacing }: { entry: Entry; options: Opti
   const [message, setMessage] = useState<string | undefined>(undefined);
   const [pending, setPending] = useState(false);
   const { min, max } = options.evidencePerParticipation;
-  const title = replacing ? m["entries.replaceTitle"]() : m["entries.fulfilTitle"]();
+  const title = replacing ? m["entry.replaceTitle"]() : m["entry.fulfilTitle"]();
 
   const submit = async () => {
     if (images.length < min || images.length > max) {
@@ -82,7 +82,7 @@ function FulfilForm({ entry, options, replacing }: { entry: Entry; options: Opti
       </View>
       <EvidencePicker images={images} onChange={setImages} max={max} />
       <View className="gap-2">
-        <ActionButton label={m["entries.submitEvidence"]()} pending={pending} onPress={() => void submit()} />
+        <ActionButton label={m["entry.submitEvidence"]()} pending={pending} onPress={() => void submit()} />
         <InlineRefusal message={message} />
       </View>
     </ScrollView>

@@ -1,7 +1,7 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
-import { ENTRY_DESCRIPTION_MAX } from "@urban-legends/domain";
+import { ENTRY_DESCRIPTION_MAX, entryRefusalText } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -14,7 +14,6 @@ import { Button } from "~/components/ui/button";
 import { userName } from "~/components/UserIdentity";
 import { type ScopedCompetition, useCompetitionScope } from "~/lib/competitionScope";
 import { wallTime, zonedInstant } from "~/lib/datetime";
-import { entryRefusalText } from "~/lib/refusal";
 import { useSession } from "~/lib/session";
 import { useUploadImage } from "~/lib/uploadImage";
 
@@ -36,7 +35,7 @@ function RecordEntryPage() {
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
-      <h1 className={heading}>{m["entries.recordEntry"]()}</h1>
+      <h1 className={heading}>{m["entry.record"]()}</h1>
       {competition.status !== "active" ? (
         <p className="text-muted-foreground">{m["error.competitionNotActive"]()}</p>
       ) : options === undefined || team === undefined || session.state !== "signedIn" ? (
@@ -90,7 +89,7 @@ function RecordEntryForm({
   const clientError = (occurredAt: number): string | null => {
     if (Number.isNaN(occurredAt)) return m["error.occurredOutsideWindow"]();
     if (description.trim().length > ENTRY_DESCRIPTION_MAX) {
-      return m["entries.descriptionTooLong"]({ max: ENTRY_DESCRIPTION_MAX });
+      return m["entry.descriptionTooLong"]({ max: ENTRY_DESCRIPTION_MAX });
     }
     if (images.length < min || images.length > max) return m["error.invalidEvidenceCount.range"]({ min, max });
     return null;
@@ -127,7 +126,7 @@ function RecordEntryForm({
 
   return (
     <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-6">
-      <Field id={`${id}-tier`} label={m["entries.tier"]()}>
+      <Field id={`${id}-tier`} label={m["entry.tier"]()}>
         <select
           id={`${id}-tier`}
           value={tier}
@@ -143,7 +142,7 @@ function RecordEntryForm({
       </Field>
 
       <div className="flex flex-col gap-2">
-        <Field id={`${id}-when`} label={m["entries.occurredAt"]()}>
+        <Field id={`${id}-when`} label={m["entry.occurredAt"]()}>
           <input
             id={`${id}-when`}
             type="datetime-local"
@@ -155,7 +154,7 @@ function RecordEntryForm({
         <p className="text-sm text-muted-foreground">{m["competition.timesIn"]({ timezone: competition.timezone })}</p>
       </div>
 
-      <Field id={`${id}-description`} label={m["entries.description"]()}>
+      <Field id={`${id}-description`} label={m["entry.description"]()}>
         <textarea
           id={`${id}-description`}
           value={description}
@@ -166,11 +165,11 @@ function RecordEntryForm({
       </Field>
 
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 text-sm font-medium">{m["entries.whoTookPart"]()}</legend>
+        <legend className="mb-2 text-sm font-medium">{m["entry.whoTookPart"]()}</legend>
         {viewer !== undefined && (
           <label className="inline-flex items-center gap-2 text-sm">
             <input type="checkbox" checked disabled />
-            {m["entries.you"]({ name: userName(viewer.user) })}
+            {m["entry.you"]({ name: userName(viewer.user) })}
           </label>
         )}
         {teammates.map((member) => (
@@ -198,7 +197,7 @@ function RecordEntryForm({
       )}
       <div>
         <Button type="submit" size="lg" disabled={pending}>
-          {m["entries.recordEntry"]()}
+          {m["entry.record"]()}
         </Button>
       </div>
     </form>

@@ -18,6 +18,28 @@ export function isEvidenceContentType(type: string): type is EvidenceContentType
   return (EVIDENCE_CONTENT_TYPES as readonly string[]).includes(type);
 }
 
+// Every status an Entry moves through (docs/storage-schema.md, `entries`). The
+// reads never return a `deleted` one.
+export const ENTRY_STATUSES = ["incomplete", "pending", "approved", "rejected", "deleted"] as const;
+export type EntryStatus = (typeof ENTRY_STATUSES)[number];
+
+// How a roster member is shown: a deleted User is the `DeletedUser` marker.
+export type UserIdentity = DeletedUser | { displayName: string; imageUrl?: string | undefined };
+
+// One member of an Entry's roster as the reads serve it, in roster order.
+export type EntryRosterMember<UserId extends string = string> = {
+  userId: UserId;
+  user: UserIdentity;
+  fulfilled: boolean;
+};
+
+export type Tier = Configuration["scoring"]["tiers"][number];
+
+/** The Tier `tierKey` names in `config`, or undefined when it has none. */
+export function findTier(config: Configuration, tierKey: string): Tier | undefined {
+  return config.scoring.tiers.find((tier) => tier.key === tierKey);
+}
+
 export type EntryScore = {
   // Whether the Group qualification rule holds, so the Tier's group points apply.
   groupQualified: boolean;
@@ -40,7 +62,7 @@ export function scoreEntry(
   config: Configuration,
   { tierKey, fulfilledCount, teamSize }: { tierKey: string; fulfilledCount: number; teamSize: number },
 ): EntryScore {
-  const tier = config.scoring.tiers.find((t) => t.key === tierKey);
+  const tier = findTier(config, tierKey);
   if (tier === undefined) throw new Error(`scoreEntry: no Tier "${tierKey}"`);
 
   const rule = config.scoring.groupRule;
@@ -56,14 +78,14 @@ export type Cap = Configuration["caps"][number];
 export type CapWindow = Cap["window"];
 
 // An Entry as the Caps see it: its Team, its roster in order (creator first),
-// when it happened and whether it counts as group. For an approved Entry
-// `group` is its Basis's `groupQualified`; for an unapproved one it is
+// when it happened and whether the Group qualification rule holds for it. For
+// an approved Entry `groupQualified` is its Basis's; for an unapproved one it is
 // `scoreEntry`'s rule over its declared roster against the Team's live size.
 export type CapEntry = {
   teamId: string;
   roster: readonly string[];
   occurredAt: number;
-  group: boolean;
+  groupQualified: boolean;
 };
 
 // The Cap an Entry would break: the member it caught (user-scope Caps only) and
@@ -145,11 +167,11 @@ export function capBreach({
   counted: readonly CapEntry[];
 }): CapBreach | null {
   for (const cap of caps) {
-    if (cap.counts === "group" && !candidate.group) continue;
+    if (cap.counts === "group" && !candidate.groupQualified) continue;
 
     const { start, end } = capWindow(cap.window, candidate.occurredAt, timeZone);
     const inBucket = counted.filter(
-      (e) => e.occurredAt >= start && e.occurredAt < end && (cap.counts === "all" || e.group),
+      (e) => e.occurredAt >= start && e.occurredAt < end && (cap.counts === "all" || e.groupQualified),
     );
 
     if (cap.scope === "team") {

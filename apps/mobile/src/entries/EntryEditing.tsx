@@ -1,5 +1,5 @@
 import { api } from "@urban-legends/backend/api";
-import type { DeletedUser } from "@urban-legends/domain";
+import { type DeletedUser, entryRefusalText } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -9,7 +9,6 @@ import { View } from "react-native";
 import { ActionButton } from "../components/ActionButton";
 import { ConfirmSheet } from "../components/ConfirmSheet";
 import { LinkButton } from "../components/LinkButton";
-import { entryRefusalText } from "../session/refusal";
 
 export type Entry = FunctionReturnType<typeof api.entries.get>;
 
@@ -54,19 +53,19 @@ export function EntryActions({ entry, leaving }: { entry: Entry; leaving: RefObj
         <>
           <LinkButton
             href={{ pathname: "/entries/[entryId]/edit", params: { entryId: entry.entryId } }}
-            label={m["entries.edit"]()}
+            label={m["entry.edit"]()}
           />
-          <ActionButton label={m["entries.delete"]()} variant="outline" onPress={() => setConfirming("delete")} />
+          <ActionButton label={m["entry.delete"]()} variant="outline" onPress={() => setConfirming("delete")} />
         </>
       )}
       {entry.canWithdraw && (
-        <ActionButton label={m["entries.withdraw"]()} variant="outline" onPress={() => setConfirming("withdraw")} />
+        <ActionButton label={m["entry.withdraw"]()} variant="outline" onPress={() => setConfirming("withdraw")} />
       )}
       {confirming === "delete" && (
         <ConfirmSheet
-          title={m["entries.deleteTitle"]()}
-          body={m["entries.deleteBody"]()}
-          confirmLabel={m["entries.delete"]()}
+          title={m["entry.deleteTitle"]()}
+          body={m["entry.deleteBody"]()}
+          confirmLabel={m["entry.delete"]()}
           describeRefusal={describeRefusal}
           onConfirm={async () => {
             leaving.current = true;
@@ -83,9 +82,9 @@ export function EntryActions({ entry, leaving }: { entry: Entry; leaving: RefObj
       )}
       {confirming === "withdraw" && (
         <ConfirmSheet
-          title={m["entries.withdrawTitle"]()}
-          body={m["entries.withdrawBody"]()}
-          confirmLabel={m["entries.withdraw"]()}
+          title={m["entry.withdrawTitle"]()}
+          body={m["entry.withdrawBody"]()}
+          confirmLabel={m["entry.withdraw"]()}
           describeRefusal={describeRefusal}
           onConfirm={() => withdraw({ entryId: entry.entryId })}
           onClose={close}
