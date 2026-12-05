@@ -940,3 +940,29 @@ describe("entries.listForTeam", () => {
     });
   });
 });
+
+describe("entries.formOptions", () => {
+  test("gives any signed-in User the Competition's Tiers in order and its Evidence bounds", async () => {
+    const t = testConvex(modules);
+    const { competitionId } = await seedWorld(t);
+
+    expect(await as(t, "user_eva").query(api.entries.formOptions, { competitionId })).toEqual({
+      tiers: [
+        { key: "regular", label: "Regular" },
+        { key: "urbanSports", label: "Urban Sports" },
+      ],
+      evidencePerParticipation: { min: 1, max: 5 },
+    });
+  });
+
+  test("refuses a signed-out caller, and an unknown Competition", async () => {
+    const t = testConvex(modules);
+    const { competitionId } = await seedWorld(t);
+    await t.run((ctx) => ctx.db.delete("competitions", competitionId));
+
+    expect(await refusalOf(t.query(api.entries.formOptions, { competitionId }))).toEqual({ code: "unauthenticated" });
+    expect(await refusalOf(as(t, "user_eva").query(api.entries.formOptions, { competitionId }))).toEqual({
+      code: "notFound",
+    });
+  });
+});
