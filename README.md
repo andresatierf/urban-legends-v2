@@ -30,7 +30,7 @@ To sync Clerk users, run `bunx convex env set CLERK_WEBHOOK_SIGNING_SECRET <whse
 
 ## Dev data
 
-`bun run seed` loads the 2025 and 2026 season fixtures (a Competition each, with its Team, Entry, Evidence, ledger and notifications) into the deployment. On top of each fixture it posts four Adjustments and reverses one of them, through the same code as `ledger.postAdjustment` and `ledger.reverseAdjustment`, so the seeded Users also get `adjustmentPosted` notifications. It is a destructive dev tool, so the deployment has to opt in first. From `packages/backend`, on the dev deployment only, run:
+`bun run seed` loads the 2025 and 2026 season fixtures (a Competition each, with its Team, Entry, Evidence, ledger and notifications) into the deployment. On top of each fixture it posts four Adjustments and reverses one of them, through the same code as `ledger.postAdjustment` and `ledger.reverseAdjustment`, so the seeded Users also get `adjustmentPosted` notifications. The 2026 fixture also gains six placeholder Missions (two each `draft`, `open` and `closed`) with claims in every status, placeholder Evidence included. It is a destructive dev tool, so the deployment has to opt in first. From `packages/backend`, on the dev deployment only, run:
 
 ```sh
 bunx convex env set ALLOW_DESTRUCTIVE_DEV_TOOLS true
