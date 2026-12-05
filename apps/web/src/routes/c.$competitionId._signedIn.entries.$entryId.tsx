@@ -5,8 +5,9 @@ import type { Id } from "@urban-legends/backend/dataModel";
 import { m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, type ReactNode, useState } from "react";
 import { toast } from "sonner";
+import { EntryManagement, RosterMemberAction } from "~/components/entries/EntryEditing";
 import { EntryStatusBadge, FulfilledMark } from "~/components/entries/EntryParts";
 import { EvidencePicker, type PickedImage } from "~/components/entries/EvidencePicker";
 import { LoadingView, NotFound, RouteError } from "~/components/states";
@@ -63,6 +64,8 @@ function EntryPage() {
         )}
       </header>
 
+      <EntryManagement entry={entry} />
+
       <section aria-labelledby="entry-roster" className="flex flex-col gap-2">
         <h2 id="entry-roster" className="font-heading text-lg font-semibold">
           {m["entries.roster"]()}
@@ -75,6 +78,7 @@ function EntryPage() {
               own={participation.userId === viewerId && entry.canFulfil}
               onView={setViewing}
               onFulfil={() => setFulfilling(true)}
+              action={<RosterMemberAction entry={entry} participation={participation} viewerId={viewerId} />}
             />
           ))}
         </ul>
@@ -96,12 +100,15 @@ function ParticipationRow({
   own,
   onView,
   onFulfil,
+  action,
 }: {
   participation: Participation;
   /** The viewer's own Participation, which they may still fulfil or re-prove. */
   own: boolean;
   onView: (viewing: Viewing) => void;
   onFulfil: () => void;
+  /** Remove or Withdraw, when the viewer may. */
+  action: ReactNode;
 }) {
   const name = userName(participation.user);
   return (
@@ -114,6 +121,7 @@ function ParticipationRow({
             {participation.fulfilled ? m["entries.replaceEvidence"]() : m["entries.fulfil"]()}
           </Button>
         )}
+        <span className={own ? undefined : "ml-auto"}>{action}</span>
       </div>
       {participation.evidenceIds !== undefined && participation.evidenceIds.length > 0 && (
         <ul className="flex flex-wrap gap-2">
