@@ -7,6 +7,7 @@ import { EmptyState } from "~/components/states";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { UserIdentity } from "~/components/UserIdentity";
+import { useCompetitionScope } from "~/lib/competitionScope";
 import { formatInstant } from "~/lib/datetime";
 import { cn } from "~/lib/utils";
 
@@ -43,6 +44,13 @@ function signedAmount(amount: number): string {
   return new Intl.NumberFormat(getLocale(), { signDisplay: "exceptZero" }).format(amount);
 }
 
+// A row's `href` is relative to its Competition and names no client route:
+// `entries/<entryId>` is the Entry's detail. Any other target (Missions' are
+// still to come) shows its label unlinked rather than a broken link.
+function entryTarget(href: string | undefined): string | undefined {
+  return href?.match(/^entries\/([^/]+)$/)?.[1];
+}
+
 /**
  * One Ledger row, shared by every Ledger list: when it happened in the
  * Competition's zone, the User or the Team as a whole, its source (or the label
@@ -62,6 +70,8 @@ export function LedgerRow({
   children?: ReactNode;
 }) {
   const source = row.label ?? SOURCE_NAME[row.sourceKind]();
+  const { competition } = useCompetitionScope();
+  const entryId = entryTarget(row.href);
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
       <span className={cn("w-16 font-medium tabular-nums", row.reversal && "text-muted-foreground")}>
@@ -71,10 +81,14 @@ export function LedgerRow({
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           {team !== undefined && <span className="font-medium">{team}</span>}
           {row.user === undefined ? <span>{m["ledger.team"]()}</span> : <UserIdentity user={row.user} />}
-          {row.href === undefined ? (
+          {entryId === undefined ? (
             <span className="text-sm text-muted-foreground">{source}</span>
           ) : (
-            <Link to={row.href} className="text-sm text-primary underline-offset-4 hover:underline">
+            <Link
+              to="/c/$competitionId/entries/$entryId"
+              params={{ competitionId: competition._id, entryId }}
+              className="text-sm text-primary underline-offset-4 hover:underline"
+            >
               {source}
             </Link>
           )}
