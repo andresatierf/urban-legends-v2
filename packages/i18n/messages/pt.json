@@ -91,6 +91,14 @@
   "error.capReached.userWeek": "{member} já tem {count} {entries} na semana de {date} (limite: {count} por pessoa por semana).",
   "error.capReached.teamDay": "A tua equipa já tem {count} {entries} a {date} (limite: {count} por equipa por dia).",
   "error.capReached.teamWeek": "A tua equipa já tem {count} {entries} na semana de {date} (limite: {count} por equipa por semana).",
+  "error.invalidMissionTitle": "O título de uma missão tem de ter entre 1 e 80 caracteres.",
+  "error.invalidMissionDescription": "O critério de uma missão tem de ter entre 1 e 2000 caracteres.",
+  "error.invalidMissionPoints": "Uma missão atribui um número inteiro de pontos entre 1 e 1000.",
+  "error.invalidCompletionLimit": "O limite de conclusões tem de ser um número inteiro de pelo menos 1, ou ilimitado.",
+  "error.invalidMissionWindow": "A missão tem de terminar depois de começar.",
+  "error.completionLimitReached": "Esta equipa já usou todas as conclusões desta missão.",
+  "error.claimPending": "Esta equipa já tem um pedido desta missão à espera de revisão.",
+  "error.invalidLinkedEntry": "Só podes associar registos incompletos, pendentes ou aprovados da tua equipa.",
   "error.unknown": "Algo correu mal. Tenta novamente.",
   "session.settingUp": "A configurar a tua conta…",
   "session.signedInAs": "Sessão iniciada como {name}",
@@ -844,5 +852,227 @@
   "ledger.reverse": "Reverter",
   "ledger.reverseTitle": "Reverter este ajuste?",
   "ledger.reverseBody": "Uma reversão anula os seus pontos. Indica o motivo.",
-  "ledger.ended": "Esta competição terminou, por isso o seu registo de pontos já não pode mudar."
+  "ledger.ended": "Esta competição terminou, por isso o seu registo de pontos já não pode mudar.",
+  "mission.points": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} ponto",
+        "countPlural=other": "{count} pontos"
+      }
+    }
+  ],
+  "mission.window": "{start} – {end}",
+  "mission.criterion": "Critério",
+  "mission.limit": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} conclusão por equipa",
+        "countPlural=other": "{count} conclusões por equipa"
+      }
+    }
+  ],
+  "mission.unlimited": "Conclusões ilimitadas",
+  "mission.status.draft": "Rascunho",
+  "mission.status.open": "Aberta",
+  "mission.status.closed": "Fechada",
+  "mission.state.claimable": "Disponível",
+  "mission.state.pending": "Pendente",
+  "mission.state.completed": "Concluída",
+  "mission.state.left": "Faltam {count}",
+  "mission.emptyTitle": "Ainda não há missões",
+  "mission.emptyBody": "As missões aparecem aqui quando a organização as abrir.",
+  "mission.teamsCompleted": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} equipa concluiu-a",
+        "countPlural=other": "{count} equipas concluíram-na"
+      }
+    }
+  ],
+  "mission.completionsLeft": [
+    {
+      "declarations": [
+        "input left",
+        "input limit",
+        "local limitPlural = limit: plural"
+      ],
+      "selectors": [
+        "limitPlural"
+      ],
+      "match": {
+        "limitPlural=one": "{left} de {limit} conclusão disponível",
+        "limitPlural=other": "{left} de {limit} conclusões disponíveis"
+      }
+    }
+  ],
+  "mission.yourClaims": "Pedidos da tua equipa",
+  "mission.noClaims": "A tua equipa ainda não pediu esta missão.",
+  "mission.claim": "Pedir missão",
+  "mission.claimBlocked.notOnTeam": "Só os jogadores podem reclamar missões.",
+  "mission.claimBlocked.competitionEnded": "A competição terminou.",
+  "mission.claimBlocked.competitionNotActive": "Só é possível reclamar missões enquanto a competição decorre.",
+  "mission.claimBlocked.invalidTransition": "Esta missão não está aberta a pedidos.",
+  "mission.claimBlocked.claimPending": "A tua equipa já tem um pedido a aguardar revisão.",
+  "mission.claimBlocked.completionLimitReached": "A tua equipa já não tem conclusões disponíveis desta missão.",
+  "mission.pendingClaims": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} pedido pendente",
+        "countPlural=other": "{count} pedidos pendentes"
+      }
+    }
+  ],
+  "mission.noPendingClaims": "Sem pedidos pendentes",
+  "mission.changedMeanwhile": "Esta missão mudou entretanto. Verifique-a e tente de novo.",
+  "mission.manage.new": "Nova missão",
+  "mission.manage.emptyBody": "Uma missão nova começa como rascunho, que as Equipas não veem.",
+  "mission.manage.ended": "Esta competição terminou, por isso as suas missões já não podem mudar.",
+  "mission.manage.title": "Título",
+  "mission.manage.startsAt": "Começa",
+  "mission.manage.endsAt": "Termina",
+  "mission.manage.pointsLabel": "Pontos",
+  "mission.manage.limitLabel": "Conclusões por equipa",
+  "mission.manage.unlimited": "Ilimitadas",
+  "mission.manage.create": "Criar missão",
+  "mission.manage.created": "Missão criada.",
+  "mission.manage.save": "Guardar alterações",
+  "mission.manage.saved": "Missão guardada.",
+  "mission.manage.status": "Estado",
+  "mission.manage.action.open": "Abrir",
+  "mission.manage.action.close": "Fechar",
+  "mission.manage.action.reopen": "Reabrir",
+  "mission.manage.action.remove": "Eliminar rascunho",
+  "mission.manage.confirmTitle.open": "Abrir esta missão?",
+  "mission.manage.confirmBody.open": "Todos os Jogadores são notificados e as Equipas podem reivindicá-la. Uma missão aberta não pode ser eliminada.",
+  "mission.manage.confirmTitle.close": "Fechar esta missão?",
+  "mission.manage.confirmBody.close": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "As Equipas deixam de a poder reivindicar. {count} pedido ainda aguarda revisão.",
+        "countPlural=other": "As Equipas deixam de a poder reivindicar. {count} pedidos ainda aguardam revisão."
+      }
+    }
+  ],
+  "mission.manage.confirmBody.closeNonePending": "As Equipas deixam de a poder reivindicar. Nenhum pedido aguarda revisão.",
+  "mission.manage.confirmTitle.reopen": "Reabrir esta missão?",
+  "mission.manage.confirmBody.reopen": "As Equipas podem voltar a reivindicá-la. Os Jogadores não são notificados de novo.",
+  "mission.manage.confirmTitle.remove": "Eliminar este rascunho?",
+  "mission.manage.confirmBody.remove": "A missão é eliminada. Isto não pode ser desfeito.",
+  "mission.manage.removed": "Missão eliminada.",
+  "mission.recordCompletion.action": "Registar conclusão",
+  "mission.recordCompletion.title": "Registar uma conclusão",
+  "mission.recordCompletion.description": "Para uma conclusão que testemunhaste. A equipa recebe os pontos da missão de imediato.",
+  "mission.recordCompletion.team": "Equipa",
+  "mission.recordCompletion.note": "Nota",
+  "mission.recordCompletion.noteInvalid": "A nota tem de ter entre 1 e {max} caracteres.",
+  "mission.recordCompletion.noLinkable": "Esta equipa não tem registos para associar.",
+  "mission.recordCompletion.submit": "Registar",
+  "mission.recordCompletion.recorded": "Conclusão registada.",
+  "missionClaim.heading": "Pedido de missão",
+  "missionClaim.status.pending": "A aguardar revisão",
+  "missionClaim.status.approved": "Aprovado",
+  "missionClaim.status.rejected": "Rejeitado",
+  "missionClaim.status.withdrawn": "Retirado",
+  "missionClaim.claimedAt": "Reclamado {date}",
+  "missionClaim.claimedOn": "Pedido a {date}",
+  "missionClaim.recordedByReviewer": "Registado por um revisor",
+  "missionClaim.claimTitle": "Pedir {title}",
+  "missionClaim.note": "Nota (opcional)",
+  "missionClaim.noteTooLong": "A nota pode ter até {max} caracteres.",
+  "missionClaim.linkedEntries": "Registos associados",
+  "missionClaim.linkEntries": "Ligar registos (opcional)",
+  "missionClaim.showMoreEntries": "Mostrar mais registos",
+  "missionClaim.noLinkable": "A tua equipa não tem registos para associar.",
+  "missionClaim.noLinked": "Nenhum registo associado.",
+  "missionClaim.tooManyImages": "Adiciona no máximo {max} imagens.",
+  "missionClaim.evidence": "Provas",
+  "missionClaim.evidenceItem": "Prova {index}",
+  "missionClaim.currentEvidence": "Provas do pedido",
+  "missionClaim.replaceHint": "As imagens que adicionares substituem as provas atuais do pedido.",
+  "missionClaim.keepEvidence": "Manter provas atuais",
+  "missionClaim.submit": "Enviar pedido",
+  "missionClaim.edit": "Editar pedido",
+  "missionClaim.saveChanges": "Guardar alterações",
+  "missionClaim.saved": "Pedido atualizado.",
+  "missionClaim.withdraw": "Retirar pedido",
+  "missionClaim.withdrawTitle": "Retirar este pedido?",
+  "missionClaim.withdrawBody": "O pedido e as suas provas são eliminados, e a tua equipa pode voltar a pedir a missão.",
+  "missionClaim.withdrawn": "Pedido retirado.",
+  "missionClaim.changedMeanwhile": "Este pedido mudou entretanto. Verifica-o e tenta novamente.",
+  "missionClaim.openMission": "Abrir missão {title}",
+  "missionClaim.cannotClaim": "Não podes pedir esta missão",
+  "missionClaim.nothingToEdit": "Não tens nada para editar neste pedido.",
+  "missionClaim.joinTeamFirst": "Entra numa equipa para pedir missões.",
+  "missionClaim.reviewQueue": "Pedidos por rever",
+  "missionClaim.reviewQueueEmpty": "Os pedidos pendentes das equipas que revês aparecem aqui, os mais antigos primeiro.",
+  "missionClaim.linkedCount": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} registo associado",
+        "countPlural=other": "{count} registos associados"
+      }
+    }
+  ],
+  "missionClaim.approveTitle": "Aprovar este pedido?",
+  "missionClaim.approveAgainTitle": "Aprovar este pedido de novo?",
+  "missionClaim.approvePreview": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Aprovar atribui {count} ponto.",
+        "countPlural=other": "Aprovar atribui {count} pontos."
+      }
+    }
+  ],
+  "missionClaim.rejectTitle": "Rejeitar este pedido",
+  "missionClaim.approved": "Pedido aprovado.",
+  "missionClaim.rejected": "Pedido rejeitado."
 }

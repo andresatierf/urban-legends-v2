@@ -4,7 +4,7 @@ import type { TestBackend } from "@urban-legends/backend/testing";
 import { act, fireEvent, waitFor, within } from "expo-router/testing-library";
 import { ScrollView } from "react-native";
 import { renderAt } from "./renderAt";
-import { nameUser, remember, seedAdjustment, seedSeason, seedTeam, seedUser } from "./seed";
+import { nameUser, remember, seedAdjustment, seedMission, seedSeason, seedTeam, seedUser } from "./seed";
 
 // A Team 'Alpha' in the 2026 fixture's active Competition, with its Captain Al
 // and the viewer, member Sam, on the roster. Its rows are posted by the
@@ -97,6 +97,29 @@ test("My Team lists its Ledger newest first: a Reversal, a User's penalty, and t
   expect(original!.getByText("+20")).toBeTruthy();
   expect(original!.getByText("Parade bonus")).toBeTruthy();
   expect(original!.getByText("Reversed")).toBeTruthy();
+});
+
+test("a Mission row opens its MissionClaim", async () => {
+  let claimId: string | undefined;
+  const { screen } = await renderAt("/team", {
+    as: "user_sam",
+    seed: async (t) => {
+      const { competitionId, alpha } = await seedAlpha(t);
+      const missionId = await seedMission(t, competitionId, {
+        title: "Stairs",
+        status: "open",
+        startsAt: 0,
+        endsAt: Date.UTC(2099, 0, 1),
+      });
+      claimId = await t
+        .withIdentity(MANAGER)
+        .mutation(api.missionClaims.record, { missionId, teamId: alpha, note: "Seen it.", linkedEntryIds: [] });
+    },
+  });
+
+  fireEvent.press(await screen.findByRole("link", { name: "Stairs" }));
+
+  await waitFor(() => expect(screen.getPathname()).toBe(`/claims/${claimId}`));
 });
 
 test("a Team with no ledger rows says so", async () => {

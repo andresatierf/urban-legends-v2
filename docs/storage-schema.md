@@ -435,7 +435,7 @@ One row per item of proof, owned by a Participation or a MissionClaim. [T2, T3, 
 
 Indexes: `by_participation [owner.participationId]`, `by_mission_claim [owner.missionClaimId]`, `by_storage [storageId]`.
 
-Invariants: Participation-owned count within `config.entry.evidencePerParticipation` at fulfilment; MissionClaim-owned Evidence is uncapped. Removing Evidence follows the owner's editability (frozen once approved).
+Invariants: Participation-owned count within `config.entry.evidencePerParticipation` at fulfilment; MissionClaim-owned Evidence is 0 to 10 per claim. Removing Evidence follows the owner's editability (frozen once approved).
 
 ---
 
@@ -449,7 +449,7 @@ Competition-wide scoring opportunity. [T3]
 | `title` | `string` | S | |
 | `description` | `string` | S | The judging criterion, free text |
 | `startsAt`, `endsAt` | `number` | S | Window; information, not the gate |
-| `points` | `number` | S | Non-zero integer, Team-level, set by the Competition manager [T8] |
+| `points` | `number` | S | Positive integer, 1 to 1000, Team-level, set by the Competition manager [T8]; a penalty is an Adjustment |
 | `maxCompletionsPerTeam` | `number \| null` | S | `null` = unlimited; this year all `1` |
 | `status` | `"draft" \| "open" \| "closed"` | S | Manager-set; Teams see and claim only in `open` |
 | `createdBy`, `updatedAt` | audit | S | |
@@ -460,7 +460,14 @@ Indexes: `by_competition [competitionId]`, `by_competition_and_status [competiti
 
 Derived: completion count per Team (from approved `missionClaims`), whether a Team may still claim.
 
-Authority: Competition manager creates and changes status.
+State machine: `draft → open` (sends `missionOpened` to every live TeamMember of the Competition), `open → closed`, `closed → open` (silent). Each step names the status it saw and is refused `invalidTransition` when stale. A `draft` Mission can be deleted outright; once opened, a Mission is never deleted.
+
+Invariants:
+- Title 1–80 characters and criterion 1–2000 after trimming; `startsAt < endsAt`; `maxCompletionsPerTeam` a positive integer or `null`.
+- Every field stays editable until the Competition is `ended`. A points change never rescores, and a limit lowered below a Team's approved count only blocks further approvals.
+- Authoring and status steps are allowed while the Competition is `draft`, `registration` or `active`.
+
+Authority: Competition manager creates, edits, changes status and deletes a draft.
 
 ---
 
@@ -475,23 +482,33 @@ A Team's assertion of completion. [T3, T10]
 | `initiator` | `"team" \| "reviewer"` | S | `team`: any current TeamMember, born `pending`; `reviewer`: Reviewer or above records it, born `approved` (renamed from `organizer` in T3, see T10) |
 | `status` | `"pending" \| "approved" \| "rejected" \| "withdrawn"` | S | No `incomplete`: one member's act, no roster |
 | `note` | `string?` | S | |
-| `linkedEntryIds` | `id("entries")[]` | S | 0..n non-deleted Entries of the same Team; their approval is judged, not enforced |
+| `linkedEntryIds` | `id("entries")[]` | S | 0..n of the Team's `incomplete`, `pending` or `approved` Entries when linked, repeats dropped; a later change to a linked Entry never touches the claim |
 | `reviewedAt`, `reviewedBy` | `number?`, `id("users")?` | S | `reviewedBy` absent under `review.missionClaims: auto` |
 | `rejectionReason` | `string?` | S | Copied into the ledger reversal's `reason` |
 | `createdBy`, `updatedAt` | audit | S | |
 
 Indexes: `by_mission_and_team [missionId, teamId]`, `by_mission_and_status [missionId, status]`, `by_competition_and_status [competitionId, status]`, `by_team [teamId]`.
 
-State machine: `pending → approved | rejected`; `pending → withdrawn` by the claiming Team. `initiator: reviewer` claims, and `initiator: team` claims under `auto` review, are inserted as `approved`.
+State machine: `pending → approved | rejected`, `approved → rejected` and `rejected → approved` (re-approval) through review only; `pending → withdrawn` by the claiming Team or the Team soft-delete cascade. `initiator: reviewer` claims are inserted as `approved`, and `initiator: team` claims under `auto` review are approved in the mutation that inserts them.
 
 Invariants:
 - Approved claims per (Mission, Team) ≤ `maxCompletionsPerTeam`.
 - At most one `pending` claim per (Mission, Team).
-- Team-initiated claims only while the Mission is `open`; Reviewer-initiated claims and review decisions are unrestricted by window or status.
+- Team-initiated claims only while the Mission is `open`; Reviewer-initiated claims on an `open` or `closed` Mission, never a `draft`; review decisions are unrestricted by window or Mission status, so pending claims survive a Mission closing.
 - Approved claims are immutable; approval writes exactly one Team-level ledger row with `amount = mission.points`; rejection after approval writes its reversal. [T8]
 - MissionClaims are not Entries and are never capped. [T7]
 
 Authority: any current TeamMember claims; Reviewer or above reviews and records Reviewer-initiated claims, except for their own Team.
+
+The Team endpoints live in `convex/missionClaims.ts`; each refusal list runs in order, and a refused call writes nothing. `missionClaims.create` takes `{ missionId, note?, linkedEntryIds, storageIds }` and refuses `unauthenticated` or `userDeleted`; `notFound` for a missing Mission; `notOnTeam` without a live stint on a live Team; `competitionEnded`; `competitionNotActive` for any other status but `active`; `invalidTransition` for a Mission that is not `open` (draft or closed); `claimPending`; `completionLimitReached`; `invalidLinkedEntry`; `invalidDescription` for a note over 280 characters trimmed (a blank note is stored absent); `invalidEvidenceCount { min: 0, max: 10 }`; `invalidUpload` from the `pendingUploads` consuming helper. That is `missions.get`'s `claimBlockedBy` order. It inserts a `pending` claim with its Evidence and returns its id; under `review.missionClaims: auto` the same mutation approves it through the shared approve helper. That helper re-checks the limit with the claim left out, writes the Team-level row through `awardMissionClaim` at the Mission's current points, sets `approved` and `reviewedAt` (`reviewedBy` absent under auto), and sends `missionClaimApproved { amount }` to the Team's live roster (no `actorId` under auto, whose ledger `createdBy` is the claimant).
+
+`missionClaims.update` takes `{ claimId, note?, linkedEntryIds?, storageIds? }` and `missionClaims.withdraw` takes `{ claimId }`. Both refuse `notFound` for a claim the caller cannot read (`missionClaims.get`'s rule); `forbidden` for anyone but the claim's creator or `captainTeam` on its Team; `notFound` for a soft-deleted Team; `competitionEnded`; `competitionNotActive`; `invalidTransition` unless the claim is `pending`. `update` then checks what it is given as `create` does: a left-out field keeps its value, a blank note clears it, and `storageIds` is the new Evidence set, where ids already on the claim stay, new ones are consumed from the caller's `pendingUploads`, and every dropped row is deleted with its `_storage` object. `withdraw` sets `withdrawn` and deletes every Evidence row and object, silently.
+
+`missionClaims.get({ claimId })` is readable at any status by the Team's live members and anyone with `review` on the Team, and by any signed-in User once `approved`; anyone else gets `notFound`. It returns the claim, `missionTitle`, `linkedEntries` (each `{ entryId, tierLabel, occurredAt, status }`, deleted Entries included), `evidenceIds` only behind `viewEvidence`, `canEdit` and `canWithdraw` (a `pending` claim in an `active` Competition, for the creator or `captainTeam`), `canReview` (`review` on the Team, an `active` Competition and a claim that is not `withdrawn`), and for a `review` holder the `points` approval would award. `missionClaims.linkableEntries({ competitionId, teamId?, limit })` returns `{ rows, hasMore }`, the Team's `incomplete`, `pending` and `approved` Entries newest `occurredAt` first; the caller's own Team is the default, and naming another Team needs `review` on it, else `forbidden`.
+
+The review endpoints need `review` on the claim's Team, so a Reviewer's own Team is refused unless they are an Admin. `missionClaims.approve({ claimId, from: "pending" | "rejected" })` and `missionClaims.reject({ claimId, from: "pending" | "approved", reason })` refuse `notFound` for a claim the caller cannot read; `forbidden` without `review`; `notFound` for a soft-deleted Team; `competitionEnded`; `competitionNotActive`; `invalidTransition` when `from` is not the stored status; then `reject` checks the reason with the Ledger's `invalidReason` rule and `approve` hits the helper's `completionLimitReached`. `approve` goes through the shared helper, so a re-approval awards the Mission's current points with the limit re-checked, and clears `rejectionReason`. `reject` stores the trimmed `rejectionReason`, `reviewedAt` and `reviewedBy`, reverses a live award through `reverseSource` with the same reason, and sends `missionClaimRejected { reason, reversed }` to the Team's live roster. `missionClaims.record({ missionId, teamId, note, linkedEntryIds })` refuses `notFound` for a missing Mission; `forbidden` without `review` on the Team; `notFound` for a Team that is not the Mission's Competition's live Team; `competitionEnded`; `competitionNotActive`; `invalidTransition` for a `draft` Mission; `invalidReason` for the required note; `completionLimitReached`; `invalidLinkedEntry`. It inserts an `approved` claim with `initiator: reviewer`, no Evidence, and approves it through the helper with the Reviewer as actor and `createdBy`. `missionClaims.reviewQueue({ competitionId, limit })` needs a Competition role or Admin, else `forbidden`, and returns `{ rows, hasMore }`: the Competition's `pending` claims oldest `_creationTime` first, the viewer's own Team left out unless they are an Admin, each `{ claimId, missionId, missionTitle, team: { teamId, name }, createdAt, linkedEntryCount, evidenceCount }`.
+
+Team soft-delete (`teams.softDeleteTeam`) sets the Team's `pending` claims `withdrawn` and deletes their Evidence rows and objects, silently. A departure (leave or removal) and the User deletion cascade leave claims untouched.
 
 ---
 
@@ -530,7 +547,7 @@ Invariants:
 
 The Adjustment endpoints live in `convex/ledger.ts`; each refusal list runs in order, and a refused call writes no ledger row and no notification. `ledger.postAdjustment` takes `{ teamId, userId?, amount, reason }` and refuses `notFound` for a missing Team; `manageCompetition`'s refusals on its Competition; `notFound` for a soft-deleted Team; `competitionEnded`; `invalidAmount`; `invalidReason`; `notOnTeam` when `userId` has no stint on the Team. It stores the trimmed reason with `basis: {}` and `occurredAt` = now. `ledger.reverseAdjustment` takes `{ ledgerId, reason }` and refuses `notFound` for a missing row; `manageCompetition`'s refusals; `notFound` for a row that is not an Adjustment or is itself a Reversal; `competitionEnded`; `invalidReason`; `alreadyReversed`. Both return the new row's id and send `adjustmentPosted` to the targeted User, or else to the Team's live roster, minus the actor; a Reversal's event carries its own id, the negated amount, its own reason and `reversal: true`. The mutations are thin wrappers over `postAdjustmentAs` and `reverseAdjustmentAs`, which take an already-authorized actor; `devTools:seed` calls those with the fixture's competition_manager, so seeded Adjustments pass the same checks and notify.
 
-Reads return `{ rows, hasMore }`, newest first by insertion, with `limit` clamped to 1..`LEDGER_LIST_MAX` (100); a client shows more by raising `limit`, there is no cursor. Each row is `{ ledgerId, occurredAt, sourceKind, amount, user?, reason?, reversal, reversed }`: `user` is the `userIdentity` of a User-attributed row, `reason` a Reversal's own `reason` or else an Adjustment's `source.reason` (never the reversed row's reason on its Reversal), and `reversed` is true once a `by_reversal_of` row exists. An Entry row also carries `label`, the Entry's Tier label read by key from the current Configuration, and `href`, the Competition-relative path `entries/<entryId>` each client maps to its own route; a MissionClaim row's are not filled yet. `ledger.listForTeam({ teamId, limit })` is open to any signed-in User, refusing `notFound` for a missing Team, a `draft` Competition's Team without `viewDraft`, and a soft-deleted Team without `manageCompetition`. `ledger.listForCompetition({ competitionId, limit, teamId?, sourceKind? })` needs `manageCompetition`, adds `team: { teamId, name }` to each row, and filters by Team and by source kind (a Reversal keeps its original's kind). `by_competition_and_team` orders by Team before `_creationTime`, so it collects the Competition's rows and sorts them in memory: fine at thousands of rows, but past ~16k it hits Convex's per-query read limits and needs an index that leads with time.
+Reads return `{ rows, hasMore }`, newest first by insertion, with `limit` clamped to 1..`LEDGER_LIST_MAX` (100); a client shows more by raising `limit`, there is no cursor. Each row is `{ ledgerId, occurredAt, sourceKind, amount, user?, reason?, reversal, reversed }`: `user` is the `userIdentity` of a User-attributed row, `reason` a Reversal's own `reason` or else an Adjustment's `source.reason` (never the reversed row's reason on its Reversal), and `reversed` is true once a `by_reversal_of` row exists. An Entry row also carries `label`, the Entry's Tier label read by key from the current Configuration, and `href`, the Competition-relative path `entries/<entryId>` each client maps to its own route; a MissionClaim row carries the Mission's current title and `missions/<missionId>/claims/<claimId>`. `ledger.listForTeam({ teamId, limit })` is open to any signed-in User, refusing `notFound` for a missing Team, a `draft` Competition's Team without `viewDraft`, and a soft-deleted Team without `manageCompetition`. `ledger.listForCompetition({ competitionId, limit, teamId?, sourceKind? })` needs `manageCompetition`, adds `team: { teamId, name }` to each row, and filters by Team and by source kind (a Reversal keeps its original's kind). `by_competition_and_team` orders by Team before `_creationTime`, so it collects the Competition's rows and sorts them in memory: fine at thousands of rows, but past ~16k it hits Convex's per-query read limits and needs an index that leads with time.
 
 Derived (from this table only): team total, per-User total within a Team, rank, gap to next, sliced standings by `occurredAt` bucket, whether a source is live.
 

@@ -156,6 +156,36 @@ test("an adjustment opens My Team at the Ledger", async () => {
   expect(screen.getSearchParams()).toEqual({ focus: "ledger" });
 });
 
+test("a new Mission opens its Mission card", async () => {
+  let missionId: Id<"missions"> | undefined;
+  const { screen } = await renderAt("/inbox", {
+    as: "user_2026_member",
+    seed: async (t) => {
+      const competitionId = await seedSeason(t, "2026");
+      missionId = (await t.run((ctx) => ctx.db.query("missions").first()))!._id;
+      await seedNotifications(t, await userIdOf(t, "user_2026_member"), [
+        { competitionId, event: { kind: "missionOpened", missionId } },
+      ]);
+    },
+  });
+
+  fireEvent.press(await screen.findByText("New mission"));
+
+  await waitFor(() => expect(screen.getPathname()).toBe(`/missions/${missionId}`));
+  expect(await screen.findByRole("header", { name: "Climb every stair in the old town" })).toBeTruthy();
+});
+
+test("an approved Mission opens its MissionClaim screen", async () => {
+  const { screen, t } = await renderAt("/inbox", { as: "user_2026_captain", seed: (t) => seedSeason(t, "2026") });
+  const row = (await notificationsOf(t, "user_2026_captain")).find((row) => row.event.kind === "missionClaimApproved")!;
+  const claimId = row.event.kind === "missionClaimApproved" ? row.event.missionClaimId : undefined;
+
+  fireEvent.press(await screen.findByText("Mission approved"));
+
+  await waitFor(() => expect(screen.getPathname()).toBe(`/claims/${claimId}`));
+  expect(await screen.findByText("Eight staircases, photos attached.")).toBeTruthy();
+});
+
 test("a row from another Competition switches to it before opening its target", async () => {
   let y2025: Id<"competitions"> | undefined;
   const { screen } = await renderAt("/", {

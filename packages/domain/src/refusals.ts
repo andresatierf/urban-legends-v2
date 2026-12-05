@@ -1,5 +1,6 @@
 import { getLocale, type Locale, m } from "@urban-legends/i18n";
-import { type CapBreach, capReachedText } from "./entries";
+import { type CapBreach, capReachedText, ENTRY_DESCRIPTION_MAX } from "./entries";
+import { CLAIM_EVIDENCE_MAX, type ClaimBlock } from "./missions";
 import { type DeletedUser, REFUSAL_CODES, type RefusalCode } from "./index";
 
 // A backend Refusal as the apps word it. Rendered in `locale`, by default the
@@ -59,4 +60,52 @@ export function entryRefusalText(
     return m["error.invalidEvidenceCount.range"]({ min, max }, { locale });
   }
   return refusalMessage(error, locale);
+}
+
+/**
+ * The client's own checks on a claim's note and image count, before anything
+ * is uploaded: the note first, then the images against `max`.
+ */
+export function claimIssue(
+  note: string,
+  imageCount: number,
+  { locale = getLocale(), max = CLAIM_EVIDENCE_MAX }: { locale?: Locale; max?: number } = {},
+): string | null {
+  if (note.trim().length > ENTRY_DESCRIPTION_MAX) return m["missionClaim.noteTooLong"]({ max: ENTRY_DESCRIPTION_MAX }, { locale });
+  if (imageCount > max) return m["missionClaim.tooManyImages"]({ max }, { locale });
+  return null;
+}
+
+/** Why a Team may not claim a Mission (`missions.get`'s `claimBlockedBy`), as a sentence. */
+export function claimBlockedText(block: ClaimBlock, locale: Locale = getLocale()): string {
+  return m[`mission.claimBlocked.${block}`]({}, { locale });
+}
+
+/**
+ * A MissionClaim write's refusal as a sentence. `invalidTransition` means the
+ * Mission is no longer open when claiming, and the claim moved on when
+ * editing; the Competition and Team refusals read as Claim's disabled reasons
+ * do. `invalidEvidenceCount` gives the allowance the refusal carries, and
+ * `invalidDescription` speaks of the note. Anything else is `refusalMessage`'s.
+ */
+export function claimRefusalText(error: unknown, write: "create" | "edit", locale: Locale = getLocale()): string {
+  const code = refusalCode(error);
+  switch (code) {
+    case "invalidTransition":
+      return write === "create" ? claimBlockedText(code, locale) : m["missionClaim.changedMeanwhile"]({}, { locale });
+    case "notOnTeam":
+    case "competitionEnded":
+    case "competitionNotActive":
+    case "claimPending":
+    case "completionLimitReached":
+      return claimBlockedText(code, locale);
+    case "invalidDescription":
+      return m["missionClaim.noteTooLong"]({ max: ENTRY_DESCRIPTION_MAX }, { locale });
+    case "invalidEvidenceCount": {
+      const { max } = refusalData(error) as { max: number };
+      return m["missionClaim.tooManyImages"]({ max }, { locale });
+    }
+    default:
+      return refusalMessage(error, locale);
+  }
 }
