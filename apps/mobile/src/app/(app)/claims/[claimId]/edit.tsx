@@ -27,12 +27,12 @@ export default function EditClaim() {
   if (claim === undefined) return <LoadingView />;
   if (claim.canEdit) formShown.current = true;
   if (!formShown.current) {
-    return <EmptyState title={m["missionClaim.editTitle"]()} body={m["missionClaim.nothingToEdit"]()} />;
+    return <EmptyState title={m["claim.editTitle"]()} body={m["missionClaim.nothingToEdit"]()} />;
   }
   const initial = { note: claim.note ?? "", linkedEntryIds: claim.linkedEntries.map((entry) => entry.entryId) };
   return (
     <ClaimForm
-      title={m["missionClaim.editTitle"]()}
+      title={m["claim.editTitle"]()}
       competitionId={claim.competitionId}
       timezone={claim.timezone}
       initial={initial}

@@ -1,6 +1,6 @@
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
-import { ENTRY_DESCRIPTION_MAX, refusalCode, refusalMessage } from "@urban-legends/domain";
+import { claimIssue, claimRefusalText } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -26,26 +26,6 @@ export type ClaimSubmission = {
   linkedEntryIds: Id<"entries">[];
   storageIds?: Id<"_storage">[];
 };
-
-/**
- * A claim write's refusal as a sentence. `invalidEvidenceCount` and
- * `invalidDescription` speak of the claim's images and note; `invalidTransition`
- * is a closed Mission when claiming, and a claim reviewed or withdrawn
- * meanwhile when editing. Anything else is `refusalMessage`'s.
- */
-export function claimRefusalText(error: unknown, { editing }: { editing: boolean }): string {
-  switch (refusalCode(error)) {
-    case "invalidEvidenceCount":
-      // The refusal carries the server's allowance.
-      return m["missionClaim.tooManyImages"]({ max: (error as { data: { max: number } }).data.max });
-    case "invalidDescription":
-      return m["missionClaim.noteTooLong"]({ max: ENTRY_DESCRIPTION_MAX });
-    case "invalidTransition":
-      return editing ? m["missionClaim.changedMeanwhile"]() : m["mission.claimBlocked.invalidTransition"]();
-    default:
-      return refusalMessage(error);
-  }
-}
 
 /**
  * Claim Mission's and Edit claim's one form: the note, the Team's linkable
@@ -83,12 +63,9 @@ export function ClaimForm({
   const [pending, setPending] = useState(false);
 
   const submit = async () => {
-    if (note.trim().length > ENTRY_DESCRIPTION_MAX) {
-      setMessage(m["missionClaim.noteTooLong"]({ max: ENTRY_DESCRIPTION_MAX }));
-      return;
-    }
-    if (images.length > CLAIM_EVIDENCE_MAX) {
-      setMessage(m["missionClaim.tooManyImages"]({ max: CLAIM_EVIDENCE_MAX }));
+    const issue = claimIssue(note, images.length, { max: CLAIM_EVIDENCE_MAX });
+    if (issue !== null) {
+      setMessage(issue);
       return;
     }
     setMessage(undefined);
@@ -101,7 +78,7 @@ export function ClaimForm({
       }
       await onSubmit({ note, linkedEntryIds: linked, ...(storageIds !== undefined && { storageIds }) });
     } catch (error) {
-      setMessage(claimRefusalText(error, { editing }));
+      setMessage(claimRefusalText(error, editing ? "edit" : "create"));
       setPending(false);
     }
   };
@@ -113,9 +90,9 @@ export function ClaimForm({
       </Text>
 
       <View className="gap-2">
-        <Text className={fieldLabel}>{m["missionClaim.note"]()}</Text>
+        <Text className={fieldLabel}>{m["claim.note"]()}</Text>
         <TextInput
-          accessibilityLabel={m["missionClaim.note"]()}
+          accessibilityLabel={m["claim.note"]()}
           value={note}
           onChangeText={setNote}
           multiline
@@ -188,7 +165,7 @@ function LinkedEntriesPicker({
     <View className="gap-2">
       <Text className={fieldLabel}>{m["missionClaim.linkEntries"]()}</Text>
       {page !== undefined && page.rows.length === 0 && (
-        <Text className="font-sans text-muted-foreground">{m["missionClaim.noLinkableEntries"]()}</Text>
+        <Text className="font-sans text-muted-foreground">{m["claim.noLinkable"]()}</Text>
       )}
       {page?.rows.map((entry) => {
         const checked = value.includes(entry.entryId);

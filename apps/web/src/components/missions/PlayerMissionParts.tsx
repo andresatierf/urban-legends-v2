@@ -1,44 +1,11 @@
-import { ENTRY_DESCRIPTION_MAX, refusalCode, refusalMessage, type TeamClaimState } from "@urban-legends/domain";
+import type { TeamClaimState } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { Badge } from "~/components/ui/badge";
 import { formatInstant } from "~/lib/datetime";
 
 // The small pieces the public Mission pages and the MissionClaim pages share.
-
-/** The most images of Evidence one claim carries, as `missionClaims` checks it. */
-export const CLAIM_EVIDENCE_MAX = 10;
-
-/** The client's own checks on a claim's note and Evidence, before anything is uploaded. */
-export function claimIssue(note: string, imageCount: number): string | null {
-  if (note.trim().length > ENTRY_DESCRIPTION_MAX) return m["claim.noteTooLong"]({ max: ENTRY_DESCRIPTION_MAX });
-  if (imageCount > CLAIM_EVIDENCE_MAX) return m["claim.tooManyImages"]({ max: CLAIM_EVIDENCE_MAX });
-  return null;
-}
-
-/**
- * A claim write's refusal as a sentence. `invalidTransition` means the Mission
- * is no longer open when claiming, and the claim moved on when editing; the
- * Competition and Team refusals read as Claim's disabled reasons do.
- */
-export function claimRefusalText(error: unknown, write: "create" | "edit"): string {
-  const code = refusalCode(error);
-  switch (code) {
-    case "invalidTransition":
-      return write === "create" ? m["missions.blocked.invalidTransition"]() : m["claim.changedMeanwhile"]();
-    case "notOnTeam":
-    case "competitionEnded":
-    case "competitionNotActive":
-    case "claimPending":
-    case "completionLimitReached":
-      return m[`missions.blocked.${code}`]();
-    case "invalidDescription":
-      return m["claim.noteTooLong"]({ max: ENTRY_DESCRIPTION_MAX });
-    case "invalidEvidenceCount":
-      return m["claim.tooManyImages"]({ max: CLAIM_EVIDENCE_MAX });
-    default:
-      return refusalMessage(error);
-  }
-}
+// A claim's client checks and refusal sentences are the domain's `claimIssue`
+// and `claimRefusalText`, which mobile shares.
 
 export type ClaimStatus = "pending" | "approved" | "rejected" | "withdrawn";
 

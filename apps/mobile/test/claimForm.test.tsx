@@ -148,7 +148,7 @@ test("a claim the Team made meanwhile is refused inline as claimPending", async 
 
   fireEvent.press(screen.getByRole("button", { name: "Submit claim" }));
 
-  expect(await screen.findByText("This team already has a claim for this mission awaiting review.")).toBeTruthy();
+  expect(await screen.findByText("Your team already has a claim awaiting review.")).toBeTruthy();
   expect(screen.getPathname()).toBe(`/missions/${seeded!.harbour}/claim`);
 });
 
@@ -162,7 +162,7 @@ test("more images than a claim takes are refused inline as invalidEvidenceCount,
   await addFromLibrary(screen, 11);
   fireEvent.press(screen.getByRole("button", { name: "Submit claim" }));
 
-  expect(await screen.findByText("A claim takes at most 10 images.")).toBeTruthy();
+  expect(await screen.findByText("Add at most 10 images.")).toBeTruthy();
   expect(screen.getPathname()).toBe(`/missions/${seeded!.harbour}/claim`);
   const claims = await t.run((ctx) => ctx.db.query("missionClaims").collect());
   expect(claims.filter((claim) => claim.missionId === seeded!.harbour)).toHaveLength(0);
@@ -247,7 +247,7 @@ test("an edit with more images than a claim takes is refused inline, and the Evi
   await addFromLibrary(screen, 11);
   fireEvent.press(screen.getByRole("button", { name: "Save changes" }));
 
-  expect(await screen.findByText("A claim takes at most 10 images.")).toBeTruthy();
+  expect(await screen.findByText("Add at most 10 images.")).toBeTruthy();
   expect(screen.getPathname()).toBe(`/claims/${seeded!.bridgePending}/edit`);
   expect(await evidenceOf(t, seeded!.bridgePending)).toHaveLength(2);
 });
