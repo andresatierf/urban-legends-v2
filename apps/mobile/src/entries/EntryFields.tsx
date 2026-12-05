@@ -44,7 +44,7 @@ export function EntryFields({
   const closesOnChoice = Platform.OS === "android";
 
   const whenButton = (mode: "date" | "time") => {
-    const label = mode === "date" ? m["entries.date"]() : m["entries.time"]();
+    const label = mode === "date" ? m["entry.date"]() : m["entry.time"]();
     return (
       <Pressable
         accessibilityRole="button"
@@ -61,7 +61,7 @@ export function EntryFields({
   return (
     <>
       <View accessibilityRole="radiogroup" className="gap-2">
-        <Text className={fieldLabel}>{m["entries.tier"]()}</Text>
+        <Text className={fieldLabel}>{m["entry.tier"]()}</Text>
         {tiers.map((tier) => {
           const checked = value.tier === tier.key;
           return (
@@ -79,7 +79,7 @@ export function EntryFields({
       </View>
 
       <View className="gap-2">
-        <Text className={fieldLabel}>{m["entries.occurredAt"]()}</Text>
+        <Text className={fieldLabel}>{m["entry.occurredAt"]()}</Text>
         <View className="flex-row gap-2">
           {whenButton("date")}
           {whenButton("time")}
@@ -104,7 +104,7 @@ export function EntryFields({
                 onPress={() => setPicking(null)}
                 className="items-center rounded-md border border-border bg-card px-4 py-3"
               >
-                <Text className="font-sans font-medium text-card-foreground">{m["entries.done"]()}</Text>
+                <Text className="font-sans font-medium text-card-foreground">{m["entry.done"]()}</Text>
               </Pressable>
             )}
           </View>
@@ -113,9 +113,9 @@ export function EntryFields({
       </View>
 
       <View className="gap-2">
-        <Text className={fieldLabel}>{m["entries.description"]()}</Text>
+        <Text className={fieldLabel}>{m["entry.description"]()}</Text>
         <TextInput
-          accessibilityLabel={m["entries.description"]()}
+          accessibilityLabel={m["entry.description"]()}
           value={value.description}
           onChangeText={(description) => set({ description })}
           multiline
@@ -139,7 +139,7 @@ export function RosterPicker({
   viewerId,
   value,
   onChange,
-  label = m["entries.whoTookPart"](),
+  label = m["entry.whoTookPart"](),
 }: {
   team: Teammate[];
   viewerId?: string;
@@ -171,7 +171,7 @@ export function RosterPicker({
   return (
     <View className="gap-2">
       <Text className={fieldLabel}>{label}</Text>
-      {viewer !== undefined && row(viewer, true, true, m["entries.you"]({ name: displayName(viewer.user) }))}
+      {viewer !== undefined && row(viewer, true, true, m["entry.you"]({ name: displayName(viewer.user) }))}
       {teammates.map((member) => row(member, value.includes(member.userId), false, displayName(member.user)))}
     </View>
   );

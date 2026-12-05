@@ -128,7 +128,7 @@ function ShellNavigator() {
         <Stack.Screen name="entries/[entryId]" options={{ ...pushed, title: m["shell.entry"]() }} />
         <Stack.Screen
           name="entries/new"
-          options={{ ...pushed, presentation: "modal", title: m["entries.recordEntry"]() }}
+          options={{ ...pushed, presentation: "modal", title: m["entry.record"]() }}
         />
         <Stack.Screen
           name="entries/[entryId]/fulfil"
@@ -136,11 +136,11 @@ function ShellNavigator() {
         />
         <Stack.Screen
           name="entries/[entryId]/edit"
-          options={{ ...pushed, presentation: "modal", title: m["entries.editTitle"]() }}
+          options={{ ...pushed, presentation: "modal", title: m["entry.editTitle"]() }}
         />
         <Stack.Screen
           name="evidence/[evidenceId]"
-          options={{ ...pushed, presentation: "modal", title: m["entries.evidence"]() }}
+          options={{ ...pushed, presentation: "modal", title: m["entry.evidence"]() }}
         />
         <Stack.Screen name="missions/[missionId]" options={{ ...pushed, title: m["shell.mission"]() }} />
         <Stack.Screen name="claims/[claimId]" options={{ ...pushed, title: m["shell.missionClaim"]() }} />

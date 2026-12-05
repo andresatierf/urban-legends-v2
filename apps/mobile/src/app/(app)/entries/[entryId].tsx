@@ -53,7 +53,7 @@ export default function Entry() {
         </Text>
         {entry.reviewedAt !== undefined && (
           <Text className="font-sans text-sm text-muted-foreground">
-            {m["entries.reviewedOn"]({ date: formatInstant(entry.reviewedAt, entry.timezone) })}
+            {m["entry.reviewedOn"]({ date: formatInstant(entry.reviewedAt, entry.timezone) })}
           </Text>
         )}
       </View>
@@ -61,21 +61,21 @@ export default function Entry() {
       {entry.description !== undefined && <Text className="font-sans text-foreground">{entry.description}</Text>}
       {entry.rejectionReason !== undefined && (
         <Text className="font-sans text-destructive">
-          {m["entries.rejectionReason"]({ reason: entry.rejectionReason })}
+          {m["entry.rejectionReason"]({ reason: entry.rejectionReason })}
         </Text>
       )}
 
       {entry.canFulfil && (
         <LinkButton
           href={{ pathname: "/entries/[entryId]/fulfil", params: { entryId: entry.entryId } }}
-          label={own?.fulfilled === true ? m["entries.replaceEvidence"]() : m["entries.fulfil"]()}
+          label={own?.fulfilled === true ? m["entry.replaceEvidence"]() : m["entry.fulfil"]()}
         />
       )}
       <EntryActions entry={entry} leaving={leaving} />
 
       <View className="gap-3">
         <Text accessibilityRole="header" className="font-heading text-lg font-semibold text-foreground">
-          {m["entries.roster"]()}
+          {m["entry.roster"]()}
         </Text>
         {entry.participations.map((participation) => (
           <View key={participation.participationId} className="rounded-lg border border-border bg-card p-4">
@@ -103,7 +103,7 @@ function Thumbnail({ evidenceId, index }: { evidenceId: Id<"evidence">; index: n
     <Link href={{ pathname: "/evidence/[evidenceId]", params: { evidenceId } }} asChild>
       <Pressable
         accessibilityRole="link"
-        accessibilityLabel={m["entries.openEvidence"]({ index })}
+        accessibilityLabel={m["entry.openEvidence"]({ index })}
         className="size-20 overflow-hidden rounded-md bg-muted"
       >
         {typeof url === "string" && <Image source={{ uri: url }} className="size-20" />}

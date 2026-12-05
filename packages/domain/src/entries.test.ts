@@ -63,11 +63,11 @@ const DAY_CAP = { scope: "user", window: "day", max: 1, counts: "all" } as const
 const WEEK_GROUP_CAP = { scope: "team", window: "week", max: 2, counts: "group" } as const;
 
 const at = (iso: string) => Date.parse(iso);
-const entry = (occurredAt: string, roster: string[], { group = false, teamId = "t1" } = {}): CapEntry => ({
+const entry = (occurredAt: string, roster: string[], { groupQualified = false, teamId = "t1" } = {}): CapEntry => ({
   teamId,
   roster,
   occurredAt: at(occurredAt),
-  group,
+  groupQualified,
 });
 
 describe("capBreach", () => {
@@ -129,8 +129,8 @@ describe("capBreach", () => {
   describe("a team week Cap on group Entries", () => {
     // Mon 9 Mar to Sun 15 Mar 2026, Lisbon on UTC+0.
     const twoGroups = [
-      entry("2026-03-09T00:00:00Z", ["ana", "bea"], { group: true }),
-      entry("2026-03-15T23:59:00Z", ["ana", "bea"], { group: true }),
+      entry("2026-03-09T00:00:00Z", ["ana", "bea"], { groupQualified: true }),
+      entry("2026-03-15T23:59:00Z", ["ana", "bea"], { groupQualified: true }),
     ];
 
     test("catches a third group Entry in the same ISO week", () => {
@@ -138,7 +138,7 @@ describe("capBreach", () => {
         capBreach({
           caps: [WEEK_GROUP_CAP],
           timeZone: LISBON,
-          candidate: entry("2026-03-12T12:00:00Z", ["ana", "bea"], { group: true }),
+          candidate: entry("2026-03-12T12:00:00Z", ["ana", "bea"], { groupQualified: true }),
           counted: twoGroups,
         }),
       ).toEqual({ cap: WEEK_GROUP_CAP, windowStart: at("2026-03-09T00:00:00Z") });
@@ -160,11 +160,11 @@ describe("capBreach", () => {
         capBreach({
           caps: [WEEK_GROUP_CAP],
           timeZone: LISBON,
-          candidate: entry("2026-03-12T12:00:00Z", ["ana", "bea"], { group: true }),
+          candidate: entry("2026-03-12T12:00:00Z", ["ana", "bea"], { groupQualified: true }),
           counted: [
             twoGroups[0]!,
             entry("2026-03-10T12:00:00Z", ["ana"]),
-            entry("2026-03-10T12:00:00Z", ["x", "y"], { group: true, teamId: "t2" }),
+            entry("2026-03-10T12:00:00Z", ["x", "y"], { groupQualified: true, teamId: "t2" }),
           ],
         }),
       ).toBeNull();
@@ -175,7 +175,7 @@ describe("capBreach", () => {
         capBreach({
           caps: [WEEK_GROUP_CAP],
           timeZone: LISBON,
-          candidate: entry("2026-03-16T00:00:00Z", ["ana", "bea"], { group: true }),
+          candidate: entry("2026-03-16T00:00:00Z", ["ana", "bea"], { groupQualified: true }),
           counted: twoGroups,
         }),
       ).toBeNull();
@@ -224,10 +224,10 @@ describe("capBreach", () => {
   });
 
   test("reports the first Cap in configured order, then the first member in roster order", () => {
-    const candidate = entry("2026-03-12T18:00:00Z", ["ana", "bea", "caio"], { group: true });
+    const candidate = entry("2026-03-12T18:00:00Z", ["ana", "bea", "caio"], { groupQualified: true });
     const counted = [
-      entry("2026-03-10T08:00:00Z", ["bea", "caio"], { group: true }),
-      entry("2026-03-11T08:00:00Z", ["bea", "caio"], { group: true }),
+      entry("2026-03-10T08:00:00Z", ["bea", "caio"], { groupQualified: true }),
+      entry("2026-03-11T08:00:00Z", ["bea", "caio"], { groupQualified: true }),
       entry("2026-03-12T08:00:00Z", ["caio"]),
       entry("2026-03-12T09:00:00Z", ["bea"]),
     ];

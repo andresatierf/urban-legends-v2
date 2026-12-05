@@ -41,7 +41,7 @@ export default function EditEntry() {
   const team = useQuery(api.teams.get, entry === undefined ? "skip" : { teamId: entry.teamId });
 
   if (entry === undefined) return <LoadingView />;
-  if (!entry.canEdit) return <EmptyState title={m["entries.editTitle"]()} body={m["entries.nothingToEdit"]()} />;
+  if (!entry.canEdit) return <EmptyState title={m["entry.editTitle"]()} body={m["entry.nothingToEdit"]()} />;
   if (options === undefined || team === undefined) return <LoadingView />;
   return <EditForm entry={entry} options={options} team={team} />;
 }
@@ -71,7 +71,7 @@ function EditForm({ entry, options, team }: { entry: Entry; options: Options; te
 
   const submit = async () => {
     if (!entryDescriptionValid(draft.description)) {
-      setMessage(m["entries.descriptionTooLong"]({ max: ENTRY_DESCRIPTION_MAX }));
+      setMessage(m["entry.descriptionTooLong"]({ max: ENTRY_DESCRIPTION_MAX }));
       return;
     }
     const changes = {
@@ -98,7 +98,7 @@ function EditForm({ entry, options, team }: { entry: Entry; options: Options; te
 
       <View className="gap-3">
         <Text accessibilityRole="header" className="font-heading text-lg font-semibold text-foreground">
-          {m["entries.roster"]()}
+          {m["entry.roster"]()}
         </Text>
         {entry.participations.map((participation) => (
           <RosterRow key={participation.participationId} entry={entry} participation={participation} />
@@ -106,11 +106,11 @@ function EditForm({ entry, options, team }: { entry: Entry; options: Options; te
       </View>
 
       {teammates.length > 0 && (
-        <RosterPicker team={teammates} value={picked} onChange={setAdding} label={m["entries.addMembers"]()} />
+        <RosterPicker team={teammates} value={picked} onChange={setAdding} label={m["entry.addMembers"]()} />
       )}
 
       <View className="gap-2">
-        <ActionButton label={m["entries.saveChanges"]()} pending={pending} onPress={() => void submit()} />
+        <ActionButton label={m["entry.saveChanges"]()} pending={pending} onPress={() => void submit()} />
         <InlineRefusal message={message} />
       </View>
     </ScrollView>
@@ -128,16 +128,16 @@ function RosterRow({ entry, participation }: { entry: Entry; participation: Part
       <RosterMark member={participation} />
       {participation.userId !== entry.createdBy && (
         <ActionButton
-          label={m["entries.removeMember"]({ name })}
+          label={m["entry.removeMember"]({ name })}
           variant="outline"
           onPress={() => setConfirming(true)}
         />
       )}
       {confirming && (
         <ConfirmSheet
-          title={m["entries.removeMemberTitle"]({ name })}
-          body={m["entries.removeMemberBody"]()}
-          confirmLabel={m["entries.removeMemberConfirm"]()}
+          title={m["entry.removeMemberTitle"]({ name })}
+          body={m["entry.removeMemberBody"]()}
+          confirmLabel={m["entry.removeMemberConfirm"]()}
           describeRefusal={entryRefusal(entry)}
           onConfirm={() => removeMember({ entryId: entry.entryId, userId: participation.userId })}
           onClose={() => setConfirming(false)}

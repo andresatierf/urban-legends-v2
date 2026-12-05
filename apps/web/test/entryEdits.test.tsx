@@ -2,6 +2,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
 import type { TestBackend } from "@urban-legends/backend/testing";
+import { type FunctionReference, getFunctionName } from "convex/server";
 import { ConvexError } from "convex/values";
 import { toast } from "sonner";
 import { afterEach, describe, expect, test } from "vitest";
@@ -114,6 +115,14 @@ async function dialogsClosed() {
   });
 }
 
+/** Saves the inline edit form and confirms it. */
+async function saveEdit(form: ReturnType<typeof within>) {
+  fireEvent.click(form.getByRole("button", { name: "Save changes" }));
+  const confirm = within(await screen.findByRole("alertdialog", { name: "Save changes to this entry?" }));
+  fireEvent.click(confirm.getByRole("button", { name: "Save changes" }));
+  await dialogsClosed();
+}
+
 function rosterNames() {
   return [...main().getByRole("list", { name: "Roster" }).children].map(
     (row) => within(row as HTMLElement).getAllByText(/^(Alpha Lead|Sam|Kim)$/)[0]!.textContent,
@@ -146,7 +155,7 @@ describe("inline edit", () => {
     fireEvent.change(form.getByLabelText("Tier"), { target: { value: "urbanSports" } });
     fireEvent.change(form.getByLabelText("When it happened"), { target: { value: "2026-03-13T08:15" } });
     fireEvent.change(form.getByLabelText("Description (optional)"), { target: { value: "Stairs at dawn" } });
-    fireEvent.click(form.getByRole("button", { name: "Save changes" }));
+    await saveEdit(form);
 
     await waitFor(() => expect(main().queryByRole("form", { name: "Edit entry" })).toBeNull());
     expect(await main().findByRole("heading", { level: 1, name: "Urban Sports" })).toBeTruthy();
@@ -164,7 +173,7 @@ describe("inline edit", () => {
     fireEvent.click(main().getByRole("button", { name: "Edit" }));
     const form = within(await main().findByRole("form", { name: "Edit entry" }));
     fireEvent.change(form.getByLabelText("When it happened"), { target: { value: "2026-03-10T18:00" } });
-    fireEvent.click(form.getByRole("button", { name: "Save changes" }));
+    await saveEdit(form);
 
     expect(await form.findByText("Alpha Lead already has 1 entry on Mar 10 (limit: 1 per person per day).")).toBeTruthy();
     expect((await entry(t, seeded.withSam))!.occurredAt).toBe(MARCH_12);
@@ -175,7 +184,7 @@ describe("inline edit", () => {
     fireEvent.click(main().getByRole("button", { name: "Edit" }));
     const form = within(await main().findByRole("form", { name: "Edit entry" }));
     fireEvent.change(form.getByLabelText("When it happened"), { target: { value: "2025-12-20T10:00" } });
-    fireEvent.click(form.getByRole("button", { name: "Save changes" }));
+    await saveEdit(form);
 
     expect(await form.findByText("That time is outside the scoring window, or still in the future.")).toBeTruthy();
   });
@@ -184,10 +193,11 @@ describe("inline edit", () => {
     const { mutation } = await openEntry("withSam", CAPTAIN);
     fireEvent.click(main().getByRole("button", { name: "Edit" }));
     const form = within(await main().findByRole("form", { name: "Edit entry" }));
+    fireEvent.change(form.getByLabelText("Description (optional)"), { target: { value: "Too late" } });
     mutation.mockImplementationOnce(async () => {
       throw new ConvexError({ code: "invalidTransition" });
     });
-    fireEvent.click(form.getByRole("button", { name: "Save changes" }));
+    await saveEdit(form);
 
     expect(await form.findByText("This entry changed in the meantime. Check it and try again.")).toBeTruthy();
   });
@@ -203,12 +213,64 @@ describe("inline edit", () => {
     expect((await entry(t, seeded.withSam))!.description).toBeUndefined();
   });
 
+  test("saving asks first, and cancelling the confirm keeps the form and the Entry as they were", async () => {
+    const { t, seeded } = await openEntry("withSam", CAPTAIN);
+    fireEvent.click(main().getByRole("button", { name: "Edit" }));
+    const form = within(await main().findByRole("form", { name: "Edit entry" }));
+    fireEvent.change(form.getByLabelText("Description (optional)"), { target: { value: "Not yet" } });
+    fireEvent.click(form.getByRole("button", { name: "Save changes" }));
+
+    const confirm = within(await screen.findByRole("alertdialog", { name: "Save changes to this entry?" }));
+    fireEvent.click(confirm.getByRole("button", { name: "Cancel" }));
+
+    await dialogsClosed();
+    expect((main().getByLabelText("Description (optional)") as HTMLTextAreaElement).value).toBe("Not yet");
+    expect((await entry(t, seeded.withSam))!.description).toBeUndefined();
+  });
+
+  test("sends only what changed, so a description edit leaves when it happened to the second", async () => {
+    // Recorded at 10:00:42, which the minute-precision field can't show.
+    const seed = async (t: TestBackend) => {
+      const world = await seedWorld(t);
+      await t.run((ctx) => ctx.db.patch(world.withSam, { occurredAt: MARCH_12 + 42_000 }));
+      return world;
+    };
+    const { t, seeded, mutation } = await openEntry("withSam", CAPTAIN, seed);
+    fireEvent.click(main().getByRole("button", { name: "Edit" }));
+    const form = within(await main().findByRole("form", { name: "Edit entry" }));
+    fireEvent.change(form.getByLabelText("Description (optional)"), { target: { value: "Stairs at dawn" } });
+    await saveEdit(form);
+
+    expect(await main().findByText("Stairs at dawn")).toBeTruthy();
+    expect(mutation.mock.calls.map(([, args]) => args)).toContainEqual({
+      entryId: seeded.withSam,
+      description: "Stairs at dawn",
+    });
+    expect(await entry(t, seeded.withSam)).toMatchObject({
+      tier: "regular",
+      description: "Stairs at dawn",
+      occurredAt: MARCH_12 + 42_000,
+    });
+  });
+
+  test("saving with nothing changed closes the form without a write", async () => {
+    const { mutation } = await openEntry("withSam", CAPTAIN);
+    fireEvent.click(main().getByRole("button", { name: "Edit" }));
+    const form = within(await main().findByRole("form", { name: "Edit entry" }));
+    fireEvent.click(form.getByRole("button", { name: "Save changes" }));
+
+    await waitFor(() => expect(main().queryByRole("form", { name: "Edit entry" })).toBeNull());
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    const called = mutation.mock.calls.map(([reference]) => getFunctionName(reference as FunctionReference<"mutation">));
+    expect(called).not.toContain("entries:update");
+  });
+
   test("the Captain edits an Entry a member recorded", async () => {
     const { t, seeded } = await openEntry("samsOwn", CAPTAIN);
     fireEvent.click(main().getByRole("button", { name: "Edit" }));
     const form = within(await main().findByRole("form", { name: "Edit entry" }));
     fireEvent.change(form.getByLabelText("Description (optional)"), { target: { value: "Checked by the Captain" } });
-    fireEvent.click(form.getByRole("button", { name: "Save changes" }));
+    await saveEdit(form);
 
     expect(await main().findByText("Checked by the Captain")).toBeTruthy();
     expect((await entry(t, seeded.samsOwn))!.description).toBe("Checked by the Captain");
@@ -228,7 +290,7 @@ describe("adding members", () => {
     });
     expect(main().getByText("Pending review")).toBeTruthy();
 
-    fireEvent.click(main().getByRole("button", { name: "Add members" }));
+    fireEvent.click(await main().findByRole("button", { name: "Add members" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Add members" }));
     // Only live Teammates not yet on the roster are offered.
     expect(dialog.queryByRole("checkbox", { name: "Alpha Lead" })).toBeNull();
@@ -244,7 +306,7 @@ describe("adding members", () => {
 
   test("an added member who would break a Cap is refused with the Cap's sentence", async () => {
     const { t, seeded } = await openEntry("solo", CAPTAIN);
-    fireEvent.click(main().getByRole("button", { name: "Add members" }));
+    fireEvent.click(await main().findByRole("button", { name: "Add members" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Add members" }));
     fireEvent.click(dialog.getByRole("checkbox", { name: "Kim" }));
     fireEvent.click(dialog.getByRole("button", { name: "Add" }));
@@ -255,7 +317,7 @@ describe("adding members", () => {
 
   test("the Captain adds a member to an Entry a member recorded", async () => {
     const { t, seeded } = await openEntry("samsOwn", CAPTAIN);
-    fireEvent.click(main().getByRole("button", { name: "Add members" }));
+    fireEvent.click(await main().findByRole("button", { name: "Add members" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Add members" }));
     fireEvent.click(dialog.getByRole("checkbox", { name: "Kim" }));
     fireEvent.click(dialog.getByRole("button", { name: "Add" }));

@@ -1,6 +1,6 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { api } from "@urban-legends/backend/api";
-import { ADJUSTMENT_REASON_MAX } from "@urban-legends/domain";
+import { ADJUSTMENT_REASON_MAX, entryRefusalText, refusalCode } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -10,7 +10,6 @@ import { input } from "~/components/CompetitionDetailsFields";
 import { ConfirmDialog } from "~/components/ConfirmDialog";
 import { Button, buttonVariants } from "~/components/ui/button";
 import { userName } from "~/components/UserIdentity";
-import { entryRefusalText, refusalCode } from "~/lib/refusal";
 
 type Entry = FunctionReturnType<typeof api.entries.get>;
 type Preview = NonNullable<Entry["preview"]>;
@@ -37,28 +36,31 @@ function reviewRefusalText(error: unknown, entry: Entry): string {
 }
 
 /**
- * Approve and Reject for a viewer with `review` on the Entry's Team: Approve
- * and Reject on a pending Entry, Reject on an approved one (which reverses its
+ * Approve and Reject as `entries.get` allows them (`canApprove`, `canReject`):
+ * both on a pending Entry, Reject on an approved one (which reverses its
  * points) and Approve again on a rejected one. Nothing otherwise.
  */
 export function ReviewActions({ entry }: { entry: Entry }) {
   const [opened, setOpened] = useState<Opened | null>(null);
   const approve = useMutation(api.entries.approve);
 
-  if (!entry.canReview) return null;
-  const { status } = entry;
+  if (!entry.canApprove && !entry.canReject) return null;
   const close = () => setOpened(null);
+  // `canApprove` holds only from `pending` or `rejected`, `canReject` only from `pending` or `approved`.
+  const again = entry.status === "rejected";
 
   return (
     <div role="group" aria-label={m["review.actions"]()} className="flex flex-wrap gap-2">
-      {status === "pending" && (
-        <Button onClick={() => setOpened({ kind: "approve", from: "pending" })}>{m["review.approve"]()}</Button>
+      {entry.canApprove && (
+        <Button onClick={() => setOpened({ kind: "approve", from: again ? "rejected" : "pending" })}>
+          {again ? m["review.approveAgain"]() : m["review.approve"]()}
+        </Button>
       )}
-      {status === "rejected" && (
-        <Button onClick={() => setOpened({ kind: "approve", from: "rejected" })}>{m["review.approveAgain"]()}</Button>
-      )}
-      {(status === "pending" || status === "approved") && (
-        <Button variant="destructive" onClick={() => setOpened({ kind: "reject", from: status })}>
+      {entry.canReject && (
+        <Button
+          variant="destructive"
+          onClick={() => setOpened({ kind: "reject", from: entry.status === "approved" ? "approved" : "pending" })}
+        >
           {m["review.reject"]()}
         </Button>
       )}

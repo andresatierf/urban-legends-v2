@@ -51,12 +51,12 @@ function EntriesList() {
             params={{ competitionId: competition._id }}
             className={buttonVariants({ size: "lg" })}
           >
-            {m["entries.recordEntry"]()}
+            {m["entry.record"]()}
           </Link>
         )}
       </header>
 
-      <div role="group" aria-label={m["entries.filter"]()} className="flex flex-wrap gap-2">
+      <div role="group" aria-label={m["entry.filter"]()} className="flex flex-wrap gap-2">
         {FILTERS.map((option) => (
           <Button
             key={option}
@@ -68,7 +68,7 @@ function EntriesList() {
               setLimit(PAGE);
             }}
           >
-            {m[`entries.filter.${option}`]()}
+            {m[`entry.filter.${option}`]()}
           </Button>
         ))}
       </div>
@@ -77,13 +77,13 @@ function EntriesList() {
         <LoadingView />
       ) : page.rows.length === 0 ? (
         filter === "all" ? (
-          <EmptyState title={m["entries.emptyTitle"]()} body={m["entries.emptyBody"]()} />
+          <EmptyState title={m["entry.emptyTitle"]()} body={m["entry.emptyBody"]()} />
         ) : (
-          <p className="text-muted-foreground">{m["entries.emptyFiltered"]()}</p>
+          <p className="text-muted-foreground">{m["entry.emptyFiltered"]()}</p>
         )
       ) : (
         <>
-          <ul aria-label={m["entries.title"]()} className="flex flex-col divide-y divide-border rounded-md border border-border">
+          <ul aria-label={m["entry.title"]()} className="flex flex-col divide-y divide-border rounded-md border border-border">
             {page.rows.map((row) => (
               <EntryRow key={row.entryId} row={row} timeZone={competition.timezone} />
             ))}
@@ -91,7 +91,7 @@ function EntriesList() {
           {page.hasMore && (
             <div>
               <Button variant="outline" onClick={() => setLimit((l) => l + PAGE)}>
-                {m["entries.showMore"]()}
+                {m["entry.showMore"]()}
               </Button>
             </div>
           )}
@@ -128,7 +128,7 @@ function EntryRow({ row, timeZone }: { row: Row; timeZone: string }) {
         ))}
       </ul>
       {row.rejectionReason !== undefined && (
-        <p className="text-sm text-destructive">{m["entries.rejectionReason"]({ reason: row.rejectionReason })}</p>
+        <p className="text-sm text-destructive">{m["entry.rejectionReason"]({ reason: row.rejectionReason })}</p>
       )}
     </li>
   );

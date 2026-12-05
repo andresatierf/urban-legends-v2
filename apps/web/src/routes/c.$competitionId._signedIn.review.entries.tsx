@@ -54,7 +54,7 @@ function ReviewQueue() {
           {page.hasMore && (
             <div>
               <Button variant="outline" onClick={() => setLimit((l) => l + PAGE)}>
-                {m["entries.showMore"]()}
+                {m["entry.showMore"]()}
               </Button>
             </div>
           )}

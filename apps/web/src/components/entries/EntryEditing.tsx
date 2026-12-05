@@ -2,7 +2,7 @@ import { Dialog } from "@base-ui/react/dialog";
 import { useNavigate } from "@tanstack/react-router";
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
-import { ENTRY_DESCRIPTION_MAX } from "@urban-legends/domain";
+import { ENTRY_DESCRIPTION_MAX, entryRefusalText } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -13,7 +13,6 @@ import { ConfirmDialog } from "~/components/ConfirmDialog";
 import { Button, buttonVariants } from "~/components/ui/button";
 import { userName } from "~/components/UserIdentity";
 import { wallTime, zonedInstant } from "~/lib/datetime";
-import { entryRefusalText } from "~/lib/refusal";
 
 // Correcting an open Entry in place on its detail page. The creator or Captain
 // (`canEdit`) edits the Tier, description and `occurredAt`, adds and removes
@@ -64,23 +63,23 @@ export function EntryManagement({ entry }: { entry: Entry }) {
 
   const deleteEntry = async () => {
     if (!(await settle(remove({ entryId: entry.entryId }), entry, team))) return;
-    toast.success(m["entries.deleted"]());
+    toast.success(m["entry.deleted"]());
     await navigate({ to: "/c/$competitionId/entries", params: { competitionId: entry.competitionId } });
   };
 
   return (
-    <section aria-label={m["entries.editTitle"]()} className="flex flex-col gap-4">
+    <section aria-label={m["entry.editTitle"]()} className="flex flex-col gap-4">
       <div className="flex flex-wrap gap-2">
         <Button variant="outline" onClick={() => setEditing(true)} disabled={editing}>
-          {m["entries.edit"]()}
+          {m["entry.edit"]()}
         </Button>
         {candidates.length > 0 && (
           <Button variant="outline" onClick={() => setAdding(true)}>
-            {m["entries.addMembers"]()}
+            {m["entry.addMembers"]()}
           </Button>
         )}
         <Button variant="destructive" onClick={() => setDeleting(true)}>
-          {m["entries.delete"]()}
+          {m["entry.delete"]()}
         </Button>
       </div>
 
@@ -95,9 +94,9 @@ export function EntryManagement({ entry }: { entry: Entry }) {
       />
       <ConfirmDialog
         open={deleting}
-        title={m["entries.deleteTitle"]()}
-        body={m["entries.deleteBody"]()}
-        confirmLabel={m["entries.delete"]()}
+        title={m["entry.deleteTitle"]()}
+        body={m["entry.deleteBody"]()}
+        confirmLabel={m["entry.delete"]()}
         onConfirm={deleteEntry}
         onClose={() => setDeleting(false)}
       />
@@ -105,46 +104,60 @@ export function EntryManagement({ entry }: { entry: Entry }) {
   );
 }
 
-// The Tier, when and description, starting from the Entry as it stands. A
-// refusal (a Cap, the window, an Entry someone else moved on) stays in the form.
+type EntryChanges = { tier?: string; description?: string; occurredAt?: number };
+
+// The Tier, when and description, starting from the Entry as it stands. Save
+// asks first, then sends only the fields that changed, so an untouched
+// `occurredAt` is never rewritten at the field's minute precision nor checked
+// against the window and Caps again. A refusal (a Cap, the window, an Entry
+// someone else moved on) stays in the form.
 function EditEntryForm({ entry, team, onDone }: { entry: Entry; team: Team | undefined; onDone: () => void }) {
   const id = useId();
   const options = useQuery(api.entries.formOptions, { competitionId: entry.competitionId });
   const update = useMutation(api.entries.update);
+  const initialWhen = wallTime(entry.occurredAt, entry.timezone);
   const [tier, setTier] = useState(entry.tier);
-  const [when, setWhen] = useState(() => wallTime(entry.occurredAt, entry.timezone));
+  const [when, setWhen] = useState(initialWhen);
   const [description, setDescription] = useState(entry.description ?? "");
   const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
+  const [confirming, setConfirming] = useState<EntryChanges | null>(null);
 
-  const submit = async (event: FormEvent) => {
+  const submit = (event: FormEvent) => {
     event.preventDefault();
-    const occurredAt = zonedInstant(when, entry.timezone);
+    const occurredAt = when === initialWhen ? entry.occurredAt : zonedInstant(when, entry.timezone);
     if (Number.isNaN(occurredAt)) return setError(m["error.occurredOutsideWindow"]());
     if (description.trim().length > ENTRY_DESCRIPTION_MAX) {
-      return setError(m["entries.descriptionTooLong"]({ max: ENTRY_DESCRIPTION_MAX }));
+      return setError(m["entry.descriptionTooLong"]({ max: ENTRY_DESCRIPTION_MAX }));
     }
 
+    const changes: EntryChanges = {
+      ...(tier !== entry.tier && { tier }),
+      ...(occurredAt !== entry.occurredAt && { occurredAt }),
+      ...(description.trim() !== (entry.description ?? "") && { description }),
+    };
     setError(null);
-    setPending(true);
+    if (Object.keys(changes).length === 0) return onDone();
+    setConfirming(changes);
+  };
+
+  const save = async (changes: EntryChanges) => {
     try {
-      await update({ entryId: entry.entryId, tier, description, occurredAt });
-      toast.success(m["entries.saved"]());
+      await update({ entryId: entry.entryId, ...changes });
+      toast.success(m["entry.saved"]());
       onDone();
     } catch (thrown) {
       setError(refusalText(thrown, entry, team));
-      setPending(false);
     }
   };
 
   return (
     <form
-      aria-label={m["entries.editTitle"]()}
+      aria-label={m["entry.editTitle"]()}
       noValidate
       onSubmit={(event) => void submit(event)}
       className="flex flex-col gap-4 rounded-md border border-border p-4"
     >
-      <Field id={`${id}-tier`} label={m["entries.tier"]()}>
+      <Field id={`${id}-tier`} label={m["entry.tier"]()}>
         <select id={`${id}-tier`} value={tier} onChange={(event) => setTier(event.target.value)} className={`${input} h-9`}>
           {(options?.tiers ?? [{ key: entry.tier, label: entry.tierLabel }]).map((option) => (
             <option key={option.key} value={option.key}>
@@ -155,7 +168,7 @@ function EditEntryForm({ entry, team, onDone }: { entry: Entry; team: Team | und
       </Field>
 
       <div className="flex flex-col gap-2">
-        <Field id={`${id}-when`} label={m["entries.occurredAt"]()}>
+        <Field id={`${id}-when`} label={m["entry.occurredAt"]()}>
           <input
             id={`${id}-when`}
             type="datetime-local"
@@ -167,7 +180,7 @@ function EditEntryForm({ entry, team, onDone }: { entry: Entry; team: Team | und
         <p className="text-sm text-muted-foreground">{m["competition.timesIn"]({ timezone: entry.timezone })}</p>
       </div>
 
-      <Field id={`${id}-description`} label={m["entries.description"]()}>
+      <Field id={`${id}-description`} label={m["entry.description"]()}>
         <textarea
           id={`${id}-description`}
           value={description}
@@ -186,10 +199,18 @@ function EditEntryForm({ entry, team, onDone }: { entry: Entry; team: Team | und
         <Button type="button" variant="outline" onClick={onDone}>
           {m["common.cancel"]()}
         </Button>
-        <Button type="submit" disabled={pending || options === undefined}>
-          {m["entries.saveChanges"]()}
+        <Button type="submit" disabled={options === undefined}>
+          {m["entry.saveChanges"]()}
         </Button>
       </div>
+      <ConfirmDialog
+        open={confirming !== null}
+        title={m["entry.saveTitle"]()}
+        body={m["entry.saveBody"]()}
+        confirmLabel={m["entry.saveChanges"]()}
+        onConfirm={() => (confirming === null ? Promise.resolve() : save(confirming))}
+        onClose={() => setConfirming(null)}
+      />
     </form>
   );
 }
@@ -222,11 +243,11 @@ function AddMembersDialog({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (picked.length === 0) return setError(m["entries.addMembersPick"]());
+    if (picked.length === 0) return setError(m["entry.addMembersPick"]());
     setPending(true);
     try {
       await addMembers({ entryId: entry.entryId, userIds: picked });
-      toast.success(m["entries.membersAdded"]());
+      toast.success(m["entry.membersAdded"]());
       close();
     } catch (thrown) {
       setError(refusalText(thrown, entry, team));
@@ -240,10 +261,10 @@ function AddMembersDialog({
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/40" />
         <Dialog.Popup className={popup}>
-          <Dialog.Title className="font-heading text-lg font-semibold">{m["entries.addMembers"]()}</Dialog.Title>
+          <Dialog.Title className="font-heading text-lg font-semibold">{m["entry.addMembers"]()}</Dialog.Title>
           <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
             <fieldset className="flex flex-col gap-2">
-              <legend className="mb-2 text-sm font-medium">{m["entries.whoTookPart"]()}</legend>
+              <legend className="mb-2 text-sm font-medium">{m["entry.whoTookPart"]()}</legend>
               {candidates.map((member) => (
                 <label key={member.userId} className="inline-flex items-center gap-2 text-sm">
                   <input
@@ -269,7 +290,7 @@ function AddMembersDialog({
             <div className="flex justify-end gap-2">
               <Dialog.Close className={buttonVariants({ variant: "outline" })}>{m["common.cancel"]()}</Dialog.Close>
               <Button type="submit" disabled={pending}>
-                {m["entries.add"]()}
+                {m["entry.add"]()}
               </Button>
             </div>
           </form>
@@ -303,13 +324,13 @@ export function RosterMemberAction({
     return (
       <>
         <Button variant="outline" onClick={() => setConfirming(true)}>
-          {m["entries.withdraw"]()}
+          {m["entry.withdraw"]()}
         </Button>
         <ConfirmDialog
           open={confirming}
-          title={m["entries.withdrawTitle"]()}
-          body={m["entries.withdrawBody"]()}
-          confirmLabel={m["entries.withdraw"]()}
+          title={m["entry.withdrawTitle"]()}
+          body={m["entry.withdrawBody"]()}
+          confirmLabel={m["entry.withdraw"]()}
           onConfirm={() => settle(withdraw({ entryId: entry.entryId }), entry)}
           onClose={() => setConfirming(false)}
         />
@@ -319,14 +340,14 @@ export function RosterMemberAction({
   if (entry.canEdit && participation.userId !== entry.createdBy) {
     return (
       <>
-        <Button variant="ghost" aria-label={m["entries.removeMember"]({ name })} onClick={() => setConfirming(true)}>
-          {m["entries.removeMemberConfirm"]()}
+        <Button variant="ghost" aria-label={m["entry.removeMember"]({ name })} onClick={() => setConfirming(true)}>
+          {m["entry.removeMemberConfirm"]()}
         </Button>
         <ConfirmDialog
           open={confirming}
-          title={m["entries.removeMemberTitle"]({ name })}
-          body={m["entries.removeMemberBody"]()}
-          confirmLabel={m["entries.removeMemberConfirm"]()}
+          title={m["entry.removeMemberTitle"]({ name })}
+          body={m["entry.removeMemberBody"]()}
+          confirmLabel={m["entry.removeMemberConfirm"]()}
           onConfirm={() => settle(removeMember({ entryId: entry.entryId, userId: participation.userId }), entry)}
           onClose={() => setConfirming(false)}
         />

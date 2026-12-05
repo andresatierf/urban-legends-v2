@@ -52,10 +52,10 @@ function TeamEntries() {
 
   return (
     <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-4 p-6">
-      {competition.status === "active" && <LinkButton href="/entries/new" label={m["entries.recordEntry"]()} />}
+      {competition.status === "active" && <LinkButton href="/entries/new" label={m["entry.record"]()} />}
       <View className="flex-row items-center justify-between gap-3">
-        <Text className="font-sans text-foreground">{m["entries.needsMe"]()}</Text>
-        <Switch accessibilityLabel={m["entries.needsMe"]()} value={needsMe} onValueChange={toggle} />
+        <Text className="font-sans text-foreground">{m["entry.needsMe"]()}</Text>
+        <Switch accessibilityLabel={m["entry.needsMe"]()} value={needsMe} onValueChange={toggle} />
       </View>
       <Text className="font-sans text-sm text-muted-foreground">
         {m["competition.timesIn"]({ timezone: competition.timezone })}
@@ -65,10 +65,10 @@ function TeamEntries() {
       ) : page.rows.length === 0 ? (
         <View className="gap-1">
           <Text accessibilityRole="header" className="font-heading text-lg font-semibold text-foreground">
-            {m["entries.emptyTitle"]()}
+            {m["entry.emptyTitle"]()}
           </Text>
           <Text className="font-sans text-muted-foreground">
-            {needsMe ? m["entries.needsMeEmptyBody"]() : m["entries.emptyBody"]()}
+            {needsMe ? m["entry.needsMeEmptyBody"]() : m["entry.emptyBody"]()}
           </Text>
         </View>
       ) : (
@@ -80,7 +80,7 @@ function TeamEntries() {
           onPress={() => setLimit((current) => current + PAGE_SIZE)}
           className="items-center rounded-md border border-border px-4 py-3"
         >
-          <Text className="font-sans font-medium text-foreground">{m["entries.showMore"]()}</Text>
+          <Text className="font-sans font-medium text-foreground">{m["entry.showMore"]()}</Text>
         </Pressable>
       )}
     </ScrollView>
@@ -104,7 +104,7 @@ function EntryRow({ row, timezone }: { row: Row; timezone: string }) {
         </View>
         {row.rejectionReason !== undefined && (
           <Text className="font-sans text-sm text-destructive">
-            {m["entries.rejectionReason"]({ reason: row.rejectionReason })}
+            {m["entry.rejectionReason"]({ reason: row.rejectionReason })}
           </Text>
         )}
         <View className="gap-2">

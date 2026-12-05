@@ -57,9 +57,9 @@ export function EvidencePicker({
   return (
     <View className="gap-2">
       <View className="flex-row items-baseline justify-between">
-        <Text className="font-sans font-medium text-foreground">{m["entries.yourEvidence"]()}</Text>
+        <Text className="font-sans font-medium text-foreground">{m["entry.yourEvidence"]()}</Text>
         <Text className="font-sans text-sm text-muted-foreground">
-          {m["entries.evidenceCount"]({ count: images.length, max })}
+          {m["entry.evidenceCount"]({ count: images.length, max })}
         </Text>
       </View>
       {images.length > 0 && (
@@ -69,7 +69,7 @@ export function EvidencePicker({
               <Image source={{ uri: image.uri }} className="size-20" />
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel={m["entries.removeImageAt"]({ index: index + 1 })}
+                accessibilityLabel={m["entry.removeImageAt"]({ index: index + 1 })}
                 onPress={() => onChange(images.filter((_, i) => i !== index))}
                 className="absolute right-1 top-1 size-6 items-center justify-center rounded-full bg-black/60"
               >
@@ -80,13 +80,13 @@ export function EvidencePicker({
         </View>
       )}
       {remaining > 0 && (
-        <ActionButton variant="outline" label={m["entries.addEvidence"]()} onPress={() => setOpen(true)} />
+        <ActionButton variant="outline" label={m["entry.addEvidence"]()} onPress={() => setOpen(true)} />
       )}
-      <InlineRefusal message={cameraDenied ? m["entries.cameraDenied"]() : undefined} />
+      <InlineRefusal message={cameraDenied ? m["entry.cameraDenied"]() : undefined} />
       {open && (
-        <Sheet title={m["entries.addEvidence"]()} onClose={() => setOpen(false)}>
-          <ActionButton label={m["entries.takePhoto"]()} onPress={() => void takePhoto()} />
-          <ActionButton variant="outline" label={m["entries.chooseFromLibrary"]()} onPress={() => void chooseFromLibrary()} />
+        <Sheet title={m["entry.addEvidence"]()} onClose={() => setOpen(false)}>
+          <ActionButton label={m["entry.takePhoto"]()} onPress={() => void takePhoto()} />
+          <ActionButton variant="outline" label={m["entry.chooseFromLibrary"]()} onPress={() => void chooseFromLibrary()} />
         </Sheet>
       )}
     </View>

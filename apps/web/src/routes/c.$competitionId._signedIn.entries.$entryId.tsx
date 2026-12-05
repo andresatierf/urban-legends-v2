@@ -16,7 +16,7 @@ import { Button, buttonVariants } from "~/components/ui/button";
 import { UserIdentity, userName } from "~/components/UserIdentity";
 import { useCompetitionScope } from "~/lib/competitionScope";
 import { formatInstant } from "~/lib/datetime";
-import { entryRefusalText, refusalCode } from "~/lib/refusal";
+import { entryRefusalText, refusalCode } from "@urban-legends/domain";
 import { useSession } from "~/lib/session";
 import { useUploadImage } from "~/lib/uploadImage";
 
@@ -61,7 +61,7 @@ function EntryPage() {
         </p>
         {entry.description !== undefined && <p>{entry.description}</p>}
         {entry.rejectionReason !== undefined && (
-          <p className="text-sm text-destructive">{m["entries.rejectionReason"]({ reason: entry.rejectionReason })}</p>
+          <p className="text-sm text-destructive">{m["entry.rejectionReason"]({ reason: entry.rejectionReason })}</p>
         )}
       </header>
 
@@ -70,9 +70,9 @@ function EntryPage() {
 
       <section aria-labelledby="entry-roster" className="flex flex-col gap-2">
         <h2 id="entry-roster" className="font-heading text-lg font-semibold">
-          {m["entries.roster"]()}
+          {m["entry.roster"]()}
         </h2>
-        <ul aria-label={m["entries.roster"]()} className="flex flex-col divide-y divide-border rounded-md border border-border">
+        <ul aria-label={m["entry.roster"]()} className="flex flex-col divide-y divide-border rounded-md border border-border">
           {entry.participations.map((participation) => (
             <ParticipationRow
               key={participation.participationId}
@@ -120,7 +120,7 @@ function ParticipationRow({
         <FulfilledMark fulfilled={participation.fulfilled} />
         {own && (
           <Button variant={participation.fulfilled ? "outline" : "default"} className="ml-auto" onClick={onFulfil}>
-            {participation.fulfilled ? m["entries.replaceEvidence"]() : m["entries.fulfil"]()}
+            {participation.fulfilled ? m["entry.replaceEvidence"]() : m["entry.fulfil"]()}
           </Button>
         )}
         <span className={own ? undefined : "ml-auto"}>{action}</span>
@@ -131,7 +131,7 @@ function ParticipationRow({
             <li key={evidenceId}>
               <EvidenceThumbnail
                 evidenceId={evidenceId}
-                label={m["entries.evidenceItem"]({ index: i + 1, name })}
+                label={m["entry.evidenceItem"]({ index: i + 1, name })}
                 onOpen={() => onView({ evidenceId, index: i + 1, name })}
               />
             </li>
@@ -174,11 +174,11 @@ function EvidenceViewer({ viewing, onClose }: { viewing: Viewing | null; onClose
           {viewing !== null && (
             <>
               <Dialog.Title className="font-heading text-lg font-semibold">
-                {m["entries.evidenceFrom"]({ name: viewing.name })}
+                {m["entry.evidenceFrom"]({ name: viewing.name })}
               </Dialog.Title>
-              <FullImage evidenceId={viewing.evidenceId} alt={m["entries.evidenceItem"]({ index: viewing.index, name: viewing.name })} />
+              <FullImage evidenceId={viewing.evidenceId} alt={m["entry.evidenceItem"]({ index: viewing.index, name: viewing.name })} />
               <div className="flex justify-end">
-                <Dialog.Close className={buttonVariants({ variant: "outline" })}>{m["entries.close"]()}</Dialog.Close>
+                <Dialog.Close className={buttonVariants({ variant: "outline" })}>{m["entry.close"]()}</Dialog.Close>
               </div>
             </>
           )}
@@ -235,7 +235,7 @@ function FulfilDialog({
       const storageIds = [];
       for (const { file } of images) storageIds.push(await uploadImage(file));
       await fulfil({ entryId: entry.entryId, storageIds });
-      toast.success(m["entries.evidenceSubmitted"]());
+      toast.success(m["entry.evidenceSubmitted"]());
       close();
     } catch (thrown) {
       setError(entryRefusalText(thrown, { timeZone: entry.timezone, memberName: () => undefined }));
@@ -250,7 +250,7 @@ function FulfilDialog({
         <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/40" />
         <Dialog.Popup className={`${popup} w-md`}>
           <Dialog.Title className="font-heading text-lg font-semibold">
-            {fulfilled ? m["entries.replaceTitle"]() : m["entries.fulfilTitle"]()}
+            {fulfilled ? m["entry.replaceTitle"]() : m["entry.fulfilTitle"]()}
           </Dialog.Title>
           <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
             <EvidencePicker value={images} onChange={setImages} />
@@ -262,7 +262,7 @@ function FulfilDialog({
             <div className="flex justify-end gap-2">
               <Dialog.Close className={buttonVariants({ variant: "outline" })}>{m["common.cancel"]()}</Dialog.Close>
               <Button type="submit" disabled={pending || options === undefined}>
-                {m["entries.submitEvidence"]()}
+                {m["entry.submitEvidence"]()}
               </Button>
             </div>
           </form>
