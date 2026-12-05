@@ -6,6 +6,7 @@ import { type DatabaseReader, mutation, type MutationCtx, query } from "./_gener
 import { loadGrants, require } from "./authority";
 import { grantsFor, viewerId } from "./competitions";
 import { deleteTeamEntries, departTeamEntries } from "./entries";
+import { withdrawTeamClaims } from "./missionClaims";
 import { notify } from "./notifications";
 import { refuse } from "./refusals";
 import { matchesInviteeQuery, requireUser, userIdentity } from "./users";
@@ -307,6 +308,7 @@ export async function softDeleteTeam(
     });
   }
   await deleteTeamEntries(ctx, team._id, deletedBy);
+  await withdrawTeamClaims(ctx, team._id);
 }
 
 // The Team a Captain act targets, once `require(ctx, "captainTeam", …)` has

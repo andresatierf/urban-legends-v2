@@ -264,7 +264,8 @@ export default defineSchema({
   // the owner's editability, frozen once the owner is approved, so it is a
   // deletion rather than a stored state. Per-Participation counts against
   // `config.entry.evidencePerParticipation` are a lifecycle-module check;
-  // MissionClaim-owned Evidence is uncapped.
+  // MissionClaim-owned Evidence is 0 to 10 per claim, checked in
+  // convex/missionClaims.ts.
   evidence: defineTable({
     owner: v.union(
       v.object({
