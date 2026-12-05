@@ -95,6 +95,21 @@ export async function consumeUploads(
   return [...storageIds];
 }
 
+// The User deletion cascade's Storage part: deletes every upload the User
+// registered but never attached, with its object, whatever its age.
+export async function purgePendingUploads(ctx: MutationCtx, userId: Id<"users">): Promise<void> {
+  const rows = await ctx.db
+    .query("pendingUploads")
+    .withIndex("by_user", (q) => q.eq("userId", userId))
+    .collect();
+  for (const row of rows) {
+    if ((await ctx.db.system.get("_storage", row.storageId)) !== null) {
+      await ctx.storage.delete(row.storageId);
+    }
+    await ctx.db.delete("pendingUploads", row._id);
+  }
+}
+
 // How long an upload may wait to be consumed before the sweep deletes it.
 export const PENDING_UPLOAD_TTL_MS = 24 * 60 * 60 * 1000;
 const SWEEP_BATCH = 100;

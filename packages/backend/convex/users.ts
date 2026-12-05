@@ -13,6 +13,7 @@ import {
 import { loadGrants } from "./authority";
 import { deleteNotificationData } from "./notifications";
 import { refuse } from "./refusals";
+import { leaveEntriesOnDeletion } from "./entries";
 import { leaveTeamsOnDeletion } from "./teams";
 
 // The Clerk-owned columns of a `users` row. `clerkUpdatedAt` orders writes: the
@@ -188,14 +189,15 @@ async function revokeRoles(ctx: MutationCtx, userId: Id<"users">, at: number) {
 }
 
 // The User deletion cascade, run once on the `deletedAt` absent → set transition
-// with the deletion instant. Shipped: Roles, Teams (TeamMember `leftAt`,
-// captaincy handover, solo-Team soft-delete, JoinRequest cancellation), then
-// Notifications (delivery log, push token, preferences). The Entries leg
-// (Participation drop, `pendingUploads` purge) is still to come, before
-// Notifications, per docs/storage-schema.md §User deletion cascade.
+// with the deletion instant, per docs/storage-schema.md §User deletion cascade:
+// Roles, Teams (TeamMember `leftAt`, captaincy handover, solo-Team soft-delete,
+// JoinRequest cancellation), Entries (open Participations dropped, open Entries
+// they created deleted, `pendingUploads` purged), then Notifications (delivery
+// log, push token, preferences).
 export async function onUserDeleted(ctx: MutationCtx, userId: Id<"users">, at: number) {
   await revokeRoles(ctx, userId, at);
   await leaveTeamsOnDeletion(ctx, userId, at);
+  await leaveEntriesOnDeletion(ctx, userId);
   await deleteNotificationData(ctx, userId);
 }
 

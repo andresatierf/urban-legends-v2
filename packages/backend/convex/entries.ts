@@ -12,7 +12,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { type DatabaseReader, mutation, type MutationCtx, query, type QueryCtx } from "./_generated/server";
 import { type LoadedGrants, loadGrants } from "./authority";
 import { grantsFor, viewerId } from "./competitions";
-import { consumeUploads } from "./evidence";
+import { consumeUploads, purgePendingUploads } from "./evidence";
 import { awardEntry, reverseSource, validatedReason } from "./ledger";
 import { notify } from "./notifications";
 import { refuse } from "./refusals";
@@ -572,6 +572,95 @@ export async function deleteEntry(ctx: MutationCtx, entry: Doc<"entries">, delet
     ...(deletedBy !== undefined && { deletedBy }),
     updatedAt: now,
   });
+}
+
+// ── Departures ───────────────────────────────────────────────────────────────
+
+/**
+ * The departure rule for one open Entry and the departing User: an Entry they
+ * created is deleted (`deletedBy` absent from a cascade); otherwise their
+ * unfulfilled Participation is dropped, which can move the Entry to `pending`.
+ * A fulfilled Participation stays. Silent. Auto approval is credited to the
+ * actor, or to the departing User when a cascade has none.
+ */
+async function departEntry(
+  ctx: MutationCtx,
+  entry: Doc<"entries">,
+  userId: Id<"users">,
+  deletedBy: Id<"users"> | undefined,
+): Promise<void> {
+  if (!isOpen(entry)) return;
+  if (entry.createdBy === userId) {
+    await deleteEntry(ctx, entry, deletedBy);
+    return;
+  }
+  const participation = await participationOf(ctx.db, entry._id, userId);
+  if (participation === null || participation.fulfilledAt !== undefined) return;
+  await dropParticipation(ctx, participation, deletedBy ?? userId);
+}
+
+/**
+ * A member leaves or is removed from the Team: applies the departure rule to
+ * every open Entry of the Team. Call it after the stint has ended, so an auto
+ * approval it causes sizes the Team without them.
+ */
+export async function departTeamEntries(
+  ctx: MutationCtx,
+  teamId: Id<"teams">,
+  userId: Id<"users">,
+  actorId: Id<"users">,
+): Promise<void> {
+  for (const entry of await openEntriesOf(ctx.db, teamId)) {
+    await departEntry(ctx, entry, userId, actorId);
+  }
+}
+
+/**
+ * A Team is soft-deleted: every open Entry of it is deleted with its Evidence.
+ * `deletedBy` is the actor, absent from the User deletion cascade. Silent.
+ */
+export async function deleteTeamEntries(
+  ctx: MutationCtx,
+  teamId: Id<"teams">,
+  deletedBy: Id<"users"> | undefined,
+): Promise<void> {
+  for (const entry of await openEntriesOf(ctx.db, teamId)) {
+    await deleteEntry(ctx, entry, deletedBy);
+  }
+}
+
+/**
+ * The User deletion cascade's Entries leg, run after the Teams leg. The Teams
+ * leg has already ended the User's stints, so this keys off their
+ * Participations: in `registration` and `active` Competitions each open Entry
+ * gets the departure rule with no actor. Ended Competitions are frozen. Then
+ * the User's `pendingUploads` are purged, in every Competition.
+ */
+export async function leaveEntriesOnDeletion(ctx: MutationCtx, userId: Id<"users">): Promise<void> {
+  const participations = await ctx.db
+    .query("participations")
+    .withIndex("by_user", (q) => q.eq("userId", userId))
+    .collect();
+  for (const participation of participations) {
+    const competition = await ctx.db.get("competitions", participation.competitionId);
+    if (competition?.status !== "registration" && competition?.status !== "active") continue;
+    const entry = await ctx.db.get("entries", participation.entryId);
+    if (entry !== null) await departEntry(ctx, entry, userId, undefined);
+  }
+  await purgePendingUploads(ctx, userId);
+}
+
+async function openEntriesOf(db: DatabaseReader, teamId: Id<"teams">) {
+  const open: Doc<"entries">[] = [];
+  for (const status of ["incomplete", "pending"] as const) {
+    open.push(
+      ...(await db
+        .query("entries")
+        .withIndex("by_team_and_status", (q) => q.eq("teamId", teamId).eq("status", status))
+        .collect()),
+    );
+  }
+  return open;
 }
 
 /**

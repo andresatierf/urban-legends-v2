@@ -5,6 +5,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { type DatabaseReader, mutation, type MutationCtx, query } from "./_generated/server";
 import { loadGrants, require } from "./authority";
 import { grantsFor, viewerId } from "./competitions";
+import { deleteTeamEntries, departTeamEntries } from "./entries";
 import { notify } from "./notifications";
 import { refuse } from "./refusals";
 import { matchesInviteeQuery, requireUser, userIdentity } from "./users";
@@ -272,10 +273,10 @@ export const get = query({
   },
 });
 
-// Soft-deletes the Team at `at`: ends every live stint and cancels the Team's
-// pending JoinRequests, silently and in the same mutation. Shared by the
-// manager's delete, a solo Captain's disband and the User deletion cascade, which
-// passes no `deletedBy`. Ledger rows are never touched. The caller notifies.
+// Soft-deletes the Team at `at`: ends every live stint, cancels the Team's
+// pending JoinRequests and deletes its open Entries with their Evidence, silently
+// and in the same mutation. Shared by the manager's delete, a solo Captain's
+// disband and the User deletion cascade, which passes no `deletedBy`. Ledger rows are never touched. The caller notifies.
 export async function softDeleteTeam(
   ctx: MutationCtx,
   team: Doc<"teams">,
@@ -305,6 +306,7 @@ export async function softDeleteTeam(
       updatedAt: at,
     });
   }
+  await deleteTeamEntries(ctx, team._id, deletedBy);
 }
 
 // The Team a Captain act targets, once `require(ctx, "captainTeam", …)` has
@@ -373,6 +375,7 @@ export const leave = mutation({
     }
 
     await ctx.db.patch(stint._id, { leftAt: now, updatedAt: now });
+    await departTeamEntries(ctx, teamId, user._id, user._id);
     const captain = (await liveRoster(ctx.db, teamId)).find((member) => member.role === "captain");
     await notify(ctx, {
       competitionId: team.competitionId,
@@ -397,6 +400,7 @@ export const removeMember = mutation({
 
     const now = Date.now();
     await ctx.db.patch(stint._id, { leftAt: now, updatedAt: now });
+    await departTeamEntries(ctx, teamId, userId, actor._id);
     await notify(ctx, {
       competitionId: team.competitionId,
       actorId: actor._id,
