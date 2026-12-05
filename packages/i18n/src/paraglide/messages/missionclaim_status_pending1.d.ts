@@ -1,0 +1,17 @@
+export { missionclaim_status_pending1 as "missionClaim.status.pending" };
+export type LocalizedString = import("../runtime.js").LocalizedString;
+export type Missionclaim_Status_Pending1Inputs = {};
+/**
+* | output |
+* | --- |
+* | "Pending review" |
+*
+* @param {Missionclaim_Status_Pending1Inputs} inputs
+* @param {{ locale?: "en" | "pt" }} options
+* @returns {LocalizedString}
+*/
+declare const missionclaim_status_pending1: ((inputs?: Missionclaim_Status_Pending1Inputs, options?: {
+    locale?: "en" | "pt";
+}) => LocalizedString) & import("../runtime.js").MessageMetadata<Missionclaim_Status_Pending1Inputs, {
+    locale?: "en" | "pt";
+}, {}>;

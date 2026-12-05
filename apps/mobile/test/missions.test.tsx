@@ -1,0 +1,419 @@
+import { expect, test } from "@jest/globals";
+import type { Id } from "@urban-legends/backend/dataModel";
+import type { TestBackend } from "@urban-legends/backend/testing";
+import type { CompetitionStatus } from "@urban-legends/domain";
+import { act, fireEvent, waitFor, within } from "expo-router/testing-library";
+import { renderAt } from "./renderAt";
+import { nameUser, remember, seedClaim, seedMission, seedSeason, seedTeam, seedUser, userIdOf } from "./seed";
+
+// The 2026 fixture's Night Owls has Casey (`user_2026_captain`, Captain) and
+// Morgan (`user_2026_member`) on its roster, one approved 'Regular' Entry, and
+// an approved claim on the fixture's one open Mission, "Climb every stair in
+// the old town" (50 points, limit 1, ending 30 Nov 2026). The Competition runs
+// in Europe/Lisbon. These tests add four Missions around it:
+//
+//   Bridge run    open,   ends 15 Oct, limit 3: Night Owls has an approved claim (one image)
+//                                               and a rejected one
+//   Harbour swim  open,   ends  1 Nov, limit 1: Night Owls has Morgan's pending claim, with a
+//                                               note, the fixture Entry linked and two images
+//   Museum night  closed, ends 30 Sep, unlimited
+//   Secret draft  draft,  never shown
+
+type Screen = Awaited<ReturnType<typeof renderAt>>["screen"];
+
+type Seeded = {
+  competitionId: Id<"competitions">;
+  teamId: Id<"teams">;
+  caseyId: Id<"users">;
+  morganId: Id<"users">;
+  entryId: Id<"entries">;
+  fixtureMission: Id<"missions">;
+  fixtureClaim: Id<"missionClaims">;
+  bridge: Id<"missions">;
+  bridgeApproved: Id<"missionClaims">;
+  bridgeRejected: Id<"missionClaims">;
+  harbour: Id<"missions">;
+  harbourPending: Id<"missionClaims">;
+  museum: Id<"missions">;
+  draft: Id<"missions">;
+};
+
+const at = (month: number, day: number) => Date.UTC(2026, month - 1, day, 9);
+
+function seeding(status: CompetitionStatus = "active") {
+  return async (t: TestBackend): Promise<Seeded> => {
+    const competitionId = await seedSeason(t, "2026", status);
+    await nameUser(t, "user_2026_captain", "Casey");
+    await nameUser(t, "user_2026_member", "Morgan");
+    await seedUser(t, "user_fresh", { firstName: "Frankie" });
+    await remember(competitionId);
+    const caseyId = await userIdOf(t, "user_2026_captain");
+    const morganId = await userIdOf(t, "user_2026_member");
+    const { teamId, entryId, fixtureMission, fixtureClaim } = await t.run(async (ctx) => ({
+      teamId: (await ctx.db.query("teams").collect()).find((row) => row.name === "Night Owls")!._id,
+      entryId: (await ctx.db.query("entries").first())!._id,
+      fixtureMission: (await ctx.db.query("missions").first())!._id,
+      fixtureClaim: (await ctx.db.query("missionClaims").first())!._id,
+    }));
+
+    const bridge = await seedMission(t, competitionId, {
+      title: "Bridge run",
+      description: "Cross every bridge on foot, in one go.",
+      startsAt: at(10, 1),
+      endsAt: at(10, 15),
+      points: 30,
+      maxCompletionsPerTeam: 3,
+      status: "open",
+    });
+    const bridgeApproved = await seedClaim(t, {
+      missionId: bridge,
+      teamId,
+      createdBy: caseyId,
+      status: "approved",
+      evidence: 1,
+    });
+    const bridgeRejected = await seedClaim(t, {
+      missionId: bridge,
+      teamId,
+      createdBy: morganId,
+      status: "rejected",
+      rejectionReason: "Only four bridges in the photos.",
+    });
+    const harbour = await seedMission(t, competitionId, {
+      title: "Harbour swim",
+      startsAt: at(10, 1),
+      endsAt: at(11, 1),
+      status: "open",
+    });
+    const harbourPending = await seedClaim(t, {
+      missionId: harbour,
+      teamId,
+      createdBy: morganId,
+      status: "pending",
+      note: "We swam at dawn.",
+      linkedEntryIds: [entryId],
+      evidence: 2,
+    });
+    const museum = await seedMission(t, competitionId, {
+      title: "Museum night",
+      startsAt: at(9, 1),
+      endsAt: at(9, 30),
+      maxCompletionsPerTeam: null,
+      status: "closed",
+    });
+    const draft = await seedMission(t, competitionId, {
+      title: "Secret draft",
+      startsAt: at(10, 1),
+      endsAt: at(10, 2),
+      status: "draft",
+    });
+    return {
+      competitionId,
+      teamId,
+      caseyId,
+      morganId,
+      entryId,
+      fixtureMission,
+      fixtureClaim,
+      bridge,
+      bridgeApproved,
+      bridgeRejected,
+      harbour,
+      harbourPending,
+      museum,
+      draft,
+    };
+  };
+}
+
+function rowIds(screen: Screen) {
+  return screen.getAllByTestId(/^mission-/).map((row) => row.props.testID as string);
+}
+
+// --- Missions tab ---
+
+test("as a Spectator, the Missions tab lists open Missions ending soonest first, then closed ones, with no Team state", async () => {
+  let seeded: Seeded | undefined;
+  const { screen } = await renderAt("/missions", {
+    as: "user_fresh",
+    seed: async (t) => (seeded = await seeding()(t)),
+  });
+
+  await waitFor(() => expect(screen.getAllByTestId(/^mission-/)).toHaveLength(4));
+  const { bridge, harbour, fixtureMission, museum } = seeded!;
+  expect(rowIds(screen)).toEqual([
+    `mission-${bridge}`,
+    `mission-${harbour}`,
+    `mission-${fixtureMission}`,
+    `mission-${museum}`,
+  ]);
+  expect(screen.queryByText("Secret draft")).toBeNull();
+
+  const row = within(screen.getByTestId(`mission-${bridge}`));
+  expect(row.getByText("Bridge run")).toBeTruthy();
+  expect(row.getByText("30 points")).toBeTruthy();
+  expect(row.getByText(/Oct 1, 2026.*Oct 15, 2026/)).toBeTruthy();
+  expect(within(screen.getByTestId(`mission-${museum}`)).getByText("Closed")).toBeTruthy();
+  for (const state of ["Claimable", "Pending", "Completed", /left$/]) expect(screen.queryByText(state)).toBeNull();
+  expect(screen.getByText("Times in Europe/Lisbon")).toBeTruthy();
+});
+
+test("as a Player, each Mission row shows the Team's state: N left, Pending, Completed or Claimable", async () => {
+  let seeded: Seeded | undefined;
+  const { screen } = await renderAt("/missions", {
+    as: "user_2026_member",
+    seed: async (t) => (seeded = await seeding()(t)),
+  });
+
+  await waitFor(() => expect(screen.getAllByTestId(/^mission-/)).toHaveLength(4));
+  const { bridge, harbour, fixtureMission, museum } = seeded!;
+  expect(within(screen.getByTestId(`mission-${bridge}`)).getByText("2 left")).toBeTruthy();
+  expect(within(screen.getByTestId(`mission-${harbour}`)).getByText("Pending")).toBeTruthy();
+  expect(within(screen.getByTestId(`mission-${fixtureMission}`)).getByText("Completed")).toBeTruthy();
+  expect(within(screen.getByTestId(`mission-${museum}`)).getByText("Claimable")).toBeTruthy();
+});
+
+test("a Mission row opens its Mission card", async () => {
+  let seeded: Seeded | undefined;
+  const { screen } = await renderAt("/missions", {
+    as: "user_2026_member",
+    seed: async (t) => (seeded = await seeding()(t)),
+  });
+
+  fireEvent.press(await screen.findByText("Bridge run"));
+
+  await waitFor(() => expect(screen.getPathname()).toBe(`/missions/${seeded!.bridge}`));
+  expect(await screen.findByRole("header", { name: "Bridge run" })).toBeTruthy();
+});
+
+// --- Mission card ---
+
+test("the Mission card shows the criterion, window, points, completions and the Team's claims, with Claim open to a Player", async () => {
+  let seeded: Seeded | undefined;
+  const { screen } = await renderAt((s: Seeded | undefined) => `/missions/${s!.bridge}`, {
+    as: "user_2026_member",
+    seed: async (t) => (seeded = await seeding()(t)),
+  });
+
+  expect(await screen.findByRole("header", { name: "Bridge run" })).toBeTruthy();
+  expect(screen.getByText("Cross every bridge on foot, in one go.")).toBeTruthy();
+  expect(screen.getByText(/Oct 1, 2026.*Oct 15, 2026/)).toBeTruthy();
+  expect(screen.getByText("Times in Europe/Lisbon")).toBeTruthy();
+  expect(screen.getByText("30 points")).toBeTruthy();
+  expect(screen.getByText("1 team completed it")).toBeTruthy();
+  expect(screen.getByText("2 of 3 completions left")).toBeTruthy();
+
+  const { bridgeApproved, bridgeRejected } = seeded!;
+  expect(within(screen.getByTestId(`claim-${bridgeApproved}`)).getByText("Approved")).toBeTruthy();
+  expect(within(screen.getByTestId(`claim-${bridgeRejected}`)).getByText("Rejected")).toBeTruthy();
+  const claim = screen.getByRole("button", { name: "Claim mission" });
+  expect(claim.props.accessibilityState).toMatchObject({ disabled: false });
+});
+
+test.each<[string, "harbour" | "fixtureMission" | "museum" | "bridge", CompetitionStatus, string]>([
+  ["a pending claim", "harbour", "active", "Your team already has a claim awaiting review."],
+  ["every completion used", "fixtureMission", "active", "Your team has used every completion of this mission."],
+  ["a closed Mission", "museum", "active", "This mission is closed."],
+  ["an ended Competition", "bridge", "ended", "The competition has ended."],
+  ["a Competition still in registration", "bridge", "registration", "Missions can be claimed once the competition is running."],
+])("with %s, Claim is disabled with its reason", async (_case, mission, status, reason) => {
+  const { screen } = await renderAt((s: Seeded | undefined) => `/missions/${s![mission]}`, {
+    as: "user_2026_member",
+    seed: seeding(status),
+  });
+
+  expect(await screen.findByText(reason)).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Claim mission" }).props.accessibilityState).toMatchObject({
+    disabled: true,
+  });
+});
+
+test("an unlimited Mission says so instead of counting completions left", async () => {
+  const { screen } = await renderAt((s: Seeded | undefined) => `/missions/${s!.museum}`, {
+    as: "user_2026_member",
+    seed: seeding(),
+  });
+
+  expect(await screen.findByText("No limit on completions")).toBeTruthy();
+  expect(screen.getByText("Your team hasn't claimed this mission yet.")).toBeTruthy();
+});
+
+test("a Spectator's Mission card has no Claim, no completions left and no claims", async () => {
+  const { screen } = await renderAt((s: Seeded | undefined) => `/missions/${s!.bridge}`, {
+    as: "user_fresh",
+    seed: seeding(),
+  });
+
+  expect(await screen.findByRole("header", { name: "Bridge run" })).toBeTruthy();
+  expect(screen.getByText("1 team completed it")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Claim mission" })).toBeNull();
+  expect(screen.queryByText(/completions left/)).toBeNull();
+  expect(screen.queryAllByTestId(/^claim-/)).toHaveLength(0);
+});
+
+test("a draft Mission is not found", async () => {
+  const { screen } = await renderAt((s: Seeded | undefined) => `/missions/${s!.draft}`, {
+    as: "user_2026_member",
+    seed: seeding(),
+  });
+
+  expect(await screen.findByText("We couldn't find that.")).toBeTruthy();
+});
+
+test("a claim on the Mission card opens the MissionClaim screen", async () => {
+  let seeded: Seeded | undefined;
+  const { screen } = await renderAt((s: Seeded | undefined) => `/missions/${s!.bridge}`, {
+    as: "user_2026_member",
+    seed: async (t) => (seeded = await seeding()(t)),
+  });
+
+  fireEvent.press(await screen.findByTestId(`claim-${seeded!.bridgeRejected}`));
+
+  await waitFor(() => expect(screen.getPathname()).toBe(`/claims/${seeded!.bridgeRejected}`));
+  expect(await screen.findByText("Reason: Only four bridges in the photos.")).toBeTruthy();
+});
+
+// --- MissionClaim screen ---
+
+function evidenceOf(t: TestBackend, claimId: Id<"missionClaims">) {
+  return t.run(async (ctx) =>
+    (await ctx.db.query("evidence").collect()).filter(
+      (row) => row.owner.kind === "missionClaim" && row.owner.missionClaimId === claimId,
+    ),
+  );
+}
+
+test("a Team member's MissionClaim screen shows the status, Mission, note, linked Entries and Evidence", async () => {
+  let seeded: Seeded | undefined;
+  const { screen } = await renderAt((s: Seeded | undefined) => `/claims/${s!.harbourPending}`, {
+    as: "user_2026_captain",
+    seed: async (t) => (seeded = await seeding()(t)),
+  });
+
+  expect(await screen.findByText("Pending review")).toBeTruthy();
+  expect(screen.getByRole("header", { name: "Harbour swim" })).toBeTruthy();
+  expect(screen.getByText("We swam at dawn.")).toBeTruthy();
+  const linked = within(screen.getByTestId(`linked-${seeded!.entryId}`));
+  expect(linked.getByText("Regular")).toBeTruthy();
+  expect(linked.getByText("Approved")).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Open evidence 1" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Open evidence 2" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Withdraw claim" })).toBeTruthy();
+  for (const review of ["Approve", "Reject", "Re-approve"]) expect(screen.queryByRole("button", { name: review })).toBeNull();
+});
+
+test("a linked Entry opens its Entry screen", async () => {
+  let seeded: Seeded | undefined;
+  const { screen } = await renderAt((s: Seeded | undefined) => `/claims/${s!.harbourPending}`, {
+    as: "user_2026_member",
+    seed: async (t) => (seeded = await seeding()(t)),
+  });
+
+  fireEvent.press(await screen.findByTestId(`linked-${seeded!.entryId}`));
+
+  await waitFor(() => expect(screen.getPathname()).toBe(`/entries/${seeded!.entryId}`));
+  expect(await screen.findByRole("header", { name: "Regular" })).toBeTruthy();
+});
+
+test("a claim's image opens the Evidence viewer", async () => {
+  let seeded: Seeded | undefined;
+  const { screen, t } = await renderAt((s: Seeded | undefined) => `/claims/${s!.harbourPending}`, {
+    as: "user_2026_member",
+    seed: async (t) => (seeded = await seeding()(t)),
+  });
+  const [first] = await evidenceOf(t, seeded!.harbourPending);
+
+  fireEvent.press(await screen.findByRole("link", { name: "Open evidence 1" }));
+
+  await waitFor(() => expect(screen.getPathname()).toBe(`/evidence/${first!._id}`));
+  expect(await screen.findByLabelText("Evidence")).toBeTruthy();
+});
+
+test("the Mission on the MissionClaim screen opens its Mission card", async () => {
+  let seeded: Seeded | undefined;
+  const { screen } = await renderAt((s: Seeded | undefined) => `/claims/${s!.harbourPending}`, {
+    as: "user_2026_member",
+    seed: async (t) => (seeded = await seeding()(t)),
+  });
+
+  fireEvent.press(await screen.findByRole("link", { name: "Open mission Harbour swim" }));
+
+  await waitFor(() => expect(screen.getPathname()).toBe(`/missions/${seeded!.harbour}`));
+});
+
+test("a rejected claim shows its reason and offers no Withdraw", async () => {
+  const { screen } = await renderAt((s: Seeded | undefined) => `/claims/${s!.bridgeRejected}`, {
+    as: "user_2026_member",
+    seed: seeding(),
+  });
+
+  expect(await screen.findByText("Reason: Only four bridges in the photos.")).toBeTruthy();
+  expect(screen.getByText("Rejected")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Withdraw claim" })).toBeNull();
+});
+
+test("a Team member sees an approved claim's Evidence", async () => {
+  const { screen } = await renderAt((s: Seeded | undefined) => `/claims/${s!.bridgeApproved}`, {
+    as: "user_2026_member",
+    seed: seeding(),
+  });
+
+  expect(await screen.findByRole("link", { name: "Open evidence 1" })).toBeTruthy();
+});
+
+test("a signed-in Spectator reads an approved claim without its Evidence", async () => {
+  const { screen } = await renderAt((s: Seeded | undefined) => `/claims/${s!.bridgeApproved}`, {
+    as: "user_fresh",
+    seed: seeding(),
+  });
+
+  expect(await screen.findByRole("header", { name: "Bridge run" })).toBeTruthy();
+  expect(screen.getByText("Approved")).toBeTruthy();
+  expect(screen.queryByRole("link", { name: /Open evidence/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Withdraw claim" })).toBeNull();
+});
+
+test("another Team's pending claim is not found to a Spectator", async () => {
+  const { screen } = await renderAt((s: Seeded | undefined) => `/claims/${s!.harbourPending}`, {
+    as: "user_fresh",
+    seed: seeding(),
+  });
+
+  expect(await screen.findByText("We couldn't find that.")).toBeTruthy();
+});
+
+test("Withdraw, confirmed, withdraws the claim and deletes its Evidence", async () => {
+  let seeded: Seeded | undefined;
+  const { screen, t } = await renderAt((s: Seeded | undefined) => `/claims/${s!.harbourPending}`, {
+    as: "user_2026_member",
+    seed: async (t) => (seeded = await seeding()(t)),
+  });
+
+  fireEvent.press(await screen.findByRole("button", { name: "Withdraw claim" }));
+  expect(await screen.findByText("Withdraw this claim?")).toBeTruthy();
+  const buttons = screen.getAllByRole("button", { name: "Withdraw claim" });
+  fireEvent.press(buttons[buttons.length - 1]!);
+
+  expect(await screen.findByText("Withdrawn")).toBeTruthy();
+  await waitFor(() => expect(screen.queryByRole("button", { name: "Withdraw claim" })).toBeNull());
+  const claim = await t.run((ctx) => ctx.db.get(seeded!.harbourPending));
+  expect(claim?.status).toBe("withdrawn");
+  expect(await evidenceOf(t, seeded!.harbourPending)).toHaveLength(0);
+});
+
+test("a Withdraw on a claim reviewed meanwhile is refused inside the sheet", async () => {
+  let seeded: Seeded | undefined;
+  const { screen, t } = await renderAt((s: Seeded | undefined) => `/claims/${s!.harbourPending}`, {
+    as: "user_2026_captain",
+    seed: async (t) => (seeded = await seeding()(t)),
+  });
+
+  fireEvent.press(await screen.findByRole("button", { name: "Withdraw claim" }));
+  expect(await screen.findByText("Withdraw this claim?")).toBeTruthy();
+  await act(() => t.run((ctx) => ctx.db.patch(seeded!.harbourPending, { status: "approved", reviewedAt: 3 })));
+  await waitFor(() => expect(screen.queryByText("Pending review")).toBeNull());
+  fireEvent.press(screen.getByRole("button", { name: "Withdraw claim" }));
+
+  expect(await screen.findByText("This claim changed in the meantime. Check it and try again.")).toBeTruthy();
+  expect((await t.run((ctx) => ctx.db.get(seeded!.harbourPending)))?.status).toBe("approved");
+});
