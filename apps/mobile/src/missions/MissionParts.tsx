@@ -41,3 +41,20 @@ export function missionWindow(mission: { startsAt: number; endsAt: number }, tim
     end: formatInstant(mission.endsAt, timeZone),
   });
 }
+
+/** The most images of Evidence a claim carries, as the server refuses beyond it. */
+export { CLAIM_EVIDENCE_MAX } from "@urban-legends/domain";
+
+type ClaimBlock = "notOnTeam" | "competitionEnded" | "competitionNotActive" | "invalidTransition" | "claimPending" | "completionLimitReached";
+
+/**
+ * Why a Team cannot claim a Mission (`missions.get`'s `claimBlockedBy`) as a
+ * sentence; `notOnTeam` has none, as Claim is not offered to a Spectator.
+ */
+export const CLAIM_BLOCKED: Record<Exclude<ClaimBlock, "notOnTeam">, () => string> = {
+  competitionEnded: m["mission.claimBlocked.competitionEnded"],
+  competitionNotActive: m["mission.claimBlocked.competitionNotActive"],
+  invalidTransition: m["mission.claimBlocked.invalidTransition"],
+  claimPending: m["mission.claimBlocked.claimPending"],
+  completionLimitReached: m["mission.claimBlocked.completionLimitReached"],
+};

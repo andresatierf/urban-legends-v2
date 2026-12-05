@@ -10,6 +10,8 @@ export const MISSION_DESCRIPTION_MAX = 2000;
 // The most points a Mission awards. A Mission is always a reward: penalties are
 // Adjustments.
 export const MISSION_POINTS_MAX = 1000;
+// The most images of Evidence one MissionClaim carries; a claim may have none.
+export const CLAIM_EVIDENCE_MAX = 10;
 
 // The fields a manager authors. `maxCompletionsPerTeam` is `null` for Unlimited.
 export type MissionDraft = {

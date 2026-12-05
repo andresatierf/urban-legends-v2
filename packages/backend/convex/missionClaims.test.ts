@@ -745,6 +745,7 @@ describe("missionClaims.get", () => {
       missionId,
       missionTitle: "Sunrise",
       teamId,
+      timezone: MANUAL.timezone,
       initiator: "team",
       status: "pending",
       note: "On the roof",

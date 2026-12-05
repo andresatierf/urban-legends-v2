@@ -9,6 +9,7 @@ import { useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { ActionButton } from "../../../components/ActionButton";
 import { ConfirmSheet } from "../../../components/ConfirmSheet";
+import { LinkButton } from "../../../components/LinkButton";
 import { LoadingView } from "../../../components/LoadingView";
 import { EvidenceThumbnail } from "../../../entries/EvidenceThumbnail";
 import { ENTRY_STATUS_LABEL } from "../../../entries/EntryParts";
@@ -55,7 +56,7 @@ export default function MissionClaim() {
       )}
       {claim.note !== undefined && <Text className="font-sans text-foreground">{claim.note}</Text>}
 
-      <WithdrawAction claim={claim} />
+      <ClaimActions claim={claim} />
 
       {claim.linkedEntries.length > 0 && (
         <View className="gap-3">
@@ -99,17 +100,24 @@ function withdrawRefusal(error: unknown): string {
 }
 
 /**
- * Withdraw for the creator or Captain on a pending claim (`canWithdraw`, which
- * already needs an `active` Competition). The open sheet stays up when the
- * claim moves on underneath it, so its write is refused inline. The claim stays
+ * Edit (opening Edit claim) and Withdraw for the creator or Captain on a
+ * pending claim (`canEdit`, `canWithdraw`, which already need an `active`
+ * Competition). The open sheet stays up when the claim moves on underneath it,
+ * so its write is refused inline. The claim stays
  * readable once withdrawn, so the screen stays and shows its new status.
  */
-function WithdrawAction({ claim }: { claim: Claim }) {
+function ClaimActions({ claim }: { claim: Claim }) {
   const withdraw = useMutation(api.missionClaims.withdraw);
   const [confirming, setConfirming] = useState(false);
 
   return (
     <>
+      {claim.canEdit && (
+        <LinkButton
+          href={{ pathname: "/claims/[claimId]/edit", params: { claimId: claim.claimId } }}
+          label={m["missionClaim.edit"]()}
+        />
+      )}
       {claim.canWithdraw && (
         <ActionButton label={m["missionClaim.withdraw"]()} variant="outline" onPress={() => setConfirming(true)} />
       )}
