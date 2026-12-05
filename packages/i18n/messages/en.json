@@ -643,7 +643,6 @@
   "entries.evidence": "Evidence",
   "entries.evidenceGone": "This image is no longer available.",
   "entries.seeAll": "See all",
-  "entries.recordComingSoon": "Recording entries on the phone is on its way.",
   "home.needsYou": "Needs you",
   "home.pendingRequests": [
     {
@@ -709,5 +708,15 @@
   "entries.fulfilTitle": "Fulfil your part",
   "entries.replaceTitle": "Replace your evidence",
   "entries.submitEvidence": "Submit evidence",
-  "entries.evidenceSubmitted": "Evidence submitted."
+  "entries.evidenceSubmitted": "Evidence submitted.",
+  "entries.date": "Date",
+  "entries.time": "Time",
+  "entries.done": "Done",
+  "entries.addEvidence": "Add evidence",
+  "entries.takePhoto": "Take photo",
+  "entries.chooseFromLibrary": "Choose from library",
+  "entries.evidenceCount": "{count} of {max} images",
+  "entries.removeImageAt": "Remove image {index}",
+  "entries.cameraDenied": "Allow camera access in Settings to take a photo.",
+  "entries.nothingToFulfil": "There is nothing for you to fulfil on this entry."
 }
