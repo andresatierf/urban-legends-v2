@@ -379,20 +379,23 @@ Dropped from v1 `activities`: `type`, `pointsEarned`, `participantCount`, `total
 
 Indexes: `by_team [teamId]`, `by_team_and_status [teamId, status]`, `by_competition_and_status [competitionId, status]` (reviewer queue on `pending`), `by_team_and_occurredAt [teamId, occurredAt]` (team caps), `by_competition_and_occurredAt [competitionId, occurredAt]`, `by_creator [createdBy]`.
 
-State machine: `incomplete → pending` when the last Participation is fulfilled (or a roster removal leaves everyone fulfilled); `pending → approved | rejected`; `deleted` from any non-terminal state. With `review.entries: auto`, `incomplete → pending → approved` happens in one mutation. [T2, T9]
+State machine: `incomplete → pending` when the last Participation is fulfilled (or a roster removal leaves everyone fulfilled); `pending → incomplete` on a roster add, until the added members fulfil; `pending → approved | rejected`, `approved → rejected` (its Awards reversed) and `rejected → approved` (re-approval), by the review mutations only; `deleted` from `incomplete` or `pending`. With `review.entries: auto`, `incomplete → pending → approved` happens in one mutation. [T2, T9]
 
 Invariants:
+- The creator is always the first Participation, fulfilled by their own Evidence at creation, and can't be removed (`removeMember` refuses `forbidden`) or withdraw; their Entry is deleted instead when they leave the Team.
 - Roster (the Entry's Participations) has 1..n members, all current TeamMembers at roster-edit time. A member who leaves or is removed keeps only their *fulfilled* Participations: on every `incomplete`/`pending` Entry of the Team, an Entry they created becomes `deleted` (`deletedBy` the actor) and their unfulfilled Participation goes through roster removal, which can move the Entry to `pending` (and through auto approval, credited to the actor). `approved` and `rejected` Entries are untouched. One helper does this (`entries.departTeamEntries`), called by `teams.leave` and `teams.removeMember` after the stint ends. Silent.
 - Soft-deleting a Team (`teams.softDeleteTeam`: the manager's delete, a solo Captain's disband, the User deletion cascade) marks every `incomplete`/`pending` Entry of the Team `deleted` and deletes every Participation's `evidence` rows and `_storage` objects; `deletedBy` is the actor, absent from the cascade. Silent.
 - Roster and `occurredAt` editable by creator or Captain while `incomplete`/`pending`; frozen once `approved`.
 - Approval requires every Participation fulfilled. Approved Entries are immutable; corrections go reject → fix → re-approve.
-- Every Cap is re-checked at creation, roster add and `occurredAt` edit; refusal is whole and names the Cap and member. `rejected` and `deleted` never count. No role bypasses Caps. [T7]
+- Every Cap is re-checked at creation, roster add, `occurredAt` edit and re-approval (`rejected → approved`, judged as the Entry stands); refusal is whole and names the Cap and member. `rejected` and `deleted` never count. No role bypasses Caps. [T7]
 - The same User may appear in several Entries on the same day; Caps decide how many.
 - Approval writes ledger rows (one per fulfilled Participation) and nothing on the Entry. [T8]
 
 Derived: group or individual (from `groupRule` over fulfilled Participations vs team size at approval, recorded in ledger `basis`), points, participant count, day and week buckets.
 
 Authority: any current TeamMember creates; Reviewer or above reviews, except their own Team.
+
+Refusal order: `entries.create` refuses Authority (`forbidden` without a live stint), then `notFound`, then `competitionEnded` on an `ended` Competition and `competitionNotActive` on any other status but `active`. Every write to an existing Entry (`fulfil`, `update`, `addMembers`, `removeMember`, `withdraw`, `remove`, `approve`, `reject`) first refuses `notFound` for an Entry the caller cannot read (`entries.get`'s rule: a deleted Entry, or an unapproved one to anyone off its Team without `review` on it), so an outsider learns nothing about an unapproved Entry, not even that it exists. Only then come Authority (`forbidden`), `notFound` for a soft-deleted Team, the two Competition-status refusals and `invalidTransition` for an Entry no longer in the status the write needs. `entries.get` serves `canEdit`, `canWithdraw`, `canFulfil`, `canApprove` and `canReject` on these same rules, so clients never restate them.
 
 ---
 
@@ -571,8 +574,8 @@ Category is a code-level exhaustive `Record<Kind, Category>`, not a stored field
 | `team` | `captaincyTransferred` | new Captain | `teamId` |
 | `team` | `teamDeleted` (by a Competition manager) | roster | `teamId` |
 | `review` | `participationRequested` | declared members minus creator | `entryId, teamId` |
-| `review` | `entryApproved` | roster | `entryId, teamId, amount` (recipient's own Award), `teamAmount` (Entry total), `groupQualified` |
-| `review` | `entryRejected` | roster | `entryId, teamId, reason, reversed: boolean` |
+| `review` | `entryApproved` | the Entry's Participation Users (departed members included), not the Team's live roster | `entryId, teamId, amount` (recipient's own Award), `teamAmount` (Entry total), `groupQualified` |
+| `review` | `entryRejected` | the Entry's Participation Users (departed members included), not the Team's live roster | `entryId, teamId, reason, reversed: boolean` |
 | `review` | `missionClaimApproved` | roster (incl. Reviewer-recorded claims) | `missionClaimId, missionId, teamId, amount` |
 | `review` | `missionClaimRejected` | roster | `missionClaimId, missionId, teamId, reason, reversed: boolean` |
 | `review` | `adjustmentPosted` | targeted User when `userId` set, else roster | `ledgerId, teamId, amount` (signed), `reason, reversal: boolean` |
