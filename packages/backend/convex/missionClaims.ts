@@ -1,4 +1,4 @@
-import { can, ENTRY_DESCRIPTION_MAX, findTier } from "@urban-legends/domain";
+import { can, CLAIM_EVIDENCE_MAX, ENTRY_DESCRIPTION_MAX, findTier } from "@urban-legends/domain";
 import { v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
@@ -17,8 +17,7 @@ import { requireUser } from "./users";
 // docs/storage-schema.md `missionClaims`). Under `review.missionClaims: auto` a
 // Team claim is approved as it is made.
 
-// The most images of Evidence one claim carries.
-export const CLAIM_EVIDENCE_MAX = 10;
+export { CLAIM_EVIDENCE_MAX };
 
 // The Entry statuses a claim may link: the Team's live effort.
 const LINKABLE_STATUSES = ["incomplete", "pending", "approved"] as const;
@@ -348,6 +347,7 @@ export const get = query({
       missionTitle: mission.title,
       teamId: claim.teamId,
       competitionId: claim.competitionId,
+      timezone: competition.config.timezone,
       initiator: claim.initiator,
       status: claim.status,
       ...(claim.note !== undefined && { note: claim.note }),

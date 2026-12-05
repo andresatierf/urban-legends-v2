@@ -143,7 +143,15 @@ function ShellNavigator() {
           options={{ ...pushed, presentation: "modal", title: m["entry.evidence"]() }}
         />
         <Stack.Screen name="missions/[missionId]" options={{ ...pushed, title: m["shell.mission"]() }} />
+        <Stack.Screen
+          name="missions/[missionId]/claim"
+          options={{ ...pushed, presentation: "modal", title: m["mission.claim"]() }}
+        />
         <Stack.Screen name="claims/[claimId]" options={{ ...pushed, title: m["shell.missionClaim"]() }} />
+        <Stack.Screen
+          name="claims/[claimId]/edit"
+          options={{ ...pushed, presentation: "modal", title: m["missionClaim.editTitle"]() }}
+        />
         <Stack.Screen name="teams/[teamId]" options={{ ...pushed, title: m["shell.team"]() }} />
         <Stack.Screen name="teams/new" options={{ ...pushed, presentation: "modal", title: m["teams.newTitle"]() }} />
         <Stack.Screen name="team/edit" options={{ ...pushed, presentation: "modal", title: m["teams.edit"]() }} />
