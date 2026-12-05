@@ -263,3 +263,83 @@ export async function seedFormerMember(t: TestBackend, teamId: Id<"teams">, cler
   });
   return userId;
 }
+
+type SeededMission = {
+  title: string;
+  description?: string;
+  startsAt: number;
+  endsAt: number;
+  points?: number;
+  maxCompletionsPerTeam?: number | null;
+  status: "draft" | "open" | "closed";
+};
+
+/** A Mission of `competitionId` written straight into the table, by the Competition's creator. */
+export function seedMission(
+  t: TestBackend,
+  competitionId: Id<"competitions">,
+  { description = "Show us.", points = 25, maxCompletionsPerTeam = 1, ...fields }: SeededMission,
+): Promise<Id<"missions">> {
+  return t.run(async (ctx) => {
+    const competition = (await ctx.db.get(competitionId))!;
+    return ctx.db.insert("missions", {
+      competitionId,
+      description,
+      points,
+      maxCompletionsPerTeam,
+      ...fields,
+      createdBy: competition.createdBy,
+      updatedAt: 1,
+    });
+  });
+}
+
+type SeededClaim = {
+  missionId: Id<"missions">;
+  teamId: Id<"teams">;
+  createdBy: Id<"users">;
+  status: "pending" | "approved" | "rejected" | "withdrawn";
+  note?: string;
+  rejectionReason?: string;
+  linkedEntryIds?: Id<"entries">[];
+  /** This many stored JPEG images of Evidence. */
+  evidence?: number;
+};
+
+/**
+ * A Team MissionClaim written straight into the tables, with stored JPEG blobs
+ * as its Evidence. Nothing goes through missionClaims.create, so an approved
+ * one writes no Ledger row and no Notification.
+ */
+export function seedClaim(
+  t: TestBackend,
+  { missionId, teamId, createdBy, status, note, rejectionReason, linkedEntryIds = [], evidence = 0 }: SeededClaim,
+): Promise<Id<"missionClaims">> {
+  return t.run(async (ctx) => {
+    const mission = (await ctx.db.get(missionId))!;
+    const claimId = await ctx.db.insert("missionClaims", {
+      missionId,
+      teamId,
+      competitionId: mission.competitionId,
+      initiator: "team",
+      status,
+      ...(note !== undefined && { note }),
+      ...(rejectionReason !== undefined && { rejectionReason }),
+      linkedEntryIds,
+      ...((status === "approved" || status === "rejected") && { reviewedAt: 2 }),
+      createdBy,
+      updatedAt: 1,
+    });
+    for (let i = 0; i < evidence; i++) {
+      await ctx.db.insert("evidence", {
+        owner: { kind: "missionClaim", missionClaimId: claimId },
+        competitionId: mission.competitionId,
+        kind: "image",
+        storageId: await ctx.storage.store(new Blob(["proof"], { type: "image/jpeg" })),
+        createdBy,
+        updatedAt: 1,
+      });
+    }
+    return claimId;
+  });
+}

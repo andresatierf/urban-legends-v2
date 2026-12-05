@@ -1,7 +1,128 @@
+import { api } from "@urban-legends/backend/api";
+import type { Id } from "@urban-legends/backend/dataModel";
+import { refusalCode, refusalMessage } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
-import { EmptyState } from "../../../components/EmptyState";
+import { useMutation, useQuery } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
+import { Link, useLocalSearchParams } from "expo-router";
+import { useState } from "react";
+import { Pressable, ScrollView, Text, View } from "react-native";
+import { ActionButton } from "../../../components/ActionButton";
+import { ConfirmSheet } from "../../../components/ConfirmSheet";
+import { LoadingView } from "../../../components/LoadingView";
+import { EvidenceThumbnail } from "../../../entries/EvidenceThumbnail";
+import { ENTRY_STATUS_LABEL } from "../../../entries/EntryParts";
+import { CLAIM_STATUS_LABEL } from "../../../missions/MissionParts";
 
-// A placeholder until the MissionClaim screen lands; notifications already link here.
+type Claim = FunctionReturnType<typeof api.missionClaims.get>;
+
+// One MissionClaim, gated by missionClaims.get rather than by Membership: the
+// Team's members and its reviewers read it at any status, any signed-in User
+// once approved. Anyone else gets notFound, which useQuery throws to the (app)
+// ErrorBoundary. Evidence ids come only with viewEvidence, so a stranger sees
+// no thumbnails. No review actions on mobile.
 export default function MissionClaim() {
-  return <EmptyState title={m["shell.missionClaim"]()} body={m["shell.comingSoon"]()} />;
+  const { claimId } = useLocalSearchParams<{ claimId: string }>();
+  const claim = useQuery(api.missionClaims.get, { claimId: claimId as Id<"missionClaims"> });
+
+  if (claim === undefined) return <LoadingView />;
+  return (
+    <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-6 p-6">
+      <View className="gap-1">
+        <View className="flex-row items-start justify-between gap-3">
+          <Link href={{ pathname: "/missions/[missionId]", params: { missionId: claim.missionId } }} asChild>
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel={m["missionClaim.openMission"]({ title: claim.missionTitle })}
+              className="flex-1"
+            >
+              <Text accessibilityRole="header" className="font-heading text-2xl font-semibold text-foreground">
+                {claim.missionTitle}
+              </Text>
+            </Pressable>
+          </Link>
+          <Text className="font-sans font-medium text-foreground">{CLAIM_STATUS_LABEL[claim.status]()}</Text>
+        </View>
+        {claim.initiator === "reviewer" && (
+          <Text className="font-sans text-sm text-muted-foreground">{m["missionClaim.recordedByReviewer"]()}</Text>
+        )}
+      </View>
+
+      {claim.rejectionReason !== undefined && (
+        <Text className="font-sans text-destructive">
+          {m["entry.rejectionReason"]({ reason: claim.rejectionReason })}
+        </Text>
+      )}
+      {claim.note !== undefined && <Text className="font-sans text-foreground">{claim.note}</Text>}
+
+      <WithdrawAction claim={claim} />
+
+      {claim.linkedEntries.length > 0 && (
+        <View className="gap-3">
+          <Text accessibilityRole="header" className="font-heading text-lg font-semibold text-foreground">
+            {m["missionClaim.linkedEntries"]()}
+          </Text>
+          {claim.linkedEntries.map((entry) => (
+            <Link key={entry.entryId} href={{ pathname: "/entries/[entryId]", params: { entryId: entry.entryId } }} asChild>
+              <Pressable
+                testID={`linked-${entry.entryId}`}
+                accessibilityRole="link"
+                className="flex-row items-center justify-between gap-3 rounded-lg border border-border bg-card p-4"
+              >
+                <Text className="flex-1 font-sans font-medium text-card-foreground">{entry.tierLabel}</Text>
+                <Text className="font-sans text-sm text-card-foreground">{ENTRY_STATUS_LABEL[entry.status]()}</Text>
+              </Pressable>
+            </Link>
+          ))}
+        </View>
+      )}
+
+      {claim.evidenceIds !== undefined && claim.evidenceIds.length > 0 && (
+        <View className="gap-3">
+          <Text accessibilityRole="header" className="font-heading text-lg font-semibold text-foreground">
+            {m["entry.evidence"]()}
+          </Text>
+          <View className="flex-row flex-wrap gap-2">
+            {claim.evidenceIds.map((evidenceId, index) => (
+              <EvidenceThumbnail key={evidenceId} evidenceId={evidenceId} index={index + 1} />
+            ))}
+          </View>
+        </View>
+      )}
+    </ScrollView>
+  );
+}
+
+// A claim reviewed or withdrawn since the screen loaded is `invalidTransition`.
+function withdrawRefusal(error: unknown): string {
+  return refusalCode(error) === "invalidTransition" ? m["missionClaim.changedMeanwhile"]() : refusalMessage(error);
+}
+
+/**
+ * Withdraw for the creator or Captain on a pending claim (`canWithdraw`, which
+ * already needs an `active` Competition). The open sheet stays up when the
+ * claim moves on underneath it, so its write is refused inline. The claim stays
+ * readable once withdrawn, so the screen stays and shows its new status.
+ */
+function WithdrawAction({ claim }: { claim: Claim }) {
+  const withdraw = useMutation(api.missionClaims.withdraw);
+  const [confirming, setConfirming] = useState(false);
+
+  return (
+    <>
+      {claim.canWithdraw && (
+        <ActionButton label={m["missionClaim.withdraw"]()} variant="outline" onPress={() => setConfirming(true)} />
+      )}
+      {confirming && (
+        <ConfirmSheet
+          title={m["missionClaim.withdrawTitle"]()}
+          body={m["missionClaim.withdrawBody"]()}
+          confirmLabel={m["missionClaim.withdraw"]()}
+          describeRefusal={withdrawRefusal}
+          onConfirm={() => withdraw({ claimId: claim.claimId })}
+          onClose={() => setConfirming(false)}
+        />
+      )}
+    </>
+  );
 }

@@ -858,5 +858,67 @@
   "ledger.reverse": "Reverse",
   "ledger.reverseTitle": "Reverse this adjustment?",
   "ledger.reverseBody": "A reversal cancels its points. Say why.",
-  "ledger.ended": "This competition has ended, so its ledger can no longer change."
+  "ledger.ended": "This competition has ended, so its ledger can no longer change.",
+  "mission.points": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} point",
+        "countPlural=other": "{count} points"
+      }
+    }
+  ],
+  "mission.window": "{start} – {end}",
+  "mission.status.draft": "Draft",
+  "mission.status.open": "Open",
+  "mission.status.closed": "Closed",
+  "mission.state.claimable": "Claimable",
+  "mission.state.pending": "Pending",
+  "mission.state.completed": "Completed",
+  "mission.state.left": "{count} left",
+  "mission.emptyTitle": "No missions yet",
+  "mission.emptyBody": "Missions show up here once the organisers open them.",
+  "mission.teamsCompleted": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} team completed it",
+        "countPlural=other": "{count} teams completed it"
+      }
+    }
+  ],
+  "mission.completionsLeft": "{left} of {limit} completions left",
+  "mission.unlimited": "No limit on completions",
+  "mission.yourClaims": "Your team's claims",
+  "mission.noClaims": "Your team hasn't claimed this mission yet.",
+  "mission.claimedOn": "Claimed on {date}",
+  "mission.claim": "Claim mission",
+  "mission.claimBlocked.competitionEnded": "The competition has ended.",
+  "mission.claimBlocked.competitionNotActive": "Missions can be claimed once the competition is running.",
+  "mission.claimBlocked.invalidTransition": "This mission is closed.",
+  "mission.claimBlocked.claimPending": "Your team already has a claim awaiting review.",
+  "mission.claimBlocked.completionLimitReached": "Your team has used every completion of this mission.",
+  "missionClaim.status.pending": "Pending review",
+  "missionClaim.status.approved": "Approved",
+  "missionClaim.status.rejected": "Rejected",
+  "missionClaim.status.withdrawn": "Withdrawn",
+  "missionClaim.recordedByReviewer": "Recorded by a reviewer",
+  "missionClaim.linkedEntries": "Linked entries",
+  "missionClaim.openMission": "Open mission {title}",
+  "missionClaim.withdraw": "Withdraw claim",
+  "missionClaim.withdrawTitle": "Withdraw this claim?",
+  "missionClaim.withdrawBody": "The claim and its evidence are deleted, and your team can claim the mission again.",
+  "missionClaim.changedMeanwhile": "This claim changed in the meantime. Check it and try again."
 }

@@ -852,5 +852,67 @@
   "ledger.reverse": "Reverter",
   "ledger.reverseTitle": "Reverter este ajuste?",
   "ledger.reverseBody": "Uma reversão anula os seus pontos. Indica o motivo.",
-  "ledger.ended": "Esta competição terminou, por isso o seu registo de pontos já não pode mudar."
+  "ledger.ended": "Esta competição terminou, por isso o seu registo de pontos já não pode mudar.",
+  "mission.points": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} ponto",
+        "countPlural=other": "{count} pontos"
+      }
+    }
+  ],
+  "mission.window": "{start} – {end}",
+  "mission.status.draft": "Rascunho",
+  "mission.status.open": "Aberta",
+  "mission.status.closed": "Fechada",
+  "mission.state.claimable": "Disponível",
+  "mission.state.pending": "Pendente",
+  "mission.state.completed": "Concluída",
+  "mission.state.left": "Faltam {count}",
+  "mission.emptyTitle": "Ainda não há missões",
+  "mission.emptyBody": "As missões aparecem aqui quando a organização as abrir.",
+  "mission.teamsCompleted": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} equipa concluiu-a",
+        "countPlural=other": "{count} equipas concluíram-na"
+      }
+    }
+  ],
+  "mission.completionsLeft": "Restam {left} de {limit} conclusões",
+  "mission.unlimited": "Sem limite de conclusões",
+  "mission.yourClaims": "Pedidos da tua equipa",
+  "mission.noClaims": "A tua equipa ainda não pediu esta missão.",
+  "mission.claimedOn": "Pedido a {date}",
+  "mission.claim": "Pedir missão",
+  "mission.claimBlocked.competitionEnded": "A competição terminou.",
+  "mission.claimBlocked.competitionNotActive": "As missões podem ser pedidas quando a competição estiver a decorrer.",
+  "mission.claimBlocked.invalidTransition": "Esta missão está fechada.",
+  "mission.claimBlocked.claimPending": "A tua equipa já tem um pedido a aguardar revisão.",
+  "mission.claimBlocked.completionLimitReached": "A tua equipa já usou todas as conclusões desta missão.",
+  "missionClaim.status.pending": "A aguardar revisão",
+  "missionClaim.status.approved": "Aprovado",
+  "missionClaim.status.rejected": "Rejeitado",
+  "missionClaim.status.withdrawn": "Retirado",
+  "missionClaim.recordedByReviewer": "Registado por um revisor",
+  "missionClaim.linkedEntries": "Registos associados",
+  "missionClaim.openMission": "Abrir missão {title}",
+  "missionClaim.withdraw": "Retirar pedido",
+  "missionClaim.withdrawTitle": "Retirar este pedido?",
+  "missionClaim.withdrawBody": "O pedido e as suas provas são eliminados, e a tua equipa pode voltar a pedir a missão.",
+  "missionClaim.changedMeanwhile": "Este pedido mudou entretanto. Verifica-o e tenta novamente."
 }
