@@ -1103,5 +1103,51 @@
   "claim.withdrawTitle": "Retirar este pedido?",
   "claim.withdrawBody": "As provas do pedido são eliminadas e a tua equipa pode voltar a reclamar a missão.",
   "claim.withdrawn": "Pedido retirado.",
-  "claim.changedMeanwhile": "Este pedido mudou entretanto. Verifica-o e tenta de novo."
+  "claim.changedMeanwhile": "Este pedido mudou entretanto. Verifica-o e tenta de novo.",
+  "claimReview.queueLabel": "Pedidos por rever",
+  "claimReview.emptyBody": "Os pedidos pendentes das equipas que revês aparecem aqui, os mais antigos primeiro.",
+  "claimReview.linkedCount": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} registo associado",
+        "countPlural=other": "{count} registos associados"
+      }
+    }
+  ],
+  "claimReview.approveTitle": "Aprovar este pedido?",
+  "claimReview.approveAgainTitle": "Aprovar este pedido de novo?",
+  "claimReview.preview": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Aprovar atribui {count} ponto.",
+        "countPlural=other": "Aprovar atribui {count} pontos."
+      }
+    }
+  ],
+  "claimReview.rejectTitle": "Rejeitar este pedido",
+  "claimReview.approved": "Pedido aprovado.",
+  "claimReview.rejected": "Pedido rejeitado.",
+  "recordCompletion.action": "Registar conclusão",
+  "recordCompletion.title": "Registar uma conclusão",
+  "recordCompletion.description": "Para uma conclusão que testemunhaste. A equipa recebe os pontos da missão de imediato.",
+  "recordCompletion.team": "Equipa",
+  "recordCompletion.note": "Nota",
+  "recordCompletion.noteInvalid": "A nota tem de ter entre 1 e {max} caracteres.",
+  "recordCompletion.noLinkable": "Esta equipa não tem registos para associar.",
+  "recordCompletion.submit": "Registar",
+  "recordCompletion.recorded": "Conclusão registada."
 }
