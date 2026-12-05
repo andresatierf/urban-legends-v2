@@ -66,7 +66,7 @@ A Spectator gains the Entries tab and My Team the moment a live TeamMember exist
 |---|---|---|
 | Home | **Home** | Status and dates; my Team's rank and points; what needs me (unfulfilled Participations; pending JoinRequests for Captains); the role-holder line. Spectator: the same overview, with create-or-join during `registration`. |
 | Entries | **Entries** | The Team's Entries, with a "needs me" filter for Participations I still have to fulfil. Rejected Entries stay listed with their reason. |
-| Missions | **Missions** | `open` Missions first, then `closed`. |
+| Missions | **Missions** | `missions.list`: `open` Missions ending soonest first, then `closed` ones most recently ended first; never drafts. Each row its title, points, window in the Competition's zone and status; a Player's row also its Team's state (Claimable, N left, Pending, Completed). A row pushes the Mission. |
 | My Team | **My Team** | Roster with the Captain marked, JoinPolicy, the Team's **Ledger** last (`ledger.listForTeam`, newest first, **Show more** raising the limit; each row its date, User or "Team", source or `label`, signed amount muted on a Reversal, reason and a **Reversed** marker; `?focus=ledger` scrolls to it; no Adjustment authoring), Leave Team. Captain only: pending JoinRequests (accept, reject), send invite, Edit Team, Transfer captaincy, remove member. |
 | Teams (Spectator) | **Teams** | Team list with join/request actions during `registration`, and Create Team. |
 | Standings | **Standings** | Teams ranked from `standings.forCompetition`: each row its rank (`#k`), name, total in points and, below the leader, the gap to the row above ("−10 to #1"). Tied Teams share a rank; a soft-deleted Team never appears. The viewer's own Team is marked **Your team** (`selected`). Headed **Final standings** once `ended`; an empty state with no live Teams. Every ledger write re-ranks the list live. A row pushes that Team's public **Team** screen. No separate per-User standings screen; other Teams are reached only through Standings. |
@@ -79,9 +79,9 @@ A Spectator gains the Entries tab and My Team the moment a live TeamMember exist
 | **Record Entry** | modal | Entries | Tier, when, description, roster and Evidence |
 | **Fulfil Participation** | modal | Entry, Home, Inbox | Evidence upload |
 | **Edit Entry** | modal | Entry (creator or Captain) | Tier, when, description; remove members, add Teammates |
-| **Mission** | card | Missions | Criterion, window, points, my Team's MissionClaims and remaining completions |
+| **Mission** | card | Missions, Inbox | Criterion, window in the Competition's zone, points, Teams completed. A Player also gets "N of M completions left", the Team's MissionClaims (each pushing the MissionClaim) and **Claim**, disabled with its reason (`claimBlockedBy`). No Record completion. |
 | **Claim Mission** | modal | Mission (Players only) | Link Entries, add Evidence |
-| **MissionClaim** | card | Mission, Inbox | Detail with status |
+| **MissionClaim** | card | Mission, Inbox | `missionClaims.get`: status, rejection reason, note, linked Entries (each with its current status, pushing the Entry), Evidence (behind `viewEvidence`, opening the viewer). **Withdraw** as a `ConfirmSheet` for the creator or Captain on a pending claim. No review actions. |
 | **Team** | card | Standings, Teams | Public roster and per-User points breakdown |
 | **Create Team** | modal | Teams, Home (Spectator, `registration`) | Name, JoinPolicy |
 | **Edit Team** | modal | My Team (Captain) | Name, JoinPolicy |
