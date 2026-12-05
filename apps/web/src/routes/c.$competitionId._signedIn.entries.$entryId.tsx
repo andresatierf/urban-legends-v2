@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { EntryManagement, RosterMemberAction } from "~/components/entries/EntryEditing";
 import { EntryStatusBadge, FulfilledMark } from "~/components/entries/EntryParts";
 import { EvidencePicker, type PickedImage } from "~/components/entries/EvidencePicker";
+import { EvidenceThumbnail, EvidenceViewer, type Viewing } from "~/components/entries/EvidenceViewer";
 import { ReviewActions } from "~/components/entries/ReviewActions";
 import { LoadingView, NotFound, RouteError } from "~/components/states";
 import { Button, buttonVariants } from "~/components/ui/button";
@@ -30,7 +31,6 @@ export const Route = createFileRoute("/c/$competitionId/_signedIn/entries/$entry
 
 type Entry = FunctionReturnType<typeof api.entries.get>;
 type Participation = Entry["participations"][number];
-type Viewing = { evidenceId: Id<"evidence">; index: number; name: string };
 
 const popup =
   "fixed top-1/2 left-1/2 z-50 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-lg bg-background p-6 shadow-lg ring-1 ring-foreground/10 outline-none";
@@ -132,7 +132,13 @@ function ParticipationRow({
               <EvidenceThumbnail
                 evidenceId={evidenceId}
                 label={m["entry.evidenceItem"]({ index: i + 1, name })}
-                onOpen={() => onView({ evidenceId, index: i + 1, name })}
+                onOpen={() =>
+                  onView({
+                    evidenceId,
+                    title: m["entry.evidenceFrom"]({ name }),
+                    alt: m["entry.evidenceItem"]({ index: i + 1, name }),
+                  })
+                }
               />
             </li>
           ))}
@@ -140,58 +146,6 @@ function ParticipationRow({
       )}
     </li>
   );
-}
-
-function EvidenceThumbnail({
-  evidenceId,
-  label,
-  onOpen,
-}: {
-  evidenceId: Id<"evidence">;
-  label: string;
-  onOpen: () => void;
-}) {
-  const url = useQuery(api.evidence.url, { evidenceId });
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      onClick={onOpen}
-      className="block size-20 overflow-hidden rounded-md bg-muted ring-1 ring-foreground/10"
-    >
-      {typeof url === "string" && <img src={url} alt="" className="size-full object-cover" />}
-    </button>
-  );
-}
-
-// One item of Evidence at full size.
-function EvidenceViewer({ viewing, onClose }: { viewing: Viewing | null; onClose: () => void }) {
-  return (
-    <Dialog.Root open={viewing !== null} onOpenChange={(next) => !next && onClose()}>
-      <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/60" />
-        <Dialog.Popup className={`${popup} w-3xl`}>
-          {viewing !== null && (
-            <>
-              <Dialog.Title className="font-heading text-lg font-semibold">
-                {m["entry.evidenceFrom"]({ name: viewing.name })}
-              </Dialog.Title>
-              <FullImage evidenceId={viewing.evidenceId} alt={m["entry.evidenceItem"]({ index: viewing.index, name: viewing.name })} />
-              <div className="flex justify-end">
-                <Dialog.Close className={buttonVariants({ variant: "outline" })}>{m["entry.close"]()}</Dialog.Close>
-              </div>
-            </>
-          )}
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
-  );
-}
-
-function FullImage({ evidenceId, alt }: { evidenceId: Id<"evidence">; alt: string }) {
-  const url = useQuery(api.evidence.url, { evidenceId });
-  if (url === undefined) return <p className="text-muted-foreground">{m["common.loading"]()}</p>;
-  return <img src={url ?? undefined} alt={alt} className="max-h-[70vh] w-full rounded-md object-contain" />;
 }
 
 // Fulfils the viewer's Participation, or replaces its Evidence once fulfilled.

@@ -1015,5 +1015,99 @@
   "manageMissions.confirmTitle.remove": "Delete this draft?",
   "manageMissions.confirmBody.remove": "The mission is deleted. This can't be undone.",
   "manageMissions.removed": "Mission deleted.",
-  "manageMissions.changedMeanwhile": "This mission changed in the meantime. Check it and try again."
+  "manageMissions.changedMeanwhile": "This mission changed in the meantime. Check it and try again.",
+  "missions.points": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} point",
+        "countPlural=other": "{count} points"
+      }
+    }
+  ],
+  "missions.emptyTitle": "No missions yet",
+  "missions.emptyBody": "Missions show up here once they're published.",
+  "missions.status.open": "Open",
+  "missions.status.closed": "Closed",
+  "missions.status.draft": "Draft",
+  "missions.state.claimable": "Claimable",
+  "missions.state.pending": "Pending",
+  "missions.state.completed": "Completed",
+  "missions.state.left": "{count} left",
+  "missions.criterion": "Criterion",
+  "missions.window": "Window",
+  "missions.teamsCompleted": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} team completed it",
+        "countPlural=other": "{count} teams completed it"
+      }
+    }
+  ],
+  "missions.completionsLeft": [
+    {
+      "declarations": [
+        "input left",
+        "input limit",
+        "local limitPlural = limit: plural"
+      ],
+      "selectors": [
+        "limitPlural"
+      ],
+      "match": {
+        "limitPlural=one": "{left} of {limit} completion left",
+        "limitPlural=other": "{left} of {limit} completions left"
+      }
+    }
+  ],
+  "missions.unlimited": "Unlimited completions",
+  "missions.claim": "Claim",
+  "missions.yourClaims": "Your team's claims",
+  "missions.noClaims": "Your team hasn't claimed this mission yet.",
+  "missions.blocked.notOnTeam": "Only Players can claim missions.",
+  "missions.blocked.competitionEnded": "The competition has ended.",
+  "missions.blocked.competitionNotActive": "Missions can be claimed only while the competition is running.",
+  "missions.blocked.invalidTransition": "This mission isn't open for claims.",
+  "missions.blocked.claimPending": "Your team already has a claim awaiting review.",
+  "missions.blocked.completionLimitReached": "Your team has no completions of this mission left.",
+  "claim.heading": "Mission claim",
+  "claim.new": "Claim mission",
+  "claim.status.pending": "Pending review",
+  "claim.status.approved": "Approved",
+  "claim.status.rejected": "Rejected",
+  "claim.status.withdrawn": "Withdrawn",
+  "claim.claimedAt": "Claimed {date}",
+  "claim.recordedByReviewer": "Recorded by a reviewer",
+  "claim.note": "Note (optional)",
+  "claim.noteTooLong": "Keep the note to {max} characters.",
+  "claim.linkedEntries": "Linked entries",
+  "claim.noLinkable": "Your team has no entries to link.",
+  "claim.noLinked": "No entries linked.",
+  "claim.tooManyImages": "Add at most {max} images.",
+  "claim.evidence": "Evidence",
+  "claim.evidenceItem": "Evidence {index}",
+  "claim.edit": "Edit",
+  "claim.editTitle": "Edit claim",
+  "claim.replaceEvidence": "Replace evidence",
+  "claim.replaceEvidenceHint": "Images picked here replace the claim's evidence; pick none to keep it.",
+  "claim.saveChanges": "Save changes",
+  "claim.saved": "Claim updated.",
+  "claim.withdraw": "Withdraw claim",
+  "claim.withdrawTitle": "Withdraw this claim?",
+  "claim.withdrawBody": "The claim's evidence is deleted, and your team can claim the mission again.",
+  "claim.withdrawn": "Claim withdrawn.",
+  "claim.changedMeanwhile": "This claim changed in the meantime. Check it and try again."
 }
