@@ -125,8 +125,22 @@ test("seed loads both Presets' seasons once the variable is exactly true", async
   const clerkUserIds = tables.users.map((row) => row.clerkUserId);
   expect(clerkUserIds).toContain("user_2025_creator");
   expect(clerkUserIds).toContain("user_2026_creator");
-  expect(tables.evidence).toHaveLength(4);
+  // The fixture's two plus the seed's three open or rejected Entries', per Preset.
+  expect(tables.evidence).toHaveLength(10);
   expect(tables.pendingUploads).toHaveLength(2);
+
+  // Per Preset, an Entry in every status, each on its own day.
+  const entries = await t.run((ctx) => ctx.db.query("entries").collect());
+  for (const competition of tables.competitions) {
+    const own = entries.filter((row) => row.competitionId === competition._id);
+    expect(own.map((row) => row.status).sort()).toEqual(["approved", "deleted", "incomplete", "pending", "rejected"]);
+    expect(new Set(own.map((row) => new Date(row.occurredAt).toISOString().slice(0, 10))).size).toBe(5);
+  }
+  // The seeded blobs are images the Evidence viewer can show.
+  const types = await t.run(async (ctx) =>
+    (await ctx.db.system.query("_storage").collect()).map((row) => row.contentType),
+  );
+  expect(types.every((type) => type === "image/png")).toBe(true);
 
   const competitionOf = (presetKey: string) =>
     tables.competitions.find((row) => row.presetKey === presetKey)?._id;

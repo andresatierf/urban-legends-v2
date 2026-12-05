@@ -11,8 +11,9 @@ import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { type DatabaseReader, mutation, type MutationCtx, query, type QueryCtx } from "./_generated/server";
 import { type LoadedGrants, loadGrants } from "./authority";
+import { grantsFor, viewerId } from "./competitions";
 import { consumeUploads } from "./evidence";
-import { awardEntry } from "./ledger";
+import { awardEntry, reverseSource, validatedReason } from "./ledger";
 import { notify } from "./notifications";
 import { refuse } from "./refusals";
 import { liveRoster } from "./teams";
@@ -750,6 +751,181 @@ export const listForTeam = query({
           ...(entry.rejectionReason !== undefined && { rejectionReason: entry.rejectionReason }),
           roster: await rosterView(ctx.db, participations),
         })),
+      ),
+      hasMore: picked.length > clamped,
+    };
+  },
+});
+
+// ── Review ───────────────────────────────────────────────────────────────────
+
+// The Entry a review mutation acts on, after the shared refusals: `review` on
+// its Team, a live Team, an `active` Competition, and `from` equal to the
+// stored status.
+async function reviewableEntry(ctx: MutationCtx, entryId: Id<"entries">, from: Doc<"entries">["status"]) {
+  const user = await requireUser(ctx);
+  const { entry, competition, grants } = await readableEntry(ctx, entryId, user._id);
+  if (!can(grants, "review", { teamId: entry.teamId })) return refuse("forbidden");
+  const team = await ctx.db.get("teams", entry.teamId);
+  if (team === null || team.deletedAt !== undefined) return refuse("notFound");
+  requireActive(competition);
+  if (entry.status !== from) return refuse("invalidTransition");
+  return { user, entry, competition };
+}
+
+/**
+ * Approves a `pending` Entry, or re-approves a `rejected` one after checking
+ * it against the Caps as it stands. Re-approval scores under the current
+ * Configuration and clears the rejection reason.
+ */
+export const approve = mutation({
+  args: { entryId: v.id("entries"), from: v.union(v.literal("pending"), v.literal("rejected")) },
+  handler: async (ctx, { entryId, from }): Promise<null> => {
+    const { user, entry, competition } = await reviewableEntry(ctx, entryId, from);
+    if (from === "rejected") {
+      await checkCaps(ctx, competition, {
+        entryId,
+        teamId: entry.teamId,
+        roster: (await participationsOf(ctx.db, entryId)).map((p) => p.userId),
+        occurredAt: entry.occurredAt,
+        tier: entry.tier,
+      });
+      await ctx.db.patch("entries", entryId, { rejectionReason: undefined });
+    }
+    await approveEntry(ctx, entry, { reviewedBy: user._id, createdBy: user._id });
+    return null;
+  },
+});
+
+/**
+ * Rejects a `pending` Entry, or an `approved` one, whose Awards are reversed
+ * with the same reason. Every Participation User hears why, and whether points
+ * were taken back.
+ */
+export const reject = mutation({
+  args: {
+    entryId: v.id("entries"),
+    from: v.union(v.literal("pending"), v.literal("approved")),
+    reason: v.string(),
+  },
+  handler: async (ctx, { entryId, from, reason: rawReason }): Promise<null> => {
+    const { user, entry } = await reviewableEntry(ctx, entryId, from);
+    const reason = validatedReason(rawReason);
+
+    const reversals = await reverseSource(ctx, { kind: "entry", entryId }, { reason, createdBy: user._id });
+    const now = Date.now();
+    await ctx.db.patch("entries", entryId, {
+      status: "rejected",
+      rejectionReason: reason,
+      reviewedAt: now,
+      reviewedBy: user._id,
+      updatedAt: now,
+    });
+
+    await notify(ctx, {
+      competitionId: entry.competitionId,
+      actorId: user._id,
+      recipients: (await participationsOf(ctx.db, entryId)).map((p) => p.userId),
+      event: { kind: "entryRejected", entryId, teamId: entry.teamId, reason, reversed: reversals.length > 0 },
+    });
+    return null;
+  },
+});
+
+/**
+ * The Competition's `pending` Entries, oldest recorded first, for anyone with a
+ * Competition role or Admin. The viewer's own Team is left out, since they
+ * cannot review it, unless they are an Admin. One row past the limit is read to
+ * learn whether more remain.
+ */
+export const reviewQueue = query({
+  args: { competitionId: v.id("competitions"), limit: v.number() },
+  handler: async (ctx, { competitionId, limit }) => {
+    const user = await requireUser(ctx);
+    const grants = await loadGrants(ctx.db, user._id, competitionId);
+    const isAdmin = grants.systemRoles.includes("admin");
+    if (grants.competitionRole === undefined && !isAdmin) return refuse("forbidden");
+    const competition = await ctx.db.get("competitions", competitionId);
+    if (competition === null) return refuse("notFound");
+    const ownTeamId = isAdmin ? undefined : grants.teamMember?.teamId;
+
+    const clamped = Math.min(Math.max(Math.floor(limit), 1), ENTRY_LIST_MAX);
+    const picked: Doc<"entries">[] = [];
+    for await (const entry of ctx.db
+      .query("entries")
+      .withIndex("by_competition_and_status", (q) => q.eq("competitionId", competitionId).eq("status", "pending"))) {
+      if (entry.teamId === ownTeamId) continue;
+      picked.push(entry);
+      if (picked.length > clamped) break;
+    }
+
+    return {
+      rows: await Promise.all(
+        picked.slice(0, clamped).map(async (entry) => {
+          const participations = await participationsOf(ctx.db, entry._id);
+          const evidence = await Promise.all(participations.map((p) => evidenceOf(ctx.db, p._id)));
+          return {
+            entryId: entry._id,
+            // Soft-deleting a Team deletes its open Entries, so the Team is live.
+            team: { teamId: entry.teamId, name: (await ctx.db.get("teams", entry.teamId))!.name },
+            tier: entry.tier,
+            tierLabel: tierLabel(competition, entry.tier),
+            occurredAt: entry.occurredAt,
+            rosterSize: participations.length,
+            evidenceCount: evidence.reduce((sum, rows) => sum + rows.length, 0),
+          };
+        }),
+      ),
+      hasMore: picked.length > clamped,
+    };
+  },
+});
+
+/**
+ * A Team's approved Entries, newest `occurredAt` first, open to anyone, signed
+ * out included, on the Ledger's visibility rule: a draft's Team needs
+ * `viewDraft`, a soft-deleted one `manageCompetition`. Each row carries its
+ * roster and the Entry's Ledger total; never Evidence.
+ */
+export const listApproved = query({
+  args: { teamId: v.id("teams"), limit: v.number() },
+  handler: async (ctx, { teamId, limit }) => {
+    const team = await ctx.db.get("teams", teamId);
+    const competition = team === null ? null : await ctx.db.get("competitions", team.competitionId);
+    if (team === null || competition === null) return refuse("notFound");
+    const grants = await grantsFor(ctx, await viewerId(ctx), competition._id);
+    if (competition.status === "draft" && !can(grants, "viewDraft")) return refuse("notFound");
+    if (team.deletedAt !== undefined && !can(grants, "manageCompetition")) return refuse("notFound");
+
+    const clamped = Math.min(Math.max(Math.floor(limit), 1), ENTRY_LIST_MAX);
+    const picked: Doc<"entries">[] = [];
+    for await (const entry of ctx.db
+      .query("entries")
+      .withIndex("by_team_and_occurredAt", (q) => q.eq("teamId", teamId))
+      .order("desc")) {
+      if (entry.status !== "approved") continue;
+      picked.push(entry);
+      if (picked.length > clamped) break;
+    }
+
+    return {
+      rows: await Promise.all(
+        picked.slice(0, clamped).map(async (entry) => {
+          const ledger = await ctx.db
+            .query("ledger")
+            .withIndex("by_entry", (q) => q.eq("source.entryId", entry._id))
+            .collect();
+          return {
+            entryId: entry._id,
+            tier: entry.tier,
+            tierLabel: tierLabel(competition, entry.tier),
+            occurredAt: entry.occurredAt,
+            roster: (await rosterView(ctx.db, await participationsOf(ctx.db, entry._id))).map(
+              ({ userId, user }) => ({ userId, user }),
+            ),
+            points: ledger.reduce((sum, row) => sum + row.amount, 0),
+          };
+        }),
       ),
       hasMore: picked.length > clamped,
     };
