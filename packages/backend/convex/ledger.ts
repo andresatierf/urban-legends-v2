@@ -3,6 +3,7 @@ import {
   ADJUSTMENT_AMOUNT_MAX,
   ADJUSTMENT_REASON_MAX,
   can,
+  findTier,
   splitAward,
 } from "@urban-legends/domain";
 import type { WithoutSystemFields } from "convex/server";
@@ -254,8 +255,9 @@ export async function reverseSource(
 
 // ── Adjustments ───────────────────────────────────────────────────────────────
 
-// The trimmed reason, unless it is blank or too long.
-function validatedReason(rawReason: string): string {
+// The trimmed reason, unless it is blank or too long. Rejecting an Entry checks
+// its reason by the same rule.
+export function validatedReason(rawReason: string): string {
   const reason = rawReason.trim();
   if (reason === "" || reason.length > ADJUSTMENT_REASON_MAX) refuse("invalidReason");
   return reason;
@@ -395,8 +397,8 @@ export const reverseAdjustment = mutation({
 
 export const LEDGER_LIST_MAX = 100;
 
-// One ledger row as the Ledger screens show it. `label` and `href`, naming the
-// Entry or Mission behind a row, are not filled yet.
+// One ledger row as the Ledger screens show it. `label` and `href` name the
+// Entry behind an Entry row; a MissionClaim row's are not filled yet.
 type LedgerRowView = {
   ledgerId: Id<"ledger">;
   occurredAt: number;
@@ -412,9 +414,20 @@ type LedgerRowView = {
 
 type CompetitionLedgerRowView = LedgerRowView & { team: { teamId: Id<"teams">; name: string } };
 
+// What an Entry row names: the Entry's Tier label, read by key from the
+// current Configuration, and the Entry as a Competition-relative path each
+// client maps to its own route. The `tierInUse` guard keeps the key present.
+async function entrySource(ctx: QueryCtx, row: Doc<"ledger">): Promise<Pick<LedgerRowView, "label" | "href">> {
+  if (row.source.kind !== "entry") return {};
+  const entry = (await ctx.db.get("entries", row.source.entryId))!;
+  const competition = (await ctx.db.get("competitions", row.competitionId))!;
+  return { label: findTier(competition.config, entry.tier)?.label ?? entry.tier, href: `entries/${entry._id}` };
+}
+
 async function ledgerRowView(ctx: QueryCtx, row: Doc<"ledger">): Promise<LedgerRowView> {
   const reason = reasonOf(row);
   return {
+    ...(await entrySource(ctx, row)),
     ledgerId: row._id,
     occurredAt: row.occurredAt,
     sourceKind: row.source.kind,

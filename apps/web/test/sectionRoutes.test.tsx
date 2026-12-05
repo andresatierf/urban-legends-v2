@@ -125,7 +125,6 @@ describe("Entries", () => {
     });
 
     expect(await mainHeading("Entries")).toBeTruthy();
-    expect(main().getByText("This section is coming soon.")).toBeTruthy();
     expect(router.state.location.pathname).toBe(`/c/${seeded.c2026}/entries`);
   });
 });

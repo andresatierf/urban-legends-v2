@@ -51,6 +51,46 @@
   "error.invalidReason": "O motivo tem de ter entre 1 e 200 caracteres.",
   "error.notOnTeam": "Esse utilizador nunca esteve nesta equipa.",
   "error.alreadyReversed": "Esse ajuste já foi revertido.",
+  "error.competitionNotActive": "Só é possível registar ou alterar registos enquanto a competição está a decorrer.",
+  "error.occurredOutsideWindow": "Essa hora está fora do período de pontuação, ou ainda no futuro.",
+  "error.unknownTier": "Esse escalão não existe nesta competição.",
+  "error.invalidDescription": "A descrição pode ter no máximo 280 caracteres.",
+  "error.invalidUpload": "As imagens têm de ser JPEG, PNG ou WebP, até 10 MB.",
+  "error.invalidEvidenceCount": "Esse não é o número de imagens que esta competição pede.",
+  "error.invalidEvidenceCount.range": "Adiciona entre {min} e {max} imagens.",
+  "error.capReached": "Isso ultrapassaria um dos limites de registos desta competição.",
+  "error.capReached.entries": [
+    {
+      "declarations": [
+        "input count"
+      ],
+      "selectors": [
+        "count"
+      ],
+      "match": {
+        "count=1": "registo",
+        "count=*": "registos"
+      }
+    }
+  ],
+  "error.capReached.groupEntries": [
+    {
+      "declarations": [
+        "input count"
+      ],
+      "selectors": [
+        "count"
+      ],
+      "match": {
+        "count=1": "registo de grupo",
+        "count=*": "registos de grupo"
+      }
+    }
+  ],
+  "error.capReached.userDay": "{member} já tem {count} {entries} a {date} (limite: {count} por pessoa por dia).",
+  "error.capReached.userWeek": "{member} já tem {count} {entries} na semana de {date} (limite: {count} por pessoa por semana).",
+  "error.capReached.teamDay": "A tua equipa já tem {count} {entries} a {date} (limite: {count} por equipa por dia).",
+  "error.capReached.teamWeek": "A tua equipa já tem {count} {entries} na semana de {date} (limite: {count} por equipa por semana).",
   "error.unknown": "Algo correu mal. Tenta novamente.",
   "session.settingUp": "A configurar a tua conta…",
   "session.signedInAs": "Sessão iniciada como {name}",
@@ -575,6 +615,28 @@
   "teams.noInvitees": "Ninguém para convidar corresponde a isso.",
   "overview.invitesHeading": "Os teus convites",
   "overview.requestsHeading": "Os teus pedidos",
+  "entry.record": "Novo registo",
+  "entry.needsMe": "Precisa de mim",
+  "entry.emptyTitle": "Ainda sem registos",
+  "entry.emptyBody": "Os registos da tua equipa aparecem aqui.",
+  "entry.needsMeEmptyBody": "Nada está à espera das tuas provas.",
+  "entry.showMore": "Mostrar mais",
+  "entry.status.incomplete": "Incompleto",
+  "entry.status.pending": "A aguardar revisão",
+  "entry.status.approved": "Aprovado",
+  "entry.status.rejected": "Rejeitado",
+  "entry.status.deleted": "Eliminado",
+  "entry.fulfilled": "Completa",
+  "entry.waiting": "Por completar",
+  "entry.rejectionReason": "Motivo: {reason}",
+  "entry.roster": "Participantes",
+  "entry.reviewedOn": "Revisto a {date}",
+  "entry.fulfil": "Completar",
+  "entry.replaceEvidence": "Substituir provas",
+  "entry.openEvidence": "Abrir prova {index}",
+  "entry.evidence": "Prova",
+  "entry.evidenceGone": "Esta imagem já não está disponível.",
+  "entry.seeAll": "Ver todos",
   "home.needsYou": "Precisa de ti",
   "home.pendingRequests": [
     {
@@ -615,6 +677,147 @@
   "teams.formerMembers": "Antigos membros",
   "teams.teamAwards": "Prémios da equipa",
   "teams.ledgerLink": "Histórico de pontos",
+  "review.queueLabel": "Registos por rever",
+  "review.emptyTitle": "Nada para rever",
+  "review.emptyBody": "Os registos pendentes das equipas que revês aparecem aqui, os mais antigos primeiro.",
+  "review.rosterSize": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} pessoa",
+        "countPlural=other": "{count} pessoas"
+      }
+    }
+  ],
+  "review.evidenceCount": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} imagem",
+        "countPlural=other": "{count} imagens"
+      }
+    }
+  ],
+  "review.actions": "Revisão",
+  "review.approve": "Aprovar",
+  "review.approveAgain": "Aprovar novamente",
+  "review.reject": "Rejeitar",
+  "review.approveTitle": "Aprovar este registo?",
+  "review.approveAgainTitle": "Aprovar este registo novamente?",
+  "review.previewGroup": [
+    {
+      "declarations": [
+        "input count",
+        "input fulfilled",
+        "input teamSize",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Aprovar atribui {count} ponto (grupo: {fulfilled} de {teamSize}).",
+        "countPlural=other": "Aprovar atribui {count} pontos (grupo: {fulfilled} de {teamSize})."
+      }
+    }
+  ],
+  "review.previewIndividual": [
+    {
+      "declarations": [
+        "input count",
+        "input fulfilled",
+        "input teamSize",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Aprovar atribui {count} ponto (individual: {fulfilled} de {teamSize}).",
+        "countPlural=other": "Aprovar atribui {count} pontos (individual: {fulfilled} de {teamSize})."
+      }
+    }
+  ],
+  "review.rejectTitle": "Rejeitar este registo",
+  "review.rejectBody": "A equipa vê o teu motivo.",
+  "review.rejectApprovedBody": "Rejeitar reverte os seus pontos. A equipa vê o teu motivo.",
+  "review.reason": "Motivo",
+  "review.approved": "Registo aprovado.",
+  "review.rejected": "Registo rejeitado.",
+  "entry.title": "Registos",
+  "entry.filter": "Mostrar",
+  "entry.filter.all": "Todos",
+  "entry.filter.needsMe": "Precisam de mim",
+  "entry.filter.incomplete": "Incompletos",
+  "entry.filter.pending": "Pendentes",
+  "entry.filter.approved": "Aprovados",
+  "entry.filter.rejected": "Rejeitados",
+  "entry.emptyFiltered": "Nenhum registo corresponde a este filtro.",
+  "entry.tier": "Nível",
+  "entry.occurredAt": "Quando aconteceu",
+  "entry.description": "Descrição (opcional)",
+  "entry.descriptionTooLong": "A descrição pode ter até {max} caracteres.",
+  "entry.edit": "Editar",
+  "entry.editTitle": "Editar registo",
+  "entry.saveChanges": "Guardar alterações",
+  "entry.saved": "Registo atualizado.",
+  "entry.saveTitle": "Guardar as alterações a este registo?",
+  "entry.saveBody": "Todos neste registo veem a alteração.",
+  "entry.addMembers": "Adicionar membros",
+  "entry.add": "Adicionar",
+  "entry.addMembersPick": "Escolhe pelo menos um colega de equipa.",
+  "entry.membersAdded": "Membros adicionados. Foi-lhes pedido que cumpram a sua parte.",
+  "entry.removeMember": "Remover {name}",
+  "entry.removeMemberTitle": "Remover {name} deste registo?",
+  "entry.removeMemberBody": "A sua parte e as provas que adicionou são apagadas.",
+  "entry.removeMemberConfirm": "Remover",
+  "entry.withdraw": "Desistir",
+  "entry.withdrawTitle": "Desistir deste registo?",
+  "entry.withdrawBody": "Sais dos participantes e deixas de ter de cumprir a tua parte.",
+  "entry.delete": "Apagar registo",
+  "entry.deleteTitle": "Apagar este registo?",
+  "entry.deleteBody": "O registo e todas as suas provas são apagados. Não é possível desfazer.",
+  "entry.deleted": "Registo apagado.",
+  "entry.changedMeanwhile": "Este registo mudou entretanto. Verifica-o e tenta de novo.",
+  "entry.whoTookPart": "Quem participou",
+  "entry.you": "{name} (tu)",
+  "entry.yourEvidence": "As tuas provas",
+  "entry.evidenceHint": "JPEG, PNG ou WebP, até 10 MB cada.",
+  "entry.evidenceRefused": "{name} não é uma imagem JPEG, PNG ou WebP até 10 MB.",
+  "entry.removeImage": "Remover {name}",
+  "entry.evidenceItem": "Prova {index} de {name}",
+  "entry.evidenceFrom": "Provas de {name}",
+  "entry.close": "Fechar",
+  "entry.fulfilTitle": "Completa a tua parte",
+  "entry.replaceTitle": "Substitui as tuas provas",
+  "entry.submitEvidence": "Enviar provas",
+  "entry.evidenceSubmitted": "Provas enviadas.",
+  "entry.date": "Data",
+  "entry.time": "Hora",
+  "entry.done": "Concluído",
+  "entry.addEvidence": "Adicionar provas",
+  "entry.takePhoto": "Tirar foto",
+  "entry.chooseFromLibrary": "Escolher da galeria",
+  "entry.evidenceCount": "{count} de {max} imagens",
+  "entry.removeImageAt": "Remover imagem {index}",
+  "entry.cameraDenied": "Permite o acesso à câmara nas Definições para tirar uma foto.",
+  "entry.nothingToFulfil": "Não tens nada para completar neste registo.",
+  "entry.nothingToEdit": "Não tens nada para editar neste registo.",
+  "entry.approvedTitle": "Registos aprovados",
+  "entry.approvedEmptyTitle": "Ainda sem registos aprovados",
+  "entry.approvedEmptyBody": "Os registos aparecem aqui quando um Revisor os aprova.",
   "ledger.title": "Histórico de pontos",
   "ledger.team": "Equipa",
   "ledger.source.entry": "Registo",

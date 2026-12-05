@@ -146,6 +146,71 @@ export function rejectRequest(t: TestBackend, captainSubject: string, joinReques
   return t.withIdentity({ subject: captainSubject }).mutation(api.joinRequests.reject, { joinRequestId });
 }
 
+type SeededParticipation = {
+  userId: Id<"users">;
+  /** Fulfilled with this many stored images; absent or 0 leaves it unfulfilled. */
+  evidence?: number;
+};
+
+type SeededEntry = {
+  teamId: Id<"teams">;
+  tier?: string;
+  occurredAt: number;
+  status: "incomplete" | "pending" | "approved" | "rejected" | "deleted";
+  description?: string;
+  rejectionReason?: string;
+  /** The roster, creator first. */
+  roster: SeededParticipation[];
+};
+
+/**
+ * An Entry of `teamId` written straight into the tables, with one Participation
+ * per roster member and stored JPEG blobs as its Evidence. Nothing goes through
+ * entries.create, so no Cap, window or Notification applies.
+ */
+export function seedEntry(
+  t: TestBackend,
+  { teamId, tier = "regular", occurredAt, status, description, rejectionReason, roster }: SeededEntry,
+): Promise<Id<"entries">> {
+  return t.run(async (ctx) => {
+    const team = (await ctx.db.get(teamId))!;
+    const createdBy = roster[0]!.userId;
+    const entryId = await ctx.db.insert("entries", {
+      teamId,
+      competitionId: team.competitionId,
+      tier,
+      occurredAt,
+      status,
+      ...(description !== undefined && { description }),
+      ...(rejectionReason !== undefined && { rejectionReason }),
+      createdBy,
+      updatedAt: 1,
+    });
+    for (const { userId, evidence = 0 } of roster) {
+      const participationId = await ctx.db.insert("participations", {
+        entryId,
+        userId,
+        teamId,
+        competitionId: team.competitionId,
+        ...(evidence > 0 && { fulfilledAt: occurredAt }),
+        createdBy,
+        updatedAt: 1,
+      });
+      for (let i = 0; i < evidence; i++) {
+        await ctx.db.insert("evidence", {
+          owner: { kind: "participation", participationId },
+          competitionId: team.competitionId,
+          kind: "image",
+          storageId: await ctx.storage.store(new Blob(["proof"], { type: "image/jpeg" })),
+          createdBy: userId,
+          updatedAt: 1,
+        });
+      }
+    }
+    return entryId;
+  });
+}
+
 /**
  * An Adjustment of `amount` on `teamId`, Team-wide or targeted at `userId`,
  * written through the ledger module so the Standings aggregate moves with it.

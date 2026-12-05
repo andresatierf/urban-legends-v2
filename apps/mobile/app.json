@@ -83,7 +83,16 @@
         }
       ],
       "expo-localization",
-      "expo-notifications"
+      "expo-notifications",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Urban Legends uses your photos to attach evidence to an entry.",
+          "cameraPermission": "Urban Legends uses your camera to take photos as evidence for an entry.",
+          "microphonePermission": false
+        }
+      ],
+      "@react-native-community/datetimepicker"
     ],
     "experiments": {
       "typedRoutes": true
