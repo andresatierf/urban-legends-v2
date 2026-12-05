@@ -1277,3 +1277,55 @@ describe("listForCompetition", () => {
     expect((await list({ sourceKind: "adjustment", limit: 3 })).hasMore).toBe(true);
   });
 });
+
+describe("adjustmentTargets", () => {
+  test("lists every User who has been on the Team, a left one included, to its managers alone", async () => {
+    const t = testConvex(modules);
+    const world = await seedAdjustmentWorld(t);
+    const args = { teamId: world.teamA };
+
+    for (const caller of ["user_manager", "user_admin"]) {
+      const targets = await as(t, caller).query(api.ledger.adjustmentTargets, args);
+      expect(targets.map((target) => target.userId).sort()).toEqual(
+        [world.captainId, world.memberId, world.formerId].sort(),
+      );
+      expect(targets.find((target) => target.userId === world.captainId)?.user).toEqual({
+        displayName: "Ana Reis",
+      });
+    }
+    for (const caller of ["user_reviewer", "user_player"]) {
+      expect(await refusalCode(as(t, caller).query(api.ledger.adjustmentTargets, args))).toBe("forbidden");
+    }
+  });
+
+  test("a missing Team is notFound", async () => {
+    const t = testConvex(modules);
+    const world = await seedAdjustmentWorld(t);
+    const teamId = await missingTeamId(t, world.competitionId, world.managerId);
+
+    expect(await refusalCode(as(t, "user_manager").query(api.ledger.adjustmentTargets, { teamId }))).toBe(
+      "notFound",
+    );
+  });
+
+  test("the session and permission are checked before the Team, so no caller learns whether one exists", async () => {
+    const t = testConvex(modules);
+    const world = await seedAdjustmentWorld(t);
+    const missing = await missingTeamId(t, world.competitionId, world.managerId);
+    const deleted = await seedTeam(t, world.competitionId, world.managerId, "Gone Owls", { deletedAt: 1500 });
+
+    for (const teamId of [missing, world.teamA, deleted]) {
+      expect(await refusalCode(t.query(api.ledger.adjustmentTargets, { teamId }))).toBe("unauthenticated");
+    }
+    // A live Team and a deleted one look alike to a non-manager.
+    for (const teamId of [world.teamA, deleted]) {
+      expect(await refusalCode(as(t, "user_player").query(api.ledger.adjustmentTargets, { teamId }))).toBe(
+        "forbidden",
+      );
+    }
+    // A deleted Team takes no Adjustment, so its managers get notFound, as postAdjustment refuses it.
+    expect(await refusalCode(as(t, "user_manager").query(api.ledger.adjustmentTargets, { teamId: deleted }))).toBe(
+      "notFound",
+    );
+  });
+});

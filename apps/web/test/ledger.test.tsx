@@ -1,0 +1,470 @@
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { api } from "@urban-legends/backend/api";
+import type { Id } from "@urban-legends/backend/dataModel";
+import { type TestBackend, writeAdjustment } from "@urban-legends/backend/testing";
+import type { CompetitionStatus } from "@urban-legends/domain";
+import { type FunctionReference, getFunctionName } from "convex/server";
+import { toast } from "sonner";
+import { afterEach, describe, expect, test } from "vitest";
+import { formatInstant } from "~/lib/datetime";
+import { renderAt } from "./renderAt";
+import { seedFixtures, seedFormerMember, seedReviewer, seedTeam, seedUser, setStatus } from "./seed";
+
+afterEach(() => {
+  toast.dismiss();
+});
+
+type Ids = Awaited<ReturnType<typeof seedFixtures>>;
+type Seeded = Ids & {
+  alpha: Id<"teams">;
+  bravo: Id<"teams">;
+  member: Id<"users">;
+  former: Id<"users">;
+  penalty: Id<"ledger">;
+};
+
+const TIMEZONE = "Europe/Lisbon";
+const PAGE = 20;
+const MANAGER = "user_2026_creator";
+
+// jsdom applies no CSS, so the rail and the phone header are both in the DOM:
+// everything is read from the main column.
+const main = () => within(screen.getByRole("main"));
+// The Ledger list alone: Team names also fill the filter's options.
+const listed = () => within(main().getByRole("list", { name: "Points history" }));
+// The main column itself renders once the Competition's scope has loaded.
+const mainSoon = async () => within(await screen.findByRole("main"));
+
+function userId(t: TestBackend, clerkUserId: string) {
+  return t.run(async (ctx) => {
+    const user = await ctx.db
+      .query("users")
+      .withIndex("by_clerk_user_id", (q) => q.eq("clerkUserId", clerkUserId))
+      .unique();
+    if (user === null) throw new Error(`no User ${clerkUserId}`);
+    return user._id;
+  });
+}
+
+// Both fixtures with the 2026 one at `status`, a Spectator `user_plain`, a
+// Reviewer, and beside Night Owls an 'Alpha' with a member (Mia Costa) and a
+// former member (Leo Former), and a 'bravo'. Alpha's Ledger, oldest first:
+// `fillers` Team-wide +1s, a -7 'Penalty' on Mia, and its Reversal 'Wrong member'.
+function seeding({ status = "active", fillers = 2 }: { status?: CompetitionStatus; fillers?: number } = {}) {
+  return async (t: TestBackend): Promise<Seeded> => {
+    const ids = await seedFixtures(t);
+    await seedUser(t, "user_plain");
+    await seedReviewer(t, ids.c2026);
+    const bravo = await seedTeam(t, ids.c2026, "bravo");
+    const alpha = await seedTeam(t, ids.c2026, "Alpha");
+    const member = await seedUser(t, "user_alpha_member", { firstName: "Mia", lastName: "Costa" });
+    await t.run(async (ctx) => {
+      await ctx.db.insert("teamMembers", {
+        teamId: alpha,
+        userId: member,
+        competitionId: ids.c2026,
+        role: "member",
+        joinedAt: 1001,
+        createdBy: member,
+        updatedAt: 1000,
+      });
+    });
+    const former = await seedFormerMember(t, alpha, "user_alpha_former", { firstName: "Leo", lastName: "Former" });
+
+    const creator = await userId(t, MANAGER);
+    await t.run(async (ctx) => {
+      for (let i = 0; i < fillers; i++) {
+        await writeAdjustment(ctx, {
+          competitionId: ids.c2026,
+          teamId: alpha,
+          amount: 1,
+          reason: `Filler ${i + 1}`,
+          createdBy: creator,
+        });
+      }
+    });
+    const manager = t.withIdentity({ subject: MANAGER });
+    const penalty = await manager.mutation(api.ledger.postAdjustment, {
+      teamId: alpha,
+      userId: member,
+      amount: -7,
+      reason: "Penalty",
+    });
+    await manager.mutation(api.ledger.reverseAdjustment, { ledgerId: penalty, reason: "Wrong member" });
+    await setStatus(t, ids.c2026, status);
+    return { ...ids, alpha, bravo, member, former, penalty };
+  };
+}
+
+// The Ledger's rows, read once they have loaded.
+async function ledgerRows() {
+  const list = await (await mainSoon()).findByRole("list", { name: "Points history" });
+  return within(list).getAllByRole("listitem");
+}
+const rowWith = (rows: HTMLElement[], text: string) => {
+  const row = rows.find((item) => within(item).queryByText(text) !== null);
+  if (row === undefined) throw new Error(`no row with ${text}`);
+  return within(row);
+};
+
+describe("a Team's Ledger", () => {
+  test("signed in, lists the rows newest first, a Reversal beside its Reversed original", async () => {
+    const { t, seeded } = await renderAt(({ c2026, alpha }: Seeded) => `/c/${c2026}/teams/${alpha}/entries`, {
+      as: "user_plain",
+      seed: seeding(),
+    });
+
+    const rows = await ledgerRows();
+    expect(rows).toHaveLength(4);
+    const [reversal, penalty, second, first] = rows.map((row) => within(row));
+
+    expect(reversal!.getByText("+7")).toBeTruthy();
+    expect(reversal!.getByText("Wrong member")).toBeTruthy();
+    expect(reversal!.getByText("Mia Costa")).toBeTruthy();
+    expect(reversal!.getByText("Adjustment")).toBeTruthy();
+    expect(reversal!.queryByText("Reversed")).toBeNull();
+
+    expect(penalty!.getByText("-7")).toBeTruthy();
+    expect(penalty!.getByText("Penalty")).toBeTruthy();
+    expect(penalty!.getByText("Reversed")).toBeTruthy();
+    const occurredAt = await t.run(async (ctx) => (await ctx.db.get(seeded.penalty))!.occurredAt);
+    expect(penalty!.getByText(formatInstant(occurredAt, TIMEZONE))).toBeTruthy();
+
+    expect(second!.getByText("Filler 2")).toBeTruthy();
+    expect(second!.getByText("+1")).toBeTruthy();
+    expect(second!.getByText("Team")).toBeTruthy();
+    expect(first!.getByText("Filler 1")).toBeTruthy();
+    expect(main().queryByRole("button", { name: "Show more" })).toBeNull();
+  });
+
+  test("Show more brings in the older rows", async () => {
+    await renderAt(({ c2026, alpha }: Seeded) => `/c/${c2026}/teams/${alpha}/entries`, {
+      as: "user_plain",
+      seed: seeding({ fillers: PAGE }),
+    });
+
+    expect(await ledgerRows()).toHaveLength(PAGE);
+    expect(main().queryByText("Filler 1")).toBeNull();
+
+    fireEvent.click(main().getByRole("button", { name: "Show more" }));
+
+    await waitFor(() => expect(main().getAllByRole("listitem")).toHaveLength(PAGE + 2));
+    expect(main().getByText("Filler 1")).toBeTruthy();
+    expect(main().queryByRole("button", { name: "Show more" })).toBeNull();
+  });
+
+  test("signed out, a sign-in prompt stands in for the rows", async () => {
+    const { seeded } = await renderAt(({ c2026, alpha }: Seeded) => `/c/${c2026}/teams/${alpha}/entries`, {
+      seed: seeding(),
+    });
+
+    const signIn = await (await mainSoon()).findByRole("link", { name: "Sign in" });
+    expect(signIn.getAttribute("href")).toBe(
+      `/sign-in?redirect=${encodeURIComponent(`/c/${seeded.c2026}/teams/${seeded.alpha}/entries`)}`,
+    );
+    expect(main().getByText("Sign in to see this team's points history.")).toBeTruthy();
+    expect(main().queryByRole("list", { name: "Points history" })).toBeNull();
+    expect(main().queryByText("Penalty")).toBeNull();
+  });
+});
+
+describe("manage/ledger", () => {
+  const called = (mutation: { mock: { calls: unknown[][] } }) =>
+    mutation.mock.calls.map(([reference]) => getFunctionName(reference as FunctionReference<"mutation">));
+  const dialogClosed = () => waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  const select = (field: HTMLElement, value: string) => fireEvent.change(field, { target: { value } });
+  const optionNames = (field: HTMLElement) =>
+    within(field)
+      .getAllByRole("option")
+      .map((option) => option.textContent);
+
+  async function openLedger(as = MANAGER, status: CompetitionStatus = "active") {
+    const rendered = await renderAt(({ c2026 }: Seeded) => `/c/${c2026}/manage/ledger`, {
+      as,
+      seed: seeding({ status }),
+    });
+    await ledgerRows();
+    return rendered;
+  }
+  const filterTeam = (teamId: Id<"teams"> | "") => select(main().getByLabelText("Team"), teamId);
+  const filterSource = (kind: string) => select(main().getByLabelText("Source"), kind);
+  async function openPost() {
+    fireEvent.click(main().getByRole("button", { name: "Post adjustment" }));
+    return within(await screen.findByRole("dialog", { name: "Post adjustment" }));
+  }
+  function fillPost(post: ReturnType<typeof within>, fields: { amount: string; reason: string }) {
+    fireEvent.change(post.getByLabelText("Points"), { target: { value: fields.amount } });
+    fireEvent.change(post.getByLabelText("Reason"), { target: { value: fields.reason } });
+    fireEvent.click(post.getByRole("button", { name: "Post adjustment" }));
+  }
+  const rowsOf = (t: TestBackend, teamId: Id<"teams">) =>
+    t.run((ctx) =>
+      ctx.db
+        .query("ledger")
+        .collect()
+        .then((rows) => rows.filter((row) => row.teamId === teamId)),
+    );
+
+  test("lists the whole Ledger newest first, each row naming its Team", async () => {
+    await openLedger();
+
+    const rows = await ledgerRows();
+    expect(within(rows[0]!).getByText("Wrong member")).toBeTruthy();
+    expect(within(rows[0]!).getByText("Alpha")).toBeTruthy();
+    expect(rows.some((row) => within(row).queryByText("Night Owls") !== null)).toBe(true);
+  });
+
+  test("a manager posts a Team-wide Adjustment, and the row and the Team total update", async () => {
+    const { t, seeded } = await openLedger();
+    filterTeam(seeded.alpha);
+    expect(await main().findByText("2 points")).toBeTruthy();
+
+    const post = await openPost();
+    expect((post.getByLabelText("Team") as HTMLSelectElement).value).toBe(seeded.alpha);
+    expect((post.getByLabelText("User") as HTMLSelectElement).value).toBe("");
+    fillPost(post, { amount: "15", reason: "  Best costume  " });
+
+    await dialogClosed();
+    expect(await main().findByText("17 points")).toBeTruthy();
+    const top = within((await ledgerRows())[0]!);
+    expect(top.getByText("+15")).toBeTruthy();
+    expect(top.getByText("Best costume")).toBeTruthy();
+    expect(top.getByText("Team")).toBeTruthy();
+    const written = (await rowsOf(t, seeded.alpha)).find((row) => row.amount === 15);
+    expect(written?.userId).toBeUndefined();
+  });
+
+  test("a manager posts a penalty on a former member, picked from the Team's past and present members", async () => {
+    const { t, seeded } = await openLedger();
+    filterTeam(seeded.alpha);
+    expect(await main().findByText("2 points")).toBeTruthy();
+
+    const post = await openPost();
+    select(post.getByLabelText("Team"), seeded.alpha);
+    const user = post.getByLabelText("User");
+    expect(optionNames(user)).toEqual(["Whole team", "Alpha Lead", "Leo Former", "Mia Costa"]);
+    select(user, seeded.former);
+    fillPost(post, { amount: "-4", reason: "Left with the flag" });
+
+    await dialogClosed();
+    const top = within((await ledgerRows())[0]!);
+    expect(top.getByText("-4")).toBeTruthy();
+    expect(top.getByText("Leo Former")).toBeTruthy();
+    expect(top.getByText("Left with the flag")).toBeTruthy();
+    expect(await main().findByText("-2 points")).toBeTruthy();
+    const written = (await rowsOf(t, seeded.alpha)).find((row) => row.amount === -4);
+    expect(written?.userId).toBe(seeded.former);
+  });
+
+  test("Deleted Users in the User picker are told apart, and each names its own User", async () => {
+    const { t, seeded } = await openLedger();
+    await t.run(async (ctx) => {
+      await ctx.db.patch(seeded.member, { deletedAt: 5000 });
+      await ctx.db.patch(seeded.former, { deletedAt: 5000 });
+    });
+
+    const post = await openPost();
+    select(post.getByLabelText("Team"), seeded.alpha);
+    const user = post.getByLabelText("User");
+    await waitFor(() => expect(optionNames(user)).toEqual(["Whole team", "Alpha Lead", "Deleted user 1", "Deleted user 2"]));
+    const values = within(user)
+      .getAllByRole("option")
+      .slice(2)
+      .map((option) => (option as HTMLOptionElement).value);
+    expect([...values].sort()).toEqual([seeded.member, seeded.former].sort());
+  });
+
+  test("the User picker follows the Team, back to Whole team", async () => {
+    const { seeded } = await openLedger();
+
+    const post = await openPost();
+    select(post.getByLabelText("Team"), seeded.alpha);
+    await waitFor(() => expect(optionNames(post.getByLabelText("User"))).toContain("Mia Costa"));
+    select(post.getByLabelText("User"), seeded.member);
+    select(post.getByLabelText("Team"), seeded.bravo);
+
+    await waitFor(() => expect(optionNames(post.getByLabelText("User"))).toEqual(["Whole team", "bravo Lead"]));
+    expect((post.getByLabelText("User") as HTMLSelectElement).value).toBe("");
+  });
+
+  test("an amount or reason out of bounds is refused on its field, and nothing is sent", async () => {
+    const { mutation } = await openLedger();
+
+    const post = await openPost();
+    for (const amount of ["0", "1.5", "10001", "-10001", "", "1e3", "0x10", "+-5", "5."]) {
+      fillPost(post, { amount, reason: "Fine" });
+      expect(
+        await post.findByText("An adjustment needs a non-zero whole number of points, up to 10,000 either way."),
+      ).toBeTruthy();
+      expect(post.queryByText("A reason needs 1 to 200 characters.")).toBeNull();
+    }
+    for (const reason of ["   ", "x".repeat(201)]) {
+      fillPost(post, { amount: "5", reason });
+      expect(await post.findByText("A reason needs 1 to 200 characters.")).toBeTruthy();
+      expect(post.queryByText(/An adjustment needs/)).toBeNull();
+    }
+
+    expect(called(mutation)).not.toContain("ledger:postAdjustment");
+    expect(screen.getByRole("dialog", { name: "Post adjustment" })).toBeTruthy();
+  });
+
+  test("a User no longer on record for the Team is a notOnTeam toast, and the dialog stays open", async () => {
+    const { t, seeded } = await openLedger();
+
+    const post = await openPost();
+    select(post.getByLabelText("Team"), seeded.alpha);
+    await waitFor(() => expect(optionNames(post.getByLabelText("User"))).toContain("Leo Former"));
+    select(post.getByLabelText("User"), seeded.former);
+    // Struck from the roster history while the dialog was open.
+    await t.run(async (ctx) => {
+      const stints = await ctx.db.query("teamMembers").collect();
+      for (const stint of stints.filter((row) => row.userId === seeded.former)) await ctx.db.delete(stint._id);
+    });
+    fillPost(post, { amount: "5", reason: "Bonus" });
+
+    expect(await screen.findByText("That user has never been on this team.")).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Post adjustment" })).toBeTruthy();
+    expect((await rowsOf(t, seeded.alpha)).some((row) => row.amount === 5)).toBe(false);
+  });
+
+  test("a manager reverses an Adjustment with a reason, and the row is marked Reversed", async () => {
+    const { t, seeded } = await openLedger();
+    filterTeam(seeded.alpha);
+    await waitFor(() => expect(listed().queryByText("Night Owls")).toBeNull());
+
+    const filler = rowWith(main().getAllByRole("listitem"), "Filler 2");
+    fireEvent.click(filler.getByRole("button", { name: "Reverse" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Reverse this adjustment?" }));
+    fireEvent.change(dialog.getByLabelText("Reason"), { target: { value: "Double counted" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Reverse" }));
+
+    await dialogClosed();
+    expect(await main().findByText("Double counted")).toBeTruthy();
+    const rows = main().getAllByRole("listitem");
+    expect(within(rows[0]!).getByText("-1")).toBeTruthy();
+    expect(within(rows[0]!).queryByRole("button", { name: "Reverse" })).toBeNull();
+    const reversed = rowWith(rows, "Filler 2");
+    expect(reversed.getByText("Reversed")).toBeTruthy();
+    expect(reversed.queryByRole("button", { name: "Reverse" })).toBeNull();
+    expect(await main().findByText("1 point")).toBeTruthy();
+    expect((await rowsOf(t, seeded.alpha)).filter((row) => row.reason === "Double counted")).toHaveLength(1);
+  });
+
+  test("a stale second Reverse dialog is an alreadyReversed toast", async () => {
+    const { t } = await openLedger();
+
+    const filler = rowWith(await ledgerRows(), "Filler 1");
+    fireEvent.click(filler.getByRole("button", { name: "Reverse" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Reverse this adjustment?" }));
+    // Reversed from another tab meanwhile.
+    const fillerId = await t.run(async (ctx) => {
+      const rows = await ctx.db.query("ledger").collect();
+      return rows.find((row) => row.source.kind === "adjustment" && row.source.reason === "Filler 1")!._id;
+    });
+    await t.withIdentity({ subject: MANAGER }).mutation(api.ledger.reverseAdjustment, {
+      ledgerId: fillerId,
+      reason: "Other tab",
+    });
+    fireEvent.change(dialog.getByLabelText("Reason"), { target: { value: "This tab" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Reverse" }));
+
+    expect(await screen.findByText("That adjustment has already been reversed.")).toBeTruthy();
+    await dialogClosed();
+    expect(main().queryByText("This tab")).toBeNull();
+  });
+
+  test("a Reverse that fails for no known reason is a toast, and the dialog keeps the typed reason", async () => {
+    const { mutation } = await openLedger();
+
+    fireEvent.click(rowWith(await ledgerRows(), "Filler 1").getByRole("button", { name: "Reverse" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Reverse this adjustment?" }));
+    fireEvent.change(dialog.getByLabelText("Reason"), { target: { value: "Double counted" } });
+    mutation.mockImplementationOnce(async () => {
+      throw new Error("Connection lost");
+    });
+    fireEvent.click(dialog.getByRole("button", { name: "Reverse" }));
+
+    expect(await screen.findByText("Something went wrong. Try again.")).toBeTruthy();
+    expect(screen.getByRole("dialog", { name: "Reverse this adjustment?" })).toBeTruthy();
+    expect((dialog.getByLabelText("Reason") as HTMLTextAreaElement).value).toBe("Double counted");
+  });
+
+  test("a Reverse with no reason is refused on its field", async () => {
+    const { mutation } = await openLedger();
+
+    fireEvent.click(rowWith(await ledgerRows(), "Filler 1").getByRole("button", { name: "Reverse" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Reverse this adjustment?" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Reverse" }));
+
+    expect(await dialog.findByText("A reason needs 1 to 200 characters.")).toBeTruthy();
+    expect(called(mutation)).not.toContain("ledger:reverseAdjustment");
+  });
+
+  // Beside Alpha's two Fillers, the Ledger holds Night Owls' Entry and Mission
+  // awards, a reversed Adjustment on each Team and their Reversals.
+  test("only live, unreversed Adjustments have a Reverse action", async () => {
+    await openLedger();
+
+    const rows = await ledgerRows();
+    // An Entry row names itself by its Tier label (here "Regular"), not its source.
+    expect(rows.some((row) => within(row).queryByText("Regular") !== null)).toBe(true);
+    const reversible = rows.filter((row) => within(row).queryByRole("button", { name: "Reverse" }) !== null);
+    expect(reversible.map((row) => within(row).getByText(/^Filler/).textContent)).toEqual(["Filler 2", "Filler 1"]);
+  });
+
+  test("filters by Team and by source", async () => {
+    const { seeded } = await openLedger();
+
+    filterSource("entry");
+    await waitFor(() => expect(listed().queryByText("Alpha")).toBeNull());
+    const entries = main().getAllByRole("listitem");
+    expect(entries.length).toBeGreaterThan(0);
+    for (const row of entries) expect(within(row).getByText("Regular")).toBeTruthy();
+
+    filterSource("adjustment");
+    filterTeam(seeded.alpha);
+    await waitFor(() => expect(listed().queryByText("Night Owls")).toBeNull());
+    const adjustments = main().getAllByRole("listitem");
+    expect(adjustments).toHaveLength(4);
+    for (const row of adjustments) {
+      expect(within(row).getByText("Adjustment")).toBeTruthy();
+      expect(within(row).getByText("Alpha")).toBeTruthy();
+    }
+
+    filterSource("");
+    filterTeam("");
+    await waitFor(() => expect(listed().queryAllByText("Night Owls").length).toBeGreaterThan(0));
+    expect(listed().queryAllByText("Alpha").length).toBeGreaterThan(0);
+  });
+
+  test("a new filter never shows the last filter's rows while its own load", async () => {
+    const { seeded } = await openLedger();
+    expect(listed().queryAllByText("Night Owls").length).toBeGreaterThan(0);
+
+    filterTeam(seeded.alpha);
+
+    // Before the new read lands: no Night Owls row, and the filters stay up.
+    expect(main().queryAllByRole("listitem").some((row) => within(row).queryByText("Night Owls") !== null)).toBe(
+      false,
+    );
+    expect(main().getByLabelText("Team")).toBeTruthy();
+    await waitFor(() => expect(listed().queryAllByText("Alpha").length).toBeGreaterThan(0));
+    expect(listed().queryByText("Night Owls")).toBeNull();
+  });
+
+  test("once ended, the Ledger is read-only: no Post and no Reverse", async () => {
+    await openLedger(MANAGER, "ended");
+
+    expect(main().getByText("This competition has ended, so its ledger can no longer change.")).toBeTruthy();
+    expect(main().queryByRole("button", { name: "Post adjustment" })).toBeNull();
+    expect(main().queryAllByRole("button", { name: "Reverse" })).toHaveLength(0);
+    expect(main().getByText("Penalty")).toBeTruthy();
+  });
+
+  test("a Reviewer gets the forbidden page", async () => {
+    await renderAt(({ c2026 }: Seeded) => `/c/${c2026}/manage/ledger`, { as: "user_reviewer", seed: seeding() });
+
+    expect(await screen.findByRole("heading", { level: 1, name: "You can't open this page" })).toBeTruthy();
+    expect(screen.queryByRole("list", { name: "Points history" })).toBeNull();
+  });
+});

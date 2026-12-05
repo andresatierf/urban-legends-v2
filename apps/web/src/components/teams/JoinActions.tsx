@@ -1,17 +1,17 @@
-import { Dialog } from "@base-ui/react/dialog";
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
 import { JOIN_MESSAGE_MAX } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { type FormEvent, type ReactNode, useId, useState } from "react";
+import { type FormEvent, useId, useState } from "react";
 import { input } from "~/components/CompetitionDetailsFields";
-import { Button, buttonVariants } from "~/components/ui/button";
+import { Button } from "~/components/ui/button";
+import { DialogActions, FormDialog } from "~/components/ui/dialog";
 import { toastRefusal } from "~/lib/refusal";
 
-// The joining controls the Teams list and the Overview share, and the dialog
-// frame and message field the Captain's Invite dialog reuses. Every read they
+// The joining controls the Teams list and the Overview share, and the message
+// field the Captain's Invite dialog reuses. Every read they
 // sit on is live, so a write only reports a refusal: the rows, the scope and
 // the shell follow the stored outcome by themselves.
 
@@ -100,48 +100,6 @@ export function CancelRequest({ joinRequestId }: { joinRequestId: JoinRequestId 
   );
 }
 
-/**
- * A titled modal opened by a button labelled `trigger`. Its content mounts
- * only while it is open, so a form inside starts empty every time.
- */
-export function JoinDialog({
-  trigger,
-  title,
-  open,
-  onOpenChange,
-  children,
-}: {
-  trigger: string;
-  title: string;
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  children: ReactNode;
-}) {
-  return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      <Dialog.Trigger className={buttonVariants()}>{trigger}</Dialog.Trigger>
-      <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/40" />
-        <Dialog.Popup className="fixed top-1/2 left-1/2 z-50 flex w-md max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-lg bg-background p-6 shadow-lg ring-1 ring-foreground/10 outline-none">
-          <Dialog.Title className="font-heading text-lg font-semibold">{title}</Dialog.Title>
-          {children}
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
-  );
-}
-
-/** Cancel and a submit button, closing the dialog they sit in. */
-export function DialogActions({ submit, disabled }: { submit: string; disabled: boolean }) {
-  return (
-    <div className="flex justify-end gap-2">
-      <Dialog.Close className={buttonVariants({ variant: "outline" })}>{m["common.cancel"]()}</Dialog.Close>
-      <Button type="submit" disabled={disabled}>
-        {submit}
-      </Button>
-    </div>
-  );
-}
 
 /** The inline refusal for a JoinRequest message, checked trimmed as the server counts it. */
 export function messageError(raw: string): string | null {
@@ -189,9 +147,9 @@ export function MessageField({
 export function RequestDialog({ teamId, name }: { teamId: Id<"teams">; name: string }) {
   const [open, setOpen] = useState(false);
   return (
-    <JoinDialog trigger={m["teams.request"]()} title={m["teams.requestTitle"]({ name })} open={open} onOpenChange={setOpen}>
+    <FormDialog trigger={m["teams.request"]()} title={m["teams.requestTitle"]({ name })} open={open} onOpenChange={setOpen}>
       <RequestForm teamId={teamId} onDone={() => setOpen(false)} />
-    </JoinDialog>
+    </FormDialog>
   );
 }
 
