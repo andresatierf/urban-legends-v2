@@ -300,7 +300,7 @@ export default defineSchema({
     description: v.string(),
     startsAt: v.number(),
     endsAt: v.number(),
-    // Non-zero integer, awarded Team-level.
+    // Positive integer, 1 to 1000, awarded Team-level.
     points: v.number(),
     // `null` is unlimited, an explicit value rather than an absent field; this
     // year every Mission is 1.

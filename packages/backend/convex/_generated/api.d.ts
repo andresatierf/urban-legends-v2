@@ -20,6 +20,7 @@ import type * as evidence from "../evidence.js";
 import type * as http from "../http.js";
 import type * as joinRequests from "../joinRequests.js";
 import type * as ledger from "../ledger.js";
+import type * as missions from "../missions.js";
 import type * as notifications from "../notifications.js";
 import type * as presets from "../presets.js";
 import type * as refusals from "../refusals.js";
@@ -49,6 +50,7 @@ declare const fullApi: ApiFromModules<{
   http: typeof http;
   joinRequests: typeof joinRequests;
   ledger: typeof ledger;
+  missions: typeof missions;
   notifications: typeof notifications;
   presets: typeof presets;
   refusals: typeof refusals;
