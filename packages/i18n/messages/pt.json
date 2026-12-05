@@ -914,5 +914,100 @@
   "missionClaim.withdraw": "Retirar pedido",
   "missionClaim.withdrawTitle": "Retirar este pedido?",
   "missionClaim.withdrawBody": "O pedido e as suas provas são eliminados, e a tua equipa pode voltar a pedir a missão.",
-  "missionClaim.changedMeanwhile": "Este pedido mudou entretanto. Verifica-o e tenta novamente."
+  "missionClaim.changedMeanwhile": "Este pedido mudou entretanto. Verifica-o e tenta novamente.",
+  "manageMissions.new": "Nova missão",
+  "manageMissions.group.draft": "Rascunho",
+  "manageMissions.group.open": "Abertas",
+  "manageMissions.group.closed": "Fechadas",
+  "manageMissions.emptyTitle": "Ainda sem missões",
+  "manageMissions.emptyBody": "Uma missão nova começa como rascunho, que as Equipas não veem.",
+  "manageMissions.ended": "Esta competição terminou, por isso as suas missões já não podem mudar.",
+  "manageMissions.noPending": "Sem pedidos pendentes",
+  "manageMissions.pending": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} pedido pendente",
+        "countPlural=other": "{count} pedidos pendentes"
+      }
+    }
+  ],
+  "manageMissions.points": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} ponto",
+        "countPlural=other": "{count} pontos"
+      }
+    }
+  ],
+  "manageMissions.limit": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} conclusão por equipa",
+        "countPlural=other": "{count} conclusões por equipa"
+      }
+    }
+  ],
+  "manageMissions.unlimitedCompletions": "Conclusões ilimitadas",
+  "manageMissions.title": "Título",
+  "manageMissions.criterion": "Critério",
+  "manageMissions.startsAt": "Começa",
+  "manageMissions.endsAt": "Termina",
+  "manageMissions.pointsLabel": "Pontos",
+  "manageMissions.limitLabel": "Conclusões por equipa",
+  "manageMissions.unlimited": "Ilimitadas",
+  "manageMissions.create": "Criar missão",
+  "manageMissions.created": "Missão criada.",
+  "manageMissions.save": "Guardar alterações",
+  "manageMissions.saved": "Missão guardada.",
+  "manageMissions.status": "Estado",
+  "manageMissions.action.open": "Abrir",
+  "manageMissions.action.close": "Fechar",
+  "manageMissions.action.reopen": "Reabrir",
+  "manageMissions.action.remove": "Eliminar rascunho",
+  "manageMissions.confirmTitle.open": "Abrir esta missão?",
+  "manageMissions.confirmBody.open": "Todos os Jogadores são notificados e as Equipas podem reivindicá-la. Uma missão aberta não pode ser eliminada.",
+  "manageMissions.confirmTitle.close": "Fechar esta missão?",
+  "manageMissions.confirmBody.close": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "As Equipas deixam de a poder reivindicar. {count} pedido ainda aguarda revisão.",
+        "countPlural=other": "As Equipas deixam de a poder reivindicar. {count} pedidos ainda aguardam revisão."
+      }
+    }
+  ],
+  "manageMissions.confirmBody.closeNonePending": "As Equipas deixam de a poder reivindicar. Nenhum pedido aguarda revisão.",
+  "manageMissions.confirmTitle.reopen": "Reabrir esta missão?",
+  "manageMissions.confirmBody.reopen": "As Equipas podem voltar a reivindicá-la. Os Jogadores não são notificados de novo.",
+  "manageMissions.confirmTitle.remove": "Eliminar este rascunho?",
+  "manageMissions.confirmBody.remove": "A missão é eliminada. Isto não pode ser desfeito.",
+  "manageMissions.removed": "Missão eliminada.",
+  "manageMissions.changedMeanwhile": "Esta missão mudou entretanto. Verifique-a e tente de novo."
 }
