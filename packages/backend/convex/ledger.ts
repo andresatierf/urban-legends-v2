@@ -398,7 +398,7 @@ export const reverseAdjustment = mutation({
 export const LEDGER_LIST_MAX = 100;
 
 // One ledger row as the Ledger screens show it. `label` and `href` name the
-// Entry behind an Entry row; a MissionClaim row's are not filled yet.
+// Entry or MissionClaim behind the row.
 type LedgerRowView = {
   ledgerId: Id<"ledger">;
   occurredAt: number;
@@ -414,20 +414,31 @@ type LedgerRowView = {
 
 type CompetitionLedgerRowView = LedgerRowView & { team: { teamId: Id<"teams">; name: string } };
 
-// What an Entry row names: the Entry's Tier label, read by key from the
-// current Configuration, and the Entry as a Competition-relative path each
-// client maps to its own route. The `tierInUse` guard keeps the key present.
-async function entrySource(ctx: QueryCtx, row: Doc<"ledger">): Promise<Pick<LedgerRowView, "label" | "href">> {
-  if (row.source.kind !== "entry") return {};
-  const entry = (await ctx.db.get("entries", row.source.entryId))!;
-  const competition = (await ctx.db.get("competitions", row.competitionId))!;
-  return { label: findTier(competition.config, entry.tier)?.label ?? entry.tier, href: `entries/${entry._id}` };
+// What a row names, as a Competition-relative path each client maps to its own
+// route. An Entry row: the Entry's Tier label, read by key from the current
+// Configuration (the `tierInUse` guard keeps the key present). A MissionClaim
+// row: the Mission's current title and the claim under its Mission.
+async function sourceTarget(ctx: QueryCtx, row: Doc<"ledger">): Promise<Pick<LedgerRowView, "label" | "href">> {
+  switch (row.source.kind) {
+    case "entry": {
+      const entry = (await ctx.db.get("entries", row.source.entryId))!;
+      const competition = (await ctx.db.get("competitions", row.competitionId))!;
+      return { label: findTier(competition.config, entry.tier)?.label ?? entry.tier, href: `entries/${entry._id}` };
+    }
+    case "missionClaim": {
+      const claim = (await ctx.db.get("missionClaims", row.source.missionClaimId))!;
+      const mission = (await ctx.db.get("missions", claim.missionId))!;
+      return { label: mission.title, href: `missions/${mission._id}/claims/${claim._id}` };
+    }
+    case "adjustment":
+      return {};
+  }
 }
 
 async function ledgerRowView(ctx: QueryCtx, row: Doc<"ledger">): Promise<LedgerRowView> {
   const reason = reasonOf(row);
   return {
-    ...(await entrySource(ctx, row)),
+    ...(await sourceTarget(ctx, row)),
     ledgerId: row._id,
     occurredAt: row.occurredAt,
     sourceKind: row.source.kind,

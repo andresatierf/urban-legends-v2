@@ -937,3 +937,524 @@ describe("Team departures and deletion", () => {
     for (const storageId of storageIds) expect(await objectExists(t, storageId)).toBe(true);
   });
 });
+
+// ── Review ───────────────────────────────────────────────────────────────────
+
+function seedSystemRole(t: TestBackend, userId: Id<"users">, role: Doc<"systemRoles">["role"]) {
+  return t.run((ctx) => ctx.db.insert("systemRoles", { userId, role, createdBy: userId, updatedAt: 1000 }));
+}
+
+function approve(
+  t: TestBackend,
+  clerkUserId: string,
+  claimId: Id<"missionClaims">,
+  from: "pending" | "rejected" = "pending",
+) {
+  return as(t, clerkUserId).mutation(api.missionClaims.approve, { claimId, from });
+}
+
+function reject(
+  t: TestBackend,
+  clerkUserId: string,
+  claimId: Id<"missionClaims">,
+  from: "pending" | "approved" = "pending",
+  reason = "No rooftop in the photos",
+) {
+  return as(t, clerkUserId).mutation(api.missionClaims.reject, { claimId, from, reason });
+}
+
+async function totalOf(t: TestBackend, competitionId: Id<"competitions">, teamId: Id<"teams">) {
+  const { rows } = await t.query(api.standings.forCompetition, { competitionId });
+  return rows.find((row) => row.teamId === teamId)?.total;
+}
+
+describe("missionClaims.approve", () => {
+  test("approving a pending claim writes one Team-level Award and tells the live roster, with the push queued", async () => {
+    const t = testConvex(modules);
+    const { competitionId, teamId, anaId, biaId, rexId, missionId } = await seedWorld(t);
+    await t.run((ctx) => pushNotifications.recordToken(ctx, { userId: anaId, pushToken: "ExponentPushToken[ana]" }));
+    const claimId = await claim(t, "user_bia", missionId);
+
+    await approve(t, "user_rex", claimId);
+
+    expect(await claimOf(t, claimId)).toMatchObject({ status: "approved", reviewedAt: NOW, reviewedBy: rexId });
+    const ledger = await rowsOf(t, "ledger");
+    expect(ledger).toHaveLength(1);
+    expect(ledger[0]).toMatchObject({
+      teamId,
+      amount: 50,
+      source: { kind: "missionClaim", missionClaimId: claimId },
+      createdBy: rexId,
+    });
+    expect(ledger[0]).not.toHaveProperty("userId");
+    expect(await totalOf(t, competitionId, teamId)).toBe(50);
+
+    const notifications = await rowsOf(t, "notifications");
+    expect(notifications.map((n) => n.userId).sort()).toEqual([anaId, biaId].sort());
+    for (const notification of notifications) {
+      expect(notification).toMatchObject({
+        actorId: rexId,
+        event: { kind: "missionClaimApproved", missionClaimId: claimId, missionId, teamId, amount: 50 },
+      });
+    }
+    const pushes = await t.run((ctx) => pushNotifications.getNotificationsForUser(ctx, { userId: anaId }));
+    expect(pushes).toHaveLength(1);
+  });
+});
+
+describe("missionClaims.reject", () => {
+  test("rejecting a pending claim stores the trimmed reason and tells the live roster nothing was reversed", async () => {
+    const t = testConvex(modules);
+    const { competitionId, teamId, anaId, biaId, rexId, missionId } = await seedWorld(t);
+    await t.run((ctx) => pushNotifications.recordToken(ctx, { userId: anaId, pushToken: "ExponentPushToken[ana]" }));
+    const claimId = await claim(t, "user_bia", missionId);
+
+    await reject(t, "user_rex", claimId, "pending", "  Too dark  ");
+
+    expect(await claimOf(t, claimId)).toMatchObject({
+      status: "rejected",
+      rejectionReason: "Too dark",
+      reviewedAt: NOW,
+      reviewedBy: rexId,
+    });
+    expect(await rowsOf(t, "ledger")).toEqual([]);
+    expect(await totalOf(t, competitionId, teamId)).toBe(0);
+    const notifications = await rowsOf(t, "notifications");
+    expect(notifications.map((n) => n.userId).sort()).toEqual([anaId, biaId].sort());
+    for (const notification of notifications) {
+      expect(notification).toMatchObject({
+        actorId: rexId,
+        event: { kind: "missionClaimRejected", missionClaimId: claimId, missionId, teamId, reason: "Too dark", reversed: false },
+      });
+    }
+    const pushes = await t.run((ctx) => pushNotifications.getNotificationsForUser(ctx, { userId: anaId }));
+    expect(pushes).toHaveLength(1);
+  });
+
+  test("rejecting an approved claim writes its Reversal and says points were reversed", async () => {
+    const t = testConvex(modules);
+    const { competitionId, teamId, rexId, missionId } = await seedWorld(t);
+    const claimId = await claim(t, "user_bia", missionId);
+    await approve(t, "user_rex", claimId);
+
+    await reject(t, "user_rex", claimId, "approved", "Wrong rooftop");
+
+    const ledger = await rowsOf(t, "ledger");
+    expect(ledger).toHaveLength(2);
+    expect(ledger[1]).toMatchObject({
+      teamId,
+      amount: -50,
+      reversalOf: ledger[0]!._id,
+      reason: "Wrong rooftop",
+      source: { kind: "missionClaim", missionClaimId: claimId },
+      createdBy: rexId,
+    });
+    expect(await totalOf(t, competitionId, teamId)).toBe(0);
+    const rejected = (await rowsOf(t, "notifications")).filter((n) => n.event.kind === "missionClaimRejected");
+    expect(rejected).toHaveLength(2);
+    for (const notification of rejected) expect(notification.event).toMatchObject({ reversed: true });
+  });
+
+  test("a blank or overlong reason is invalidReason", async () => {
+    const t = testConvex(modules);
+    const { missionId } = await seedWorld(t);
+    const claimId = await claim(t, "user_bia", missionId);
+
+    expect(await refusalOf(reject(t, "user_rex", claimId, "pending", "   "))).toEqual({ code: "invalidReason" });
+    expect(await refusalOf(reject(t, "user_rex", claimId, "pending", "x".repeat(281)))).toEqual({
+      code: "invalidReason",
+    });
+    expect((await claimOf(t, claimId))?.status).toBe("pending");
+  });
+});
+
+describe("re-approval", () => {
+  test("re-approving a rejected claim awards the Mission's current points and clears the reason", async () => {
+    const t = testConvex(modules);
+    const { competitionId, teamId, missionId } = await seedWorld(t);
+    const claimId = await claim(t, "user_bia", missionId);
+    await approve(t, "user_rex", claimId);
+    await reject(t, "user_rex", claimId, "approved");
+    await t.run((ctx) => ctx.db.patch("missions", missionId, { points: 80 }));
+
+    await approve(t, "user_rex", claimId, "rejected");
+
+    const row = await claimOf(t, claimId);
+    expect(row).toMatchObject({ status: "approved" });
+    expect(row).not.toHaveProperty("rejectionReason");
+    expect((await rowsOf(t, "ledger")).map((r) => r.amount)).toEqual([50, -50, 80]);
+    expect(await totalOf(t, competitionId, teamId)).toBe(80);
+    const approved = (await rowsOf(t, "notifications")).filter((n) => n.event.kind === "missionClaimApproved");
+    expect(approved.slice(-2).map((n) => n.event)).toEqual([
+      expect.objectContaining({ amount: 80 }),
+      expect.objectContaining({ amount: 80 }),
+    ]);
+  });
+
+  test("re-approval re-checks the completion limit against the Team's other approved claims", async () => {
+    const t = testConvex(modules);
+    const { teamId, anaId, missionId } = await seedWorld(t);
+    const rejectedId = await seedClaim(t, missionId, teamId, anaId, "rejected");
+    const claimId = await claim(t, "user_bia", missionId);
+    await approve(t, "user_rex", claimId);
+
+    expect(await refusalOf(approve(t, "user_rex", rejectedId, "rejected"))).toEqual({ code: "completionLimitReached" });
+    expect((await claimOf(t, rejectedId))?.status).toBe("rejected");
+
+    await t.run((ctx) => ctx.db.patch("missions", missionId, { maxCompletionsPerTeam: null }));
+    await approve(t, "user_rex", rejectedId, "rejected");
+    expect((await claimOf(t, rejectedId))?.status).toBe("approved");
+  });
+});
+
+describe("review refusals", () => {
+  test("a stale from is invalidTransition for every step", async () => {
+    const t = testConvex(modules);
+    const { missionId } = await seedWorld(t);
+    const claimId = await claim(t, "user_bia", missionId);
+
+    expect(await refusalOf(approve(t, "user_rex", claimId, "rejected"))).toEqual({ code: "invalidTransition" });
+    expect(await refusalOf(reject(t, "user_rex", claimId, "approved"))).toEqual({ code: "invalidTransition" });
+    await approve(t, "user_rex", claimId);
+    expect(await refusalOf(approve(t, "user_rex", claimId, "pending"))).toEqual({ code: "invalidTransition" });
+    expect(await refusalOf(reject(t, "user_rex", claimId, "pending"))).toEqual({ code: "invalidTransition" });
+    await reject(t, "user_rex", claimId, "approved");
+    expect(await refusalOf(reject(t, "user_rex", claimId, "approved"))).toEqual({ code: "invalidTransition" });
+  });
+
+  test("a withdrawn claim is invalidTransition", async () => {
+    const t = testConvex(modules);
+    const { missionId } = await seedWorld(t);
+    const claimId = await claim(t, "user_bia", missionId);
+    await withdraw(t, "user_bia", claimId);
+
+    expect(await refusalOf(approve(t, "user_rex", claimId))).toEqual({ code: "invalidTransition" });
+    expect(await refusalOf(reject(t, "user_rex", claimId))).toEqual({ code: "invalidTransition" });
+  });
+
+  test("a claim on a closed Mission is still reviewed", async () => {
+    const t = testConvex(modules);
+    const { competitionId, teamId, missionId } = await seedWorld(t);
+    const claimId = await claim(t, "user_bia", missionId);
+    await t.run((ctx) => ctx.db.patch("missions", missionId, { status: "closed" }));
+
+    await approve(t, "user_rex", claimId);
+
+    expect(await totalOf(t, competitionId, teamId)).toBe(50);
+  });
+
+  test("review on an ended Competition is competitionEnded, and on one not active competitionNotActive", async () => {
+    const t = testConvex(modules);
+    const { competitionId, missionId } = await seedWorld(t);
+    const claimId = await claim(t, "user_bia", missionId);
+
+    await t.run((ctx) => ctx.db.patch("competitions", competitionId, { status: "ended" }));
+    expect(await refusalOf(approve(t, "user_rex", claimId))).toEqual({ code: "competitionEnded" });
+    expect(await refusalOf(reject(t, "user_rex", claimId))).toEqual({ code: "competitionEnded" });
+    await t.run((ctx) => ctx.db.patch("competitions", competitionId, { status: "registration" }));
+    expect(await refusalOf(approve(t, "user_rex", claimId))).toEqual({ code: "competitionNotActive" });
+  });
+
+  test("Team members and managers on the claim's Team are forbidden; an Admin on it may review", async () => {
+    const t = testConvex(modules);
+    const { teamId, rexId, missionId } = await seedWorld(t);
+    // Rex reviews, and also plays for Night Owls.
+    await seedTeamMember(t, rexId, teamId);
+    const adminId = await seedUser(t, "user_admin");
+    await seedSystemRole(t, adminId, "admin");
+    await seedTeamMember(t, adminId, teamId);
+    const claimId = await claim(t, "user_bia", missionId);
+
+    for (const caller of ["user_rex", "user_ana"]) {
+      expect(await refusalOf(approve(t, caller, claimId))).toEqual({ code: "forbidden" });
+      expect(await refusalOf(reject(t, caller, claimId))).toEqual({ code: "forbidden" });
+    }
+    expect(await refusalOf(approve(t, "user_dan", claimId))).toEqual({ code: "notFound" });
+
+    await approve(t, "user_admin", claimId);
+    expect((await claimOf(t, claimId))?.status).toBe("approved");
+  });
+});
+
+type RecordFields = { note?: string; linkedEntryIds?: Id<"entries">[] };
+
+function record(
+  t: TestBackend,
+  clerkUserId: string,
+  missionId: Id<"missions">,
+  teamId: Id<"teams">,
+  fields: RecordFields = {},
+) {
+  return as(t, clerkUserId).mutation(api.missionClaims.record, {
+    missionId,
+    teamId,
+    note: "Seen on the roof at dawn",
+    linkedEntryIds: [],
+    ...fields,
+  });
+}
+
+describe("missionClaims.record", () => {
+  test("a Reviewer records an approved claim for a Team: one Award, and missionClaimApproved to its live roster", async () => {
+    const t = testConvex(modules);
+    const { competitionId, teamId, anaId, biaId, rexId, missionId } = await seedWorld(t);
+    await t.run((ctx) => pushNotifications.recordToken(ctx, { userId: anaId, pushToken: "ExponentPushToken[ana]" }));
+    const entryId = await seedEntry(t, teamId, biaId, "approved");
+
+    const claimId = await record(t, "user_rex", missionId, teamId, {
+      note: "  Seen on the roof  ",
+      linkedEntryIds: [entryId, entryId],
+    });
+
+    expect(await claimOf(t, claimId)).toMatchObject({
+      missionId,
+      teamId,
+      competitionId,
+      initiator: "reviewer",
+      status: "approved",
+      note: "Seen on the roof",
+      linkedEntryIds: [entryId],
+      createdBy: rexId,
+      reviewedBy: rexId,
+      reviewedAt: NOW,
+    });
+    const ledger = await rowsOf(t, "ledger");
+    expect(ledger).toHaveLength(1);
+    expect(ledger[0]).toMatchObject({ amount: 50, source: { kind: "missionClaim", missionClaimId: claimId }, createdBy: rexId });
+    expect(await totalOf(t, competitionId, teamId)).toBe(50);
+    const notifications = await rowsOf(t, "notifications");
+    expect(notifications.map((n) => n.userId).sort()).toEqual([anaId, biaId].sort());
+    for (const notification of notifications) {
+      expect(notification).toMatchObject({
+        actorId: rexId,
+        event: { kind: "missionClaimApproved", missionClaimId: claimId, teamId, amount: 50 },
+      });
+    }
+    const pushes = await t.run((ctx) => pushNotifications.getNotificationsForUser(ctx, { userId: anaId }));
+    expect(pushes).toHaveLength(1);
+    expect(await rowsOf(t, "evidence")).toEqual([]);
+  });
+
+  test("recording is allowed on a closed Mission", async () => {
+    const t = testConvex(modules);
+    const { competitionId, otherTeamId, miaId } = await seedWorld(t);
+    const closedId = await seedMission(t, competitionId, miaId, { status: "closed", points: 30 });
+
+    await record(t, "user_rex", closedId, otherTeamId);
+
+    expect(await totalOf(t, competitionId, otherTeamId)).toBe(30);
+  });
+
+  describe("refusals, in order", () => {
+    test("a missing Mission is notFound", async () => {
+      const t = testConvex(modules);
+      const { teamId, missionId } = await seedWorld(t);
+      await t.run((ctx) => ctx.db.delete("missions", missionId));
+
+      expect(await refusalOf(record(t, "user_rex", missionId, teamId))).toEqual({ code: "notFound" });
+    });
+
+    test("without review on the Team is forbidden: a Player, a Reviewer on that Team; an Admin on it may", async () => {
+      const t = testConvex(modules);
+      const { competitionId, teamId, rexId, missionId } = await seedWorld(t);
+      await seedTeamMember(t, rexId, teamId);
+      const adminId = await seedUser(t, "user_admin");
+      await seedSystemRole(t, adminId, "admin");
+      await seedTeamMember(t, adminId, teamId);
+
+      for (const caller of ["user_rex", "user_ana", "user_dan", "user_eva"]) {
+        expect(await refusalOf(record(t, caller, missionId, teamId))).toEqual({ code: "forbidden" });
+      }
+      await record(t, "user_admin", missionId, teamId);
+      expect(await totalOf(t, competitionId, teamId)).toBe(50);
+    });
+
+    test("a soft-deleted Team, or one of another Competition, is notFound", async () => {
+      const t = testConvex(modules);
+      const { ownerId, otherTeamId, missionId } = await seedWorld(t);
+      await t.run((ctx) => ctx.db.patch("teams", otherTeamId, { deletedAt: 2000 }));
+      const elsewhere = await seedCompetition(t, ownerId, "active", MANUAL);
+      const foreignTeamId = await seedTeam(t, elsewhere, ownerId, "Elsewhere");
+      const adminId = await seedUser(t, "user_admin");
+      await seedSystemRole(t, adminId, "admin");
+
+      expect(await refusalOf(record(t, "user_rex", missionId, otherTeamId))).toEqual({ code: "notFound" });
+      expect(await refusalOf(record(t, "user_admin", missionId, foreignTeamId))).toEqual({ code: "notFound" });
+    });
+
+    test("an ended Competition is competitionEnded, and one not active competitionNotActive", async () => {
+      const t = testConvex(modules);
+      const { competitionId, teamId, missionId } = await seedWorld(t);
+
+      await t.run((ctx) => ctx.db.patch("competitions", competitionId, { status: "ended" }));
+      expect(await refusalOf(record(t, "user_rex", missionId, teamId))).toEqual({ code: "competitionEnded" });
+      await t.run((ctx) => ctx.db.patch("competitions", competitionId, { status: "registration" }));
+      expect(await refusalOf(record(t, "user_rex", missionId, teamId))).toEqual({ code: "competitionNotActive" });
+    });
+
+    test("a draft Mission is invalidTransition, before the note", async () => {
+      const t = testConvex(modules);
+      const { competitionId, teamId, miaId } = await seedWorld(t);
+      const draftId = await seedMission(t, competitionId, miaId, { status: "draft" });
+
+      expect(await refusalOf(record(t, "user_rex", draftId, teamId, { note: "" }))).toEqual({
+        code: "invalidTransition",
+      });
+    });
+
+    test("a blank or overlong note is invalidReason, before the limit", async () => {
+      const t = testConvex(modules);
+      const { teamId, anaId, missionId } = await seedWorld(t);
+      await seedClaim(t, missionId, teamId, anaId, "approved");
+
+      expect(await refusalOf(record(t, "user_rex", missionId, teamId, { note: "  " }))).toEqual({ code: "invalidReason" });
+      expect(await refusalOf(record(t, "user_rex", missionId, teamId, { note: "x".repeat(201) }))).toEqual({
+        code: "invalidReason",
+      });
+    });
+
+    test("a Team at its limit is completionLimitReached, before the links", async () => {
+      const t = testConvex(modules);
+      const { teamId, otherTeamId, anaId, danId, missionId } = await seedWorld(t);
+      await seedClaim(t, missionId, teamId, anaId, "approved");
+      const foreign = await seedEntry(t, otherTeamId, danId, "approved");
+
+      expect(await refusalOf(record(t, "user_rex", missionId, teamId, { linkedEntryIds: [foreign] }))).toEqual({
+        code: "completionLimitReached",
+      });
+    });
+
+    test("another Team's or a rejected Entry is invalidLinkedEntry", async () => {
+      const t = testConvex(modules);
+      const { teamId, otherTeamId, anaId, danId, missionId } = await seedWorld(t);
+      const foreign = await seedEntry(t, otherTeamId, danId, "approved");
+      const rejected = await seedEntry(t, teamId, anaId, "rejected");
+
+      for (const entryId of [foreign, rejected]) {
+        expect(await refusalOf(record(t, "user_rex", missionId, teamId, { linkedEntryIds: [entryId] }))).toEqual({
+          code: "invalidLinkedEntry",
+        });
+      }
+      expect(await rowsOf(t, "missionClaims")).toEqual([]);
+    });
+  });
+});
+
+describe("missionClaims.reviewQueue", () => {
+  function queue(t: TestBackend, clerkUserId: string, competitionId: Id<"competitions">, limit = 20) {
+    return as(t, clerkUserId).query(api.missionClaims.reviewQueue, { competitionId, limit });
+  }
+
+  // Pending claims, oldest first: Early Birds on Sunrise (one linked Entry, no
+  // Evidence), then Night Owls on Moonrise (two linked Entries, three images).
+  // Reviewed and withdrawn claims, and another Competition's, stay out.
+  async function seedQueue(t: TestBackend) {
+    const world = await seedWorld(t);
+    const { competitionId, miaId, teamId, otherTeamId, anaId, biaId, danId, missionId } = world;
+    const moonriseId = await seedMission(t, competitionId, miaId, { title: "Moonrise" });
+    const danEntry = await seedEntry(t, otherTeamId, danId, "pending");
+    const birdsClaim = await claim(t, "user_dan", missionId, { linkedEntryIds: [danEntry] });
+    const owlEntries = [await seedEntry(t, teamId, anaId, "pending"), await seedEntry(t, teamId, biaId, "approved")];
+    const owlsClaim = await claim(t, "user_bia", moonriseId, {
+      linkedEntryIds: owlEntries,
+      storageIds: await upload(t, "user_bia", 3),
+    });
+    await seedClaim(t, missionId, teamId, anaId, "approved");
+    await seedClaim(t, missionId, teamId, anaId, "rejected");
+    await seedClaim(t, missionId, teamId, anaId, "withdrawn");
+    const elsewhere = await seedCompetition(t, world.ownerId, "active", MANUAL);
+    const elsewhereTeam = await seedTeam(t, elsewhere, world.ownerId, "Elsewhere");
+    const elsewhereMission = await seedMission(t, elsewhere, miaId);
+    await seedClaim(t, elsewhereMission, elsewhereTeam, world.ownerId, "pending");
+    return { ...world, moonriseId, birdsClaim, owlsClaim };
+  }
+
+  test("a Reviewer sees the Competition's pending claims oldest first, each with its Team, Mission and counts", async () => {
+    const t = testConvex(modules);
+    const { competitionId, teamId, otherTeamId, missionId, moonriseId, birdsClaim, owlsClaim } = await seedQueue(t);
+
+    expect(await queue(t, "user_rex", competitionId)).toEqual({
+      rows: [
+        {
+          claimId: birdsClaim,
+          missionId,
+          missionTitle: "Sunrise",
+          team: { teamId: otherTeamId, name: "Early Birds" },
+          createdAt: expect.any(Number),
+          linkedEntryCount: 1,
+          evidenceCount: 0,
+        },
+        {
+          claimId: owlsClaim,
+          missionId: moonriseId,
+          missionTitle: "Moonrise",
+          team: { teamId, name: "Night Owls" },
+          createdAt: expect.any(Number),
+          linkedEntryCount: 2,
+          evidenceCount: 3,
+        },
+      ],
+      hasMore: false,
+    });
+  });
+
+  test("pages by limit and reports whether more remain", async () => {
+    const t = testConvex(modules);
+    const { competitionId, birdsClaim } = await seedQueue(t);
+
+    const page = await queue(t, "user_mia", competitionId, 1);
+
+    expect(page.rows.map((row) => row.claimId)).toEqual([birdsClaim]);
+    expect(page.hasMore).toBe(true);
+  });
+
+  test("a Reviewer on a Team never sees its claims; an Admin on a Team sees every claim", async () => {
+    const t = testConvex(modules);
+    const { competitionId, teamId, rexId, birdsClaim, owlsClaim } = await seedQueue(t);
+    await seedTeamMember(t, rexId, teamId);
+    const adminId = await seedUser(t, "user_admin");
+    await seedSystemRole(t, adminId, "admin");
+    await seedTeamMember(t, adminId, teamId);
+
+    expect((await queue(t, "user_rex", competitionId)).rows.map((row) => row.claimId)).toEqual([birdsClaim]);
+    expect((await queue(t, "user_admin", competitionId)).rows.map((row) => row.claimId)).toEqual([
+      birdsClaim,
+      owlsClaim,
+    ]);
+  });
+
+  test("a Player or a User with no role is forbidden", async () => {
+    const t = testConvex(modules);
+    const { competitionId } = await seedQueue(t);
+
+    for (const caller of ["user_ana", "user_eva"]) {
+      expect(await refusalOf(queue(t, caller, competitionId))).toEqual({ code: "forbidden" });
+    }
+  });
+});
+
+describe("Ledger rows of a MissionClaim", () => {
+  test("carry the Mission's current title and link to the claim, on the Team's and the Competition's Ledger", async () => {
+    const t = testConvex(modules);
+    const { competitionId, teamId, missionId } = await seedWorld(t);
+    const claimId = await claim(t, "user_bia", missionId);
+    await approve(t, "user_rex", claimId);
+    await reject(t, "user_rex", claimId, "approved");
+    // A title edit shows on every row, the Reversal's included.
+    await t.run((ctx) => ctx.db.patch("missions", missionId, { title: "Sunrise, rooftop" }));
+
+    const team = await as(t, "user_eva").query(api.ledger.listForTeam, { teamId, limit: 10 });
+    const competition = await as(t, "user_mia").query(api.ledger.listForCompetition, { competitionId, limit: 10 });
+
+    for (const rows of [team.rows, competition.rows]) {
+      expect(rows).toHaveLength(2);
+      for (const row of rows) {
+        expect(row).toMatchObject({
+          sourceKind: "missionClaim",
+          label: "Sunrise, rooftop",
+          href: `missions/${missionId}/claims/${claimId}`,
+        });
+      }
+    }
+  });
+});

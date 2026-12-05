@@ -1025,5 +1025,99 @@
   "manageMissions.confirmTitle.remove": "Eliminar este rascunho?",
   "manageMissions.confirmBody.remove": "A missão é eliminada. Isto não pode ser desfeito.",
   "manageMissions.removed": "Missão eliminada.",
-  "manageMissions.changedMeanwhile": "Esta missão mudou entretanto. Verifique-a e tente de novo."
+  "manageMissions.changedMeanwhile": "Esta missão mudou entretanto. Verifique-a e tente de novo.",
+  "missions.points": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} ponto",
+        "countPlural=other": "{count} pontos"
+      }
+    }
+  ],
+  "missions.emptyTitle": "Ainda não há missões",
+  "missions.emptyBody": "As missões aparecem aqui quando forem publicadas.",
+  "missions.status.open": "Aberta",
+  "missions.status.closed": "Fechada",
+  "missions.status.draft": "Rascunho",
+  "missions.state.claimable": "Disponível",
+  "missions.state.pending": "Pendente",
+  "missions.state.completed": "Concluída",
+  "missions.state.left": "Faltam {count}",
+  "missions.criterion": "Critério",
+  "missions.window": "Janela",
+  "missions.teamsCompleted": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} equipa concluiu-a",
+        "countPlural=other": "{count} equipas concluíram-na"
+      }
+    }
+  ],
+  "missions.completionsLeft": [
+    {
+      "declarations": [
+        "input left",
+        "input limit",
+        "local limitPlural = limit: plural"
+      ],
+      "selectors": [
+        "limitPlural"
+      ],
+      "match": {
+        "limitPlural=one": "{left} de {limit} conclusão disponível",
+        "limitPlural=other": "{left} de {limit} conclusões disponíveis"
+      }
+    }
+  ],
+  "missions.unlimited": "Conclusões ilimitadas",
+  "missions.claim": "Reclamar",
+  "missions.yourClaims": "Pedidos da tua equipa",
+  "missions.noClaims": "A tua equipa ainda não reclamou esta missão.",
+  "missions.blocked.notOnTeam": "Só os jogadores podem reclamar missões.",
+  "missions.blocked.competitionEnded": "A competição terminou.",
+  "missions.blocked.competitionNotActive": "Só é possível reclamar missões enquanto a competição decorre.",
+  "missions.blocked.invalidTransition": "Esta missão não está aberta a pedidos.",
+  "missions.blocked.claimPending": "A tua equipa já tem um pedido a aguardar revisão.",
+  "missions.blocked.completionLimitReached": "A tua equipa já não tem conclusões disponíveis desta missão.",
+  "claim.heading": "Pedido de missão",
+  "claim.new": "Reclamar missão",
+  "claim.status.pending": "A aguardar revisão",
+  "claim.status.approved": "Aprovado",
+  "claim.status.rejected": "Rejeitado",
+  "claim.status.withdrawn": "Retirado",
+  "claim.claimedAt": "Reclamado {date}",
+  "claim.recordedByReviewer": "Registado por um revisor",
+  "claim.note": "Nota (opcional)",
+  "claim.noteTooLong": "A nota pode ter até {max} caracteres.",
+  "claim.linkedEntries": "Registos associados",
+  "claim.noLinkable": "A tua equipa não tem registos para associar.",
+  "claim.noLinked": "Nenhum registo associado.",
+  "claim.tooManyImages": "Adiciona no máximo {max} imagens.",
+  "claim.evidence": "Provas",
+  "claim.evidenceItem": "Prova {index}",
+  "claim.edit": "Editar",
+  "claim.editTitle": "Editar pedido",
+  "claim.replaceEvidence": "Substituir provas",
+  "claim.replaceEvidenceHint": "As imagens escolhidas aqui substituem as provas do pedido; não escolhas nenhuma para as manter.",
+  "claim.saveChanges": "Guardar alterações",
+  "claim.saved": "Pedido atualizado.",
+  "claim.withdraw": "Retirar pedido",
+  "claim.withdrawTitle": "Retirar este pedido?",
+  "claim.withdrawBody": "As provas do pedido são eliminadas e a tua equipa pode voltar a reclamar a missão.",
+  "claim.withdrawn": "Pedido retirado.",
+  "claim.changedMeanwhile": "Este pedido mudou entretanto. Verifica-o e tenta de novo."
 }

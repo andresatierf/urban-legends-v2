@@ -6,7 +6,7 @@ import { type DatabaseReader, mutation, type MutationCtx, query, type QueryCtx }
 import { type LoadedGrants, loadGrants } from "./authority";
 import { ENTRY_LIST_MAX } from "./entries";
 import { consumeUploads } from "./evidence";
-import { awardMissionClaim } from "./ledger";
+import { awardMissionClaim, reverseSource, validatedReason } from "./ledger";
 import { notify } from "./notifications";
 import { refuse } from "./refusals";
 import { liveRoster } from "./teams";
@@ -309,6 +309,135 @@ export const withdraw = mutation({
   },
 });
 
+// ── Review ───────────────────────────────────────────────────────────────────
+
+/**
+ * The claim a review mutation acts on, after the shared refusals: `notFound`
+ * for one the caller cannot see, `forbidden` without `review` on its Team (so a
+ * Reviewer's own Team, unless they are an Admin), `notFound` for a soft-deleted
+ * Team, the Competition-status refusals, then `invalidTransition` when `from`
+ * is not the stored status.
+ */
+async function reviewableClaim(ctx: MutationCtx, claimId: Id<"missionClaims">, from: Doc<"missionClaims">["status"]) {
+  const user = await requireUser(ctx);
+  const { claim, competition, grants } = await readableClaim(ctx, claimId, user._id);
+  if (!can(grants, "review", { teamId: claim.teamId })) return refuse("forbidden");
+  const team = await ctx.db.get("teams", claim.teamId);
+  if (team === null || team.deletedAt !== undefined) return refuse("notFound");
+  requireActive(competition);
+  if (claim.status !== from) return refuse("invalidTransition");
+  return { user, claim };
+}
+
+/**
+ * Approves a `pending` claim, or re-approves a `rejected` one, at the Mission's
+ * current points, with the Team's completion limit re-checked. Re-approval
+ * clears the rejection reason.
+ */
+export const approve = mutation({
+  args: { claimId: v.id("missionClaims"), from: v.union(v.literal("pending"), v.literal("rejected")) },
+  handler: async (ctx, { claimId, from }): Promise<null> => {
+    const { user, claim } = await reviewableClaim(ctx, claimId, from);
+    if (from === "rejected") await ctx.db.patch("missionClaims", claimId, { rejectionReason: undefined });
+    await approveMissionClaim(ctx, claim, { reviewedBy: user._id, createdBy: user._id });
+    return null;
+  },
+});
+
+/**
+ * Rejects a `pending` claim, or an `approved` one, whose Award is reversed with
+ * the same reason. The Team's live roster hears why, and whether points were
+ * taken back.
+ */
+export const reject = mutation({
+  args: {
+    claimId: v.id("missionClaims"),
+    from: v.union(v.literal("pending"), v.literal("approved")),
+    reason: v.string(),
+  },
+  handler: async (ctx, { claimId, from, reason: rawReason }): Promise<null> => {
+    const { user, claim } = await reviewableClaim(ctx, claimId, from);
+    const reason = validatedReason(rawReason);
+
+    const reversals = await reverseSource(
+      ctx,
+      { kind: "missionClaim", missionClaimId: claimId },
+      { reason, createdBy: user._id },
+    );
+    const now = Date.now();
+    await ctx.db.patch("missionClaims", claimId, {
+      status: "rejected",
+      rejectionReason: reason,
+      reviewedAt: now,
+      reviewedBy: user._id,
+      updatedAt: now,
+    });
+
+    await notify(ctx, {
+      competitionId: claim.competitionId,
+      actorId: user._id,
+      recipients: (await liveRoster(ctx.db, claim.teamId)).map((member) => member.userId),
+      event: {
+        kind: "missionClaimRejected",
+        missionClaimId: claimId,
+        missionId: claim.missionId,
+        teamId: claim.teamId,
+        reason,
+        reversed: reversals.length > 0,
+      },
+    });
+    return null;
+  },
+});
+
+/**
+ * A Reviewer records a completion they saw for a Team: an `approved` claim with
+ * `initiator: reviewer`, approved through the shared helper. Refuses in order:
+ * `notFound` for a missing Mission, `forbidden` without `review` on the Team,
+ * `notFound` for a Team that is not the Competition's live Team, the
+ * Competition-status refusals, `invalidTransition` for a draft Mission, then
+ * the note (required, on the Ledger's reason rule), the limit and the links.
+ */
+export const record = mutation({
+  args: {
+    missionId: v.id("missions"),
+    teamId: v.id("teams"),
+    note: v.string(),
+    linkedEntryIds: v.array(v.id("entries")),
+  },
+  handler: async (ctx, args): Promise<Id<"missionClaims">> => {
+    const user = await requireUser(ctx);
+    const mission = await ctx.db.get("missions", args.missionId);
+    if (mission === null) return refuse("notFound");
+    const grants = await loadGrants(ctx.db, user._id, mission.competitionId);
+    if (!can(grants, "review", { teamId: args.teamId })) return refuse("forbidden");
+    const team = await ctx.db.get("teams", args.teamId);
+    if (team === null || team.competitionId !== mission.competitionId || team.deletedAt !== undefined) {
+      return refuse("notFound");
+    }
+    requireActive((await ctx.db.get("competitions", mission.competitionId))!);
+    if (mission.status === "draft") refuse("invalidTransition");
+    const note = validatedReason(args.note);
+    await checkLimit(ctx.db, mission, team._id);
+    const linkedEntryIds = await checkedLinks(ctx.db, team._id, args.linkedEntryIds);
+
+    const claimId = await ctx.db.insert("missionClaims", {
+      missionId: mission._id,
+      teamId: team._id,
+      competitionId: mission.competitionId,
+      initiator: "reviewer",
+      status: "approved",
+      note,
+      linkedEntryIds,
+      createdBy: user._id,
+      updatedAt: Date.now(),
+    });
+    const claim = (await ctx.db.get("missionClaims", claimId))!;
+    await approveMissionClaim(ctx, claim, { reviewedBy: user._id, createdBy: user._id });
+    return claimId;
+  },
+});
+
 // ── Reads ────────────────────────────────────────────────────────────────────
 
 /**
@@ -361,6 +490,50 @@ export const get = query({
       canWithdraw: editable,
       canReview: review && active && claim.status !== "withdrawn",
       ...(review && { points: mission.points }),
+    };
+  },
+});
+
+/**
+ * The Competition's `pending` claims, oldest made first, for anyone with a
+ * Competition role or Admin. The viewer's own Team is left out, since they
+ * cannot review it, unless they are an Admin. One row past the limit is read to
+ * learn whether more remain.
+ */
+export const reviewQueue = query({
+  args: { competitionId: v.id("competitions"), limit: v.number() },
+  handler: async (ctx, { competitionId, limit }) => {
+    const user = await requireUser(ctx);
+    const grants = await loadGrants(ctx.db, user._id, competitionId);
+    const isAdmin = grants.systemRoles.includes("admin");
+    if (grants.competitionRole === undefined && !isAdmin) return refuse("forbidden");
+    if ((await ctx.db.get("competitions", competitionId)) === null) return refuse("notFound");
+    const ownTeamId = isAdmin ? undefined : grants.teamMember?.teamId;
+
+    const clamped = Math.min(Math.max(Math.floor(limit), 1), ENTRY_LIST_MAX);
+    const picked: Doc<"missionClaims">[] = [];
+    for await (const claim of ctx.db
+      .query("missionClaims")
+      .withIndex("by_competition_and_status", (q) => q.eq("competitionId", competitionId).eq("status", "pending"))) {
+      if (claim.teamId === ownTeamId) continue;
+      picked.push(claim);
+      if (picked.length > clamped) break;
+    }
+
+    return {
+      rows: await Promise.all(
+        picked.slice(0, clamped).map(async (claim) => ({
+          claimId: claim._id,
+          missionId: claim.missionId,
+          missionTitle: (await ctx.db.get("missions", claim.missionId))!.title,
+          // Soft-deleting a Team withdraws its pending claims, so the Team is live.
+          team: { teamId: claim.teamId, name: (await ctx.db.get("teams", claim.teamId))!.name },
+          createdAt: claim._creationTime,
+          linkedEntryCount: claim.linkedEntryIds.length,
+          evidenceCount: (await evidenceOf(ctx.db, claim._id)).length,
+        })),
+      ),
+      hasMore: picked.length > clamped,
     };
   },
 });
