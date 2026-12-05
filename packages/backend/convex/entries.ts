@@ -96,7 +96,8 @@ function checkEvidenceCount(competition: Doc<"competitions">, count: number) {
   if (count < min || count > max) refuse({ code: "invalidEvidenceCount", min, max });
 }
 
-function tierLabel(competition: Doc<"competitions">, tierKey: string): string {
+// A Tier's label in the Competition's config, or its key once the Tier is gone.
+export function tierLabel(competition: Doc<"competitions">, tierKey: string): string {
   return findTier(competition.config, tierKey)?.label ?? tierKey;
 }
 

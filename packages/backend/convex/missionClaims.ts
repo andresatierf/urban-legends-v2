@@ -1,10 +1,10 @@
-import { can, CLAIM_EVIDENCE_MAX, ENTRY_DESCRIPTION_MAX, findTier } from "@urban-legends/domain";
+import { can, CLAIM_EVIDENCE_MAX, claimBlock, ENTRY_DESCRIPTION_MAX } from "@urban-legends/domain";
 import { v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
 import { type DatabaseReader, mutation, type MutationCtx, query, type QueryCtx } from "./_generated/server";
 import { type LoadedGrants, loadGrants } from "./authority";
-import { ENTRY_LIST_MAX } from "./entries";
+import { ENTRY_LIST_MAX, tierLabel } from "./entries";
 import { consumeUploads } from "./evidence";
 import { awardMissionClaim, reverseSource, validatedReason } from "./ledger";
 import { notify } from "./notifications";
@@ -32,11 +32,27 @@ function requireActive(competition: Doc<"competitions">) {
   if (competition.status !== "active") refuse("competitionNotActive");
 }
 
-function claimsOfTeam(db: DatabaseReader, missionId: Id<"missions">, teamId: Id<"teams">) {
+// A Team that is not soft-deleted, or `null`.
+async function liveTeam(db: DatabaseReader, teamId: Id<"teams">): Promise<Doc<"teams"> | null> {
+  const team = await db.get("teams", teamId);
+  return team === null || team.deletedAt !== undefined ? null : team;
+}
+
+/** A Team's claims on a Mission, any status. */
+export function claimsOfTeam(db: DatabaseReader, missionId: Id<"missions">, teamId: Id<"teams">) {
   return db
     .query("missionClaims")
     .withIndex("by_mission_and_team", (q) => q.eq("missionId", missionId).eq("teamId", teamId))
     .collect();
+}
+
+/** What the domain's claim rules read of a Team's `claims` on `mission`. */
+export function teamStanding(mission: Doc<"missions">, claims: readonly Doc<"missionClaims">[]) {
+  return {
+    limit: mission.maxCompletionsPerTeam,
+    approvedCount: claims.filter((claim) => claim.status === "approved").length,
+    pending: claims.some((claim) => claim.status === "pending"),
+  };
 }
 
 // Refuses `completionLimitReached` when the Team's approved claims on the
@@ -47,12 +63,9 @@ async function checkLimit(
   teamId: Id<"teams">,
   excluding?: Id<"missionClaims">,
 ) {
-  const limit = mission.maxCompletionsPerTeam;
-  if (limit === null) return;
-  const approved = (await claimsOfTeam(db, mission._id, teamId)).filter(
-    (claim) => claim.status === "approved" && claim._id !== excluding,
-  );
-  if (approved.length >= limit) refuse("completionLimitReached");
+  const claims = (await claimsOfTeam(db, mission._id, teamId)).filter((claim) => claim._id !== excluding);
+  const { limit, approvedCount } = teamStanding(mission, claims);
+  if (limit !== null && approvedCount >= limit) refuse("completionLimitReached");
 }
 
 // The trimmed note, absent when blank.
@@ -163,11 +176,10 @@ const claimFields = {
 };
 
 /**
- * Claims an open Mission for the caller's Team. Refuses in the order
- * `missions.get` reports as `claimBlockedBy`: `notOnTeam`, `competitionEnded`,
- * `competitionNotActive`, `invalidTransition` for a Mission that is not open,
- * `claimPending`, `completionLimitReached`; then the links, the note and the
- * Evidence. Under auto review the claim is approved in the same mutation.
+ * Claims an open Mission for the caller's Team. Refuses first with the
+ * domain's `claimBlock`, which `missions.get` reports as `claimBlockedBy`; then
+ * the links, the note and the Evidence. Under auto review the claim is
+ * approved in the same mutation.
  */
 export const create = mutation({
   args: { missionId: v.id("missions"), ...claimFields },
@@ -176,15 +188,14 @@ export const create = mutation({
     const mission = await ctx.db.get("missions", args.missionId);
     if (mission === null) return refuse("notFound");
     const { teamMember } = await loadGrants(ctx.db, user._id, mission.competitionId);
-    const team = teamMember === undefined ? null : await ctx.db.get("teams", teamMember.teamId);
-    if (team === null || team.deletedAt !== undefined) return refuse("notOnTeam");
+    const team = teamMember === undefined ? null : await liveTeam(ctx.db, teamMember.teamId);
     const competition = (await ctx.db.get("competitions", mission.competitionId))!;
-    requireActive(competition);
-    if (mission.status !== "open") refuse("invalidTransition");
-    if ((await claimsOfTeam(ctx.db, mission._id, team._id)).some((claim) => claim.status === "pending")) {
-      refuse("claimPending");
-    }
-    await checkLimit(ctx.db, mission, team._id);
+    const block = claimBlock({
+      competitionStatus: competition.status,
+      missionStatus: mission.status,
+      team: team === null ? undefined : teamStanding(mission, await claimsOfTeam(ctx.db, mission._id, team._id)),
+    });
+    if (block !== undefined || team === null) return refuse(block ?? "notOnTeam");
 
     const linkedEntryIds = await checkedLinks(ctx.db, team._id, args.linkedEntryIds);
     const note = checkedNote(args.note);
@@ -244,8 +255,7 @@ async function writableClaim(ctx: MutationCtx, claimId: Id<"missionClaims">) {
   const user = await requireUser(ctx);
   const { claim, competition, grants } = await readableClaim(ctx, claimId, user._id);
   if (!managesClaim(user, claim, grants)) return refuse("forbidden");
-  const team = await ctx.db.get("teams", claim.teamId);
-  if (team === null || team.deletedAt !== undefined) return refuse("notFound");
+  if ((await liveTeam(ctx.db, claim.teamId)) === null) return refuse("notFound");
   requireActive(competition);
   if (claim.status !== "pending") return refuse("invalidTransition");
   return { user, claim };
@@ -322,8 +332,7 @@ async function reviewableClaim(ctx: MutationCtx, claimId: Id<"missionClaims">, f
   const user = await requireUser(ctx);
   const { claim, competition, grants } = await readableClaim(ctx, claimId, user._id);
   if (!can(grants, "review", { teamId: claim.teamId })) return refuse("forbidden");
-  const team = await ctx.db.get("teams", claim.teamId);
-  if (team === null || team.deletedAt !== undefined) return refuse("notFound");
+  if ((await liveTeam(ctx.db, claim.teamId)) === null) return refuse("notFound");
   requireActive(competition);
   if (claim.status !== from) return refuse("invalidTransition");
   return { user, claim };
@@ -411,10 +420,8 @@ export const record = mutation({
     if (mission === null) return refuse("notFound");
     const grants = await loadGrants(ctx.db, user._id, mission.competitionId);
     if (!can(grants, "review", { teamId: args.teamId })) return refuse("forbidden");
-    const team = await ctx.db.get("teams", args.teamId);
-    if (team === null || team.competitionId !== mission.competitionId || team.deletedAt !== undefined) {
-      return refuse("notFound");
-    }
+    const team = await liveTeam(ctx.db, args.teamId);
+    if (team === null || team.competitionId !== mission.competitionId) return refuse("notFound");
     requireActive((await ctx.db.get("competitions", mission.competitionId))!);
     if (mission.status === "draft") refuse("invalidTransition");
     const note = validatedReason(args.note);
@@ -443,7 +450,8 @@ export const record = mutation({
 /**
  * One claim with what the viewer may do with it, on the rules its writes
  * refuse by. Linked Entries carry their current status, deleted ones included.
- * Evidence ids come only with `viewEvidence` on the Team; a viewer with
+ * Evidence, each with the storage id `update` keeps it by, comes only with
+ * `viewEvidence` on the Team; a viewer with
  * `review` on it also gets the points approval would award now.
  */
 export const get = query({
@@ -485,7 +493,12 @@ export const get = query({
       createdBy: claim.createdBy,
       createdAt: claim._creationTime,
       linkedEntries,
-      ...(viewEvidence && { evidenceIds: (await evidenceOf(ctx.db, claim._id)).map((row) => row._id) }),
+      ...(viewEvidence && {
+        evidence: (await evidenceOf(ctx.db, claim._id)).map((row) => ({
+          evidenceId: row._id,
+          storageId: row.storageId,
+        })),
+      }),
       canEdit: editable,
       canWithdraw: editable,
       canReview: review && active && claim.status !== "withdrawn",
@@ -537,10 +550,6 @@ export const reviewQueue = query({
     };
   },
 });
-
-function tierLabel(competition: Doc<"competitions">, tierKey: string): string {
-  return findTier(competition.config, tierKey)?.label ?? tierKey;
-}
 
 /**
  * The Entries a claim may link, newest `occurredAt` first: the caller's own

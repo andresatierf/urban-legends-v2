@@ -212,10 +212,10 @@ test("the Mission card shows the criterion, window, points, completions and the 
 
 test.each<[string, "harbour" | "fixtureMission" | "museum" | "bridge", CompetitionStatus, string]>([
   ["a pending claim", "harbour", "active", "Your team already has a claim awaiting review."],
-  ["every completion used", "fixtureMission", "active", "Your team has used every completion of this mission."],
-  ["a closed Mission", "museum", "active", "This mission is closed."],
+  ["every completion used", "fixtureMission", "active", "Your team has no completions of this mission left."],
+  ["a closed Mission", "museum", "active", "This mission isn't open for claims."],
   ["an ended Competition", "bridge", "ended", "The competition has ended."],
-  ["a Competition still in registration", "bridge", "registration", "Missions can be claimed once the competition is running."],
+  ["a Competition still in registration", "bridge", "registration", "Missions can be claimed only while the competition is running."],
 ])("with %s, Claim is disabled with its reason", async (_case, mission, status, reason) => {
   const { screen } = await renderAt((s: Seeded | undefined) => `/missions/${s![mission]}`, {
     as: "user_2026_member",
@@ -234,7 +234,7 @@ test("an unlimited Mission says so instead of counting completions left", async 
     seed: seeding(),
   });
 
-  expect(await screen.findByText("No limit on completions")).toBeTruthy();
+  expect(await screen.findByText("Unlimited completions")).toBeTruthy();
   expect(screen.getByText("Your team hasn't claimed this mission yet.")).toBeTruthy();
 });
 

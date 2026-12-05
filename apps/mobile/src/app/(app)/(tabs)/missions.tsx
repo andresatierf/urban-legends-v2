@@ -1,4 +1,5 @@
 import { api } from "@urban-legends/backend/api";
+import { teamClaimStateText } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -6,7 +7,7 @@ import { Link } from "expo-router";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { useCompetition } from "../../../competition/SelectedCompetitionProvider";
 import { LoadingView } from "../../../components/LoadingView";
-import { claimStateLabel, MISSION_STATUS_LABEL, missionWindow } from "../../../missions/MissionParts";
+import { MISSION_STATUS_LABEL, missionWindow } from "../../../missions/MissionParts";
 
 type Row = FunctionReturnType<typeof api.missions.list>[number];
 
@@ -55,7 +56,7 @@ function MissionRow({ row, timezone }: { row: Row; timezone: string }) {
         <View className="flex-row items-center justify-between gap-3">
           <Text className="font-sans text-sm text-muted-foreground">{MISSION_STATUS_LABEL[row.status]()}</Text>
           {row.claimState !== undefined && (
-            <Text className="font-sans text-sm font-medium text-primary">{claimStateLabel(row.claimState)}</Text>
+            <Text className="font-sans text-sm font-medium text-primary">{teamClaimStateText(row.claimState)}</Text>
           )}
         </View>
       </Pressable>

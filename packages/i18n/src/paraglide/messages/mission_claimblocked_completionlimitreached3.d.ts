@@ -4,7 +4,7 @@ export type Mission_Claimblocked_Completionlimitreached3Inputs = {};
 /**
 * | output |
 * | --- |
-* | "Your team has used every completion of this mission." |
+* | "Your team has no completions of this mission left." |
 *
 * @param {Mission_Claimblocked_Completionlimitreached3Inputs} inputs
 * @param {{ locale?: "en" | "pt" }} options

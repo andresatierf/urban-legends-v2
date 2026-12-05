@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
-import { refusalCode } from "@urban-legends/domain";
+import { claimBlockedText, refusalCode } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -39,21 +39,21 @@ function MissionPage() {
       <header className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="font-heading text-3xl font-semibold tracking-tight">{mission.title}</h1>
-          {mission.status !== "open" && <Badge variant="outline">{m[`missions.status.${mission.status}`]()}</Badge>}
+          {mission.status !== "open" && <Badge variant="outline">{m[`mission.status.${mission.status}`]()}</Badge>}
         </div>
         <p className="flex flex-wrap gap-x-3 text-sm text-muted-foreground">
-          <span>{m["missions.points"]({ count: mission.points })}</span>
+          <span>{m["mission.points"]({ count: mission.points })}</span>
           <MissionWindow startsAt={mission.startsAt} endsAt={mission.endsAt} timeZone={mission.timezone} />
           <span>{m["competition.timesIn"]({ timezone: mission.timezone })}</span>
         </p>
-        <p className="text-sm text-muted-foreground">{m["missions.teamsCompleted"]({ count: mission.teamsCompleted })}</p>
+        <p className="text-sm text-muted-foreground">{m["mission.teamsCompleted"]({ count: mission.teamsCompleted })}</p>
       </header>
 
       {mission.canRecord && <RecordCompletion mission={mission} />}
 
       <section aria-labelledby="mission-criterion" className="flex flex-col gap-2">
         <h2 id="mission-criterion" className={sectionHeading}>
-          {m["missions.criterion"]()}
+          {m["mission.criterion"]()}
         </h2>
         <p className="whitespace-pre-line">{mission.description}</p>
       </section>
@@ -75,16 +75,16 @@ function TeamClaims({ mission, team }: { mission: Mission; team: Team }) {
       <div className="flex flex-wrap items-center gap-3">
         {mission.canClaim ? (
           <Link to="/c/$competitionId/missions/$missionId/claims/new" params={params} className={buttonVariants({ size: "lg" })}>
-            {m["missions.claim"]()}
+            {m["mission.claim"]()}
           </Link>
         ) : (
           <>
             <Button size="lg" disabled aria-describedby={reasonId}>
-              {m["missions.claim"]()}
+              {m["mission.claim"]()}
             </Button>
             {mission.claimBlockedBy !== undefined && (
               <p id={reasonId} className="text-sm text-muted-foreground">
-                {m[`missions.blocked.${mission.claimBlockedBy}`]()}
+                {claimBlockedText(mission.claimBlockedBy)}
               </p>
             )}
           </>
@@ -92,17 +92,17 @@ function TeamClaims({ mission, team }: { mission: Mission; team: Team }) {
       </div>
       <p className="text-sm">
         {limit === null
-          ? m["missions.unlimited"]()
-          : m["missions.completionsLeft"]({ left: Math.max(limit - approved, 0), limit })}
+          ? m["mission.unlimited"]()
+          : m["mission.completionsLeft"]({ left: Math.max(limit - approved, 0), limit })}
       </p>
 
       <h2 id="mission-team" className={sectionHeading}>
-        {m["missions.yourClaims"]()}
+        {m["mission.yourClaims"]()}
       </h2>
       {team.claims.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{m["missions.noClaims"]()}</p>
+        <p className="text-sm text-muted-foreground">{m["mission.noClaims"]()}</p>
       ) : (
-        <ul aria-label={m["missions.yourClaims"]()} className="flex flex-col divide-y rounded-lg ring-1 ring-foreground/10">
+        <ul aria-label={m["mission.yourClaims"]()} className="flex flex-col divide-y rounded-lg ring-1 ring-foreground/10">
           {team.claims.map((claim) => (
             <li key={claim.claimId}>
               <Link
@@ -112,10 +112,10 @@ function TeamClaims({ mission, team }: { mission: Mission; team: Team }) {
               >
                 <ClaimStatusBadge status={claim.status} />
                 <span className="text-sm text-muted-foreground">
-                  {m["claim.claimedAt"]({ date: formatRelative(claim.createdAt, Date.now()) })}
+                  {m["missionClaim.claimedAt"]({ date: formatRelative(claim.createdAt, Date.now()) })}
                 </span>
                 {claim.initiator === "reviewer" && (
-                  <span className="text-sm text-muted-foreground">{m["claim.recordedByReviewer"]()}</span>
+                  <span className="text-sm text-muted-foreground">{m["missionClaim.recordedByReviewer"]()}</span>
                 )}
               </Link>
             </li>

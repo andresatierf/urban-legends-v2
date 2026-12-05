@@ -90,9 +90,9 @@ export function ClaimForm({
       </Text>
 
       <View className="gap-2">
-        <Text className={fieldLabel}>{m["claim.note"]()}</Text>
+        <Text className={fieldLabel}>{m["missionClaim.note"]()}</Text>
         <TextInput
-          accessibilityLabel={m["claim.note"]()}
+          accessibilityLabel={m["missionClaim.note"]()}
           value={note}
           onChangeText={setNote}
           multiline
@@ -165,7 +165,7 @@ function LinkedEntriesPicker({
     <View className="gap-2">
       <Text className={fieldLabel}>{m["missionClaim.linkEntries"]()}</Text>
       {page !== undefined && page.rows.length === 0 && (
-        <Text className="font-sans text-muted-foreground">{m["claim.noLinkable"]()}</Text>
+        <Text className="font-sans text-muted-foreground">{m["missionClaim.noLinkable"]()}</Text>
       )}
       {page?.rows.map((entry) => {
         const checked = value.includes(entry.entryId);

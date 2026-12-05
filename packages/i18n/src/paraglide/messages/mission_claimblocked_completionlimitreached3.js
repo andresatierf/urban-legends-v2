@@ -6,17 +6,17 @@ import { getLocale, experimentalStaticLocale } from '../runtime.js';
 /** @typedef {{}} Mission_Claimblocked_Completionlimitreached3Inputs */
 
 const en_mission_claimblocked_completionlimitreached3 = /** @type {(inputs: Mission_Claimblocked_Completionlimitreached3Inputs) => LocalizedString} */ () => {
-	return /** @type {LocalizedString} */ (`Your team has used every completion of this mission.`)
+	return /** @type {LocalizedString} */ (`Your team has no completions of this mission left.`)
 };
 
 const pt_mission_claimblocked_completionlimitreached3 = /** @type {(inputs: Mission_Claimblocked_Completionlimitreached3Inputs) => LocalizedString} */ () => {
-	return /** @type {LocalizedString} */ (`A tua equipa já usou todas as conclusões desta missão.`)
+	return /** @type {LocalizedString} */ (`A tua equipa já não tem conclusões disponíveis desta missão.`)
 };
 
 /**
 * | output |
 * | --- |
-* | "Your team has used every completion of this mission." |
+* | "Your team has no completions of this mission left." |
 *
 * @param {Mission_Claimblocked_Completionlimitreached3Inputs} inputs
 * @param {{ locale?: "en" | "pt" }} options

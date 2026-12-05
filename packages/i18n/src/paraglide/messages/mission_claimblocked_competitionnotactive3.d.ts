@@ -4,7 +4,7 @@ export type Mission_Claimblocked_Competitionnotactive3Inputs = {};
 /**
 * | output |
 * | --- |
-* | "Missions can be claimed once the competition is running." |
+* | "Missions can be claimed only while the competition is running." |
 *
 * @param {Mission_Claimblocked_Competitionnotactive3Inputs} inputs
 * @param {{ locale?: "en" | "pt" }} options

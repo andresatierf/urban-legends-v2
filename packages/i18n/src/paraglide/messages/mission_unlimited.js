@@ -6,17 +6,17 @@ import { getLocale, experimentalStaticLocale } from '../runtime.js';
 /** @typedef {{}} Mission_UnlimitedInputs */
 
 const en_mission_unlimited = /** @type {(inputs: Mission_UnlimitedInputs) => LocalizedString} */ () => {
-	return /** @type {LocalizedString} */ (`No limit on completions`)
+	return /** @type {LocalizedString} */ (`Unlimited completions`)
 };
 
 const pt_mission_unlimited = /** @type {(inputs: Mission_UnlimitedInputs) => LocalizedString} */ () => {
-	return /** @type {LocalizedString} */ (`Sem limite de conclusões`)
+	return /** @type {LocalizedString} */ (`Conclusões ilimitadas`)
 };
 
 /**
 * | output |
 * | --- |
-* | "No limit on completions" |
+* | "Unlimited completions" |
 *
 * @param {Mission_UnlimitedInputs} inputs
 * @param {{ locale?: "en" | "pt" }} options

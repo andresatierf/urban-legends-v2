@@ -1,5 +1,6 @@
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
+import { claimBlockedText } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -7,7 +8,6 @@ import { useRef } from "react";
 import { EmptyState } from "../../../../components/EmptyState";
 import { LoadingView } from "../../../../components/LoadingView";
 import { ClaimForm } from "../../../../missions/ClaimForm";
-import { CLAIM_BLOCKED } from "../../../../missions/MissionParts";
 
 // Claim Mission: the caller's Team claims an open Mission with a note, linked
 // Entries and Evidence. A Mission the Team cannot claim says why, as the card
@@ -29,7 +29,7 @@ export default function ClaimMission() {
     return (
       <EmptyState
         title={m["missionClaim.cannotClaim"]()}
-        body={blockedBy === undefined || blockedBy === "notOnTeam" ? m["missionClaim.joinTeamFirst"]() : CLAIM_BLOCKED[blockedBy]()}
+        body={blockedBy === undefined || blockedBy === "notOnTeam" ? m["missionClaim.joinTeamFirst"]() : claimBlockedText(blockedBy)}
       />
     );
   }

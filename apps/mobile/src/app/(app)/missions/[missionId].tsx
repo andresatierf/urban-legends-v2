@@ -1,5 +1,6 @@
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
+import { claimBlockedText } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -8,7 +9,7 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 import { formatInstant } from "../../../competition/format";
 import { ActionButton } from "../../../components/ActionButton";
 import { LoadingView } from "../../../components/LoadingView";
-import { CLAIM_BLOCKED, CLAIM_STATUS_LABEL, missionWindow } from "../../../missions/MissionParts";
+import { CLAIM_STATUS_LABEL, missionWindow } from "../../../missions/MissionParts";
 
 type Mission = FunctionReturnType<typeof api.missions.get>;
 type Team = NonNullable<Mission["team"]>;
@@ -69,7 +70,7 @@ function TeamSection({ mission, team }: { mission: Mission; team: Team }) {
           onPress={() => router.push({ pathname: "/missions/[missionId]/claim", params: { missionId: mission.missionId } })}
         />
         {blockedBy !== undefined && blockedBy !== "notOnTeam" && (
-          <Text className="font-sans text-sm text-muted-foreground">{CLAIM_BLOCKED[blockedBy]()}</Text>
+          <Text className="font-sans text-sm text-muted-foreground">{claimBlockedText(blockedBy)}</Text>
         )}
       </View>
 
@@ -88,7 +89,7 @@ function TeamSection({ mission, team }: { mission: Mission; team: Team }) {
                 className="flex-row items-center justify-between gap-3 rounded-lg border border-border bg-card p-4"
               >
                 <Text className="flex-1 font-sans text-sm text-muted-foreground">
-                  {m["mission.claimedOn"]({ date: formatInstant(claim.createdAt, mission.timezone) })}
+                  {m["missionClaim.claimedOn"]({ date: formatInstant(claim.createdAt, mission.timezone) })}
                 </Text>
                 <Text className="font-sans text-sm font-medium text-card-foreground">
                   {CLAIM_STATUS_LABEL[claim.status]()}

@@ -45,11 +45,11 @@ export function LinkedEntriesPicker({
 
   return (
     <fieldset className="flex flex-col gap-2">
-      <legend className="mb-2 text-sm font-medium">{m["claim.linkedEntries"]()}</legend>
+      <legend className="mb-2 text-sm font-medium">{m["missionClaim.linkedEntries"]()}</legend>
       {page === undefined ? (
         <p className="text-sm text-muted-foreground">{m["common.loading"]()}</p>
       ) : page.rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{teamId === undefined ? m["claim.noLinkable"]() : m["recordCompletion.noLinkable"]()}</p>
+        <p className="text-sm text-muted-foreground">{teamId === undefined ? m["missionClaim.noLinkable"]() : m["mission.recordCompletion.noLinkable"]()}</p>
       ) : (
         page.rows.map((entry) => (
           <label key={entry.entryId} className="inline-flex flex-wrap items-center gap-2 text-sm">

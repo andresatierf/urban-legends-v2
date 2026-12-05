@@ -730,13 +730,14 @@ describe("missionClaims.get", () => {
       storageIds,
     });
     await t.run((ctx) => ctx.db.patch("entries", gone, { status: "deleted" }));
-    const evidenceIds = (await claimEvidence(t, claimId)).map((row) => row._id);
-    return { ...world, live, gone, claimId, evidenceIds };
+    const rows = await claimEvidence(t, claimId);
+    const evidence = rows.map((row) => ({ evidenceId: row._id, storageId: row.storageId }));
+    return { ...world, live, gone, claimId, evidence, evidenceIds: rows.map((row) => row._id) };
   }
 
   test("the creator sees the claim, its Mission, linked Entries with current statuses and Evidence, and may edit and withdraw", async () => {
     const t = testConvex(modules);
-    const { teamId, biaId, missionId, live, gone, claimId, evidenceIds } = await seedPendingClaim(t);
+    const { teamId, biaId, missionId, live, gone, claimId, evidence } = await seedPendingClaim(t);
 
     const view = await get(t, "user_bia", claimId);
 
@@ -755,7 +756,7 @@ describe("missionClaims.get", () => {
         { entryId: live, status: "pending", occurredAt: NOW - 2 * HOUR },
         { entryId: gone, status: "deleted", occurredAt: NOW - HOUR },
       ],
-      evidenceIds,
+      evidence,
       canEdit: true,
       canWithdraw: true,
       canReview: false,
@@ -776,10 +777,10 @@ describe("missionClaims.get", () => {
 
   test("a Reviewer reads a pending claim with its Evidence, may review it, and sees the points approval awards", async () => {
     const t = testConvex(modules);
-    const { claimId, evidenceIds } = await seedPendingClaim(t);
+    const { claimId, evidence } = await seedPendingClaim(t);
 
     expect(await get(t, "user_rex", claimId)).toMatchObject({
-      evidenceIds,
+      evidence,
       canEdit: false,
       canWithdraw: false,
       canReview: true,
@@ -798,15 +799,15 @@ describe("missionClaims.get", () => {
 
   test("any signed-in User reads an approved claim, without Evidence unless they may view it", async () => {
     const t = testConvex(modules);
-    const { claimId, evidenceIds } = await seedPendingClaim(t);
+    const { claimId, evidence } = await seedPendingClaim(t);
     await t.run((ctx) => ctx.db.patch("missionClaims", claimId, { status: "approved" }));
 
     for (const user of ["user_dan", "user_eva"]) {
       const view = await get(t, user, claimId);
       expect(view).toMatchObject({ status: "approved", canEdit: false, canWithdraw: false, canReview: false });
-      expect(view).not.toHaveProperty("evidenceIds");
+      expect(view).not.toHaveProperty("evidence");
     }
-    expect(await get(t, "user_ana", claimId)).toMatchObject({ evidenceIds });
+    expect(await get(t, "user_ana", claimId)).toMatchObject({ evidence });
     expect(await refusalOf(t.query(api.missionClaims.get, { claimId }))).toEqual({ code: "unauthenticated" });
   });
 
@@ -838,7 +839,7 @@ describe("missionClaims.get", () => {
     await withdraw(t, "user_bia", claimId);
 
     expect(await get(t, "user_rex", claimId)).toMatchObject({ status: "withdrawn", canReview: false });
-    expect(await get(t, "user_bia", claimId)).not.toHaveProperty("evidenceIds.0");
+    expect(await get(t, "user_bia", claimId)).not.toHaveProperty("evidence.0");
   });
 });
 

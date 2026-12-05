@@ -78,13 +78,13 @@ export default function MissionClaim() {
         </View>
       )}
 
-      {claim.evidenceIds !== undefined && claim.evidenceIds.length > 0 && (
+      {claim.evidence !== undefined && claim.evidence.length > 0 && (
         <View className="gap-3">
           <Text accessibilityRole="header" className="font-heading text-lg font-semibold text-foreground">
             {m["entry.evidence"]()}
           </Text>
           <View className="flex-row flex-wrap gap-2">
-            {claim.evidenceIds.map((evidenceId, index) => (
+            {claim.evidence.map(({ evidenceId }, index) => (
               <EvidenceThumbnail key={evidenceId} evidenceId={evidenceId} index={index + 1} />
             ))}
           </View>

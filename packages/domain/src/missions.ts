@@ -1,4 +1,5 @@
-import type { BareRefusalCode } from "./index";
+import { getLocale, type Locale, m } from "@urban-legends/i18n";
+import type { BareRefusalCode, CompetitionStatus } from "./index";
 
 // The rules a Mission is authored by, shared by the backend and both apps'
 // forms (CONTEXT.md: Mission, MissionClaim; docs/storage-schema.md `missions`).
@@ -71,10 +72,11 @@ export function missionIssues(draft: MissionDraft): MissionIssue[] {
   return issues;
 }
 
-// Where a Team stands on a Mission: it may claim it (`completionsLeft` is
-// `null` on an Unlimited Mission), it has a claim awaiting review, or it has
-// used every completion. Drives the Missions row, "N of M completions left"
-// and Claim's disabled reason.
+// Where a Team stands on a Mission: it may claim it, it has a claim awaiting
+// review, or it has used every completion. `completionsLeft` counts what a
+// repeatable Mission (a limit above 1) has left, and is `null` when nothing is
+// counted: an Unlimited Mission or a single-completion one. Drives the
+// Missions row (`teamClaimStateText`).
 export type TeamClaimState =
   | { kind: "claimable"; completionsLeft: number | null }
   | { kind: "pending" }
@@ -97,5 +99,54 @@ export function teamClaimState({
 }): TeamClaimState {
   if (limit !== null && approvedCount >= limit) return { kind: "completed" };
   if (pending) return { kind: "pending" };
-  return { kind: "claimable", completionsLeft: limit === null ? null : limit - approvedCount };
+  return { kind: "claimable", completionsLeft: limit === null || limit === 1 ? null : limit - approvedCount };
+}
+
+/** A Team's claim state as the Missions row's one word: Claimable, "N left", Pending or Completed. */
+export function teamClaimStateText(state: TeamClaimState, locale: Locale = getLocale()): string {
+  switch (state.kind) {
+    case "claimable":
+      return state.completionsLeft === null
+        ? m["mission.state.claimable"]({}, { locale })
+        : m["mission.state.left"]({ count: state.completionsLeft }, { locale });
+    case "pending":
+      return m["mission.state.pending"]({}, { locale });
+    case "completed":
+      return m["mission.state.completed"]({}, { locale });
+  }
+}
+
+// Why a Team may not claim a Mission now: the Refusal a claim gets.
+export type ClaimBlock = Extract<
+  BareRefusalCode,
+  | "notOnTeam"
+  | "competitionEnded"
+  | "competitionNotActive"
+  | "invalidTransition"
+  | "claimPending"
+  | "completionLimitReached"
+>;
+
+/**
+ * The Refusal claiming a Mission gets, or `undefined` when the claim may be
+ * made. Checked in order: no live Team (`team` absent), an ended Competition,
+ * one not running, a Mission that is not open, a pending claim, then a used-up
+ * limit. `missionClaims.create` refuses with it and `missions.get` reports it.
+ */
+export function claimBlock({
+  competitionStatus,
+  missionStatus,
+  team,
+}: {
+  competitionStatus: CompetitionStatus;
+  missionStatus: "draft" | "open" | "closed";
+  team: Parameters<typeof teamClaimState>[0] | undefined;
+}): ClaimBlock | undefined {
+  if (team === undefined) return "notOnTeam";
+  if (competitionStatus === "ended") return "competitionEnded";
+  if (competitionStatus !== "active") return "competitionNotActive";
+  if (missionStatus !== "open") return "invalidTransition";
+  if (team.pending) return "claimPending";
+  if (team.limit !== null && team.approvedCount >= team.limit) return "completionLimitReached";
+  return undefined;
 }

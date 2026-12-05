@@ -1,16 +1,11 @@
-import {
-  can,
-  type MissionDraft,
-  missionIssues,
-  type TeamClaimState,
-  teamClaimState,
-} from "@urban-legends/domain";
+import { can, claimBlock, type MissionDraft, missionIssues, teamClaimState } from "@urban-legends/domain";
 import { v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
 import { type DatabaseReader, mutation, type MutationCtx, query, type QueryCtx } from "./_generated/server";
 import { require } from "./authority";
 import { grantsFor, liveTeamsWithRosters, viewerId } from "./competitions";
+import { claimsOfTeam, teamStanding } from "./missionClaims";
 import { notify } from "./notifications";
 import { refuse } from "./refusals";
 import { requireUser } from "./users";
@@ -22,7 +17,7 @@ import { requireUser } from "./users";
 // `draft`, `registration` and `active`.
 
 // The authored fields, checked by the domain's rules. The first issue is the
-// Refusal; title and criterion are stored trimmed.
+// Refusal; the title and the criterion (`description`) are stored trimmed.
 function checkedDraft(draft: MissionDraft): MissionDraft {
   const [issue] = missionIssues(draft);
   if (issue !== undefined) refuse(issue.code);
@@ -207,20 +202,6 @@ async function teamsCompleted(db: DatabaseReader, missionId: Id<"missions">): Pr
   return new Set((await claimsWithStatus(db, missionId, "approved")).map((claim) => claim.teamId)).size;
 }
 
-function teamClaims(db: DatabaseReader, mission: Doc<"missions">, teamId: Id<"teams">) {
-  return db
-    .query("missionClaims")
-    .withIndex("by_mission_and_team", (q) => q.eq("missionId", mission._id).eq("teamId", teamId))
-    .collect();
-}
-
-function claimStateOf(mission: Doc<"missions">, claims: Doc<"missionClaims">[]): TeamClaimState {
-  return teamClaimState({
-    limit: mission.maxCompletionsPerTeam,
-    approvedCount: claims.filter((claim) => claim.status === "approved").length,
-    pending: claims.some((claim) => claim.status === "pending"),
-  });
-}
 
 // The caller's grants in the Competition, and their Team when it is live. A
 // Competition the caller may not see as a draft is `notFound`.
@@ -255,36 +236,12 @@ export const list = query({
         status: mission.status,
         teamsCompleted: await teamsCompleted(ctx.db, mission._id),
         ...(liveTeamId !== undefined && {
-          claimState: claimStateOf(mission, await teamClaims(ctx.db, mission, liveTeamId)),
+          claimState: teamClaimState(teamStanding(mission, await claimsOfTeam(ctx.db, mission._id, liveTeamId))),
         }),
       })),
     );
   },
 });
-
-// Why a viewer may not claim the Mission now: the Refusal `missionClaims.create`
-// would give, checked in its order. Absent when they may.
-type ClaimBlock =
-  | "notOnTeam"
-  | "competitionEnded"
-  | "competitionNotActive"
-  | "invalidTransition"
-  | "claimPending"
-  | "completionLimitReached";
-
-function claimBlock(
-  competition: Doc<"competitions">,
-  mission: Doc<"missions">,
-  claimState: TeamClaimState | undefined,
-): ClaimBlock | undefined {
-  if (claimState === undefined) return "notOnTeam";
-  if (competition.status === "ended") return "competitionEnded";
-  if (competition.status !== "active") return "competitionNotActive";
-  if (mission.status !== "open") return "invalidTransition";
-  if (claimState.kind === "pending") return "claimPending";
-  if (claimState.kind === "completed") return "completionLimitReached";
-  return undefined;
-}
 
 // One Mission's detail. A draft is `notFound` unless the viewer manages the
 // Competition. A viewer on a live Team also gets that Team's claims, oldest
@@ -297,9 +254,14 @@ export const get = query({
     const { competition, grants, liveTeamId } = await visibleCompetition(ctx, mission.competitionId);
     if (mission.status === "draft" && !can(grants, "manageCompetition")) return refuse("notFound");
 
-    const claims = liveTeamId === undefined ? [] : await teamClaims(ctx.db, mission, liveTeamId);
-    const claimState = liveTeamId === undefined ? undefined : claimStateOf(mission, claims);
-    const blockedBy = claimBlock(competition, mission, claimState);
+    const claims = liveTeamId === undefined ? [] : await claimsOfTeam(ctx.db, mission._id, liveTeamId);
+    const standing = liveTeamId === undefined ? undefined : teamStanding(mission, claims);
+    const claimState = standing === undefined ? undefined : teamClaimState(standing);
+    const blockedBy = claimBlock({
+      competitionStatus: competition.status,
+      missionStatus: mission.status,
+      team: standing,
+    });
     // `review` is per Team; a Competition role (or Admin) may review some Team.
     const reviewer = grants.systemRoles.includes("admin") || grants.competitionRole !== undefined;
 

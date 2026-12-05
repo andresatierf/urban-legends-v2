@@ -6,17 +6,17 @@ import { getLocale, experimentalStaticLocale } from '../runtime.js';
 /** @typedef {{}} Mission_Claimblocked_Competitionnotactive3Inputs */
 
 const en_mission_claimblocked_competitionnotactive3 = /** @type {(inputs: Mission_Claimblocked_Competitionnotactive3Inputs) => LocalizedString} */ () => {
-	return /** @type {LocalizedString} */ (`Missions can be claimed once the competition is running.`)
+	return /** @type {LocalizedString} */ (`Missions can be claimed only while the competition is running.`)
 };
 
 const pt_mission_claimblocked_competitionnotactive3 = /** @type {(inputs: Mission_Claimblocked_Competitionnotactive3Inputs) => LocalizedString} */ () => {
-	return /** @type {LocalizedString} */ (`As missões podem ser pedidas quando a competição estiver a decorrer.`)
+	return /** @type {LocalizedString} */ (`Só é possível reclamar missões enquanto a competição decorre.`)
 };
 
 /**
 * | output |
 * | --- |
-* | "Missions can be claimed once the competition is running." |
+* | "Missions can be claimed only while the competition is running." |
 *
 * @param {Mission_Claimblocked_Competitionnotactive3Inputs} inputs
 * @param {{ locale?: "en" | "pt" }} options

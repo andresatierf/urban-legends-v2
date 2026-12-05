@@ -99,7 +99,7 @@ export function MissionForm({ initial, timeZone, submitLabel, onSubmit, readOnly
   return (
     <form noValidate onSubmit={submit} className="flex flex-col gap-6">
       <FieldWithError error={error("title")}>
-        <Field id={`${id}-title`} label={m["manageMissions.title"]()}>
+        <Field id={`${id}-title`} label={m["mission.manage.title"]()}>
           <input
             id={`${id}-title`}
             value={values.title}
@@ -112,7 +112,7 @@ export function MissionForm({ initial, timeZone, submitLabel, onSubmit, readOnly
       </FieldWithError>
 
       <FieldWithError error={error("description")}>
-        <Field id={`${id}-description`} label={m["manageMissions.criterion"]()}>
+        <Field id={`${id}-description`} label={m["mission.criterion"]()}>
           <textarea
             id={`${id}-description`}
             value={values.description}
@@ -129,7 +129,7 @@ export function MissionForm({ initial, timeZone, submitLabel, onSubmit, readOnly
         <p className="text-sm text-muted-foreground">{m["competition.timesIn"]({ timezone: timeZone })}</p>
         <div className="grid gap-4 sm:grid-cols-2">
           {(["startsAt", "endsAt"] as const).map((key) => (
-            <Field key={key} id={`${id}-${key}`} label={m[`manageMissions.${key}`]()}>
+            <Field key={key} id={`${id}-${key}`} label={m[`mission.manage.${key}`]()}>
               <input
                 id={`${id}-${key}`}
                 type="datetime-local"
@@ -146,7 +146,7 @@ export function MissionForm({ initial, timeZone, submitLabel, onSubmit, readOnly
       </div>
 
       <FieldWithError error={error("points")}>
-        <Field id={`${id}-points`} label={m["manageMissions.pointsLabel"]()}>
+        <Field id={`${id}-points`} label={m["mission.manage.pointsLabel"]()}>
           <input
             id={`${id}-points`}
             type="number"
@@ -162,7 +162,7 @@ export function MissionForm({ initial, timeZone, submitLabel, onSubmit, readOnly
       </FieldWithError>
 
       <FieldWithError error={error("maxCompletionsPerTeam")}>
-        <Field id={`${id}-limit`} label={m["manageMissions.limitLabel"]()}>
+        <Field id={`${id}-limit`} label={m["mission.manage.limitLabel"]()}>
           <input
             id={`${id}-limit`}
             type="number"
@@ -182,7 +182,7 @@ export function MissionForm({ initial, timeZone, submitLabel, onSubmit, readOnly
             disabled={readOnly}
             onChange={(e) => set({ unlimited: e.target.checked })}
           />
-          {m["manageMissions.unlimited"]()}
+          {m["mission.manage.unlimited"]()}
         </label>
       </FieldWithError>
 

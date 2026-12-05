@@ -584,11 +584,11 @@ describe("list", () => {
       ["Unlimited", { kind: "claimable", completionsLeft: null }],
     ]);
 
-    // Dan's Team has claimed nothing; Eva and the manager play on no Team, and
-    // Gus's Team was deleted.
+    // Dan's Team has claimed nothing, and a single-completion Mission counts
+    // nothing; Eva and the manager play on no Team, and Gus's Team was deleted.
     expect((await as(t, "user_dan").query(api.missions.list, { competitionId }))[0]?.claimState).toEqual({
       kind: "claimable",
-      completionsLeft: 1,
+      completionsLeft: null,
     });
     for (const viewer of ["user_eva", "user_mia", "user_gus"]) {
       for (const row of await as(t, viewer).query(api.missions.list, { competitionId })) {
@@ -668,6 +668,23 @@ describe("get", () => {
         { claimId: pendingId, status: "pending", initiator: "team", createdAt: expect.any(Number) },
       ],
     });
+    expect(mission).toMatchObject({ canClaim: false, claimBlockedBy: "claimPending" });
+  });
+
+  test("blocks with the refusal Claim would give: a pending claim before a used-up limit", async () => {
+    const t = testConvex(modules);
+    const { competitionId, miaId, teamId, anaId, biaId } = await seedWorld(t);
+    const missionId = await seedMission(t, competitionId, miaId, { maxCompletionsPerTeam: 1 });
+    await seedClaim(t, missionId, teamId, anaId, "approved");
+    await seedClaim(t, missionId, teamId, biaId, "pending");
+
+    const mission = await as(t, "user_bia").query(api.missions.get, { missionId });
+    const refusal = await refusalOf(
+      as(t, "user_bia").mutation(api.missionClaims.create, { missionId, linkedEntryIds: [], storageIds: [] }),
+    );
+
+    expect(mission.team?.claimState).toEqual({ kind: "completed" });
+    expect(refusal).toEqual({ code: "claimPending" });
     expect(mission).toMatchObject({ canClaim: false, claimBlockedBy: "claimPending" });
   });
 
