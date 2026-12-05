@@ -1,5 +1,11 @@
-import { REFUSAL_CODES, type RefusalCode } from "@urban-legends/domain";
-import { m } from "@urban-legends/i18n";
+import {
+  type CapBreach,
+  capReachedText,
+  type DeletedUser,
+  REFUSAL_CODES,
+  type RefusalCode,
+} from "@urban-legends/domain";
+import { getLocale, m } from "@urban-legends/i18n";
 import { toast } from "sonner";
 
 // Matched on shape rather than `instanceof ConvexError`, which fails whenever the
@@ -16,6 +22,35 @@ export function refusalCode(error: unknown): RefusalCode | undefined {
 export function refusalMessage(error: unknown): string {
   const code = refusalCode(error);
   return code === undefined ? m["error.unknown"]() : m[`error.${code}`]();
+}
+
+function refusalData(error: unknown): Record<string, unknown> {
+  return (error as { data: Record<string, unknown> }).data;
+}
+
+/**
+ * An Entry write's refusal as a sentence. `capReached` names the Cap, the day or
+ * week and, for a per-person Cap, the member `memberName` resolves from its
+ * `userId`; it falls back to the bare message when that name is unknown.
+ * `invalidEvidenceCount` gives the range it asks for. Anything else is
+ * `refusalMessage`'s.
+ */
+export function entryRefusalText(
+  error: unknown,
+  { timeZone, memberName }: { timeZone: string; memberName: (userId: string) => string | DeletedUser | undefined },
+): string {
+  const code = refusalCode(error);
+  if (code === "capReached") {
+    const breach = refusalData(error) as unknown as CapBreach;
+    const member = breach.userId === undefined ? undefined : memberName(breach.userId);
+    if (breach.cap.scope === "user" && member === undefined) return m["error.capReached"]();
+    return capReachedText(breach, { ...(member !== undefined && { member }), timeZone, locale: getLocale() });
+  }
+  if (code === "invalidEvidenceCount") {
+    const { min, max } = refusalData(error) as { min: number; max: number };
+    return m["error.invalidEvidenceCount.range"]({ min, max });
+  }
+  return refusalMessage(error);
 }
 
 /** Shows a refused write as a toast: the refusal convention for a control with no field of its own. */

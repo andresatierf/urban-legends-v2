@@ -1020,3 +1020,22 @@ export const listApproved = query({
     };
   },
 });
+
+/**
+ * What the Record Entry and Fulfilment forms offer: the Competition's Tiers in
+ * configured order and how many images a Participation takes. Tier labels are
+ * public on the Ledger, so any signed-in User may ask.
+ */
+export const formOptions = query({
+  args: { competitionId: v.id("competitions") },
+  handler: async (ctx, { competitionId }) => {
+    await requireUser(ctx);
+    const competition = await ctx.db.get("competitions", competitionId);
+    if (competition === null) return refuse("notFound");
+    const { min, max } = competition.config.entry.evidencePerParticipation;
+    return {
+      tiers: competition.config.scoring.tiers.map(({ key, label }) => ({ key, label })),
+      evidencePerParticipation: { min, max },
+    };
+  },
+});
