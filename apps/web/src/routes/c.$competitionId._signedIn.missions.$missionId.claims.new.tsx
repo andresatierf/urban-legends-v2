@@ -1,7 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
-import { refusalCode } from "@urban-legends/domain";
+import { CLAIM_EVIDENCE_MAX, claimIssue, claimRefusalText, refusalCode } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -9,7 +9,6 @@ import { type FormEvent, useId, useState } from "react";
 import { Field, input } from "~/components/CompetitionDetailsFields";
 import { EvidencePicker, type PickedImage } from "~/components/entries/EvidencePicker";
 import { LinkedEntriesPicker } from "~/components/missions/LinkedEntriesPicker";
-import { claimIssue, claimRefusalText, CLAIM_EVIDENCE_MAX } from "~/components/missions/PlayerMissionParts";
 import { LoadingView, NotFound, RouteError } from "~/components/states";
 import { Button } from "~/components/ui/button";
 import { useCompetitionScope } from "~/lib/competitionScope";
