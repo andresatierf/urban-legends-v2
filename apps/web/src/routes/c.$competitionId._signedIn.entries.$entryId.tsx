@@ -10,6 +10,7 @@ import { toast } from "sonner";
 import { EntryManagement, RosterMemberAction } from "~/components/entries/EntryEditing";
 import { EntryStatusBadge, FulfilledMark } from "~/components/entries/EntryParts";
 import { EvidencePicker, type PickedImage } from "~/components/entries/EvidencePicker";
+import { ReviewActions } from "~/components/entries/ReviewActions";
 import { LoadingView, NotFound, RouteError } from "~/components/states";
 import { Button, buttonVariants } from "~/components/ui/button";
 import { UserIdentity, userName } from "~/components/UserIdentity";
@@ -65,6 +66,7 @@ function EntryPage() {
       </header>
 
       <EntryManagement entry={entry} />
+      <ReviewActions entry={entry} />
 
       <section aria-labelledby="entry-roster" className="flex flex-col gap-2">
         <h2 id="entry-roster" className="font-heading text-lg font-semibold">

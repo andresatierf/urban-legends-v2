@@ -32,14 +32,16 @@ function refusalData(error: unknown): Record<string, unknown> {
  * An Entry write's refusal as a sentence. `capReached` names the Cap, the day or
  * week and, for a per-person Cap, the member `memberName` resolves from its
  * `userId`; it falls back to the bare message when that name is unknown.
- * `invalidEvidenceCount` gives the range it asks for. Anything else is
- * `refusalMessage`'s.
+ * `invalidEvidenceCount` gives the range it asks for. `invalidTransition` means the
+ * Entry was reviewed, deleted or otherwise moved on since the page loaded. Anything
+ * else is `refusalMessage`'s.
  */
 export function entryRefusalText(
   error: unknown,
   { timeZone, memberName }: { timeZone: string; memberName: (userId: string) => string | DeletedUser | undefined },
 ): string {
   const code = refusalCode(error);
+  if (code === "invalidTransition") return m["entries.changedMeanwhile"]();
   if (code === "capReached") {
     const breach = refusalData(error) as unknown as CapBreach;
     const member = breach.userId === undefined ? undefined : memberName(breach.userId);

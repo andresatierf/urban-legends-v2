@@ -677,6 +677,85 @@
   "teams.formerMembers": "Antigos membros",
   "teams.teamAwards": "Prémios da equipa",
   "teams.ledgerLink": "Histórico de pontos",
+  "review.queueLabel": "Registos por rever",
+  "review.emptyTitle": "Nada para rever",
+  "review.emptyBody": "Os registos pendentes das equipas que revês aparecem aqui, os mais antigos primeiro.",
+  "review.rosterSize": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} pessoa",
+        "countPlural=other": "{count} pessoas"
+      }
+    }
+  ],
+  "review.evidenceCount": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} imagem",
+        "countPlural=other": "{count} imagens"
+      }
+    }
+  ],
+  "review.actions": "Revisão",
+  "review.approve": "Aprovar",
+  "review.approveAgain": "Aprovar novamente",
+  "review.reject": "Rejeitar",
+  "review.approveTitle": "Aprovar este registo?",
+  "review.approveAgainTitle": "Aprovar este registo novamente?",
+  "review.previewGroup": [
+    {
+      "declarations": [
+        "input count",
+        "input fulfilled",
+        "input teamSize",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Aprovar atribui {count} ponto (grupo: {fulfilled} de {teamSize}).",
+        "countPlural=other": "Aprovar atribui {count} pontos (grupo: {fulfilled} de {teamSize})."
+      }
+    }
+  ],
+  "review.previewIndividual": [
+    {
+      "declarations": [
+        "input count",
+        "input fulfilled",
+        "input teamSize",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Aprovar atribui {count} ponto (individual: {fulfilled} de {teamSize}).",
+        "countPlural=other": "Aprovar atribui {count} pontos (individual: {fulfilled} de {teamSize})."
+      }
+    }
+  ],
+  "review.rejectTitle": "Rejeitar este registo",
+  "review.rejectBody": "A equipa vê o teu motivo.",
+  "review.rejectApprovedBody": "Rejeitar reverte os seus pontos. A equipa vê o teu motivo.",
+  "review.reason": "Motivo",
+  "review.approved": "Registo aprovado.",
+  "review.rejected": "Registo rejeitado.",
   "entries.title": "Registos",
   "entries.filter": "Mostrar",
   "entries.filter.all": "Todos",
@@ -734,6 +813,9 @@
   "entries.cameraDenied": "Permite o acesso à câmara nas Definições para tirar uma foto.",
   "entries.nothingToFulfil": "Não tens nada para completar neste registo.",
   "entries.nothingToEdit": "Não tens nada para editar neste registo.",
+  "entries.approvedTitle": "Registos aprovados",
+  "entries.approvedEmptyTitle": "Ainda sem registos aprovados",
+  "entries.approvedEmptyBody": "Os registos aparecem aqui quando um Revisor os aprova.",
   "ledger.title": "Histórico de pontos",
   "ledger.team": "Equipa",
   "ledger.source.entry": "Registo",

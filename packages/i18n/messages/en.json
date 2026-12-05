@@ -683,6 +683,85 @@
   "teams.formerMembers": "Former members",
   "teams.teamAwards": "Team awards",
   "teams.ledgerLink": "Points history",
+  "review.queueLabel": "Entries to review",
+  "review.emptyTitle": "Nothing to review",
+  "review.emptyBody": "Pending entries from the teams you review show up here, oldest first.",
+  "review.rosterSize": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} person",
+        "countPlural=other": "{count} people"
+      }
+    }
+  ],
+  "review.evidenceCount": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} image",
+        "countPlural=other": "{count} images"
+      }
+    }
+  ],
+  "review.actions": "Review",
+  "review.approve": "Approve",
+  "review.approveAgain": "Approve again",
+  "review.reject": "Reject",
+  "review.approveTitle": "Approve this entry?",
+  "review.approveAgainTitle": "Approve this entry again?",
+  "review.previewGroup": [
+    {
+      "declarations": [
+        "input count",
+        "input fulfilled",
+        "input teamSize",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Approving awards {count} point (group: {fulfilled} of {teamSize}).",
+        "countPlural=other": "Approving awards {count} points (group: {fulfilled} of {teamSize})."
+      }
+    }
+  ],
+  "review.previewIndividual": [
+    {
+      "declarations": [
+        "input count",
+        "input fulfilled",
+        "input teamSize",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Approving awards {count} point (individual: {fulfilled} of {teamSize}).",
+        "countPlural=other": "Approving awards {count} points (individual: {fulfilled} of {teamSize})."
+      }
+    }
+  ],
+  "review.rejectTitle": "Reject this entry",
+  "review.rejectBody": "The team sees your reason.",
+  "review.rejectApprovedBody": "Rejecting reverses its points. The team sees your reason.",
+  "review.reason": "Reason",
+  "review.approved": "Entry approved.",
+  "review.rejected": "Entry rejected.",
   "entries.title": "Entries",
   "entries.filter": "Show",
   "entries.filter.all": "All",
@@ -740,6 +819,9 @@
   "entries.cameraDenied": "Allow camera access in Settings to take a photo.",
   "entries.nothingToFulfil": "There is nothing for you to fulfil on this entry.",
   "entries.nothingToEdit": "There is nothing for you to edit on this entry.",
+  "entries.approvedTitle": "Approved entries",
+  "entries.approvedEmptyTitle": "No approved entries yet",
+  "entries.approvedEmptyBody": "Entries show up here once a Reviewer approves them.",
   "ledger.title": "Points history",
   "ledger.team": "Team",
   "ledger.source.entry": "Entry",

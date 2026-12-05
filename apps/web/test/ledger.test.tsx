@@ -467,4 +467,153 @@ describe("manage/ledger", () => {
     expect(await screen.findByRole("heading", { level: 1, name: "You can't open this page" })).toBeTruthy();
     expect(screen.queryByRole("list", { name: "Points history" })).toBeNull();
   });
+
+  test("an Entry row links to the Entry's detail, not to a path under manage", async () => {
+    const { t, seeded } = await openLedger();
+
+    const entry = await t.run(async (ctx) => {
+      const row = await ctx.db
+        .query("entries")
+        .withIndex("by_team_and_occurredAt", (q) => q.eq("teamId", seeded.team2026))
+        .first();
+      return row!._id;
+    });
+    const links = (await ledgerRows()).flatMap((row) => within(row).queryAllByRole("link", { name: "Regular" }));
+    expect(links.length).toBeGreaterThan(0);
+    for (const link of links) expect(link.getAttribute("href")).toBe(`/c/${seeded.c2026}/entries/${entry}`);
+  });
+});
+
+describe("a Team's approved Entries", () => {
+  // 10:00 on 10 and 12 March 2026 in Lisbon (WET, UTC+0).
+  const MARCH_10 = Date.UTC(2026, 2, 10, 10);
+  const MARCH_12 = Date.UTC(2026, 2, 12, 10);
+  const CAPTAIN = "user_Alpha_captain"; // "Alpha Lead"
+  const MEMBER = "user_alpha_member"; // "Mia Costa"
+
+  type Approved = Seeded & { approved: Id<"entries">; pending: Id<"entries"> };
+
+  async function upload(t: TestBackend, clerkUserId: string) {
+    const storageId = await t.run((ctx) => ctx.storage.store(new Blob([new Uint8Array(16)], { type: "image/jpeg" })));
+    await t.withIdentity({ subject: clerkUserId }).action(api.evidence.registerUpload, { storageId });
+    return [storageId];
+  }
+
+  // `seeding()`'s world over a window holding March 2026, plus, through the
+  // real mutations: a Regular Entry by Mia with Alpha Lead on 10 March, both
+  // fulfilled and approved by the Reviewer (20 points, group: 2 of 2), and a
+  // pending solo Entry by Mia on 12 March. `older` approved Entries go straight
+  // into the table, one a day from 2 January, with no Ledger rows.
+  function seedingApproved({ older = 0 }: { older?: number } = {}) {
+    return async (t: TestBackend): Promise<Approved> => {
+      const seeded = await seeding()(t);
+      await t.run((ctx) => ctx.db.patch(seeded.c2026, { startsAt: Date.UTC(2026, 0, 1), endsAt: Date.UTC(2099, 0, 1) }));
+      const captain = await userId(t, CAPTAIN);
+      const mia = t.withIdentity({ subject: MEMBER });
+      const approved = await mia.mutation(api.entries.create, {
+        competitionId: seeded.c2026,
+        tier: "regular",
+        occurredAt: MARCH_10,
+        roster: [captain],
+        storageIds: await upload(t, MEMBER),
+      });
+      await t
+        .withIdentity({ subject: CAPTAIN })
+        .mutation(api.entries.fulfil, { entryId: approved, storageIds: await upload(t, CAPTAIN) });
+      await t
+        .withIdentity({ subject: "user_reviewer" })
+        .mutation(api.entries.approve, { entryId: approved, from: "pending" });
+      const pending = await mia.mutation(api.entries.create, {
+        competitionId: seeded.c2026,
+        tier: "urbanSports",
+        occurredAt: MARCH_12,
+        roster: [],
+        storageIds: await upload(t, MEMBER),
+      });
+      await t.run(async (ctx) => {
+        for (let i = 0; i < older; i++) {
+          await ctx.db.insert("entries", {
+            teamId: seeded.alpha,
+            competitionId: seeded.c2026,
+            tier: "regular",
+            occurredAt: Date.UTC(2026, 0, 2 + i, 10),
+            status: "approved",
+            reviewedAt: 1000,
+            createdBy: captain,
+            updatedAt: 1000,
+          });
+        }
+      });
+      return { ...seeded, approved, pending };
+    };
+  }
+
+  const approvedList = async () => (await mainSoon()).findByRole("list", { name: "Approved entries" });
+  const approvedRows = async () => within(await approvedList()).getAllByRole("listitem", { name: /Regular|Urban/ });
+
+  test("signed out, lists the approved Entries with Tier, date, roster and points, and no Evidence", async () => {
+    const { seeded } = await renderAt(({ c2026, alpha }: Approved) => `/c/${c2026}/teams/${alpha}/entries`, {
+      seed: seedingApproved(),
+    });
+
+    const rows = await approvedRows();
+    expect(rows.map((row) => row.getAttribute("aria-label"))).toEqual(["Regular"]);
+    const row = within(rows[0]!);
+    expect(row.getByText("Mar 10, 2026, 10:00 AM")).toBeTruthy();
+    expect(row.getByText("Mia Costa")).toBeTruthy();
+    expect(row.getByText("Alpha Lead")).toBeTruthy();
+    expect(row.getByText("20 points")).toBeTruthy();
+    expect(row.getByRole("link", { name: "Regular" }).getAttribute("href")).toBe(
+      `/c/${seeded.c2026}/entries/${seeded.approved}`,
+    );
+    expect(main().queryByRole("img")).toBeNull();
+    // The Ledger stays behind sign-in.
+    expect(main().getByText("Sign in to see this team's points history.")).toBeTruthy();
+  });
+
+  test("signed in, lists them above the Ledger, whose Entry rows show the Tier label and link to the Entry", async () => {
+    const { seeded } = await renderAt(({ c2026, alpha }: Approved) => `/c/${c2026}/teams/${alpha}/entries`, {
+      as: "user_plain",
+      seed: seedingApproved(),
+    });
+
+    expect((await approvedRows()).map((row) => row.getAttribute("aria-label"))).toEqual(["Regular"]);
+    const headings = main()
+      .getAllByRole("heading", { level: 2 })
+      .map((heading) => heading.textContent);
+    expect(headings.indexOf("Approved entries")).toBeGreaterThanOrEqual(0);
+    expect(headings.indexOf("Approved entries")).toBeLessThan(headings.indexOf("Points history"));
+
+    // Mia's and Alpha Lead's Awards for the Entry, beside the seeded Adjustments.
+    const awards = (await ledgerRows()).filter((row) => within(row).queryByText("Regular") !== null);
+    expect(awards).toHaveLength(2);
+    for (const award of awards) {
+      expect(within(award).getByRole("link", { name: "Regular" }).getAttribute("href")).toBe(
+        `/c/${seeded.c2026}/entries/${seeded.approved}`,
+      );
+    }
+  });
+
+  test("a Team with no approved Entry says so", async () => {
+    await renderAt(({ c2026, alpha }: Seeded) => `/c/${c2026}/teams/${alpha}/entries`, { seed: seeding() });
+
+    expect(await (await mainSoon()).findByText("No approved entries yet")).toBeTruthy();
+    expect(main().queryByRole("list", { name: "Approved entries" })).toBeNull();
+  });
+
+  test("Show more brings in the older approved Entries", async () => {
+    await renderAt(({ c2026, alpha }: Approved) => `/c/${c2026}/teams/${alpha}/entries`, {
+      seed: seedingApproved({ older: PAGE }),
+    });
+
+    expect(await approvedRows()).toHaveLength(PAGE);
+    expect(main().queryByText("Jan 2, 2026, 10:00 AM")).toBeNull();
+
+    const section = within(main().getByRole("region", { name: "Approved entries" }));
+    fireEvent.click(section.getByRole("button", { name: "Show more" }));
+
+    await waitFor(() => expect(section.getAllByRole("listitem", { name: "Regular" })).toHaveLength(PAGE + 1));
+    expect(main().getByText("Jan 2, 2026, 10:00 AM")).toBeTruthy();
+    expect(section.queryByRole("button", { name: "Show more" })).toBeNull();
+  });
 });
