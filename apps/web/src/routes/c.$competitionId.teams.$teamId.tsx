@@ -1,4 +1,3 @@
-import { Dialog } from "@base-ui/react/dialog";
 import { Menu } from "@base-ui/react/menu";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { api } from "@urban-legends/backend/api";
@@ -14,6 +13,7 @@ import { LoadingView, NotFound, RouteError } from "~/components/states";
 import { type JoinPolicy, TeamFields, teamNameIssue } from "~/components/TeamFields";
 import { Badge } from "~/components/ui/badge";
 import { Button, buttonVariants } from "~/components/ui/button";
+import { DialogActions, FormDialog } from "~/components/ui/dialog";
 import { UserIdentity, userName } from "~/components/UserIdentity";
 import { useCompetitionScope } from "~/lib/competitionScope";
 import { formatInstant } from "~/lib/datetime";
@@ -283,15 +283,9 @@ function TeamConfirm({
 
 function EditTeamDialog({ team, open, onClose }: { team: Team; open: boolean; onClose: () => void }) {
   return (
-    <Dialog.Root open={open} onOpenChange={(next) => !next && onClose()}>
-      <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/40" />
-        <Dialog.Popup className="fixed top-1/2 left-1/2 z-50 flex w-md max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-lg bg-background p-6 shadow-lg ring-1 ring-foreground/10 outline-none">
-          <Dialog.Title className="font-heading text-lg font-semibold">{m["teams.edit"]()}</Dialog.Title>
-          <EditTeamForm team={team} onSaved={onClose} />
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <FormDialog open={open} onOpenChange={(next) => !next && onClose()} title={m["teams.edit"]()}>
+      <EditTeamForm team={team} onSaved={onClose} />
+    </FormDialog>
   );
 }
 
@@ -333,14 +327,7 @@ function EditTeamForm({ team, onSaved }: { team: Team; onSaved: () => void }) {
           {error}
         </p>
       )}
-      <div className="flex justify-end gap-2">
-        <Dialog.Close type="button" className={buttonVariants({ variant: "outline" })}>
-          {m["common.cancel"]()}
-        </Dialog.Close>
-        <Button type="submit" disabled={pending}>
-          {m["teams.save"]()}
-        </Button>
-      </div>
+      <DialogActions submit={m["teams.save"]()} disabled={pending} />
     </form>
   );
 }
