@@ -1,0 +1,49 @@
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { api } from "@urban-legends/backend/api";
+import type { MissionDraft } from "@urban-legends/domain";
+import { m } from "@urban-legends/i18n";
+import { useMutation } from "convex/react";
+import { toast } from "sonner";
+import { MissionForm, NEW_MISSION } from "~/components/missions/MissionForm";
+import { MissionReadOnlyNote } from "~/components/missions/MissionParts";
+import { useCompetitionScope } from "~/lib/competitionScope";
+import { toastRefusal } from "~/lib/refusal";
+
+export const Route = createFileRoute("/c/$competitionId/_signedIn/manage/missions/new")({
+  component: NewMission,
+});
+
+// A new Mission is a draft that Teams don't see; creating one lands on its page,
+// where it is opened.
+function NewMission() {
+  const { competition } = useCompetitionScope();
+  const create = useMutation(api.missions.create);
+  const navigate = useNavigate();
+
+  const submit = (draft: MissionDraft) =>
+    create({ competitionId: competition._id, ...draft })
+      .then((missionId) => {
+        toast.success(m["manageMissions.created"]());
+        return navigate({
+          to: "/c/$competitionId/manage/missions/$missionId",
+          params: { competitionId: competition._id, missionId },
+        });
+      })
+      .catch(toastRefusal);
+
+  return (
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
+      <h1 className="font-heading text-3xl font-semibold tracking-tight">{m["manageMissions.new"]()}</h1>
+      {competition.status === "ended" ? (
+        <MissionReadOnlyNote />
+      ) : (
+        <MissionForm
+          initial={NEW_MISSION}
+          timeZone={competition.timezone}
+          submitLabel={m["manageMissions.create"]()}
+          onSubmit={submit}
+        />
+      )}
+    </div>
+  );
+}
