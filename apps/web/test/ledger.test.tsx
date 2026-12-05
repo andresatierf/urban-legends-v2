@@ -482,6 +482,51 @@ describe("manage/ledger", () => {
     expect(links.length).toBeGreaterThan(0);
     for (const link of links) expect(link.getAttribute("href")).toBe(`/c/${seeded.c2026}/entries/${entry}`);
   });
+
+  test("an approved MissionClaim's row shows the Mission's title and links to the claim", async () => {
+    type WithClaim = Seeded & { missionId: Id<"missions">; claimId: Id<"missionClaims"> };
+    const { seeded } = await renderAt(({ c2026 }: WithClaim) => `/c/${c2026}/manage/ledger`, {
+      as: MANAGER,
+      seed: async (t: TestBackend): Promise<WithClaim> => {
+        const ids = await seeding()(t);
+        const creator = await userId(t, MANAGER);
+        const { missionId, claimId } = await t.run(async (ctx) => {
+          const competition = (await ctx.db.get("competitions", ids.c2026))!;
+          const missionId = await ctx.db.insert("missions", {
+            competitionId: ids.c2026,
+            title: "Find the hidden gargoyle",
+            description: "Behind the cathedral.",
+            startsAt: competition.startsAt,
+            endsAt: competition.endsAt,
+            points: 30,
+            maxCompletionsPerTeam: 1,
+            status: "open",
+            createdBy: creator,
+            updatedAt: 1000,
+          });
+          const claimId = await ctx.db.insert("missionClaims", {
+            missionId,
+            teamId: ids.alpha,
+            competitionId: ids.c2026,
+            initiator: "team",
+            status: "pending",
+            linkedEntryIds: [],
+            createdBy: ids.member,
+            updatedAt: 1000,
+          });
+          return { missionId, claimId };
+        });
+        await t.withIdentity({ subject: MANAGER }).mutation(api.missionClaims.approve, { claimId, from: "pending" });
+        return { ...ids, missionId, claimId };
+      },
+    });
+
+    const row = rowWith(await ledgerRows(), "Find the hidden gargoyle");
+    expect(row.getByRole("link", { name: "Find the hidden gargoyle" }).getAttribute("href")).toBe(
+      `/c/${seeded.c2026}/missions/${seeded.missionId}/claims/${seeded.claimId}`,
+    );
+    expect(row.getByText("+30")).toBeTruthy();
+  });
 });
 
 describe("a Team's approved Entries", () => {
