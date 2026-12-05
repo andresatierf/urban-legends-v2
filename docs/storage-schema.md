@@ -435,7 +435,7 @@ One row per item of proof, owned by a Participation or a MissionClaim. [T2, T3, 
 
 Indexes: `by_participation [owner.participationId]`, `by_mission_claim [owner.missionClaimId]`, `by_storage [storageId]`.
 
-Invariants: Participation-owned count within `config.entry.evidencePerParticipation` at fulfilment; MissionClaim-owned Evidence is uncapped. Removing Evidence follows the owner's editability (frozen once approved).
+Invariants: Participation-owned count within `config.entry.evidencePerParticipation` at fulfilment; MissionClaim-owned Evidence is 0 to 10 per claim. Removing Evidence follows the owner's editability (frozen once approved).
 
 ---
 
@@ -482,7 +482,7 @@ A Team's assertion of completion. [T3, T10]
 | `initiator` | `"team" \| "reviewer"` | S | `team`: any current TeamMember, born `pending`; `reviewer`: Reviewer or above records it, born `approved` (renamed from `organizer` in T3, see T10) |
 | `status` | `"pending" \| "approved" \| "rejected" \| "withdrawn"` | S | No `incomplete`: one member's act, no roster |
 | `note` | `string?` | S | |
-| `linkedEntryIds` | `id("entries")[]` | S | 0..n non-deleted Entries of the same Team; their approval is judged, not enforced |
+| `linkedEntryIds` | `id("entries")[]` | S | 0..n of the Team's `incomplete`, `pending` or `approved` Entries when linked, repeats dropped; a later change to a linked Entry never touches the claim |
 | `reviewedAt`, `reviewedBy` | `number?`, `id("users")?` | S | `reviewedBy` absent under `review.missionClaims: auto` |
 | `rejectionReason` | `string?` | S | Copied into the ledger reversal's `reason` |
 | `createdBy`, `updatedAt` | audit | S | |
@@ -499,6 +499,14 @@ Invariants:
 - MissionClaims are not Entries and are never capped. [T7]
 
 Authority: any current TeamMember claims; Reviewer or above reviews and records Reviewer-initiated claims, except for their own Team.
+
+The Team endpoints live in `convex/missionClaims.ts`; each refusal list runs in order, and a refused call writes nothing. `missionClaims.create` takes `{ missionId, note?, linkedEntryIds, storageIds }` and refuses `unauthenticated` or `userDeleted`; `notFound` for a missing Mission; `notOnTeam` without a live stint on a live Team; `competitionEnded`; `competitionNotActive` for any other status but `active`; `invalidTransition` for a Mission that is not `open` (draft or closed); `claimPending`; `completionLimitReached`; `invalidLinkedEntry`; `invalidDescription` for a note over 280 characters trimmed (a blank note is stored absent); `invalidEvidenceCount { min: 0, max: 10 }`; `invalidUpload` from the `pendingUploads` consuming helper. That is `missions.get`'s `claimBlockedBy` order. It inserts a `pending` claim with its Evidence and returns its id; under `review.missionClaims: auto` the same mutation approves it through the shared approve helper. That helper re-checks the limit with the claim left out, writes the Team-level row through `awardMissionClaim` at the Mission's current points, sets `approved` and `reviewedAt` (`reviewedBy` absent under auto), and sends `missionClaimApproved { amount }` to the Team's live roster (no `actorId` under auto, whose ledger `createdBy` is the claimant).
+
+`missionClaims.update` takes `{ claimId, note?, linkedEntryIds?, storageIds? }` and `missionClaims.withdraw` takes `{ claimId }`. Both refuse `notFound` for a claim the caller cannot read (`missionClaims.get`'s rule); `forbidden` for anyone but the claim's creator or `captainTeam` on its Team; `notFound` for a soft-deleted Team; `competitionEnded`; `competitionNotActive`; `invalidTransition` unless the claim is `pending`. `update` then checks what it is given as `create` does: a left-out field keeps its value, a blank note clears it, and `storageIds` is the new Evidence set, where ids already on the claim stay, new ones are consumed from the caller's `pendingUploads`, and every dropped row is deleted with its `_storage` object. `withdraw` sets `withdrawn` and deletes every Evidence row and object, silently.
+
+`missionClaims.get({ claimId })` is readable at any status by the Team's live members and anyone with `review` on the Team, and by any signed-in User once `approved`; anyone else gets `notFound`. It returns the claim, `missionTitle`, `linkedEntries` (each `{ entryId, tierLabel, occurredAt, status }`, deleted Entries included), `evidenceIds` only behind `viewEvidence`, `canEdit` and `canWithdraw` (a `pending` claim in an `active` Competition, for the creator or `captainTeam`), `canReview` (`review` on the Team, an `active` Competition and a claim that is not `withdrawn`), and for a `review` holder the `points` approval would award. `missionClaims.linkableEntries({ competitionId, teamId?, limit })` returns `{ rows, hasMore }`, the Team's `incomplete`, `pending` and `approved` Entries newest `occurredAt` first; the caller's own Team is the default, and naming another Team needs `review` on it, else `forbidden`.
+
+Team soft-delete (`teams.softDeleteTeam`) sets the Team's `pending` claims `withdrawn` and deletes their Evidence rows and objects, silently. A departure (leave or removal) and the User deletion cascade leave claims untouched.
 
 ---
 
