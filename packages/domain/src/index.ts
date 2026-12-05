@@ -66,6 +66,14 @@ export const REFUSAL_CODES = [
   "invalidUpload",
   "invalidEvidenceCount",
   "capReached",
+  "invalidMissionTitle",
+  "invalidMissionDescription",
+  "invalidMissionPoints",
+  "invalidCompletionLimit",
+  "invalidMissionWindow",
+  "completionLimitReached",
+  "claimPending",
+  "invalidLinkedEntry",
 ] as const;
 
 export type RefusalCode = (typeof REFUSAL_CODES)[number];
@@ -93,6 +101,7 @@ export * from "./authority";
 export * from "./configuration";
 export * from "./entries";
 export * from "./ledger";
+export * from "./missions";
 export * from "./refusals";
 export * from "./standings";
 export * from "./teams";
