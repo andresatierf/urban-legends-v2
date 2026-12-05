@@ -941,6 +941,434 @@ describe("entries.listForTeam", () => {
   });
 });
 
+// ── Edits ────────────────────────────────────────────────────────────────────
+
+describe("entries.update", () => {
+  test("the creator changes the Tier, description and occurredAt of an open Entry, silently", async () => {
+    const t = testConvex(modules);
+    const { competitionId } = await seedWorld(t);
+    const entryId = await record(t, "user_ana", competitionId, { description: "Old" });
+
+    await as(t, "user_ana").mutation(api.entries.update, {
+      entryId,
+      tier: "urbanSports",
+      description: "  Swam the bay  ",
+      occurredAt: AN_HOUR_AGO - DAY(),
+    });
+
+    expect(await entryOf(t, entryId)).toMatchObject({
+      tier: "urbanSports",
+      description: "Swam the bay",
+      occurredAt: AN_HOUR_AGO - DAY(),
+      status: "pending",
+    });
+    expect(await rowsOf(t, "notifications")).toEqual([]);
+  });
+
+  test("leaves the fields it is not given alone, and clears a blank description", async () => {
+    const t = testConvex(modules);
+    const { competitionId } = await seedWorld(t);
+    const entryId = await record(t, "user_ana", competitionId, { description: "Old" });
+
+    await as(t, "user_ana").mutation(api.entries.update, { entryId, description: "   " });
+
+    const entry = await entryOf(t, entryId);
+    expect(entry).toMatchObject({ tier: "regular", occurredAt: AN_HOUR_AGO });
+    expect(entry.description).toBeUndefined();
+  });
+
+  test("the creator, the Captain and an Admin may edit; another member is forbidden, anyone off the Team notFound", async () => {
+    const t = testConvex(modules);
+    const { competitionId, caioId } = await seedWorld(t);
+    await seedSystemRole(t, await seedUser(t, "user_admin"), "admin");
+    await seedCompetitionRole(t, await seedUser(t, "user_reviewer"), competitionId, "reviewer");
+    // Bia records with Caio; Ana is the Captain.
+    const entryId = await record(t, "user_bia", competitionId, { roster: [caioId] });
+    const edit = (clerkUserId: string, description: string) =>
+      as(t, clerkUserId).mutation(api.entries.update, { entryId, description });
+
+    await edit("user_bia", "by the creator");
+    await edit("user_ana", "by the Captain");
+    await edit("user_admin", "by an Admin");
+    expect((await entryOf(t, entryId)).description).toBe("by an Admin");
+    expect(await as(t, "user_admin").query(api.entries.get, { entryId })).toMatchObject({ canEdit: true });
+
+    expect(await refusalOf(edit("user_caio", "x"))).toEqual({ code: "forbidden" });
+    expect(await refusalOf(edit("user_reviewer", "x"))).toEqual({ code: "forbidden" });
+    expect(await refusalOf(edit("user_dan", "x"))).toEqual({ code: "notFound" });
+    expect(await refusalOf(edit("user_eva", "x"))).toEqual({ code: "notFound" });
+    expect(await refusalOf(t.mutation(api.entries.update, { entryId, description: "x" }))).toEqual({
+      code: "unauthenticated",
+    });
+  });
+
+  test("refuses an ended Competition, then any other status but active, then a reviewed Entry", async () => {
+    const t = testConvex(modules);
+    const { competitionId } = await seedWorld(t);
+    const entryId = await record(t, "user_ana", competitionId);
+    const edit = () => as(t, "user_ana").mutation(api.entries.update, { entryId, description: "x" });
+
+    await t.run((ctx) => ctx.db.patch(entryId, { status: "approved" }));
+    await t.run((ctx) => ctx.db.patch(competitionId, { status: "ended" }));
+    expect(await refusalOf(edit())).toEqual({ code: "competitionEnded" });
+    await t.run((ctx) => ctx.db.patch(competitionId, { status: "registration" }));
+    expect(await refusalOf(edit())).toEqual({ code: "competitionNotActive" });
+    await t.run((ctx) => ctx.db.patch(competitionId, { status: "active" }));
+    expect(await refusalOf(edit())).toEqual({ code: "invalidTransition" });
+    await t.run((ctx) => ctx.db.patch(entryId, { status: "rejected" }));
+    expect(await refusalOf(edit())).toEqual({ code: "invalidTransition" });
+    await t.run((ctx) => ctx.db.patch(entryId, { status: "deleted" }));
+    expect(await refusalOf(edit())).toEqual({ code: "notFound" });
+  });
+
+  test.each([
+    ["before the window", STARTS_AT - 1],
+    ["in the future", NOW + 1],
+  ])("refuses an occurredAt %s", async (_, occurredAt) => {
+    const t = testConvex(modules);
+    const { competitionId } = await seedWorld(t);
+    const entryId = await record(t, "user_ana", competitionId);
+
+    expect(await refusalOf(as(t, "user_ana").mutation(api.entries.update, { entryId, occurredAt }))).toEqual({
+      code: "occurredOutsideWindow",
+    });
+  });
+
+  test("refuses an unknown Tier and a description over 280 characters", async () => {
+    const t = testConvex(modules);
+    const { competitionId } = await seedWorld(t);
+    const entryId = await record(t, "user_ana", competitionId);
+    const edit = (fields: { tier?: string; description?: string }) =>
+      as(t, "user_ana").mutation(api.entries.update, { entryId, ...fields });
+
+    expect(await refusalOf(edit({ tier: "legendary" }))).toEqual({ code: "unknownTier" });
+    expect(await refusalOf(edit({ description: "x".repeat(281) }))).toEqual({ code: "invalidDescription" });
+    expect((await entryOf(t, entryId)).tier).toBe("regular");
+  });
+
+  test("checks Caps again when occurredAt moves, leaving the Entry itself out of the count", async () => {
+    const t = testConvex(modules);
+    const USER_DAY = { scope: "user", window: "day", max: 1, counts: "all" } as const;
+    const { competitionId, anaId } = await seedWorld(t, { config: { ...NO_CAPS, caps: [USER_DAY] } });
+    await record(t, "user_ana", competitionId, { occurredAt: AN_HOUR_AGO - DAY() });
+    const today = await record(t, "user_ana", competitionId);
+    const move = (occurredAt: number) =>
+      as(t, "user_ana").mutation(api.entries.update, { entryId: today, occurredAt });
+
+    // Moving within its own day does not count the Entry against itself.
+    await move(AN_HOUR_AGO - 60_000);
+    expect(await refusalOf(move(AN_HOUR_AGO - DAY()))).toEqual({
+      code: "capReached",
+      cap: USER_DAY,
+      userId: anaId,
+      windowStart: Date.UTC(2023, 10, 16),
+    });
+    expect((await entryOf(t, today)).occurredAt).toBe(AN_HOUR_AGO - 60_000);
+  });
+});
+
+describe("entries.addMembers", () => {
+  function add(t: TestBackend, clerkUserId: string, entryId: Id<"entries">, userIds: Id<"users">[]) {
+    return as(t, clerkUserId).mutation(api.entries.addMembers, { entryId, userIds });
+  }
+
+  test("adds unfulfilled members in order, asks each to fulfil, and sends a pending Entry back to incomplete", async () => {
+    const t = testConvex(modules);
+    const { competitionId, teamId, anaId, biaId, caioId } = await seedWorld(t);
+    const entryId = await record(t, "user_ana", competitionId);
+    expect((await entryOf(t, entryId)).status).toBe("pending");
+
+    // A repeat, and a member already on the roster, are dropped.
+    await add(t, "user_ana", entryId, [caioId, biaId, caioId, anaId]);
+
+    expect((await entryOf(t, entryId)).status).toBe("incomplete");
+    const participations = await rowsOf(t, "participations");
+    expect(participations.map((p) => [p.userId, p.fulfilledAt])).toEqual([
+      [anaId, NOW],
+      [caioId, undefined],
+      [biaId, undefined],
+    ]);
+    expect(participations[1]).toMatchObject({ entryId, teamId, competitionId, createdBy: anaId });
+    const notifications = await rowsOf(t, "notifications");
+    expect(notifications.map((row) => [row.userId, row.actorId, row.event])).toEqual([
+      [caioId, anaId, { kind: "participationRequested", entryId, teamId }],
+      [biaId, anaId, { kind: "participationRequested", entryId, teamId }],
+    ]);
+  });
+
+  test("the creator, the Captain and an Admin may add; another member is forbidden, anyone off the Team notFound", async () => {
+    const t = testConvex(modules);
+    const { competitionId, anaId, caioId } = await seedWorld(t);
+    await seedSystemRole(t, await seedUser(t, "user_admin"), "admin");
+    const entryId = await record(t, "user_bia", competitionId);
+
+    expect(await refusalOf(add(t, "user_caio", entryId, [caioId]))).toEqual({ code: "forbidden" });
+    expect(await refusalOf(add(t, "user_dan", entryId, [caioId]))).toEqual({ code: "notFound" });
+    expect(await refusalOf(add(t, "user_eva", entryId, [caioId]))).toEqual({ code: "notFound" });
+    await add(t, "user_ana", entryId, [caioId]);
+    await add(t, "user_admin", entryId, [anaId]);
+    expect((await rowsOf(t, "participations")).map((p) => p.userId)).toHaveLength(3);
+  });
+
+  test("refuses a pick who is not a live member of the Team, writing nothing", async () => {
+    const t = testConvex(modules);
+    const { competitionId, teamId, biaId, caioId, danId } = await seedWorld(t);
+    const entryId = await record(t, "user_ana", competitionId);
+    await t.run(async (ctx) => {
+      const stints = await ctx.db
+        .query("teamMembers")
+        .withIndex("by_team", (q) => q.eq("teamId", teamId))
+        .collect();
+      await ctx.db.patch(stints.find((m) => m.userId === caioId)!._id, { leftAt: 3000 });
+    });
+
+    expect(await refusalOf(add(t, "user_ana", entryId, [biaId, danId]))).toEqual({ code: "notOnTeam" });
+    expect(await refusalOf(add(t, "user_ana", entryId, [caioId]))).toEqual({ code: "notOnTeam" });
+    expect(await rowsOf(t, "participations")).toHaveLength(1);
+    expect((await entryOf(t, entryId)).status).toBe("pending");
+  });
+
+  test("checks Caps with the added members on the roster", async () => {
+    const t = testConvex(modules);
+    const USER_DAY = { scope: "user", window: "day", max: 1, counts: "all" } as const;
+    const { competitionId, biaId } = await seedWorld(t, { config: { ...NO_CAPS, caps: [USER_DAY] } });
+    await record(t, "user_bia", competitionId);
+    const entryId = await record(t, "user_ana", competitionId);
+
+    expect(await refusalOf(add(t, "user_ana", entryId, [biaId]))).toEqual({
+      code: "capReached",
+      cap: USER_DAY,
+      userId: biaId,
+      windowStart: Date.UTC(2023, 10, 17),
+    });
+    expect(await rowsOf(t, "notifications")).toEqual([]);
+  });
+
+  test.each(["approved", "rejected"] as const)("refuses a %s Entry as invalidTransition", async (status) => {
+    const t = testConvex(modules);
+    const { competitionId, biaId } = await seedWorld(t);
+    const entryId = await record(t, "user_ana", competitionId);
+    await t.run((ctx) => ctx.db.patch(entryId, { status }));
+
+    expect(await refusalOf(add(t, "user_ana", entryId, [biaId]))).toEqual({ code: "invalidTransition" });
+  });
+});
+
+describe("entries.removeMember", () => {
+  function removeMember(t: TestBackend, clerkUserId: string, entryId: Id<"entries">, userId: Id<"users">) {
+    return as(t, clerkUserId).mutation(api.entries.removeMember, { entryId, userId });
+  }
+
+  test("deletes the Participation, its Evidence and stored images, silently", async () => {
+    const t = testConvex(modules);
+    const { competitionId, anaId, biaId, caioId } = await seedWorld(t);
+    const entryId = await record(t, "user_ana", competitionId, { roster: [biaId, caioId] });
+    const biaImages = await upload(t, "user_bia", 2);
+    await fulfil(t, "user_bia", entryId, biaImages);
+    const before = (await rowsOf(t, "notifications")).length;
+
+    await removeMember(t, "user_ana", entryId, biaId);
+
+    expect((await rowsOf(t, "participations")).map((p) => p.userId)).toEqual([anaId, caioId]);
+    expect(await rowsOf(t, "evidence")).toHaveLength(1);
+    for (const storageId of biaImages) expect(await objectExists(t, storageId)).toBe(false);
+    expect((await entryOf(t, entryId)).status).toBe("incomplete");
+    expect(await rowsOf(t, "notifications")).toHaveLength(before);
+  });
+
+  test("removing the last unfulfilled member makes the Entry pending", async () => {
+    const t = testConvex(modules);
+    const { competitionId, biaId, caioId } = await seedWorld(t);
+    const entryId = await record(t, "user_ana", competitionId, { roster: [biaId, caioId] });
+    await fulfil(t, "user_bia", entryId, await upload(t, "user_bia"));
+
+    await removeMember(t, "user_ana", entryId, caioId);
+
+    expect((await entryOf(t, entryId)).status).toBe("pending");
+  });
+
+  test("under auto review, removing the last unfulfilled member approves the Entry, credited to the remover", async () => {
+    const t = testConvex(modules);
+    const { competitionId, anaId, biaId, caioId } = await seedWorld(t, { config: AUTO });
+    const entryId = await record(t, "user_bia", competitionId, { roster: [caioId] });
+
+    // Ana, the Captain, removes Caio from Bia's Entry.
+    await removeMember(t, "user_ana", entryId, caioId);
+
+    expect((await entryOf(t, entryId)).status).toBe("approved");
+    const ledger = await rowsOf(t, "ledger");
+    expect(ledger.map((row) => [row.userId, row.amount, row.createdBy])).toEqual([[biaId, 2, anaId]]);
+    const approvals = (await rowsOf(t, "notifications")).filter((row) => row.event.kind === "entryApproved");
+    expect(approvals.map((row) => row.userId)).toEqual([biaId]);
+  });
+
+  test("the creator, the Captain and an Admin may remove; another member is forbidden, anyone off the Team notFound", async () => {
+    const t = testConvex(modules);
+    const { competitionId, anaId, caioId } = await seedWorld(t);
+    await seedSystemRole(t, await seedUser(t, "user_admin"), "admin");
+    const entryId = await record(t, "user_bia", competitionId, { roster: [anaId, caioId] });
+    expect(await refusalOf(removeMember(t, "user_eva", entryId, caioId))).toEqual({ code: "notFound" });
+    expect(await refusalOf(removeMember(t, "user_dan", entryId, caioId))).toEqual({ code: "notFound" });
+    expect(await refusalOf(removeMember(t, "user_caio", entryId, anaId))).toEqual({ code: "forbidden" });
+
+    // Bia (the creator) removes Caio, then an Admin removes Ana.
+    await removeMember(t, "user_bia", entryId, caioId);
+    await removeMember(t, "user_admin", entryId, anaId);
+    expect(await rowsOf(t, "participations")).toHaveLength(1);
+    // Ana, the Captain, may remove from someone else's Entry.
+    const another = await record(t, "user_bia", competitionId, { roster: [caioId] });
+    await removeMember(t, "user_ana", another, caioId);
+    expect(await rowsOf(t, "participations")).toHaveLength(2);
+  });
+
+  test("refuses removing the creator as forbidden, and someone off the roster as notFound", async () => {
+    const t = testConvex(modules);
+    const { competitionId, anaId, biaId, caioId } = await seedWorld(t);
+    const entryId = await record(t, "user_bia", competitionId, { roster: [anaId] });
+
+    expect(await refusalOf(removeMember(t, "user_ana", entryId, biaId))).toEqual({ code: "forbidden" });
+    expect(await refusalOf(removeMember(t, "user_bia", entryId, biaId))).toEqual({ code: "forbidden" });
+    expect(await refusalOf(removeMember(t, "user_ana", entryId, caioId))).toEqual({ code: "notFound" });
+    expect(await rowsOf(t, "participations")).toHaveLength(2);
+  });
+
+  test.each(["approved", "rejected"] as const)("refuses a %s Entry as invalidTransition", async (status) => {
+    const t = testConvex(modules);
+    const { competitionId, biaId } = await seedWorld(t);
+    const entryId = await record(t, "user_ana", competitionId, { roster: [biaId] });
+    await t.run((ctx) => ctx.db.patch(entryId, { status }));
+
+    expect(await refusalOf(removeMember(t, "user_ana", entryId, biaId))).toEqual({ code: "invalidTransition" });
+  });
+});
+
+describe("entries.withdraw", () => {
+  function withdraw(t: TestBackend, clerkUserId: string, entryId: Id<"entries">) {
+    return as(t, clerkUserId).mutation(api.entries.withdraw, { entryId });
+  }
+
+  test("a roster member withdraws their own unfulfilled Participation, and the Entry goes pending once the rest are fulfilled", async () => {
+    const t = testConvex(modules);
+    const { competitionId, anaId, biaId, caioId } = await seedWorld(t);
+    const entryId = await record(t, "user_ana", competitionId, { roster: [biaId, caioId] });
+    await fulfil(t, "user_bia", entryId, await upload(t, "user_bia"));
+    const before = (await rowsOf(t, "notifications")).length;
+
+    await withdraw(t, "user_caio", entryId);
+
+    expect((await rowsOf(t, "participations")).map((p) => p.userId)).toEqual([anaId, biaId]);
+    expect((await entryOf(t, entryId)).status).toBe("pending");
+    expect(await rowsOf(t, "notifications")).toHaveLength(before);
+  });
+
+  test("under auto review, the withdrawal that leaves everyone fulfilled approves the Entry", async () => {
+    const t = testConvex(modules);
+    const { competitionId, anaId, biaId } = await seedWorld(t, { config: AUTO });
+    const entryId = await record(t, "user_ana", competitionId, { roster: [biaId] });
+
+    await withdraw(t, "user_bia", entryId);
+
+    expect((await entryOf(t, entryId)).status).toBe("approved");
+    expect((await rowsOf(t, "ledger")).map((row) => [row.userId, row.createdBy])).toEqual([[anaId, biaId]]);
+  });
+
+  test("refuses the creator, a fulfilled member and anyone off the roster as forbidden; off the Team as notFound", async () => {
+    const t = testConvex(modules);
+    const { competitionId, biaId } = await seedWorld(t);
+    await seedSystemRole(t, await seedUser(t, "user_admin"), "admin");
+    const entryId = await record(t, "user_ana", competitionId, { roster: [biaId] });
+    const otherId = await record(t, "user_ana", competitionId, { roster: [biaId] });
+    await fulfil(t, "user_bia", otherId, await upload(t, "user_bia"));
+
+    expect(await refusalOf(withdraw(t, "user_ana", entryId))).toEqual({ code: "forbidden" });
+    expect(await refusalOf(withdraw(t, "user_caio", entryId))).toEqual({ code: "forbidden" });
+    expect(await refusalOf(withdraw(t, "user_admin", entryId))).toEqual({ code: "forbidden" });
+    expect(await refusalOf(withdraw(t, "user_bia", otherId))).toEqual({ code: "forbidden" });
+    expect(await refusalOf(withdraw(t, "user_dan", entryId))).toEqual({ code: "notFound" });
+    expect(await rowsOf(t, "participations")).toHaveLength(4);
+  });
+
+  test.each(["approved", "rejected"] as const)("refuses a %s Entry as invalidTransition", async (status) => {
+    const t = testConvex(modules);
+    const { competitionId, biaId } = await seedWorld(t);
+    const entryId = await record(t, "user_ana", competitionId, { roster: [biaId] });
+    await t.run((ctx) => ctx.db.patch(entryId, { status }));
+
+    expect(await refusalOf(withdraw(t, "user_bia", entryId))).toEqual({ code: "invalidTransition" });
+  });
+});
+
+describe("entries.remove", () => {
+  function remove(t: TestBackend, clerkUserId: string, entryId: Id<"entries">) {
+    return as(t, clerkUserId).mutation(api.entries.remove, { entryId });
+  }
+
+  test("deletes the Entry and every Participation's Evidence and stored images, keeping the Participations, silently", async () => {
+    const t = testConvex(modules);
+    const { competitionId, anaId, biaId, caioId } = await seedWorld(t);
+    const anaImages = await upload(t, "user_ana", 2);
+    const entryId = await record(t, "user_ana", competitionId, { roster: [biaId, caioId], storageIds: anaImages });
+    const biaImages = await upload(t, "user_bia");
+    await fulfil(t, "user_bia", entryId, biaImages);
+    const before = (await rowsOf(t, "notifications")).length;
+
+    await remove(t, "user_ana", entryId);
+
+    expect(await entryOf(t, entryId)).toMatchObject({ status: "deleted", deletedAt: NOW, deletedBy: anaId });
+    expect((await rowsOf(t, "participations")).map((p) => p.userId)).toEqual([anaId, biaId, caioId]);
+    expect(await rowsOf(t, "evidence")).toEqual([]);
+    for (const storageId of [...anaImages, ...biaImages]) expect(await objectExists(t, storageId)).toBe(false);
+    expect(await rowsOf(t, "notifications")).toHaveLength(before);
+    expect(await refusalOf(remove(t, "user_ana", entryId))).toEqual({ code: "notFound" });
+  });
+
+  test("the creator, the Captain and an Admin may delete; another member is forbidden, anyone off the Team notFound", async () => {
+    const t = testConvex(modules);
+    const { competitionId, anaId, biaId, caioId } = await seedWorld(t);
+    const adminId = await seedUser(t, "user_admin");
+    await seedSystemRole(t, adminId, "admin");
+    const entries = [
+      await record(t, "user_bia", competitionId, { roster: [caioId] }),
+      await record(t, "user_bia", competitionId),
+      await record(t, "user_bia", competitionId),
+    ];
+
+    expect(await refusalOf(remove(t, "user_caio", entries[0]!))).toEqual({ code: "forbidden" });
+    expect(await refusalOf(remove(t, "user_dan", entries[0]!))).toEqual({ code: "notFound" });
+    expect(await refusalOf(remove(t, "user_eva", entries[0]!))).toEqual({ code: "notFound" });
+
+    await remove(t, "user_bia", entries[0]!);
+    await remove(t, "user_ana", entries[1]!);
+    await remove(t, "user_admin", entries[2]!);
+    expect((await rowsOf(t, "entries")).map((entry) => [entry.status, entry.deletedBy])).toEqual([
+      ["deleted", biaId],
+      ["deleted", anaId],
+      ["deleted", adminId],
+    ]);
+  });
+
+  test.each(["approved", "rejected"] as const)("refuses a %s Entry as invalidTransition, keeping its Evidence", async (status) => {
+    const t = testConvex(modules);
+    const { competitionId } = await seedWorld(t);
+    const entryId = await record(t, "user_ana", competitionId);
+    await t.run((ctx) => ctx.db.patch(entryId, { status }));
+
+    expect(await refusalOf(remove(t, "user_ana", entryId))).toEqual({ code: "invalidTransition" });
+    expect(await rowsOf(t, "evidence")).toHaveLength(1);
+  });
+
+  test("refuses an ended Competition, then any other status but active", async () => {
+    const t = testConvex(modules);
+    const { competitionId } = await seedWorld(t);
+    const entryId = await record(t, "user_ana", competitionId);
+
+    await t.run((ctx) => ctx.db.patch(competitionId, { status: "ended" }));
+    expect(await refusalOf(remove(t, "user_ana", entryId))).toEqual({ code: "competitionEnded" });
+    await t.run((ctx) => ctx.db.patch(competitionId, { status: "registration" }));
+    expect(await refusalOf(remove(t, "user_ana", entryId))).toEqual({ code: "competitionNotActive" });
+  });
+});
+
 // ── Review ───────────────────────────────────────────────────────────────────
 
 // A Reviewer off every Team, and an Admin.

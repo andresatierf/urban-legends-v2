@@ -10,7 +10,7 @@ import { v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
 import { type DatabaseReader, mutation, type MutationCtx, query, type QueryCtx } from "./_generated/server";
-import { loadGrants } from "./authority";
+import { type LoadedGrants, loadGrants } from "./authority";
 import { grantsFor, viewerId } from "./competitions";
 import { consumeUploads } from "./evidence";
 import { awardEntry, reverseSource, validatedReason } from "./ledger";
@@ -50,6 +50,21 @@ function evidenceOf(db: DatabaseReader, participationId: Id<"participations">) {
     .query("evidence")
     .withIndex("by_participation", (q) => q.eq("owner.participationId", participationId))
     .collect();
+}
+
+function participationOf(db: DatabaseReader, entryId: Id<"entries">, userId: Id<"users">) {
+  return db
+    .query("participations")
+    .withIndex("by_entry_and_user", (q) => q.eq("entryId", entryId).eq("userId", userId))
+    .unique();
+}
+
+// Deletes a Participation's Evidence rows and their stored images.
+async function deleteEvidenceOf(ctx: MutationCtx, participationId: Id<"participations">) {
+  for (const evidence of await evidenceOf(ctx.db, participationId)) {
+    await ctx.db.delete("evidence", evidence._id);
+    await ctx.storage.delete(evidence.storageId);
+  }
 }
 
 // `occurredAt` within the scoring window and not in the future.
@@ -392,10 +407,7 @@ export const fulfil = mutation({
   handler: async (ctx, { entryId, storageIds }): Promise<null> => {
     const user = await requireUser(ctx);
     const { entry, competition } = await readableEntry(ctx, entryId, user._id);
-    const participation = await ctx.db
-      .query("participations")
-      .withIndex("by_entry_and_user", (q) => q.eq("entryId", entryId).eq("userId", user._id))
-      .unique();
+    const participation = await participationOf(ctx.db, entryId, user._id);
     if (participation === null) return refuse("forbidden");
     const team = await ctx.db.get("teams", entry.teamId);
     if (team === null || team.deletedAt !== undefined) return refuse("notFound");
@@ -403,10 +415,7 @@ export const fulfil = mutation({
     if (!isOpen(entry)) return refuse("invalidTransition");
     checkEvidenceCount(competition, storageIds.length);
 
-    for (const evidence of await evidenceOf(ctx.db, participation._id)) {
-      await ctx.db.delete("evidence", evidence._id);
-      await ctx.storage.delete(evidence.storageId);
-    }
+    await deleteEvidenceOf(ctx, participation._id);
     await insertEvidence(ctx, participation, storageIds);
     if (participation.fulfilledAt === undefined) {
       const now = Date.now();
@@ -414,6 +423,196 @@ export const fulfil = mutation({
     }
 
     await settleIfComplete(ctx, entryId, user._id);
+    return null;
+  },
+});
+
+// ── Edits ────────────────────────────────────────────────────────────────────
+
+// Who may change an Entry's fields, roster or existence: its creator, or
+// anyone with `captainTeam` on its Team (the Captain, or an Admin).
+function managesEntry(grants: LoadedGrants, userId: Id<"users">, entry: Doc<"entries">) {
+  return entry.createdBy === userId || can(grants, "captainTeam", { teamId: entry.teamId });
+}
+
+/**
+ * An open Entry the caller may write, in the lifecycle refusal order every
+ * edit shares: `notFound` for one they cannot see, `forbidden` unless `may`
+ * allows them, `notFound` for a soft-deleted Team, the Competition-status
+ * refusals, then `invalidTransition` for an Entry that is not open.
+ */
+async function writableEntry(
+  ctx: MutationCtx,
+  entryId: Id<"entries">,
+  may: (args: { user: Doc<"users">; entry: Doc<"entries">; grants: LoadedGrants }) => boolean | Promise<boolean>,
+) {
+  const user = await requireUser(ctx);
+  const { entry, competition, grants } = await readableEntry(ctx, entryId, user._id);
+  if (!(await may({ user, entry, grants }))) return refuse("forbidden");
+  const team = await ctx.db.get("teams", entry.teamId);
+  if (team === null || team.deletedAt !== undefined) return refuse("notFound");
+  requireActive(competition);
+  if (!isOpen(entry)) return refuse("invalidTransition");
+  return { user, entry, competition };
+}
+
+const manages = ({ user, entry, grants }: { user: Doc<"users">; entry: Doc<"entries">; grants: LoadedGrants }) =>
+  managesEntry(grants, user._id, entry);
+
+/**
+ * Changes an open Entry's Tier, description or `occurredAt`. A moved
+ * `occurredAt` is checked against the window and the Caps again; a blank
+ * description clears it.
+ */
+export const update = mutation({
+  args: {
+    entryId: v.id("entries"),
+    tier: v.optional(v.string()),
+    description: v.optional(v.string()),
+    occurredAt: v.optional(v.number()),
+  },
+  handler: async (ctx, args): Promise<null> => {
+    const { entry, competition } = await writableEntry(ctx, args.entryId, manages);
+    const tier = args.tier ?? entry.tier;
+    if (args.tier !== undefined) checkTier(competition, args.tier);
+    const description = args.description === undefined ? entry.description : checkedDescription(args.description);
+    const occurredAt = args.occurredAt ?? entry.occurredAt;
+    if (occurredAt !== entry.occurredAt) {
+      checkOccurredAt(competition, occurredAt);
+      await checkCaps(ctx, competition, {
+        entryId: entry._id,
+        teamId: entry.teamId,
+        roster: (await participationsOf(ctx.db, entry._id)).map((p) => p.userId),
+        occurredAt,
+        tier,
+      });
+    }
+
+    await ctx.db.patch("entries", entry._id, { tier, description, occurredAt, updatedAt: Date.now() });
+    return null;
+  },
+});
+
+/**
+ * Adds live Team members to an open Entry's roster, after the members already
+ * on it; a repeat is dropped. Caps are checked with them on the roster. Each
+ * added member is asked to fulfil, and a `pending` Entry goes back to
+ * `incomplete` until they do.
+ */
+export const addMembers = mutation({
+  args: { entryId: v.id("entries"), userIds: v.array(v.id("users")) },
+  handler: async (ctx, { entryId, userIds }): Promise<null> => {
+    const { user, entry, competition } = await writableEntry(ctx, entryId, manages);
+    const liveIds = new Set((await liveRoster(ctx.db, entry.teamId)).map((m) => m.userId));
+    if (userIds.some((userId) => !liveIds.has(userId))) refuse("notOnTeam");
+    const roster = (await participationsOf(ctx.db, entryId)).map((p) => p.userId);
+    const added = [...new Set(userIds)].filter((userId) => !roster.includes(userId));
+    if (added.length === 0) return null;
+
+    await checkCaps(ctx, competition, {
+      entryId,
+      teamId: entry.teamId,
+      roster: [...roster, ...added],
+      occurredAt: entry.occurredAt,
+      tier: entry.tier,
+    });
+
+    const now = Date.now();
+    for (const userId of added) {
+      await ctx.db.insert("participations", {
+        entryId,
+        userId,
+        teamId: entry.teamId,
+        competitionId: entry.competitionId,
+        createdBy: user._id,
+        updatedAt: now,
+      });
+    }
+    await ctx.db.patch("entries", entryId, { status: "incomplete", updatedAt: now });
+    await notify(ctx, {
+      competitionId: entry.competitionId,
+      actorId: user._id,
+      recipients: added,
+      event: { kind: "participationRequested", entryId, teamId: entry.teamId },
+    });
+    return null;
+  },
+});
+
+/**
+ * Takes a Participation off its open Entry: deletes it with its Evidence rows
+ * and stored images, then moves the Entry to `pending` (and through auto
+ * approval, credited to `actorId`) when everyone left is fulfilled. Silent.
+ * Shared by removal, withdrawal and departures; the caller has already refused
+ * the creator's Participation.
+ */
+export async function dropParticipation(
+  ctx: MutationCtx,
+  participation: Doc<"participations">,
+  actorId: Id<"users">,
+): Promise<void> {
+  await deleteEvidenceOf(ctx, participation._id);
+  await ctx.db.delete("participations", participation._id);
+  await settleIfComplete(ctx, participation.entryId, actorId);
+}
+
+/**
+ * Marks an open Entry `deleted` and deletes every Participation's Evidence
+ * rows and stored images; the Participation rows stay as audit. `deletedBy`
+ * is absent when a cascade deletes it. Silent.
+ */
+export async function deleteEntry(ctx: MutationCtx, entry: Doc<"entries">, deletedBy?: Id<"users">): Promise<void> {
+  for (const participation of await participationsOf(ctx.db, entry._id)) {
+    await deleteEvidenceOf(ctx, participation._id);
+  }
+  const now = Date.now();
+  await ctx.db.patch("entries", entry._id, {
+    status: "deleted",
+    deletedAt: now,
+    ...(deletedBy !== undefined && { deletedBy }),
+    updatedAt: now,
+  });
+}
+
+/**
+ * Takes a member other than the creator off an open Entry's roster, deleting
+ * their Participation and its Evidence.
+ */
+export const removeMember = mutation({
+  args: { entryId: v.id("entries"), userId: v.id("users") },
+  handler: async (ctx, { entryId, userId }): Promise<null> => {
+    const { user, entry } = await writableEntry(ctx, entryId, manages);
+    if (userId === entry.createdBy) return refuse("forbidden");
+    const participation = await participationOf(ctx.db, entryId, userId);
+    if (participation === null) return refuse("notFound");
+    await dropParticipation(ctx, participation, user._id);
+    return null;
+  },
+});
+
+/**
+ * Takes the caller's own unfulfilled Participation off an open Entry they did
+ * not create.
+ */
+export const withdraw = mutation({
+  args: { entryId: v.id("entries") },
+  handler: async (ctx, { entryId }): Promise<null> => {
+    let own: Doc<"participations"> | null = null;
+    const { user } = await writableEntry(ctx, entryId, async ({ user, entry }) => {
+      own = await participationOf(ctx.db, entryId, user._id);
+      return own !== null && own.fulfilledAt === undefined && entry.createdBy !== user._id;
+    });
+    await dropParticipation(ctx, own!, user._id);
+    return null;
+  },
+});
+
+/** Deletes an open Entry and its Evidence. */
+export const remove = mutation({
+  args: { entryId: v.id("entries") },
+  handler: async (ctx, { entryId }): Promise<null> => {
+    const { user, entry } = await writableEntry(ctx, entryId, manages);
+    await deleteEntry(ctx, entry, user._id);
     return null;
   },
 });
@@ -445,7 +644,7 @@ export const get = query({
   args: { entryId: v.id("entries") },
   handler: async (ctx, { entryId }) => {
     const user = await requireUser(ctx);
-    const { entry, competition, grants, onTeam } = await readableEntry(ctx, entryId, user._id);
+    const { entry, competition, grants } = await readableEntry(ctx, entryId, user._id);
     const target = { teamId: entry.teamId };
     const participations = await participationsOf(ctx.db, entryId);
     const roster = await rosterView(ctx.db, participations);
@@ -477,7 +676,7 @@ export const get = query({
           ...(viewEvidence && { evidenceIds: (await evidenceOf(ctx.db, p._id)).map((row) => row._id) }),
         })),
       ),
-      canEdit: writable && onTeam && (isCreator || can(grants, "captainTeam", target)),
+      canEdit: writable && managesEntry(grants, user._id, entry),
       canWithdraw: writable && own !== undefined && !isCreator && own.fulfilledAt === undefined,
       canFulfil: writable && own !== undefined,
       canReview: review && competition.status === "active" && entry.status !== "incomplete",
