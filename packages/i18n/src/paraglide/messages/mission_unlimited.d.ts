@@ -4,7 +4,7 @@ export type Mission_UnlimitedInputs = {};
 /**
 * | output |
 * | --- |
-* | "No limit on completions" |
+* | "Unlimited completions" |
 *
 * @param {Mission_UnlimitedInputs} inputs
 * @param {{ locale?: "en" | "pt" }} options

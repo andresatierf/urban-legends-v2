@@ -23,7 +23,7 @@ function NewMission() {
   const submit = (draft: MissionDraft) =>
     create({ competitionId: competition._id, ...draft })
       .then((missionId) => {
-        toast.success(m["manageMissions.created"]());
+        toast.success(m["mission.manage.created"]());
         return navigate({
           to: "/c/$competitionId/manage/missions/$missionId",
           params: { competitionId: competition._id, missionId },
@@ -33,14 +33,14 @@ function NewMission() {
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
-      <h1 className="font-heading text-3xl font-semibold tracking-tight">{m["manageMissions.new"]()}</h1>
+      <h1 className="font-heading text-3xl font-semibold tracking-tight">{m["mission.manage.new"]()}</h1>
       {competition.status === "ended" ? (
         <MissionReadOnlyNote />
       ) : (
         <MissionForm
           initial={NEW_MISSION}
           timeZone={competition.timezone}
-          submitLabel={m["manageMissions.create"]()}
+          submitLabel={m["mission.manage.create"]()}
           onSubmit={submit}
         />
       )}

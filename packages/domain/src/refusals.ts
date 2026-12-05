@@ -1,6 +1,6 @@
 import { getLocale, type Locale, m } from "@urban-legends/i18n";
 import { type CapBreach, capReachedText, ENTRY_DESCRIPTION_MAX } from "./entries";
-import { CLAIM_EVIDENCE_MAX } from "./missions";
+import { CLAIM_EVIDENCE_MAX, type ClaimBlock } from "./missions";
 import { type DeletedUser, REFUSAL_CODES, type RefusalCode } from "./index";
 
 // A backend Refusal as the apps word it. Rendered in `locale`, by default the
@@ -71,9 +71,14 @@ export function claimIssue(
   imageCount: number,
   { locale = getLocale(), max = CLAIM_EVIDENCE_MAX }: { locale?: Locale; max?: number } = {},
 ): string | null {
-  if (note.trim().length > ENTRY_DESCRIPTION_MAX) return m["claim.noteTooLong"]({ max: ENTRY_DESCRIPTION_MAX }, { locale });
-  if (imageCount > max) return m["claim.tooManyImages"]({ max }, { locale });
+  if (note.trim().length > ENTRY_DESCRIPTION_MAX) return m["missionClaim.noteTooLong"]({ max: ENTRY_DESCRIPTION_MAX }, { locale });
+  if (imageCount > max) return m["missionClaim.tooManyImages"]({ max }, { locale });
   return null;
+}
+
+/** Why a Team may not claim a Mission (`missions.get`'s `claimBlockedBy`), as a sentence. */
+export function claimBlockedText(block: ClaimBlock, locale: Locale = getLocale()): string {
+  return m[`mission.claimBlocked.${block}`]({}, { locale });
 }
 
 /**
@@ -87,20 +92,18 @@ export function claimRefusalText(error: unknown, write: "create" | "edit", local
   const code = refusalCode(error);
   switch (code) {
     case "invalidTransition":
-      return write === "create"
-        ? m["missions.blocked.invalidTransition"]({}, { locale })
-        : m["claim.changedMeanwhile"]({}, { locale });
+      return write === "create" ? claimBlockedText(code, locale) : m["missionClaim.changedMeanwhile"]({}, { locale });
     case "notOnTeam":
     case "competitionEnded":
     case "competitionNotActive":
     case "claimPending":
     case "completionLimitReached":
-      return m[`missions.blocked.${code}`]({}, { locale });
+      return claimBlockedText(code, locale);
     case "invalidDescription":
-      return m["claim.noteTooLong"]({ max: ENTRY_DESCRIPTION_MAX }, { locale });
+      return m["missionClaim.noteTooLong"]({ max: ENTRY_DESCRIPTION_MAX }, { locale });
     case "invalidEvidenceCount": {
       const { max } = refusalData(error) as { max: number };
-      return m["claim.tooManyImages"]({ max }, { locale });
+      return m["missionClaim.tooManyImages"]({ max }, { locale });
     }
     default:
       return refusalMessage(error, locale);

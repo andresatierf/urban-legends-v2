@@ -19,7 +19,7 @@ type Opened = { kind: "approve"; from: "pending" | "rejected" } | { kind: "rejec
 
 /** A refused review as a sentence; a stale `from` reads as the claim having changed. */
 export function claimReviewRefusalText(error: unknown): string {
-  return refusalCode(error) === "invalidTransition" ? m["claim.changedMeanwhile"]() : refusalMessage(error);
+  return refusalCode(error) === "invalidTransition" ? m["missionClaim.changedMeanwhile"]() : refusalMessage(error);
 }
 
 /**
@@ -51,14 +51,14 @@ export function ClaimReviewActions({ claim }: { claim: Claim }) {
 
       <ConfirmDialog
         open={opened?.kind === "approve"}
-        title={again ? m["claimReview.approveAgainTitle"]() : m["claimReview.approveTitle"]()}
-        body={claim.points === undefined ? "" : m["claimReview.preview"]({ count: claim.points })}
+        title={again ? m["missionClaim.approveAgainTitle"]() : m["missionClaim.approveTitle"]()}
+        body={claim.points === undefined ? "" : m["missionClaim.approvePreview"]({ count: claim.points })}
         confirmLabel={again ? m["review.approveAgain"]() : m["review.approve"]()}
         onConfirm={async () => {
           if (opened?.kind !== "approve") return;
           try {
             await approve({ claimId: claim.claimId, from: opened.from });
-            toast.success(m["claimReview.approved"]());
+            toast.success(m["missionClaim.approved"]());
           } catch (error) {
             toast.error(claimReviewRefusalText(error));
           }
@@ -68,7 +68,7 @@ export function ClaimReviewActions({ claim }: { claim: Claim }) {
       <FormDialog
         open={opened?.kind === "reject"}
         onOpenChange={(next) => !next && close()}
-        title={m["claimReview.rejectTitle"]()}
+        title={m["missionClaim.rejectTitle"]()}
         description={opened?.from === "approved" ? m["review.rejectApprovedBody"]() : m["review.rejectBody"]()}
       >
         {opened?.kind === "reject" && <RejectForm claim={claim} from={opened.from} onDone={close} />}
@@ -98,7 +98,7 @@ function RejectForm({ claim, from, onDone }: { claim: Claim; from: "pending" | "
     setPending(true);
     try {
       await reject({ claimId: claim.claimId, from, reason: trimmed });
-      toast.success(m["claimReview.rejected"]());
+      toast.success(m["missionClaim.rejected"]());
       onDone();
     } catch (thrown) {
       if (refusalCode(thrown) === "invalidReason") {

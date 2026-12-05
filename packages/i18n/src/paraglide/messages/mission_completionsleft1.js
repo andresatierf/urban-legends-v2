@@ -1,22 +1,28 @@
 /* eslint-disable */
+import * as registry from '../registry.js'
 import { getLocale, experimentalStaticLocale } from '../runtime.js';
 
 /** @typedef {import('../runtime.js').LocalizedString} LocalizedString */
 
 /** @typedef {{ left: NonNullable<unknown>, limit: NonNullable<unknown> }} Mission_Completionsleft1Inputs */
 
-const en_mission_completionsleft1 = /** @type {(inputs: Mission_Completionsleft1Inputs) => LocalizedString} */ (i) => {
-	return /** @type {LocalizedString} */ (`${i?.left} of ${i?.limit} completions left`)
+const en_mission_completionsleft1 = /** @type {(inputs: Mission_Completionsleft1Inputs) => LocalizedString} */ (i) => {const limitPlural = registry.plural("en", i?.limit, {});
+	if (limitPlural === "one") return /** @type {LocalizedString} */ (`${i?.left} of ${i?.limit} completion left`);
+	if (limitPlural === "other") return /** @type {LocalizedString} */ (`${i?.left} of ${i?.limit} completions left`);
+	return /** @type {LocalizedString} */ ("mission.completionsLeft");
 };
 
-const pt_mission_completionsleft1 = /** @type {(inputs: Mission_Completionsleft1Inputs) => LocalizedString} */ (i) => {
-	return /** @type {LocalizedString} */ (`Restam ${i?.left} de ${i?.limit} conclusões`)
+const pt_mission_completionsleft1 = /** @type {(inputs: Mission_Completionsleft1Inputs) => LocalizedString} */ (i) => {const limitPlural = registry.plural("pt", i?.limit, {});
+	if (limitPlural === "one") return /** @type {LocalizedString} */ (`${i?.left} de ${i?.limit} conclusão disponível`);
+	if (limitPlural === "other") return /** @type {LocalizedString} */ (`${i?.left} de ${i?.limit} conclusões disponíveis`);
+	return /** @type {LocalizedString} */ ("mission.completionsLeft");
 };
 
 /**
-* | output |
-* | --- |
-* | "{left} of {limit} completions left" |
+* | limitPlural | output |
+* | --- | --- |
+* | "one" | "{left} of {limit} completion left" |
+* | "other" | "{left} of {limit} completions left" |
 *
 * @param {Mission_Completionsleft1Inputs} inputs
 * @param {{ locale?: "en" | "pt" }} options

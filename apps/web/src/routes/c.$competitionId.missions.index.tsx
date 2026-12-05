@@ -1,8 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { api } from "@urban-legends/backend/api";
+import { teamClaimStateText } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
-import { claimStateText, MissionWindow } from "~/components/missions/PlayerMissionParts";
+import { MissionWindow } from "~/components/missions/PlayerMissionParts";
 import { EmptyState, LoadingView } from "~/components/states";
 import { Badge } from "~/components/ui/badge";
 import { useCompetitionScope } from "~/lib/competitionScope";
@@ -31,7 +32,7 @@ function MissionsList() {
       {missions === undefined ? (
         <LoadingView />
       ) : missions.length === 0 ? (
-        <EmptyState title={m["missions.emptyTitle"]()} body={m["missions.emptyBody"]()} />
+        <EmptyState title={m["mission.emptyTitle"]()} body={m["mission.emptyBody"]()} />
       ) : (
         <ul aria-label={m["section.missions"]()} className="flex flex-col divide-y rounded-lg ring-1 ring-foreground/10">
           {missions.map((mission) => {
@@ -47,15 +48,15 @@ function MissionsList() {
                   >
                     {mission.title}
                   </Link>
-                  {mission.status === "closed" && <Badge variant="outline">{m["missions.status.closed"]()}</Badge>}
+                  {mission.status === "closed" && <Badge variant="outline">{m["mission.status.closed"]()}</Badge>}
                   {showState && (
                     <Badge variant={state.kind === "completed" ? "default" : "secondary"} data-testid="claim-state">
-                      {claimStateText(state)}
+                      {teamClaimStateText(state)}
                     </Badge>
                   )}
                 </div>
                 <p className="flex flex-wrap gap-x-3 text-sm text-muted-foreground">
-                  <span>{m["missions.points"]({ count: mission.points })}</span>
+                  <span>{m["mission.points"]({ count: mission.points })}</span>
                   <MissionWindow startsAt={mission.startsAt} endsAt={mission.endsAt} timeZone={competition.timezone} />
                 </p>
               </li>

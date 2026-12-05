@@ -36,7 +36,7 @@ const ACTIONS: Record<Status, Action[]> = {
  * manager stepped or deleted the Mission since this page loaded.
  */
 function missionRefusalText(error: unknown): string {
-  return refusalCode(error) === "invalidTransition" ? m["manageMissions.changedMeanwhile"]() : refusalMessage(error);
+  return refusalCode(error) === "invalidTransition" ? m["mission.changedMeanwhile"]() : refusalMessage(error);
 }
 
 // One Mission's form and status steps, read from the manager's list so the
@@ -56,7 +56,7 @@ function ManageMission() {
 
   const save = (draft: MissionDraft) =>
     update({ missionId: row.missionId, ...draft })
-      .then(() => toast.success(m["manageMissions.saved"]()))
+      .then(() => toast.success(m["mission.manage.saved"]()))
       .catch((error: unknown) => toast.error(missionRefusalText(error)));
 
   return (
@@ -64,7 +64,7 @@ function ManageMission() {
       <header className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="font-heading text-3xl font-semibold tracking-tight">{row.title}</h1>
-          <Badge variant={row.status === "open" ? "default" : "outline"}>{m[`manageMissions.group.${row.status}`]()}</Badge>
+          <Badge variant={row.status === "open" ? "default" : "outline"}>{m[`mission.status.${row.status}`]()}</Badge>
         </div>
         <p className="text-sm text-muted-foreground">{pendingText(row.pendingClaims)}</p>
       </header>
@@ -77,7 +77,7 @@ function ManageMission() {
         key={row.missionId}
         initial={missionValues(row, competition.timezone)}
         timeZone={competition.timezone}
-        submitLabel={m["manageMissions.save"]()}
+        submitLabel={m["mission.manage.save"]()}
         onSubmit={save}
         readOnly={ended}
       />
@@ -105,7 +105,7 @@ function StatusSteps({ row }: { row: Row }) {
     const write =
       action === "remove"
         ? remove({ missionId }).then(() => {
-            toast.success(m["manageMissions.removed"]());
+            toast.success(m["mission.manage.removed"]());
             return navigate({ to: "/c/$competitionId/manage/missions", params: { competitionId } });
           })
         : steps[action]({ missionId, from });
@@ -116,7 +116,7 @@ function StatusSteps({ row }: { row: Row }) {
   return (
     <section aria-labelledby="mission-status" className="flex flex-col gap-3">
       <h2 id="mission-status" className="font-heading text-lg font-semibold">
-        {m["manageMissions.status"]()}
+        {m["mission.manage.status"]()}
       </h2>
       <div className="flex flex-wrap gap-2">
         {ACTIONS[row.status].map((action) => (
@@ -125,16 +125,16 @@ function StatusSteps({ row }: { row: Row }) {
             variant={action === "remove" ? "destructive" : "default"}
             onClick={() => setConfirming({ action, from: row.status, pendingClaims: row.pendingClaims })}
           >
-            {m[`manageMissions.action.${action}`]()}
+            {m[`mission.manage.action.${action}`]()}
           </Button>
         ))}
       </div>
       {confirming !== null && (
         <ConfirmDialog
           open
-          title={m[`manageMissions.confirmTitle.${confirming.action}`]()}
+          title={m[`mission.manage.confirmTitle.${confirming.action}`]()}
           body={confirmBody(confirming)}
-          confirmLabel={m[`manageMissions.action.${confirming.action}`]()}
+          confirmLabel={m[`mission.manage.action.${confirming.action}`]()}
           onConfirm={() => run(confirming)}
           onClose={() => setConfirming(null)}
         />
@@ -144,8 +144,8 @@ function StatusSteps({ row }: { row: Row }) {
 }
 
 function confirmBody({ action, pendingClaims }: Confirming): string {
-  if (action !== "close") return m[`manageMissions.confirmBody.${action}`]();
+  if (action !== "close") return m[`mission.manage.confirmBody.${action}`]();
   return pendingClaims === 0
-    ? m["manageMissions.confirmBody.closeNonePending"]()
-    : m["manageMissions.confirmBody.close"]({ count: pendingClaims });
+    ? m["mission.manage.confirmBody.closeNonePending"]()
+    : m["mission.manage.confirmBody.close"]({ count: pendingClaims });
 }

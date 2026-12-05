@@ -37,11 +37,11 @@ function ClaimQueue() {
       {page === undefined ? (
         <LoadingView />
       ) : page.rows.length === 0 ? (
-        <EmptyState title={m["review.emptyTitle"]()} body={m["claimReview.emptyBody"]()} />
+        <EmptyState title={m["review.emptyTitle"]()} body={m["missionClaim.reviewQueueEmpty"]()} />
       ) : (
         <>
           <ul
-            aria-label={m["claimReview.queueLabel"]()}
+            aria-label={m["missionClaim.reviewQueue"]()}
             className="flex flex-col divide-y divide-border rounded-md border border-border"
           >
             {page.rows.map((row) => (
@@ -75,11 +75,11 @@ function QueueRow({ row }: { row: Row }) {
         </Link>
         <span className="text-sm">{row.team.name}</span>
         <span className="ml-auto text-sm text-muted-foreground">
-          {m["claim.claimedAt"]({ date: formatRelative(row.createdAt, Date.now()) })}
+          {m["missionClaim.claimedAt"]({ date: formatRelative(row.createdAt, Date.now()) })}
         </span>
       </div>
       <p className="flex flex-wrap gap-x-4 text-sm text-muted-foreground">
-        <span>{m["claimReview.linkedCount"]({ count: row.linkedEntryCount })}</span>
+        <span>{m["missionClaim.linkedCount"]({ count: row.linkedEntryCount })}</span>
         <span>{m["review.evidenceCount"]({ count: row.evidenceCount })}</span>
       </p>
     </li>

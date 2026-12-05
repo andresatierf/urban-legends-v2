@@ -4,7 +4,7 @@ export type Mission_Claimblocked_Invalidtransition2Inputs = {};
 /**
 * | output |
 * | --- |
-* | "This mission is closed." |
+* | "This mission isn't open for claims." |
 *
 * @param {Mission_Claimblocked_Invalidtransition2Inputs} inputs
 * @param {{ locale?: "en" | "pt" }} options

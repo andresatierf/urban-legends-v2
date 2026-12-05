@@ -206,8 +206,8 @@ describe("the Mission detail", () => {
     expect(main().getByText("50 points")).toBeTruthy();
     expect(main().getByText("1 team completed it")).toBeTruthy();
     expect(main().getByText("Times in Europe/Lisbon")).toBeTruthy();
-    expect(main().queryByRole("link", { name: "Claim" })).toBeNull();
-    expect(main().queryByRole("button", { name: "Claim" })).toBeNull();
+    expect(main().queryByRole("link", { name: "Claim mission" })).toBeNull();
+    expect(main().queryByRole("button", { name: "Claim mission" })).toBeNull();
   });
 
   test("a signed-in Spectator gets no Claim either", async () => {
@@ -220,8 +220,8 @@ describe("the Mission detail", () => {
     });
 
     expect(await mainHeading("Open one")).toBeTruthy();
-    expect(main().queryByRole("link", { name: "Claim" })).toBeNull();
-    expect(main().queryByRole("button", { name: "Claim" })).toBeNull();
+    expect(main().queryByRole("link", { name: "Claim mission" })).toBeNull();
+    expect(main().queryByRole("button", { name: "Claim mission" })).toBeNull();
   });
 
   test("a Player on a claimable Mission gets Claim, completions left and no claims yet", async () => {
@@ -234,7 +234,7 @@ describe("the Mission detail", () => {
     });
 
     expect(await mainHeading("Twice")).toBeTruthy();
-    const claim = await (await mainSoon()).findByRole("link", { name: "Claim" });
+    const claim = await (await mainSoon()).findByRole("link", { name: "Claim mission" });
     expect(claim.getAttribute("href")).toBe(`/c/${seeded.c2026}/missions/${seeded.missionId}/claims/new`);
     expect(main().getByText("2 of 2 completions left")).toBeTruthy();
     expect(main().getByText("Your team hasn't claimed this mission yet.")).toBeTruthy();
@@ -284,7 +284,7 @@ describe("the Mission detail", () => {
         },
       });
 
-      const claim = (await (await mainSoon()).findByRole("button", { name: "Claim" })) as HTMLButtonElement;
+      const claim = (await (await mainSoon()).findByRole("button", { name: "Claim mission" })) as HTMLButtonElement;
       expect(claim.disabled).toBe(true);
       expect(claim.getAttribute("aria-describedby")).toBe(main().getByText(reason).id);
     });
@@ -485,7 +485,7 @@ describe("the MissionClaim detail", () => {
 
   test("the creator edits the note and links inline", async () => {
     const { seeded, t } = await renderAt(claimPath, { as: CAPTAIN, seed: seedPending });
-    fireEvent.click(await (await mainSoon()).findByRole("button", { name: "Edit" }));
+    fireEvent.click(await (await mainSoon()).findByRole("button", { name: "Edit claim" }));
 
     const note = await main().findByLabelText("Note (optional)");
     expect((note as HTMLTextAreaElement).value).toBe("Every staircase.");
@@ -505,6 +505,40 @@ describe("the MissionClaim detail", () => {
     expect(evidence.filter((row) => row.owner.kind === "missionClaim" && row.owner.missionClaimId === seeded.claimId)).toHaveLength(1);
   });
 
+  test("the creator drops an image of Evidence and adds another", async () => {
+    const { seeded, t } = await renderAt(claimPath, { as: CAPTAIN, seed: seedPending });
+    const evidenceOf = async () =>
+      (await t.run((ctx) => ctx.db.query("evidence").collect())).filter(
+        (row) => row.owner.kind === "missionClaim" && row.owner.missionClaimId === seeded.claimId,
+      );
+    const [before] = await evidenceOf();
+    fireEvent.click(await (await mainSoon()).findByRole("button", { name: "Edit claim" }));
+
+    const form = within(await main().findByRole("form", { name: "Edit claim" }));
+    fireEvent.click(await form.findByRole("button", { name: "Remove image 1" }));
+    expect(form.queryByRole("button", { name: "Remove image 1" })).toBeNull();
+    pick(form.getByLabelText("Your evidence"), [image("landing.jpg")]);
+    fireEvent.click(form.getByRole("button", { name: "Save changes" }));
+
+    expect(await screen.findByText("Claim updated.")).toBeTruthy();
+    const after = await evidenceOf();
+    expect(after).toHaveLength(1);
+    expect(after[0]!._id).not.toBe(before!._id);
+  });
+
+  test("the creator clears the claim's Evidence", async () => {
+    const { seeded, t } = await renderAt(claimPath, { as: CAPTAIN, seed: seedPending });
+    fireEvent.click(await (await mainSoon()).findByRole("button", { name: "Edit claim" }));
+
+    const form = within(await main().findByRole("form", { name: "Edit claim" }));
+    fireEvent.click(await form.findByRole("button", { name: "Remove image 1" }));
+    fireEvent.click(form.getByRole("button", { name: "Save changes" }));
+
+    expect(await screen.findByText("Claim updated.")).toBeTruthy();
+    const evidence = await t.run((ctx) => ctx.db.query("evidence").collect());
+    expect(evidence.filter((row) => row.owner.kind === "missionClaim" && row.owner.missionClaimId === seeded.claimId)).toHaveLength(0);
+  });
+
   test("an edit refusal stays in the form", async () => {
     const { t, mutation } = await renderAt(claimPath, {
       as: CAPTAIN,
@@ -513,7 +547,7 @@ describe("the MissionClaim detail", () => {
         return { ...seeded, other: await seedEntry(t, seeded, STARTS - 3_600_000) };
       },
     });
-    fireEvent.click(await (await mainSoon()).findByRole("button", { name: "Edit" }));
+    fireEvent.click(await (await mainSoon()).findByRole("button", { name: "Edit claim" }));
     const linked = within(await main().findByRole("group", { name: "Linked entries" }));
     await waitFor(() => expect(linked.getAllByRole("checkbox")).toHaveLength(2));
     const other = linked.getByRole("checkbox", { name: /9:00 AM/ });
@@ -545,7 +579,7 @@ describe("the MissionClaim detail", () => {
 
     expect(await screen.findByText("Claim withdrawn.")).toBeTruthy();
     expect(await main().findByText("Withdrawn")).toBeTruthy();
-    expect(main().queryByRole("button", { name: "Edit" })).toBeNull();
+    expect(main().queryByRole("button", { name: "Edit claim" })).toBeNull();
     expect(main().queryByRole("button", { name: "Withdraw claim" })).toBeNull();
     expect((await t.run((ctx) => ctx.db.get(seeded.claimId)))!.status).toBe("withdrawn");
     const evidence = await t.run((ctx) => ctx.db.query("evidence").collect());
@@ -557,7 +591,7 @@ describe("the MissionClaim detail", () => {
 
     expect(await mainHeading("Mission claim")).toBeTruthy();
     expect(await main().findByRole("button", { name: "Evidence 1" })).toBeTruthy();
-    expect(main().queryByRole("button", { name: "Edit" })).toBeNull();
+    expect(main().queryByRole("button", { name: "Edit claim" })).toBeNull();
     expect(main().queryByRole("button", { name: "Withdraw claim" })).toBeNull();
   });
 
@@ -592,7 +626,7 @@ describe("the MissionClaim detail", () => {
     expect(within(main().getByRole("list", { name: "Linked entries" })).getAllByRole("link")).toHaveLength(1);
     expect(main().queryByRole("heading", { name: "Evidence" })).toBeNull();
     expect(main().queryByRole("button", { name: /^Evidence/ })).toBeNull();
-    expect(main().queryByRole("button", { name: "Edit" })).toBeNull();
+    expect(main().queryByRole("button", { name: "Edit claim" })).toBeNull();
   });
 
   test("another Team's pending claim is not found", async () => {

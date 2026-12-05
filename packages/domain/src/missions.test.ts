@@ -1,10 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import {
+  claimBlock,
   type MissionDraft,
   type MissionIssue,
   missionIssues,
   type TeamClaimState,
   teamClaimState,
+  teamClaimStateText,
 } from "./missions";
 
 const START = Date.UTC(2026, 2, 12, 9);
@@ -94,8 +96,13 @@ describe("missionIssues", () => {
 describe("teamClaimState", () => {
   test.each<[string, Parameters<typeof teamClaimState>[0], TeamClaimState]>([
     [
-      "a limited Mission never claimed",
+      "a single-completion Mission never claimed",
       { limit: 1, approvedCount: 0, pending: false },
+      { kind: "claimable", completionsLeft: null },
+    ],
+    [
+      "a repeatable Mission with one completion left",
+      { limit: 3, approvedCount: 2, pending: false },
       { kind: "claimable", completionsLeft: 1 },
     ],
     [
@@ -128,5 +135,45 @@ describe("teamClaimState", () => {
     ],
   ])("%s", (_, input, state) => {
     expect(teamClaimState(input)).toEqual(state);
+  });
+});
+
+describe("claimBlock", () => {
+  const team = { limit: 1, approvedCount: 0, pending: false };
+  test.each<[string, Parameters<typeof claimBlock>[0], ReturnType<typeof claimBlock>]>([
+    ["no live Team", { competitionStatus: "ended", missionStatus: "closed", team: undefined }, "notOnTeam"],
+    ["an ended Competition", { competitionStatus: "ended", missionStatus: "closed", team }, "competitionEnded"],
+    ["a Competition in registration", { competitionStatus: "registration", missionStatus: "closed", team }, "competitionNotActive"],
+    ["a closed Mission", { competitionStatus: "active", missionStatus: "closed", team: { ...team, pending: true } }, "invalidTransition"],
+    [
+      "a pending claim on a used-up limit",
+      { competitionStatus: "active", missionStatus: "open", team: { limit: 1, approvedCount: 1, pending: true } },
+      "claimPending",
+    ],
+    [
+      "a used-up limit",
+      { competitionStatus: "active", missionStatus: "open", team: { limit: 2, approvedCount: 2, pending: false } },
+      "completionLimitReached",
+    ],
+    [
+      "an Unlimited Mission claimed often",
+      { competitionStatus: "active", missionStatus: "open", team: { limit: null, approvedCount: 9, pending: false } },
+      undefined,
+    ],
+  ])("%s", (_, input, block) => {
+    expect(claimBlock(input)).toBe(block);
+  });
+});
+
+describe("teamClaimStateText", () => {
+  test.each<[string, Parameters<typeof teamClaimState>[0], string]>([
+    ["a repeatable Mission says how many are left", { limit: 3, approvedCount: 0, pending: false }, "3 left"],
+    ["down to its last completion", { limit: 2, approvedCount: 1, pending: false }, "1 left"],
+    ["a single-completion Mission", { limit: 1, approvedCount: 0, pending: false }, "Claimable"],
+    ["an Unlimited Mission", { limit: null, approvedCount: 5, pending: false }, "Claimable"],
+    ["a pending claim", { limit: 3, approvedCount: 0, pending: true }, "Pending"],
+    ["a used-up limit", { limit: 2, approvedCount: 2, pending: false }, "Completed"],
+  ])("%s", (_, input, text) => {
+    expect(teamClaimStateText(teamClaimState(input), "en")).toBe(text);
   });
 });

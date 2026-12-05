@@ -27,14 +27,14 @@ export function RecordCompletion({ mission }: { mission: Mission }) {
     <>
       <div>
         <Button variant="outline" onClick={() => setOpen(true)}>
-          {m["recordCompletion.action"]()}
+          {m["mission.recordCompletion.action"]()}
         </Button>
       </div>
       <FormDialog
         open={open}
         onOpenChange={setOpen}
-        title={m["recordCompletion.title"]()}
-        description={m["recordCompletion.description"]()}
+        title={m["mission.recordCompletion.title"]()}
+        description={m["mission.recordCompletion.description"]()}
       >
         <RecordForm mission={mission} />
       </FormDialog>
@@ -45,7 +45,7 @@ export function RecordCompletion({ mission }: { mission: Mission }) {
 const noteIssue = (note: string) => {
   const trimmed = note.trim();
   return trimmed === "" || trimmed.length > ADJUSTMENT_REASON_MAX
-    ? m["recordCompletion.noteInvalid"]({ max: ADJUSTMENT_REASON_MAX })
+    ? m["mission.recordCompletion.noteInvalid"]({ max: ADJUSTMENT_REASON_MAX })
     : null;
 };
 
@@ -82,7 +82,7 @@ function RecordForm({ mission }: { mission: Mission }) {
         note: note.trim(),
         linkedEntryIds: linked,
       });
-      toast.success(m["recordCompletion.recorded"]());
+      toast.success(m["mission.recordCompletion.recorded"]());
       await navigate({
         to: "/c/$competitionId/missions/$missionId/claims/$claimId",
         params: { competitionId: mission.competitionId, missionId: mission.missionId, claimId },
@@ -98,7 +98,7 @@ function RecordForm({ mission }: { mission: Mission }) {
     <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
       <SelectField
         id={`${id}-team`}
-        label={m["recordCompletion.team"]()}
+        label={m["mission.recordCompletion.team"]()}
         value={teamId ?? ""}
         onChange={(value) => {
           setPicked(teams.find((team) => team.teamId === value)?.teamId);
@@ -112,7 +112,7 @@ function RecordForm({ mission }: { mission: Mission }) {
           </option>
         ))}
       </SelectField>
-      <Field id={`${id}-note`} label={m["recordCompletion.note"]()}>
+      <Field id={`${id}-note`} label={m["mission.recordCompletion.note"]()}>
         <textarea
           id={`${id}-note`}
           value={note}
@@ -134,7 +134,7 @@ function RecordForm({ mission }: { mission: Mission }) {
           onChange={setLinked}
         />
       )}
-      <DialogActions submit={m["recordCompletion.submit"]()} disabled={pending || teamId === undefined} />
+      <DialogActions submit={m["mission.recordCompletion.submit"]()} disabled={pending || teamId === undefined} />
     </form>
   );
 }

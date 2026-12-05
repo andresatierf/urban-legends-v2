@@ -38,19 +38,19 @@ function ManageMissions() {
             params={{ competitionId: competition._id }}
             className={buttonVariants({ size: "lg" })}
           >
-            {m["manageMissions.new"]()}
+            {m["mission.manage.new"]()}
           </Link>
         )}
       </header>
       {ended && <MissionReadOnlyNote />}
 
       {empty ? (
-        <EmptyState title={m["manageMissions.emptyTitle"]()} body={m["manageMissions.emptyBody"]()} />
+        <EmptyState title={m["mission.emptyTitle"]()} body={m["mission.manage.emptyBody"]()} />
       ) : (
         GROUPS.filter((status) => groups[status].length > 0).map((status) => (
           <section key={status} aria-labelledby={`missions-${status}`} className="flex flex-col gap-2">
             <h2 id={`missions-${status}`} className="font-heading text-lg font-semibold">
-              {m[`manageMissions.group.${status}`]()}
+              {m[`mission.status.${status}`]()}
             </h2>
             <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
               {groups[status].map((row) => (

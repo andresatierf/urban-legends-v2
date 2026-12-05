@@ -5,9 +5,10 @@ export type Mission_Completionsleft1Inputs = {
     limit: NonNullable<unknown>;
 };
 /**
-* | output |
-* | --- |
-* | "{left} of {limit} completions left" |
+* | limitPlural | output |
+* | --- | --- |
+* | "one" | "{left} of {limit} completion left" |
+* | "other" | "{left} of {limit} completions left" |
 *
 * @param {Mission_Completionsleft1Inputs} inputs
 * @param {{ locale?: "en" | "pt" }} options

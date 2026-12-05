@@ -4,6 +4,7 @@ import { getLocale, m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useRef, useState } from "react";
+import { type Href, Link } from "expo-router";
 import { Pressable, Text, View } from "react-native";
 import { formatInstant } from "../competition/format";
 import { useCompetition } from "../competition/SelectedCompetitionProvider";
@@ -73,13 +74,28 @@ function signedAmount(amount: number) {
 }
 
 /**
+ * The screen a ledger row's `href` (relative to its Competition) opens: an
+ * Entry's or a MissionClaim's detail, as web's `ledgerTarget`. Anything else
+ * has none, and the row's label stays unlinked.
+ */
+function ledgerTarget(href: string | undefined): Href | undefined {
+  const entry = href?.match(/^entries\/([^/]+)$/);
+  if (entry) return { pathname: "/entries/[entryId]", params: { entryId: entry[1]! } };
+  const claim = href?.match(/^missions\/[^/]+\/claims\/([^/]+)$/);
+  if (claim) return { pathname: "/claims/[claimId]", params: { claimId: claim[1]! } };
+  return undefined;
+}
+
+/**
  * One ledger row: its date, its User or "Team", its source (or the label an
- * Entry or Mission gives it), the signed amount, muted on a Reversal, the
+ * Entry or Mission gives it, linked to that Entry or MissionClaim), the signed amount, muted on a Reversal, the
  * reason when it has one (authored, so never translated), and "Reversed" on an
  * original that has been undone: what web's LedgerRow shows.
  */
 function LedgerRowView({ row }: { row: LedgerRow }) {
   const competition = useCompetition();
+  const source = row.label ?? SOURCE_NAME[row.sourceKind]();
+  const target = ledgerTarget(row.href);
   return (
     <View testID={`ledger-row-${row.ledgerId}`} className="gap-1 rounded-lg border border-border bg-card p-4">
       <View className="flex-row items-center gap-3">
@@ -95,7 +111,15 @@ function LedgerRowView({ row }: { row: LedgerRow }) {
         </Text>
       </View>
       <View className="flex-row flex-wrap gap-x-2">
-        <Text className="font-sans text-sm text-muted-foreground">{row.label ?? SOURCE_NAME[row.sourceKind]()}</Text>
+        {target === undefined ? (
+          <Text className="font-sans text-sm text-muted-foreground">{source}</Text>
+        ) : (
+          <Link href={target} asChild>
+            <Pressable accessibilityRole="link">
+              <Text className="font-sans text-sm text-primary">{source}</Text>
+            </Pressable>
+          </Link>
+        )}
         <Text className="font-sans text-sm text-muted-foreground">
           {formatInstant(row.occurredAt, competition.timezone)}
         </Text>
