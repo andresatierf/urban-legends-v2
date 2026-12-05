@@ -739,6 +739,7 @@
   "entries.removeImageAt": "Remove image {index}",
   "entries.cameraDenied": "Allow camera access in Settings to take a photo.",
   "entries.nothingToFulfil": "There is nothing for you to fulfil on this entry.",
+  "entries.nothingToEdit": "There is nothing for you to edit on this entry.",
   "ledger.title": "Points history",
   "ledger.team": "Team",
   "ledger.source.entry": "Entry",

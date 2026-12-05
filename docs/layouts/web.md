@@ -96,7 +96,7 @@ The `/c/:competitionId` layout route hosts the shell (section 4). Sections, in s
 |---|---|
 | Unknown Competition, or a `draft` the User may not see | **not-found** (drafts do not leak) |
 | Role-gated section in a visible Competition | **forbidden** page, not a 404 |
-| Spectator on `entries`, by URL or on losing their membership while there | redirect to the Overview |
+| Spectator on `entries` or `entries/new`, by URL or on losing their membership while there | redirect to the Overview. `entries/:entryId` is exempt: its `entries.get` query gates it, so a reviewer or any signed-in User on an approved Entry reads it, and anyone else gets not-found |
 | Soft-deleted Team | not-found, except for Competition manager and Admin, who see it flagged as deleted |
 | Signed out on a gated page | `/sign-in?redirect=<path>` |
 
@@ -176,7 +176,7 @@ The mapping is one pure function from the Notification's `kind` and ids to a rou
 - **First signed-in page**: a User whose `locale` is unset gets the current resolved locale (cookie, then browser) written to `User.locale` once, by `LocaleSync` in `apps/web/src/convex.tsx`, on whatever route they land. It never writes `timezone`, which stays unset until the User picks one on `/profile`.
 - `<html lang>` is set from `getLocale()` on the client at boot. There is no `paraglideMiddleware` and no `server.ts` ([ADR-0010](../adr/0010-web-renders-client-side-only.md)).
 - **Translated**: every UI string, including lifecycle labels, role names, Notification kinds, validation and error text. **Never translated**: Competition, Team and Mission names, Mission criteria, Adjustment reasons, Evidence, Tier and Preset names (authored data).
-- **Clocks**: scoring-relevant instants (Caps, the Registration period, Mission windows, the scoring window) render in the **Competition's configured timezone** with the zone shown; personal timestamps ("2h ago", an Entry's recorded-at) render in the viewer's zone. `formatRelative` in `apps/web/src/lib/datetime.ts` gives the relative form up to a week ("now", minutes, hours, days), then a medium date in `User.timezone`, or the device zone while that is unset. Times are computed at render and do not tick.
+- **Clocks**: scoring-relevant instants (Caps, the Registration period, Mission windows, the scoring window, an Entry's `occurredAt`) render in the **Competition's configured timezone** with the zone shown; personal timestamps ("2h ago", an Entry's recorded-at) render in the viewer's zone. `formatRelative` in `apps/web/src/lib/datetime.ts` gives the relative form up to a week ("now", minutes, hours, days), then a medium date in `User.timezone`, or the device zone while that is unset. Times are computed at render and do not tick.
 - `pt` selects the plural category `one` for zero, so zero renders with the singular form ("0 membro"). This is correct CLDR, not a bug.
 
 ## 8. Theme and tokens

@@ -131,17 +131,21 @@ type Teammate = { userId: string; user: DeletedUser | { displayName: string; ima
 /**
  * Who took part, from the live Team: the viewer first and fixed, then a
  * checkbox per teammate in roster order. `value` is the teammates picked.
+ * Edit Entry passes no viewer and its own `label`, for the Teammates not yet
+ * on the roster.
  */
 export function RosterPicker({
   team,
   viewerId,
   value,
   onChange,
+  label = m["entries.whoTookPart"](),
 }: {
   team: Teammate[];
-  viewerId: string;
+  viewerId?: string;
   value: string[];
   onChange: (userIds: string[]) => void;
+  label?: string;
 }) {
   const viewer = team.find((member) => member.userId === viewerId);
   const teammates = team.filter((member) => member.userId !== viewerId);
@@ -166,13 +170,13 @@ export function RosterPicker({
 
   return (
     <View className="gap-2">
-      <Text className={fieldLabel}>{m["entries.whoTookPart"]()}</Text>
+      <Text className={fieldLabel}>{label}</Text>
       {viewer !== undefined && row(viewer, true, true, m["entries.you"]({ name: displayName(viewer.user) }))}
       {teammates.map((member) => row(member, value.includes(member.userId), false, displayName(member.user)))}
     </View>
   );
 }
 
-function displayName(user: Teammate["user"]): string {
+export function displayName(user: Teammate["user"]): string {
   return "deleted" in user ? m["user.deleted"]() : user.displayName;
 }

@@ -733,6 +733,7 @@
   "entries.removeImageAt": "Remover imagem {index}",
   "entries.cameraDenied": "Permite o acesso à câmara nas Definições para tirar uma foto.",
   "entries.nothingToFulfil": "Não tens nada para completar neste registo.",
+  "entries.nothingToEdit": "Não tens nada para editar neste registo.",
   "ledger.title": "Histórico de pontos",
   "ledger.team": "Equipa",
   "ledger.source.entry": "Registo",
