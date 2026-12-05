@@ -1,7 +1,90 @@
+import { api } from "@urban-legends/backend/api";
+import type { Id } from "@urban-legends/backend/dataModel";
 import { m } from "@urban-legends/i18n";
+import { useMutation, useQuery } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useState } from "react";
+import { ScrollView, Text, View } from "react-native";
+import { formatInstant } from "../../../../competition/format";
+import { ActionButton } from "../../../../components/ActionButton";
 import { EmptyState } from "../../../../components/EmptyState";
+import { InlineRefusal } from "../../../../components/InlineRefusal";
+import { LoadingView } from "../../../../components/LoadingView";
+import { EvidencePicker } from "../../../../entries/EvidencePicker";
+import { type PickedImage, useUploadImage } from "../../../../entries/uploadImage";
+import { entryRefusalText } from "../../../../session/refusal";
+import { useSession } from "../../../../session/session";
 
-// A placeholder until Fulfil Participation lands; notifications already link here.
+type Entry = FunctionReturnType<typeof api.entries.get>;
+type Options = FunctionReturnType<typeof api.entries.formOptions>;
+
+// The viewer's own Participation in an Entry, keyed by the Entry: a first
+// Fulfilment, or a fresh set of images replacing the ones already given. The
+// Entry is read through entries.get, so one the viewer cannot see is notFound
+// to the (app) ErrorBoundary, and one they can no longer fulfil says so.
 export default function FulfilParticipation() {
-  return <EmptyState title={m["shell.fulfilParticipation"]()} body={m["shell.comingSoon"]()} />;
+  const { entryId } = useLocalSearchParams<{ entryId: string }>();
+  const entry = useQuery(api.entries.get, { entryId: entryId as Id<"entries"> });
+  const options = useQuery(
+    api.entries.formOptions,
+    entry === undefined ? "skip" : { competitionId: entry.competitionId },
+  );
+  const session = useSession();
+
+  if (entry === undefined || options === undefined || session.state !== "signedIn") return <LoadingView />;
+  const own = entry.participations.find((p) => p.userId === session.viewer.user._id);
+  if (!entry.canFulfil || own === undefined) {
+    return <EmptyState title={m["shell.fulfilParticipation"]()} body={m["entries.nothingToFulfil"]()} />;
+  }
+  return <FulfilForm entry={entry} options={options} replacing={own.fulfilled} />;
+}
+
+function FulfilForm({ entry, options, replacing }: { entry: Entry; options: Options; replacing: boolean }) {
+  const router = useRouter();
+  const fulfil = useMutation(api.entries.fulfil);
+  const uploadImage = useUploadImage(entry.competitionId);
+  const [images, setImages] = useState<PickedImage[]>([]);
+  const [message, setMessage] = useState<string | undefined>(undefined);
+  const [pending, setPending] = useState(false);
+  const { min, max } = options.evidencePerParticipation;
+  const title = replacing ? m["entries.replaceTitle"]() : m["entries.fulfilTitle"]();
+
+  const submit = async () => {
+    if (images.length < min || images.length > max) {
+      setMessage(m["error.invalidEvidenceCount.range"]({ min, max }));
+      return;
+    }
+    setMessage(undefined);
+    setPending(true);
+    try {
+      const storageIds = [];
+      for (const image of images) storageIds.push(await uploadImage(image));
+      await fulfil({ entryId: entry.entryId, storageIds });
+      // Back to the Entry when it is underneath; from Home's Needs you, onto it.
+      router.dismissTo({ pathname: "/entries/[entryId]", params: { entryId: entry.entryId } });
+    } catch (error) {
+      // Fulfil names no member: a Cap is never checked here.
+      setMessage(entryRefusalText(error, { timeZone: entry.timezone, memberName: () => undefined }));
+      setPending(false);
+    }
+  };
+
+  return (
+    <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-6 p-6">
+      <View className="gap-1">
+        <Text accessibilityRole="header" className="font-heading text-2xl font-semibold text-foreground">
+          {title}
+        </Text>
+        <Text className="font-sans text-muted-foreground">
+          {entry.tierLabel} · {formatInstant(entry.occurredAt, entry.timezone)}
+        </Text>
+      </View>
+      <EvidencePicker images={images} onChange={setImages} max={max} />
+      <View className="gap-2">
+        <ActionButton label={m["entries.submitEvidence"]()} pending={pending} onPress={() => void submit()} />
+        <InlineRefusal message={message} />
+      </View>
+    </ScrollView>
+  );
 }

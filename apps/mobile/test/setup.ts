@@ -58,6 +58,44 @@ beforeEach(() => {
   jest.mocked(Notifications.setNotificationChannelAsync).mockResolvedValue(null);
 });
 
+// The camera and library hand back nothing until a test says what was picked,
+// and the camera is allowed. Implementations are set per test, as above.
+jest.mock("expo-image-picker", () => ({
+  launchCameraAsync: jest.fn(),
+  launchImageLibraryAsync: jest.fn(),
+  requestCameraPermissionsAsync: jest.fn(),
+}));
+beforeEach(() => {
+  const ImagePicker = jest.requireMock<typeof import("expo-image-picker")>("expo-image-picker");
+  jest.mocked(ImagePicker.launchCameraAsync).mockResolvedValue({ canceled: true, assets: null });
+  jest.mocked(ImagePicker.launchImageLibraryAsync).mockResolvedValue({ canceled: true, assets: null });
+  jest.mocked(ImagePicker.requestCameraPermissionsAsync).mockResolvedValue({
+    status: Notifications.PermissionStatus.GRANTED,
+    granted: true,
+    canAskAgain: true,
+    expires: "never",
+  });
+});
+
+// Screen tests mock src/entries/uploadImage itself, so nothing is ever resized;
+// this keeps the native module from loading if a route imports it anyway.
+jest.mock("expo-image-manipulator", () => ({
+  ImageManipulator: { manipulate: jest.fn() },
+  SaveFormat: { JPEG: "jpeg", PNG: "png", WEBP: "webp" },
+}));
+
+// The native date picker as a plain View: a test fires its `valueChange` with
+// the picked Date, or `dismiss`, as the platform dialog would.
+jest.mock("@react-native-community/datetimepicker", () => {
+  const { View } = jest.requireActual<typeof import("react-native")>("react-native");
+  const { createElement } = jest.requireActual<typeof import("react")>("react");
+  return {
+    __esModule: true,
+    default: (props: { mode?: string; testID?: string }) =>
+      createElement(View, { ...props, testID: props.testID ?? `date-picker-${props.mode ?? "date"}` }),
+  };
+});
+
 // Node defines navigator.languages and Hermes does not. Paraglide's strategy tries it
 // before its global, so left in place it would pin every screen to Node's language.
 Object.defineProperty(globalThis.navigator, "languages", { value: undefined, configurable: true });
