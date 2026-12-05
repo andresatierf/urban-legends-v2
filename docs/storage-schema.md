@@ -449,7 +449,7 @@ Competition-wide scoring opportunity. [T3]
 | `title` | `string` | S | |
 | `description` | `string` | S | The judging criterion, free text |
 | `startsAt`, `endsAt` | `number` | S | Window; information, not the gate |
-| `points` | `number` | S | Non-zero integer, Team-level, set by the Competition manager [T8] |
+| `points` | `number` | S | Positive integer, 1 to 1000, Team-level, set by the Competition manager [T8]; a penalty is an Adjustment |
 | `maxCompletionsPerTeam` | `number \| null` | S | `null` = unlimited; this year all `1` |
 | `status` | `"draft" \| "open" \| "closed"` | S | Manager-set; Teams see and claim only in `open` |
 | `createdBy`, `updatedAt` | audit | S | |
@@ -460,7 +460,14 @@ Indexes: `by_competition [competitionId]`, `by_competition_and_status [competiti
 
 Derived: completion count per Team (from approved `missionClaims`), whether a Team may still claim.
 
-Authority: Competition manager creates and changes status.
+State machine: `draft → open` (sends `missionOpened` to every live TeamMember of the Competition), `open → closed`, `closed → open` (silent). Each step names the status it saw and is refused `invalidTransition` when stale. A `draft` Mission can be deleted outright; once opened, a Mission is never deleted.
+
+Invariants:
+- Title 1–80 characters and criterion 1–2000 after trimming; `startsAt < endsAt`; `maxCompletionsPerTeam` a positive integer or `null`.
+- Every field stays editable until the Competition is `ended`. A points change never rescores, and a limit lowered below a Team's approved count only blocks further approvals.
+- Authoring and status steps are allowed while the Competition is `draft`, `registration` or `active`.
+
+Authority: Competition manager creates, edits, changes status and deletes a draft.
 
 ---
 

@@ -241,7 +241,7 @@ async function requireWritable(ctx: QueryCtx, competitionId: Id<"competitions">)
 // A Competition's live Teams, each with its live TeamMembers. `teamMembers` has
 // no Competition index, and a Competition holds tens of Teams, so it is one
 // roster read per Team.
-async function liveTeamsWithRosters(db: DatabaseReader, competitionId: Id<"competitions">) {
+export async function liveTeamsWithRosters(db: DatabaseReader, competitionId: Id<"competitions">) {
   const teams = (
     await db
       .query("teams")
