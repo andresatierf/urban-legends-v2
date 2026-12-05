@@ -1,7 +1,7 @@
 import { v } from "convex/values";
 
 import { internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { internalAction, internalMutation, type MutationCtx } from "./_generated/server";
 import { postAdjustmentAs, reverseAdjustmentAs } from "./ledger";
 import { refuse } from "./refusals";
@@ -19,12 +19,109 @@ export function requireDestructiveDevTools(): void {
   if (process.env.ALLOW_DESTRUCTIVE_DEV_TOOLS !== "true") refuse("forbidden");
 }
 
-// The blobs one season fixture writes: an Evidence row per roster member (two)
-// plus one pending upload. seedSeason refuses a pool of any other size, so a
-// fixture change that moves this number fails loudly.
-export const SEASON_FIXTURE_FILES = 3;
+// The blobs one Preset's seed writes: the fixture's Evidence row per roster
+// member (two) and one pending upload, then one Evidence row on each of
+// seedEntries' pending, incomplete and rejected Entries (three). seedSeason
+// refuses a pool of any other size, so a change that moves this number fails
+// loudly.
+export const SEASON_FIXTURE_FILES = 6;
 
 const PRESET_KEYS: PresetKey[] = ["2025", "2026"];
+
+// A 1×1 grey PNG: every seeded blob is a placeholder image the Evidence viewer
+// can show.
+const PLACEHOLDER_PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGPo6uoCAANAAZ/jRRJXAAAAAElFTkSuQmCC";
+
+function placeholderImage() {
+  return new Blob([Uint8Array.from(atob(PLACEHOLDER_PNG), (c) => c.charCodeAt(0))], { type: "image/png" });
+}
+
+// Beside the fixture's approved Entry, one Entry in each other status on the
+// fixture's Team, each on its own day so no Cap is broken: a pending solo one
+// by the Captain, an incomplete one waiting on the member, one the creator
+// rejected, and one the Captain deleted. Written directly, as the fixture is:
+// the Entry mutations need a session and today's date inside the window.
+async function seedEntries(
+  ctx: MutationCtx,
+  presetKey: PresetKey,
+  teamId: Id<"teams">,
+  newStorageId: () => Promise<Id<"_storage">>,
+) {
+  const team = (await ctx.db.get("teams", teamId))!;
+  const competition = (await ctx.db.get("competitions", team.competitionId))!;
+  const handle = async (name: string) => (await findByClerkUserId(ctx.db, fixtureClerkUserId(presetKey, name)))!._id;
+  const creatorId = await handle("creator");
+  const captainId = await handle("captain");
+  const memberId = await handle("member");
+  const tier = competition.config.scoring.tiers[0]!.key;
+  const day = (date: number) => Date.UTC(Number(presetKey), 8, date, 7);
+
+  const write = async (
+    occurredAt: number,
+    roster: { userId: Id<"users">; fulfilled: boolean }[],
+    entry: Partial<Doc<"entries">> & Pick<Doc<"entries">, "status" | "description">,
+  ) => {
+    const createdBy = roster[0]!.userId;
+    const updatedAt = occurredAt + 60 * 60 * 1000;
+    const entryId = await ctx.db.insert("entries", {
+      teamId,
+      competitionId: competition._id,
+      tier,
+      occurredAt,
+      createdBy,
+      updatedAt,
+      ...entry,
+    });
+    for (const { userId, fulfilled } of roster) {
+      const participationId = await ctx.db.insert("participations", {
+        entryId,
+        userId,
+        teamId,
+        competitionId: competition._id,
+        ...(fulfilled && { fulfilledAt: updatedAt }),
+        createdBy,
+        updatedAt,
+      });
+      // A deleted Entry's Evidence is gone with it.
+      if (fulfilled && entry.status !== "deleted") {
+        await ctx.db.insert("evidence", {
+          owner: { kind: "participation", participationId },
+          competitionId: competition._id,
+          kind: "image",
+          storageId: await newStorageId(),
+          createdBy: userId,
+          updatedAt,
+        });
+      }
+    }
+  };
+
+  await write(day(17), [{ userId: captainId, fulfilled: true }], {
+    status: "pending",
+    description: "Seed: night loop around the castle.",
+  });
+  await write(
+    day(18),
+    [
+      { userId: captainId, fulfilled: true },
+      { userId: memberId, fulfilled: false },
+    ],
+    { status: "incomplete", description: "Seed: hill repeats, waiting on the member's photo." },
+  );
+  await write(day(19), [{ userId: memberId, fulfilled: true }], {
+    status: "rejected",
+    description: "Seed: a treadmill session.",
+    rejectionReason: "Seed: the photo shows a treadmill, not the city.",
+    reviewedAt: day(20),
+    reviewedBy: creatorId,
+  });
+  await write(day(22), [{ userId: captainId, fulfilled: false }], {
+    status: "deleted",
+    description: "Seed: recorded by mistake.",
+    deletedAt: day(22) + 60 * 60 * 1000,
+    deletedBy: captainId,
+  });
+}
 
 // Adjustments on the fixture's Team through the same code as the real
 // mutations, so they are validated and notify: a Team-wide bonus, a penalty on
@@ -75,22 +172,24 @@ export const seedSeason = internalMutation({
     if (creator !== null) return "skipped";
 
     const pool = [...storageIds];
-    const { rows } = await writeSeasonFixture(ctx, presetKey, async () => {
+    const newStorageId = async () => {
       const storageId = pool.shift();
       if (storageId === undefined) {
         throw new Error(`the season fixture wants more than ${storageIds.length} files`);
       }
       return storageId;
-    });
+    };
+    const { rows } = await writeSeasonFixture(ctx, presetKey, newStorageId);
+
+    const teamRow = rows.find((row) => row.table === "teams");
+    if (teamRow === undefined) throw new Error("the season fixture wrote no Team");
+    await postSeedAdjustments(ctx, presetKey, teamRow.id);
+    await seedEntries(ctx, presetKey, teamRow.id, newStorageId);
     if (pool.length > 0) {
       throw new Error(
         `the season fixture left ${pool.length} of ${storageIds.length} files unused`,
       );
     }
-
-    const teamRow = rows.find((row) => row.table === "teams");
-    if (teamRow === undefined) throw new Error("the season fixture wrote no Team");
-    await postSeedAdjustments(ctx, presetKey, teamRow.id);
 
     return "seeded";
   },
@@ -108,7 +207,7 @@ export const seed = internalAction({
     for (const presetKey of PRESET_KEYS) {
       const storageIds: Id<"_storage">[] = [];
       for (let file = 0; file < SEASON_FIXTURE_FILES; file++) {
-        storageIds.push(await ctx.storage.store(new Blob(["seed"])));
+        storageIds.push(await ctx.storage.store(placeholderImage()));
       }
 
       const outcome = await ctx.runMutation(internal.devTools.seedSeason, {

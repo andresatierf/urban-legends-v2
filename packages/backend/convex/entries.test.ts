@@ -940,3 +940,432 @@ describe("entries.listForTeam", () => {
     });
   });
 });
+
+// ── Review ───────────────────────────────────────────────────────────────────
+
+// A Reviewer off every Team, and an Admin.
+async function seedReviewers(t: TestBackend, competitionId: Id<"competitions">) {
+  const reviewerId = await seedUser(t, "user_reviewer", "Rui");
+  await seedCompetitionRole(t, reviewerId, competitionId, "reviewer");
+  const adminId = await seedUser(t, "user_admin", "Alba");
+  await seedSystemRole(t, adminId, "admin");
+  return { reviewerId, adminId };
+}
+
+// A pending group Entry by Ana with Bia, both fulfilled.
+async function seedPending(t: TestBackend, options: Parameters<typeof seedWorld>[1] = {}) {
+  const world = await seedWorld(t, options);
+  const entryId = await record(t, "user_ana", world.competitionId, { roster: [world.biaId] });
+  await fulfil(t, "user_bia", entryId, await upload(t, "user_bia"));
+  return { ...world, ...(await seedReviewers(t, world.competitionId)), entryId };
+}
+
+function approve(t: TestBackend, clerkUserId: string, entryId: Id<"entries">, from: "pending" | "rejected") {
+  return as(t, clerkUserId).mutation(api.entries.approve, { entryId, from });
+}
+
+function reject(
+  t: TestBackend,
+  clerkUserId: string,
+  entryId: Id<"entries">,
+  from: "pending" | "approved",
+  reason = "Blurry photo",
+) {
+  return as(t, clerkUserId).mutation(api.entries.reject, { entryId, from, reason });
+}
+
+describe("entries.approve", () => {
+  test("writes the split Ledger rows and tells every Participation User their own Award", async () => {
+    const t = testConvex(modules);
+    const { entryId, teamId, anaId, biaId, reviewerId } = await seedPending(t);
+
+    await approve(t, "user_reviewer", entryId, "pending");
+
+    expect(await entryOf(t, entryId)).toMatchObject({ status: "approved", reviewedAt: NOW, reviewedBy: reviewerId });
+    // 20 group points (two of three meet the 2026 count rule) split two ways.
+    expect((await rowsOf(t, "ledger")).map((row) => [row.userId, row.amount, row.createdBy])).toEqual([
+      [anaId, 10, reviewerId],
+      [biaId, 10, reviewerId],
+    ]);
+    const approvals = (await rowsOf(t, "notifications")).filter((row) => row.event.kind === "entryApproved");
+    expect(approvals.map((row) => [row.userId, row.actorId, row.event])).toEqual([
+      [anaId, reviewerId, { kind: "entryApproved", entryId, teamId, amount: 10, teamAmount: 20, groupQualified: true }],
+      [biaId, reviewerId, { kind: "entryApproved", entryId, teamId, amount: 10, teamAmount: 20, groupQualified: true }],
+    ]);
+  });
+
+  test("an Admin may approve their own Team's Entry", async () => {
+    const t = testConvex(modules);
+    const { entryId, adminId, teamId } = await seedPending(t);
+    await seedTeamMember(t, adminId, teamId);
+
+    await approve(t, "user_admin", entryId, "pending");
+    expect((await entryOf(t, entryId)).status).toBe("approved");
+  });
+
+  test("refuses a caller without review: a Reviewer on the Entry's own Team, a Player, the signed out", async () => {
+    const t = testConvex(modules);
+    const { entryId, competitionId, caioId } = await seedPending(t);
+    await seedCompetitionRole(t, caioId, competitionId, "reviewer");
+
+    expect(await refusalOf(approve(t, "user_caio", entryId, "pending"))).toEqual({ code: "forbidden" });
+    expect(await refusalOf(approve(t, "user_ana", entryId, "pending"))).toEqual({ code: "forbidden" });
+    // An unapproved Entry stays hidden from anyone off the Team.
+    expect(await refusalOf(approve(t, "user_dan", entryId, "pending"))).toEqual({ code: "notFound" });
+    expect(await refusalOf(t.mutation(api.entries.approve, { entryId, from: "pending" }))).toEqual({
+      code: "unauthenticated",
+    });
+    expect((await entryOf(t, entryId)).status).toBe("pending");
+  });
+
+  test("refuses a deleted Entry as notFound", async () => {
+    const t = testConvex(modules);
+    const { entryId } = await seedPending(t);
+    await t.run((ctx) => ctx.db.patch(entryId, { status: "deleted" }));
+
+    expect(await refusalOf(approve(t, "user_reviewer", entryId, "pending"))).toEqual({ code: "notFound" });
+  });
+
+  test("refuses an ended Competition, then any other status but active", async () => {
+    const t = testConvex(modules);
+    const { entryId, competitionId } = await seedPending(t);
+
+    await t.run((ctx) => ctx.db.patch(competitionId, { status: "ended" }));
+    expect(await refusalOf(approve(t, "user_reviewer", entryId, "rejected"))).toEqual({ code: "competitionEnded" });
+    await t.run((ctx) => ctx.db.patch(competitionId, { status: "registration" }));
+    expect(await refusalOf(approve(t, "user_reviewer", entryId, "pending"))).toEqual({ code: "competitionNotActive" });
+    expect((await entryOf(t, entryId)).status).toBe("pending");
+  });
+
+  test("refuses a stale from, and an incomplete Entry", async () => {
+    const t = testConvex(modules);
+    const { entryId, competitionId, caioId } = await seedPending(t);
+
+    expect(await refusalOf(approve(t, "user_reviewer", entryId, "rejected"))).toEqual({ code: "invalidTransition" });
+    await approve(t, "user_reviewer", entryId, "pending");
+    expect(await refusalOf(approve(t, "user_reviewer", entryId, "pending"))).toEqual({ code: "invalidTransition" });
+
+    const incomplete = await record(t, "user_ana", competitionId, { roster: [caioId] });
+    expect(await refusalOf(approve(t, "user_reviewer", incomplete, "pending"))).toEqual({ code: "invalidTransition" });
+  });
+});
+
+describe("entries.reject", () => {
+  test("rejecting a pending Entry stores the reason, writes no Ledger row and tells every member", async () => {
+    const t = testConvex(modules);
+    const { entryId, teamId, anaId, biaId, reviewerId } = await seedPending(t);
+
+    await reject(t, "user_reviewer", entryId, "pending", "  Blurry photo  ");
+
+    expect(await entryOf(t, entryId)).toMatchObject({
+      status: "rejected",
+      rejectionReason: "Blurry photo",
+      reviewedAt: NOW,
+      reviewedBy: reviewerId,
+    });
+    expect(await rowsOf(t, "ledger")).toEqual([]);
+    const rejections = (await rowsOf(t, "notifications")).filter((row) => row.event.kind === "entryRejected");
+    expect(rejections.map((row) => [row.userId, row.actorId, row.event])).toEqual([
+      [anaId, reviewerId, { kind: "entryRejected", entryId, teamId, reason: "Blurry photo", reversed: false }],
+      [biaId, reviewerId, { kind: "entryRejected", entryId, teamId, reason: "Blurry photo", reversed: false }],
+    ]);
+  });
+
+  test("rejecting an approved Entry reverses its Awards", async () => {
+    const t = testConvex(modules);
+    const { entryId, anaId, biaId, reviewerId, adminId } = await seedPending(t);
+    await approve(t, "user_reviewer", entryId, "pending");
+
+    await reject(t, "user_admin", entryId, "approved", "A fake");
+
+    const ledger = await rowsOf(t, "ledger");
+    expect(ledger.map((row) => [row.userId, row.amount, row.createdBy, row.reason])).toEqual([
+      [anaId, 10, reviewerId, undefined],
+      [biaId, 10, reviewerId, undefined],
+      [anaId, -10, adminId, "A fake"],
+      [biaId, -10, adminId, "A fake"],
+    ]);
+    expect(ledger[2]!.reversalOf).toBe(ledger[0]!._id);
+    expect(await entryOf(t, entryId)).toMatchObject({ status: "rejected", rejectionReason: "A fake", reviewedBy: adminId });
+    const rejections = (await rowsOf(t, "notifications")).filter((row) => row.event.kind === "entryRejected");
+    expect(rejections.map((row) => row.event)).toEqual([
+      expect.objectContaining({ reason: "A fake", reversed: true }),
+      expect.objectContaining({ reason: "A fake", reversed: true }),
+    ]);
+  });
+
+  test("tells a member who has since left the Team", async () => {
+    const t = testConvex(modules);
+    const { entryId, teamId, biaId } = await seedPending(t);
+    await t.run(async (ctx) => {
+      const stint = await ctx.db
+        .query("teamMembers")
+        .withIndex("by_team_and_user", (q) => q.eq("teamId", teamId).eq("userId", biaId))
+        .unique();
+      await ctx.db.patch(stint!._id, { leftAt: 3000 });
+    });
+
+    await reject(t, "user_reviewer", entryId, "pending");
+    const rejections = (await rowsOf(t, "notifications")).filter((row) => row.event.kind === "entryRejected");
+    expect(rejections.map((row) => row.userId)).toContain(biaId);
+  });
+
+  test("refuses a stale from, then a blank or overlong reason", async () => {
+    const t = testConvex(modules);
+    const { entryId } = await seedPending(t);
+
+    expect(await refusalOf(reject(t, "user_reviewer", entryId, "approved", " "))).toEqual({
+      code: "invalidTransition",
+    });
+    expect(await refusalOf(reject(t, "user_reviewer", entryId, "pending", "   "))).toEqual({ code: "invalidReason" });
+    expect(await refusalOf(reject(t, "user_reviewer", entryId, "pending", "x".repeat(201)))).toEqual({
+      code: "invalidReason",
+    });
+    expect((await entryOf(t, entryId)).status).toBe("pending");
+  });
+
+  test("refuses a Reviewer on the Entry's own Team, and an ended Competition", async () => {
+    const t = testConvex(modules);
+    const { entryId, competitionId, caioId } = await seedPending(t);
+    await seedCompetitionRole(t, caioId, competitionId, "reviewer");
+
+    expect(await refusalOf(reject(t, "user_caio", entryId, "pending"))).toEqual({ code: "forbidden" });
+    await t.run((ctx) => ctx.db.patch(competitionId, { status: "ended" }));
+    expect(await refusalOf(reject(t, "user_reviewer", entryId, "pending"))).toEqual({ code: "competitionEnded" });
+  });
+});
+
+describe("re-approval", () => {
+  test("re-approving a rejected Entry writes fresh rows under the current configVersion", async () => {
+    const t = testConvex(modules);
+    const { entryId, competitionId, anaId, biaId, reviewerId } = await seedPending(t);
+    await approve(t, "user_reviewer", entryId, "pending");
+    await reject(t, "user_reviewer", entryId, "approved");
+    await t.run((ctx) => ctx.db.patch(competitionId, { configVersion: 2 }));
+
+    await approve(t, "user_reviewer", entryId, "rejected");
+
+    const entry = await entryOf(t, entryId);
+    expect(entry).toMatchObject({ status: "approved", reviewedBy: reviewerId });
+    expect(entry.rejectionReason).toBeUndefined();
+    const fresh = (await rowsOf(t, "ledger")).slice(4);
+    expect(fresh.map((row) => [row.userId, row.amount, "tierKey" in row.basis && row.basis.configVersion])).toEqual([
+      [anaId, 10, 2],
+      [biaId, 10, 2],
+    ]);
+    expect(fresh.every((row) => row.reversalOf === undefined)).toBe(true);
+  });
+
+  test("re-approval that would break a Cap is refused capReached", async () => {
+    const t = testConvex(modules);
+    const USER_DAY = { scope: "user", window: "day", max: 1, counts: "all" } as const;
+    const { entryId, competitionId, anaId } = await seedPending(t);
+    await reject(t, "user_reviewer", entryId, "pending");
+    // With the first Entry rejected, Ana records again; then a Cap is added.
+    await record(t, "user_ana", competitionId);
+    await t.run(async (ctx) => {
+      const { config } = (await ctx.db.get(competitionId))!;
+      await ctx.db.patch(competitionId, { config: { ...config, caps: [USER_DAY] } });
+    });
+
+    expect(await refusalOf(approve(t, "user_reviewer", entryId, "rejected"))).toEqual({
+      code: "capReached",
+      cap: USER_DAY,
+      userId: anaId,
+      windowStart: Date.UTC(2023, 10, 17),
+    });
+    expect((await entryOf(t, entryId)).status).toBe("rejected");
+  });
+});
+
+describe("entries.reviewQueue", () => {
+  function queue(t: TestBackend, clerkUserId: string, competitionId: Id<"competitions">, limit = 20) {
+    return as(t, clerkUserId).query(api.entries.reviewQueue, { competitionId, limit });
+  }
+
+  // Pending Entries recorded in this order: Dan's (Early Birds), then a group
+  // one by Ana with Bia whose occurredAt is earlier, then Caio's solo one. An
+  // incomplete and an approved Entry of Night Owls stay out of the queue.
+  async function seedQueue(t: TestBackend) {
+    const world = await seedWorld(t);
+    const { competitionId, anaId, biaId } = world;
+    const reviewers = await seedReviewers(t, competitionId);
+    const dans = await record(t, "user_dan", competitionId);
+    vi.setSystemTime(NOW + 1000);
+    const group = await record(t, "user_ana", competitionId, {
+      roster: [biaId],
+      occurredAt: AN_HOUR_AGO - 60 * 60 * 1000,
+      storageIds: await upload(t, "user_ana", 2),
+    });
+    await fulfil(t, "user_bia", group, await upload(t, "user_bia"));
+    vi.setSystemTime(NOW + 2000);
+    const caios = await record(t, "user_caio", competitionId);
+    await record(t, "user_bia", competitionId, { roster: [anaId] });
+    const approved = await record(t, "user_bia", competitionId);
+    await approve(t, "user_reviewer", approved, "pending");
+    return { ...world, ...reviewers, dans, group, caios };
+  }
+
+  test("lists the Competition's pending Entries oldest first, each with its Team, Tier, roster size and Evidence count", async () => {
+    const t = testConvex(modules);
+    const { competitionId, teamId, otherTeamId, dans, group, caios } = await seedQueue(t);
+
+    const { rows, hasMore } = await queue(t, "user_reviewer", competitionId);
+
+    expect(rows.map((row) => row.entryId)).toEqual([dans, group, caios]);
+    expect(hasMore).toBe(false);
+    expect(rows[0]).toEqual({
+      entryId: dans,
+      team: { teamId: otherTeamId, name: "Early Birds" },
+      tier: "regular",
+      tierLabel: "Regular",
+      occurredAt: AN_HOUR_AGO,
+      rosterSize: 1,
+      evidenceCount: 1,
+    });
+    expect(rows[1]).toMatchObject({ team: { teamId, name: "Night Owls" }, rosterSize: 2, evidenceCount: 3 });
+  });
+
+  test("leaves out a Reviewer's own Team, but not an Admin's", async () => {
+    const t = testConvex(modules);
+    const { competitionId, adminId, otherTeamId, dans, group, caios } = await seedQueue(t);
+    const managerId = await seedUser(t, "user_manager");
+    await seedCompetitionRole(t, managerId, competitionId, "competition_manager");
+    await seedTeamMember(t, managerId, otherTeamId);
+    await seedTeamMember(t, adminId, otherTeamId);
+
+    expect((await queue(t, "user_manager", competitionId)).rows.map((row) => row.entryId)).toEqual([group, caios]);
+    expect((await queue(t, "user_admin", competitionId)).rows.map((row) => row.entryId)).toEqual([dans, group, caios]);
+  });
+
+  test("returns at most limit rows and reports whether more remain", async () => {
+    const t = testConvex(modules);
+    const { competitionId, dans, group } = await seedQueue(t);
+
+    expect(await queue(t, "user_reviewer", competitionId, 2)).toMatchObject({
+      rows: [{ entryId: dans }, { entryId: group }],
+      hasMore: true,
+    });
+    expect((await queue(t, "user_reviewer", competitionId, 3)).hasMore).toBe(false);
+  });
+
+  test("refuses anyone without a Competition role or Admin", async () => {
+    const t = testConvex(modules);
+    const { competitionId } = await seedQueue(t);
+
+    expect(await refusalOf(queue(t, "user_ana", competitionId))).toEqual({ code: "forbidden" });
+    expect(await refusalOf(queue(t, "user_eva", competitionId))).toEqual({ code: "forbidden" });
+    expect(await refusalOf(t.query(api.entries.reviewQueue, { competitionId, limit: 5 }))).toEqual({
+      code: "unauthenticated",
+    });
+  });
+});
+
+describe("entries.listApproved", () => {
+  function listApproved(t: TestBackend, clerkUserId: string | null, teamId: Id<"teams">, limit = 20) {
+    const caller = clerkUserId === null ? t : as(t, clerkUserId);
+    return caller.query(api.entries.listApproved, { teamId, limit });
+  }
+
+  // Night Owls: a group Entry approved, rejected and re-approved, a solo one
+  // approved later in the day, and one rejected and one pending.
+  async function seedApproved(t: TestBackend) {
+    const world = await seedPending(t);
+    const { competitionId, entryId: group } = world;
+    await approve(t, "user_reviewer", group, "pending");
+    await reject(t, "user_reviewer", group, "approved");
+    await approve(t, "user_reviewer", group, "rejected");
+    const solo = await record(t, "user_caio", competitionId, { occurredAt: NOW - 60_000 });
+    await approve(t, "user_reviewer", solo, "pending");
+    const rejected = await record(t, "user_caio", competitionId);
+    await reject(t, "user_reviewer", rejected, "pending");
+    await record(t, "user_bia", competitionId);
+    return { ...world, group, solo };
+  }
+
+  test("lists a Team's approved Entries newest occurredAt first, with roster and Ledger total, to anyone", async () => {
+    const t = testConvex(modules);
+    const { teamId, group, solo, anaId, biaId, caioId } = await seedApproved(t);
+
+    for (const caller of [null, "user_eva", "user_dan"]) {
+      const { rows, hasMore } = await listApproved(t, caller, teamId);
+      expect(hasMore).toBe(false);
+      expect(rows).toEqual([
+        {
+          entryId: solo,
+          tier: "regular",
+          tierLabel: "Regular",
+          occurredAt: NOW - 60_000,
+          roster: [{ userId: caioId, user: { displayName: "Caio" } }],
+          points: 2,
+        },
+        {
+          entryId: group,
+          tier: "regular",
+          tierLabel: "Regular",
+          occurredAt: AN_HOUR_AGO,
+          roster: [
+            { userId: anaId, user: { displayName: "Ana" } },
+            { userId: biaId, user: { displayName: "Bia" } },
+          ],
+          points: 20,
+        },
+      ]);
+    }
+  });
+
+  test("returns at most limit rows and reports whether more remain", async () => {
+    const t = testConvex(modules);
+    const { teamId, solo } = await seedApproved(t);
+
+    expect(await listApproved(t, null, teamId, 1)).toMatchObject({ rows: [{ entryId: solo }], hasMore: true });
+  });
+
+  test("a soft-deleted Team is seen by a manager alone, and a draft's Team by no Player", async () => {
+    const t = testConvex(modules);
+    const { teamId, competitionId } = await seedApproved(t);
+    const managerId = await seedUser(t, "user_manager");
+    await seedCompetitionRole(t, managerId, competitionId, "competition_manager");
+    await t.run((ctx) => ctx.db.patch(teamId, { deletedAt: 3000 }));
+
+    expect(await refusalOf(listApproved(t, null, teamId))).toEqual({ code: "notFound" });
+    expect(await refusalOf(listApproved(t, "user_ana", teamId))).toEqual({ code: "notFound" });
+    expect((await listApproved(t, "user_manager", teamId)).rows).toHaveLength(2);
+
+    await t.run(async (ctx) => {
+      await ctx.db.patch(teamId, { deletedAt: undefined });
+      await ctx.db.patch(competitionId, { status: "draft" });
+    });
+    expect(await refusalOf(listApproved(t, "user_ana", teamId))).toEqual({ code: "notFound" });
+    expect((await listApproved(t, "user_manager", teamId)).rows).toHaveLength(2);
+  });
+});
+
+describe("Ledger rows of an Entry", () => {
+  test("carry the Entry's current Tier label and link to the Entry", async () => {
+    const t = testConvex(modules);
+    const { entryId, teamId, competitionId } = await seedPending(t);
+    await approve(t, "user_reviewer", entryId, "pending");
+    await reject(t, "user_reviewer", entryId, "approved");
+    // A label edit shows on every row, the Reversals' included.
+    await t.run(async (ctx) => {
+      const { config } = (await ctx.db.get(competitionId))!;
+      await ctx.db.patch(competitionId, {
+        config: {
+          ...config,
+          scoring: {
+            ...config.scoring,
+            tiers: config.scoring.tiers.map((tier) => (tier.key === "regular" ? { ...tier, label: "Everyday" } : tier)),
+          },
+        },
+      });
+    });
+
+    const { rows } = await as(t, "user_eva").query(api.ledger.listForTeam, { teamId, limit: 10 });
+
+    expect(rows).toHaveLength(4);
+    for (const row of rows) {
+      expect(row).toMatchObject({ sourceKind: "entry", label: "Everyday", href: `entries/${entryId}` });
+    }
+  });
+});
