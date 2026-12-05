@@ -2,10 +2,16 @@ import { m } from "@urban-legends/i18n";
 import type { ReactNode } from "react";
 import { Text, View } from "react-native";
 
-/** A full-screen status line while something the screen needs is on its way. */
-export function LoadingView({ children }: { children?: ReactNode }) {
+/**
+ * A status line while something is on its way: full-screen by default, or one
+ * line in place of a section of a scrolling screen with `section`.
+ */
+export function LoadingView({ children, section = false }: { children?: ReactNode; section?: boolean }) {
   return (
-    <View accessibilityLiveRegion="polite" className="flex-1 items-center justify-center bg-background p-6">
+    <View
+      accessibilityLiveRegion="polite"
+      className={section ? "py-2" : "flex-1 items-center justify-center bg-background p-6"}
+    >
       <Text className="font-sans text-muted-foreground">{children ?? m["common.loading"]()}</Text>
     </View>
   );

@@ -2,6 +2,7 @@ import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { m } from "@urban-legends/i18n";
 import { useState } from "react";
 import { Button, buttonVariants } from "~/components/ui/button";
+import { dialogBackdrop, dialogDescription, dialogPopup, dialogTitle } from "~/components/ui/dialog";
 import { toastRefusal } from "~/lib/refusal";
 
 type Props = {
@@ -34,10 +35,10 @@ export function ConfirmDialog({ open, title, body, confirmLabel, onConfirm, onCl
   return (
     <AlertDialog.Root open={open} onOpenChange={(next) => !next && onClose()}>
       <AlertDialog.Portal>
-        <AlertDialog.Backdrop className="fixed inset-0 z-40 bg-black/40" />
-        <AlertDialog.Popup className="fixed top-1/2 left-1/2 z-50 flex w-md max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-lg bg-background p-6 shadow-lg ring-1 ring-foreground/10 outline-none">
-          <AlertDialog.Title className="font-heading text-lg font-semibold">{title}</AlertDialog.Title>
-          <AlertDialog.Description className="text-sm text-muted-foreground">{body}</AlertDialog.Description>
+        <AlertDialog.Backdrop className={dialogBackdrop} />
+        <AlertDialog.Popup className={dialogPopup}>
+          <AlertDialog.Title className={dialogTitle}>{title}</AlertDialog.Title>
+          <AlertDialog.Description className={dialogDescription}>{body}</AlertDialog.Description>
           <div className="flex justify-end gap-2">
             <AlertDialog.Close className={buttonVariants({ variant: "outline" })}>
               {m["common.cancel"]()}

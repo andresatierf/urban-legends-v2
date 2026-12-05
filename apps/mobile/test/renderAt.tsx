@@ -1,7 +1,7 @@
 import { jest } from "@jest/globals";
 import { createTestClient, fakeUseAuth, type TestBackend, testConvex } from "@urban-legends/backend/testing";
 import { modules } from "@urban-legends/backend/testing/modules.jest";
-import type { FunctionReference } from "convex/server";
+import { type FunctionReference, getFunctionName } from "convex/server";
 // Needs @testing-library/react-native 13: renderRouter breaks on RNTL 14
 // (expo/expo#47444). package.json pins it until SDK 58.
 import { renderRouter } from "expo-router/testing-library";
@@ -28,7 +28,18 @@ type RenderAtOptions<Seeded> = {
    * (such as provisioning) is otherwise gone before the first look.
    */
   holdMutations?: boolean;
+  /**
+   * Keeps every live query this picks (by function name, such as "users:viewer",
+   * and args) loading until `releaseQueries()`, so a test can see a screen
+   * while one of its reads is still on its way.
+   */
+  holdQueries?: (name: string, args: Record<string, unknown>) => boolean;
 };
+
+type WatchQuery = (
+  query: FunctionReference<"query">,
+  args?: Record<string, unknown>,
+) => { onUpdate: (callback: () => void) => () => void; localQueryResult: () => unknown };
 
 /**
  * Renders the whole app at `url` over a fresh in-memory backend, signed in to
@@ -39,7 +50,7 @@ type RenderAtOptions<Seeded> = {
  */
 export async function renderAt<Seeded = unknown>(
   url: string | ((seeded: Seeded | undefined) => string),
-  { as = null, seed, holdMutations = false }: RenderAtOptions<Seeded> = {},
+  { as = null, seed, holdMutations = false, holdQueries }: RenderAtOptions<Seeded> = {},
 ) {
   const { client, t } = createTestClient(testConvex(modules));
   const seeded = await seed?.(t);
@@ -52,6 +63,33 @@ export async function renderAt<Seeded = unknown>(
     return send(...args);
   });
   client.mutation = mutation as unknown as typeof client.mutation;
+
+  let queriesHeld = holdQueries !== undefined;
+  const heldListeners = new Set<() => void>();
+  const releaseQueries = () => {
+    queriesHeld = false;
+    for (const listener of heldListeners) listener();
+  };
+  if (holdQueries !== undefined) {
+    const watch = client.watchQuery.bind(client) as unknown as WatchQuery;
+    const held: WatchQuery = (query, args = {}) => {
+      const inner = watch(query, args);
+      if (!holdQueries(getFunctionName(query), args)) return inner;
+      return {
+        ...inner,
+        onUpdate(callback) {
+          heldListeners.add(callback);
+          const unsubscribe = inner.onUpdate(callback);
+          return () => {
+            heldListeners.delete(callback);
+            unsubscribe();
+          };
+        },
+        localQueryResult: () => (queriesHeld ? undefined : inner.localQueryResult()),
+      };
+    };
+    client.watchQuery = held as unknown as typeof client.watchQuery;
+  }
 
   const signOut = jest.fn(async () => {});
   // One object for every call: a fresh one per render loops the provider's effects.
@@ -74,5 +112,5 @@ export async function renderAt<Seeded = unknown>(
     { initialUrl: typeof url === "string" ? url : url(seeded) },
   );
 
-  return { screen, t, signOut, mutation, releaseMutations };
+  return { screen, t, signOut, mutation, releaseMutations, releaseQueries };
 }

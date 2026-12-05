@@ -80,11 +80,11 @@ A scoring effort a **Team** records at an instant, declared by one **TeamMember*
 _Avoid_: Activity (v1 name), Submission, effort.
 
 **Participation**:
-A **User**'s declared spot on an **Entry**'s roster and, once confirmed, their fulfilment record, carrying their own **Evidence**.
+A **User**'s declared spot on an **Entry**'s roster and, once confirmed, their fulfilment record, carrying their own **Evidence**. The Entry's creator always holds the first one. Leaving the **Team** drops an unfulfilled Participation from an open Entry; a fulfilled one stays.
 _Avoid_: contribution, member submission.
 
 **Evidence**:
-An item of proof of a configured kind (today: image) attached to a **Participation** or a **MissionClaim**.
+An item of proof of a configured kind (today: image) attached to a **Participation** or a **MissionClaim**. Replaceable while its owner is open; kept once the owner is approved or rejected.
 _Avoid_: photo, attachment, proof.
 
 **Fulfilment**:
