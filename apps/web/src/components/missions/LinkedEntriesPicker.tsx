@@ -13,24 +13,31 @@ const PAGE = 20;
 type Page = FunctionReturnType<typeof api.missionClaims.linkableEntries>;
 
 /**
- * The viewer's Team's linkable Entries (incomplete, pending or approved), newest
+ * A Team's linkable Entries (the viewer's own, or `teamId`'s for a Reviewer
+ * recording a completion) (incomplete, pending or approved), newest
  * first, as a checkbox per Entry: its Tier, when it happened in the
  * Competition's zone, and its status. Show more raises the limit of the one
  * live query.
  */
 export function LinkedEntriesPicker({
   competitionId,
+  teamId,
   timeZone,
   value,
   onChange,
 }: {
   competitionId: Id<"competitions">;
+  teamId?: Id<"teams">;
   timeZone: string;
   value: Id<"entries">[];
   onChange: (update: (current: Id<"entries">[]) => Id<"entries">[]) => void;
 }) {
   const [limit, setLimit] = useState(PAGE);
-  const result = useQuery(api.missionClaims.linkableEntries, { competitionId, limit });
+  const result = useQuery(api.missionClaims.linkableEntries, {
+    competitionId,
+    ...(teamId !== undefined && { teamId }),
+    limit,
+  });
   // New args make the query undefined until they load: the last page stays up meanwhile.
   const last = useRef<Page | undefined>(undefined);
   if (result !== undefined) last.current = result;
@@ -42,7 +49,7 @@ export function LinkedEntriesPicker({
       {page === undefined ? (
         <p className="text-sm text-muted-foreground">{m["common.loading"]()}</p>
       ) : page.rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{m["claim.noLinkable"]()}</p>
+        <p className="text-sm text-muted-foreground">{teamId === undefined ? m["claim.noLinkable"]() : m["recordCompletion.noLinkable"]()}</p>
       ) : (
         page.rows.map((entry) => (
           <label key={entry.entryId} className="inline-flex flex-wrap items-center gap-2 text-sm">

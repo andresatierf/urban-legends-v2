@@ -6,6 +6,7 @@ import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useId } from "react";
+import { RecordCompletion } from "~/components/missions/RecordCompletion";
 import { ClaimStatusBadge, MissionWindow } from "~/components/missions/PlayerMissionParts";
 import { LoadingView, NotFound, RouteError } from "~/components/states";
 import { Badge } from "~/components/ui/badge";
@@ -47,6 +48,8 @@ function MissionPage() {
         </p>
         <p className="text-sm text-muted-foreground">{m["missions.teamsCompleted"]({ count: mission.teamsCompleted })}</p>
       </header>
+
+      {mission.canRecord && <RecordCompletion mission={mission} />}
 
       <section aria-labelledby="mission-criterion" className="flex flex-col gap-2">
         <h2 id="mission-criterion" className={sectionHeading}>

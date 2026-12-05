@@ -12,6 +12,7 @@ import { ConfirmDialog } from "~/components/ConfirmDialog";
 import { EntryStatusBadge } from "~/components/entries/EntryParts";
 import { EvidencePicker, type PickedImage } from "~/components/entries/EvidencePicker";
 import { EvidenceThumbnail, EvidenceViewer, type Viewing } from "~/components/entries/EvidenceViewer";
+import { ClaimReviewActions } from "~/components/missions/ClaimReviewActions";
 import { LinkedEntriesPicker } from "~/components/missions/LinkedEntriesPicker";
 import { ClaimStatusBadge } from "~/components/missions/PlayerMissionParts";
 import { LoadingView, NotFound, RouteError } from "~/components/states";
@@ -67,6 +68,7 @@ function ClaimPage() {
         {claim.note !== undefined && <p className="whitespace-pre-line">{claim.note}</p>}
       </header>
 
+      <ClaimReviewActions claim={claim} />
       <ClaimManagement claim={claim} timeZone={timeZone} />
 
       <section aria-labelledby="claim-linked" className="flex flex-col gap-2">

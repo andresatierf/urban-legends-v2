@@ -1120,5 +1120,51 @@
   "claim.withdrawTitle": "Withdraw this claim?",
   "claim.withdrawBody": "The claim's evidence is deleted, and your team can claim the mission again.",
   "claim.withdrawn": "Claim withdrawn.",
-  "claim.changedMeanwhile": "This claim changed in the meantime. Check it and try again."
+  "claim.changedMeanwhile": "This claim changed in the meantime. Check it and try again.",
+  "claimReview.queueLabel": "Claims to review",
+  "claimReview.emptyBody": "Pending claims from the teams you review show up here, oldest first.",
+  "claimReview.linkedCount": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "{count} linked entry",
+        "countPlural=other": "{count} linked entries"
+      }
+    }
+  ],
+  "claimReview.approveTitle": "Approve this claim?",
+  "claimReview.approveAgainTitle": "Approve this claim again?",
+  "claimReview.preview": [
+    {
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural"
+      ],
+      "selectors": [
+        "countPlural"
+      ],
+      "match": {
+        "countPlural=one": "Approving awards {count} point.",
+        "countPlural=other": "Approving awards {count} points."
+      }
+    }
+  ],
+  "claimReview.rejectTitle": "Reject this claim",
+  "claimReview.approved": "Claim approved.",
+  "claimReview.rejected": "Claim rejected.",
+  "recordCompletion.action": "Record completion",
+  "recordCompletion.title": "Record a completion",
+  "recordCompletion.description": "For a completion you saw. The team gets the mission's points at once.",
+  "recordCompletion.team": "Team",
+  "recordCompletion.note": "Note",
+  "recordCompletion.noteInvalid": "A note needs 1 to {max} characters.",
+  "recordCompletion.noLinkable": "This team has no entries to link.",
+  "recordCompletion.submit": "Record",
+  "recordCompletion.recorded": "Completion recorded."
 }
