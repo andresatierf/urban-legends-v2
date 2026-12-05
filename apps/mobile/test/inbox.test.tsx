@@ -123,7 +123,28 @@ test("tapping a row marks it read and opens its target", async () => {
   fireEvent.press(await screen.findByText("Entry approved"));
 
   await waitFor(() => expect(screen.getPathname()).toBe(`/entries/${entryId}`));
+  expect(await screen.findByRole("header", { name: "Regular" })).toBeTruthy();
+  expect(screen.getByText("Approved")).toBeTruthy();
   expect((await t.run((ctx) => ctx.db.get(row._id)))?.readAt).toBeDefined();
+});
+
+test("a participation request opens Fulfil participation for its Entry", async () => {
+  let entryId: Id<"entries"> | undefined;
+  const { screen } = await renderAt("/inbox", {
+    as: "user_2026_member",
+    seed: async (t) => {
+      const competitionId = await seedSeason(t, "2026");
+      const team = await teamOf(t, competitionId);
+      entryId = (await t.run((ctx) => ctx.db.query("entries").first()))!._id;
+      await seedNotifications(t, await userIdOf(t, "user_2026_member"), [
+        { competitionId, event: { kind: "participationRequested", entryId, teamId: team._id } },
+      ]);
+    },
+  });
+
+  fireEvent.press(await screen.findByText("Confirm your participation"));
+
+  await waitFor(() => expect(screen.getPathname()).toBe(`/entries/${entryId}/fulfil`));
 });
 
 test("an adjustment opens My Team at the Ledger", async () => {

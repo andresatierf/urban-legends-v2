@@ -3,6 +3,7 @@ import type { Id } from "@urban-legends/backend/dataModel";
 import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
+import { Link } from "expo-router";
 import { Linking, Pressable, ScrollView, Text, View } from "react-native";
 import { formatInstant } from "../../../competition/format";
 import { type CompetitionRow, useCompetition } from "../../../competition/SelectedCompetitionProvider";
@@ -55,6 +56,10 @@ export default function Home() {
         viewer !== undefined &&
         "membership" in viewer &&
         viewer.membership === "captain" && <NeedsYou teamId={viewer.teamId as Id<"teams">} />}
+
+      {competition.status === "active" && viewer !== undefined && "teamId" in viewer && viewer.teamId !== undefined && (
+        <EntriesNeedingYou competition={competition} />
+      )}
 
       {holdsRole && (
         <View className="gap-2 rounded-lg border border-border bg-card p-4">
@@ -151,6 +156,43 @@ function NeedsYou({ teamId }: { teamId: Id<"teams"> }) {
         {m["home.needsYou"]()}
       </Text>
       <LinkButton href="/team" label={m["home.pendingRequests"]({ count: pending.requests.length })} />
+    </View>
+  );
+}
+
+// What waits on a Player while the Competition is active: up to three open
+// Entries still missing their Fulfilment, each opening Fulfil Participation.
+// Mounted only with a live Team, since listForTeam refuses anyone without one.
+function EntriesNeedingYou({ competition }: { competition: CompetitionRow }) {
+  const page = useQuery(api.entries.listForTeam, { competitionId: competition._id, filter: "needsMe", limit: 3 });
+  if (page === undefined || page.rows.length === 0) return null;
+
+  return (
+    <View testID="needs-you-entries" className="gap-3 rounded-lg border border-border bg-card p-4">
+      <Text accessibilityRole="header" className="font-sans font-medium text-card-foreground">
+        {m["home.needsYou"]()}
+      </Text>
+      {page.rows.map((row) => {
+        const when = formatInstant(row.occurredAt, competition.timezone);
+        return (
+          <Link
+            key={row.entryId}
+            href={{ pathname: "/entries/[entryId]/fulfil", params: { entryId: row.entryId } }}
+            asChild
+          >
+            <Pressable
+              testID={`needs-you-${row.entryId}`}
+              accessibilityRole="link"
+              accessibilityLabel={`${row.tierLabel}, ${when}`}
+              className="gap-1 rounded-md border border-border p-3"
+            >
+              <Text className="font-sans font-medium text-card-foreground">{row.tierLabel}</Text>
+              <Text className="font-sans text-sm text-muted-foreground">{when}</Text>
+            </Pressable>
+          </Link>
+        );
+      })}
+      <LinkButton href={{ pathname: "/entries", params: { needsMe: "1" } }} label={m["entries.seeAll"]()} />
     </View>
   );
 }
