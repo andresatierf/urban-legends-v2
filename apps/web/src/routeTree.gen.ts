@@ -23,12 +23,13 @@ import { Route as CCompetitionIdIndexRouteImport } from './routes/c.$competition
 import { Route as CCompetitionIdSignedInRouteImport } from './routes/c.$competitionId._signedIn'
 import { Route as CCompetitionIdMissionsRouteImport } from './routes/c.$competitionId.missions'
 import { Route as CCompetitionIdStandingsRouteImport } from './routes/c.$competitionId.standings'
-import { Route as CCompetitionIdSignedInEntriesRouteImport } from './routes/c.$competitionId._signedIn.entries'
 import { Route as CCompetitionIdSignedInManageRouteImport } from './routes/c.$competitionId._signedIn.manage'
 import { Route as CCompetitionIdSignedInReviewRouteImport } from './routes/c.$competitionId._signedIn.review'
 import { Route as CCompetitionIdTeamsIndexRouteImport } from './routes/c.$competitionId.teams.index'
 import { Route as CCompetitionIdTeamsTeamIdRouteImport } from './routes/c.$competitionId.teams.$teamId'
 import { Route as CCompetitionIdSignedInEntriesIndexRouteImport } from './routes/c.$competitionId._signedIn.entries.index'
+import { Route as CCompetitionIdSignedInEntriesEntryIdRouteImport } from './routes/c.$competitionId._signedIn.entries.$entryId'
+import { Route as CCompetitionIdSignedInEntriesNewRouteImport } from './routes/c.$competitionId._signedIn.entries.new'
 import { Route as CCompetitionIdSignedInManageIndexRouteImport } from './routes/c.$competitionId._signedIn.manage.index'
 import { Route as CCompetitionIdSignedInManageConfigurationRouteImport } from './routes/c.$competitionId._signedIn.manage.configuration'
 import { Route as CCompetitionIdSignedInManageLedgerRouteImport } from './routes/c.$competitionId._signedIn.manage.ledger'
@@ -109,12 +110,6 @@ const CCompetitionIdStandingsRoute = CCompetitionIdStandingsRouteImport.update({
   path: '/standings',
   getParentRoute: () => CCompetitionIdRoute,
 } as any)
-const CCompetitionIdSignedInEntriesRoute =
-  CCompetitionIdSignedInEntriesRouteImport.update({
-    id: '/entries',
-    path: '/entries',
-    getParentRoute: () => CCompetitionIdSignedInRoute,
-  } as any)
 const CCompetitionIdSignedInManageRoute =
   CCompetitionIdSignedInManageRouteImport.update({
     id: '/manage',
@@ -141,9 +136,21 @@ const CCompetitionIdTeamsTeamIdRoute =
   } as any)
 const CCompetitionIdSignedInEntriesIndexRoute =
   CCompetitionIdSignedInEntriesIndexRouteImport.update({
-    id: '/',
-    path: '/',
-    getParentRoute: () => CCompetitionIdSignedInEntriesRoute,
+    id: '/entries/',
+    path: '/entries/',
+    getParentRoute: () => CCompetitionIdSignedInRoute,
+  } as any)
+const CCompetitionIdSignedInEntriesEntryIdRoute =
+  CCompetitionIdSignedInEntriesEntryIdRouteImport.update({
+    id: '/entries/$entryId',
+    path: '/entries/$entryId',
+    getParentRoute: () => CCompetitionIdSignedInRoute,
+  } as any)
+const CCompetitionIdSignedInEntriesNewRoute =
+  CCompetitionIdSignedInEntriesNewRouteImport.update({
+    id: '/entries/new',
+    path: '/entries/new',
+    getParentRoute: () => CCompetitionIdSignedInRoute,
   } as any)
 const CCompetitionIdSignedInManageIndexRoute =
   CCompetitionIdSignedInManageIndexRouteImport.update({
@@ -225,11 +232,12 @@ export interface FileRoutesByFullPath {
   '/c/$competitionId/missions': typeof CCompetitionIdMissionsRoute
   '/c/$competitionId/standings': typeof CCompetitionIdStandingsRoute
   '/c/$competitionId/': typeof CCompetitionIdIndexRoute
-  '/c/$competitionId/entries': typeof CCompetitionIdSignedInEntriesRouteWithChildren
   '/c/$competitionId/manage': typeof CCompetitionIdSignedInManageRouteWithChildren
   '/c/$competitionId/review': typeof CCompetitionIdSignedInReviewRouteWithChildren
   '/c/$competitionId/teams/$teamId': typeof CCompetitionIdTeamsTeamIdRoute
   '/c/$competitionId/teams/': typeof CCompetitionIdTeamsIndexRoute
+  '/c/$competitionId/entries/$entryId': typeof CCompetitionIdSignedInEntriesEntryIdRoute
+  '/c/$competitionId/entries/new': typeof CCompetitionIdSignedInEntriesNewRoute
   '/c/$competitionId/manage/configuration': typeof CCompetitionIdSignedInManageConfigurationRoute
   '/c/$competitionId/manage/ledger': typeof CCompetitionIdSignedInManageLedgerRoute
   '/c/$competitionId/manage/missions': typeof CCompetitionIdSignedInManageMissionsRoute
@@ -257,6 +265,8 @@ export interface FileRoutesByTo {
   '/c/$competitionId/standings': typeof CCompetitionIdStandingsRoute
   '/c/$competitionId/teams/$teamId': typeof CCompetitionIdTeamsTeamIdRoute
   '/c/$competitionId/teams': typeof CCompetitionIdTeamsIndexRoute
+  '/c/$competitionId/entries/$entryId': typeof CCompetitionIdSignedInEntriesEntryIdRoute
+  '/c/$competitionId/entries/new': typeof CCompetitionIdSignedInEntriesNewRoute
   '/c/$competitionId/manage/configuration': typeof CCompetitionIdSignedInManageConfigurationRoute
   '/c/$competitionId/manage/ledger': typeof CCompetitionIdSignedInManageLedgerRoute
   '/c/$competitionId/manage/missions': typeof CCompetitionIdSignedInManageMissionsRoute
@@ -286,11 +296,12 @@ export interface FileRoutesById {
   '/c/$competitionId/missions': typeof CCompetitionIdMissionsRoute
   '/c/$competitionId/standings': typeof CCompetitionIdStandingsRoute
   '/c/$competitionId/': typeof CCompetitionIdIndexRoute
-  '/c/$competitionId/_signedIn/entries': typeof CCompetitionIdSignedInEntriesRouteWithChildren
   '/c/$competitionId/_signedIn/manage': typeof CCompetitionIdSignedInManageRouteWithChildren
   '/c/$competitionId/_signedIn/review': typeof CCompetitionIdSignedInReviewRouteWithChildren
   '/c/$competitionId/teams/$teamId': typeof CCompetitionIdTeamsTeamIdRoute
   '/c/$competitionId/teams/': typeof CCompetitionIdTeamsIndexRoute
+  '/c/$competitionId/_signedIn/entries/$entryId': typeof CCompetitionIdSignedInEntriesEntryIdRoute
+  '/c/$competitionId/_signedIn/entries/new': typeof CCompetitionIdSignedInEntriesNewRoute
   '/c/$competitionId/_signedIn/manage/configuration': typeof CCompetitionIdSignedInManageConfigurationRoute
   '/c/$competitionId/_signedIn/manage/ledger': typeof CCompetitionIdSignedInManageLedgerRoute
   '/c/$competitionId/_signedIn/manage/missions': typeof CCompetitionIdSignedInManageMissionsRoute
@@ -319,11 +330,12 @@ export interface FileRouteTypes {
     | '/c/$competitionId/missions'
     | '/c/$competitionId/standings'
     | '/c/$competitionId/'
-    | '/c/$competitionId/entries'
     | '/c/$competitionId/manage'
     | '/c/$competitionId/review'
     | '/c/$competitionId/teams/$teamId'
     | '/c/$competitionId/teams/'
+    | '/c/$competitionId/entries/$entryId'
+    | '/c/$competitionId/entries/new'
     | '/c/$competitionId/manage/configuration'
     | '/c/$competitionId/manage/ledger'
     | '/c/$competitionId/manage/missions'
@@ -351,6 +363,8 @@ export interface FileRouteTypes {
     | '/c/$competitionId/standings'
     | '/c/$competitionId/teams/$teamId'
     | '/c/$competitionId/teams'
+    | '/c/$competitionId/entries/$entryId'
+    | '/c/$competitionId/entries/new'
     | '/c/$competitionId/manage/configuration'
     | '/c/$competitionId/manage/ledger'
     | '/c/$competitionId/manage/missions'
@@ -379,11 +393,12 @@ export interface FileRouteTypes {
     | '/c/$competitionId/missions'
     | '/c/$competitionId/standings'
     | '/c/$competitionId/'
-    | '/c/$competitionId/_signedIn/entries'
     | '/c/$competitionId/_signedIn/manage'
     | '/c/$competitionId/_signedIn/review'
     | '/c/$competitionId/teams/$teamId'
     | '/c/$competitionId/teams/'
+    | '/c/$competitionId/_signedIn/entries/$entryId'
+    | '/c/$competitionId/_signedIn/entries/new'
     | '/c/$competitionId/_signedIn/manage/configuration'
     | '/c/$competitionId/_signedIn/manage/ledger'
     | '/c/$competitionId/_signedIn/manage/missions'
@@ -507,13 +522,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CCompetitionIdStandingsRouteImport
       parentRoute: typeof CCompetitionIdRoute
     }
-    '/c/$competitionId/_signedIn/entries': {
-      id: '/c/$competitionId/_signedIn/entries'
-      path: '/entries'
-      fullPath: '/c/$competitionId/entries'
-      preLoaderRoute: typeof CCompetitionIdSignedInEntriesRouteImport
-      parentRoute: typeof CCompetitionIdSignedInRoute
-    }
     '/c/$competitionId/_signedIn/manage': {
       id: '/c/$competitionId/_signedIn/manage'
       path: '/manage'
@@ -544,10 +552,24 @@ declare module '@tanstack/react-router' {
     }
     '/c/$competitionId/_signedIn/entries/': {
       id: '/c/$competitionId/_signedIn/entries/'
-      path: '/'
+      path: '/entries'
       fullPath: '/c/$competitionId/entries/'
       preLoaderRoute: typeof CCompetitionIdSignedInEntriesIndexRouteImport
-      parentRoute: typeof CCompetitionIdSignedInEntriesRoute
+      parentRoute: typeof CCompetitionIdSignedInRoute
+    }
+    '/c/$competitionId/_signedIn/entries/$entryId': {
+      id: '/c/$competitionId/_signedIn/entries/$entryId'
+      path: '/entries/$entryId'
+      fullPath: '/c/$competitionId/entries/$entryId'
+      preLoaderRoute: typeof CCompetitionIdSignedInEntriesEntryIdRouteImport
+      parentRoute: typeof CCompetitionIdSignedInRoute
+    }
+    '/c/$competitionId/_signedIn/entries/new': {
+      id: '/c/$competitionId/_signedIn/entries/new'
+      path: '/entries/new'
+      fullPath: '/c/$competitionId/entries/new'
+      preLoaderRoute: typeof CCompetitionIdSignedInEntriesNewRouteImport
+      parentRoute: typeof CCompetitionIdSignedInRoute
     }
     '/c/$competitionId/_signedIn/manage/': {
       id: '/c/$competitionId/_signedIn/manage/'
@@ -647,21 +669,6 @@ const SignedInRouteWithChildren = SignedInRoute._addFileChildren(
   SignedInRouteChildren,
 )
 
-interface CCompetitionIdSignedInEntriesRouteChildren {
-  CCompetitionIdSignedInEntriesIndexRoute: typeof CCompetitionIdSignedInEntriesIndexRoute
-}
-
-const CCompetitionIdSignedInEntriesRouteChildren: CCompetitionIdSignedInEntriesRouteChildren =
-  {
-    CCompetitionIdSignedInEntriesIndexRoute:
-      CCompetitionIdSignedInEntriesIndexRoute,
-  }
-
-const CCompetitionIdSignedInEntriesRouteWithChildren =
-  CCompetitionIdSignedInEntriesRoute._addFileChildren(
-    CCompetitionIdSignedInEntriesRouteChildren,
-  )
-
 interface CCompetitionIdSignedInManageRouteChildren {
   CCompetitionIdSignedInManageConfigurationRoute: typeof CCompetitionIdSignedInManageConfigurationRoute
   CCompetitionIdSignedInManageLedgerRoute: typeof CCompetitionIdSignedInManageLedgerRoute
@@ -711,22 +718,28 @@ const CCompetitionIdSignedInReviewRouteWithChildren =
   )
 
 interface CCompetitionIdSignedInRouteChildren {
-  CCompetitionIdSignedInEntriesRoute: typeof CCompetitionIdSignedInEntriesRouteWithChildren
   CCompetitionIdSignedInManageRoute: typeof CCompetitionIdSignedInManageRouteWithChildren
   CCompetitionIdSignedInReviewRoute: typeof CCompetitionIdSignedInReviewRouteWithChildren
+  CCompetitionIdSignedInEntriesEntryIdRoute: typeof CCompetitionIdSignedInEntriesEntryIdRoute
+  CCompetitionIdSignedInEntriesNewRoute: typeof CCompetitionIdSignedInEntriesNewRoute
   CCompetitionIdSignedInTeamsNewRoute: typeof CCompetitionIdSignedInTeamsNewRoute
+  CCompetitionIdSignedInEntriesIndexRoute: typeof CCompetitionIdSignedInEntriesIndexRoute
   CCompetitionIdSignedInTeamsTeamIdRequestsRoute: typeof CCompetitionIdSignedInTeamsTeamIdRequestsRoute
 }
 
 const CCompetitionIdSignedInRouteChildren: CCompetitionIdSignedInRouteChildren =
   {
-    CCompetitionIdSignedInEntriesRoute:
-      CCompetitionIdSignedInEntriesRouteWithChildren,
     CCompetitionIdSignedInManageRoute:
       CCompetitionIdSignedInManageRouteWithChildren,
     CCompetitionIdSignedInReviewRoute:
       CCompetitionIdSignedInReviewRouteWithChildren,
+    CCompetitionIdSignedInEntriesEntryIdRoute:
+      CCompetitionIdSignedInEntriesEntryIdRoute,
+    CCompetitionIdSignedInEntriesNewRoute:
+      CCompetitionIdSignedInEntriesNewRoute,
     CCompetitionIdSignedInTeamsNewRoute: CCompetitionIdSignedInTeamsNewRoute,
+    CCompetitionIdSignedInEntriesIndexRoute:
+      CCompetitionIdSignedInEntriesIndexRoute,
     CCompetitionIdSignedInTeamsTeamIdRequestsRoute:
       CCompetitionIdSignedInTeamsTeamIdRequestsRoute,
   }
