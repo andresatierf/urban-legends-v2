@@ -37,7 +37,7 @@ describe("nextLifecycleStep", () => {
 });
 
 describe("REFUSAL_CODES", () => {
-  test("lists the thirty-six refusal codes in order", () => {
+  test("lists the forty-four refusal codes in order", () => {
     expect(REFUSAL_CODES).toEqual([
       "unauthenticated",
       "notProvisioned",
@@ -75,6 +75,14 @@ describe("REFUSAL_CODES", () => {
       "invalidUpload",
       "invalidEvidenceCount",
       "capReached",
+      "invalidMissionTitle",
+      "invalidMissionDescription",
+      "invalidMissionPoints",
+      "invalidCompletionLimit",
+      "invalidMissionWindow",
+      "completionLimitReached",
+      "claimPending",
+      "invalidLinkedEntry",
     ]);
   });
 });
