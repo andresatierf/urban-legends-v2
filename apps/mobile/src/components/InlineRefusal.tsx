@@ -6,8 +6,9 @@ import { refusalMessage } from "../session/refusal";
  * Runs a control's write and keeps the refusal it ends in, for an <InlineRefusal>
  * beside that control. `run` resolves true once the write lands: callers change
  * local state only then, so nothing is shown before the backend has accepted it.
+ * `describe` words the refusal, `refusalMessage` unless given.
  */
-export function useInlineRefusal() {
+export function useInlineRefusal(describe: (error: unknown) => string = refusalMessage) {
   const [message, setMessage] = useState<string | undefined>(undefined);
   const [pending, setPending] = useState(false);
 
@@ -18,12 +19,12 @@ export function useInlineRefusal() {
       await write();
       return true;
     } catch (error) {
-      setMessage(refusalMessage(error));
+      setMessage(describe(error));
       return false;
     } finally {
       setPending(false);
     }
-  }, []);
+  }, [describe]);
 
   return { message, pending, run };
 }

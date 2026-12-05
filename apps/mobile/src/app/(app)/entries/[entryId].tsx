@@ -1,12 +1,14 @@
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
 import { m } from "@urban-legends/i18n";
-import { useQuery } from "convex/react";
+import { useQueries, useQuery } from "convex/react";
 import { Link, useLocalSearchParams } from "expo-router";
+import { useMemo, useRef } from "react";
 import { Image, Pressable, ScrollView, Text, View } from "react-native";
 import { formatInstant } from "../../../competition/format";
 import { LinkButton } from "../../../components/LinkButton";
 import { LoadingView } from "../../../components/LoadingView";
+import { type Entry as EntryView, EntryActions } from "../../../entries/EntryEditing";
 import { ENTRY_STATUS_LABEL, RosterMark } from "../../../entries/EntryParts";
 import { useSession } from "../../../session/session";
 
@@ -15,11 +17,24 @@ import { useSession } from "../../../session/session";
 // Anyone else gets notFound, which useQuery throws to the (app) ErrorBoundary.
 // Evidence ids come only with viewEvidence, so a stranger sees no thumbnails.
 // Times are the Competition's, read from the Entry, not the selected one.
+// The viewer's own Delete makes the Entry notFound before the screen has left,
+// so while `leaving` is set that refusal waits here instead of reaching the
+// boundary; any other refusal is thrown on, as useQuery would.
 export default function Entry() {
   const { entryId } = useLocalSearchParams<{ entryId: string }>();
-  const entry = useQuery(api.entries.get, { entryId: entryId as Id<"entries"> });
+  const queries = useMemo(
+    () => ({ entry: { query: api.entries.get, args: { entryId: entryId as Id<"entries"> } } }),
+    [entryId],
+  );
+  const result: EntryView | Error | undefined = useQueries(queries).entry;
+  const leaving = useRef(false);
   const session = useSession();
 
+  if (result instanceof Error) {
+    if (leaving.current) return <LoadingView />;
+    throw result;
+  }
+  const entry = result;
   if (entry === undefined || session.state !== "signedIn") return <LoadingView />;
   const own = entry.participations.find((p) => p.userId === session.viewer.user._id);
 
@@ -56,6 +71,7 @@ export default function Entry() {
           label={own?.fulfilled === true ? m["entries.replaceEvidence"]() : m["entries.fulfil"]()}
         />
       )}
+      <EntryActions entry={entry} leaving={leaving} />
 
       <View className="gap-3">
         <Text accessibilityRole="header" className="font-heading text-lg font-semibold text-foreground">

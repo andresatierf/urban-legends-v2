@@ -135,6 +135,10 @@ function ShellNavigator() {
           options={{ ...pushed, presentation: "modal", title: m["shell.fulfilParticipation"]() }}
         />
         <Stack.Screen
+          name="entries/[entryId]/edit"
+          options={{ ...pushed, presentation: "modal", title: m["entries.editTitle"]() }}
+        />
+        <Stack.Screen
           name="evidence/[evidenceId]"
           options={{ ...pushed, presentation: "modal", title: m["entries.evidence"]() }}
         />

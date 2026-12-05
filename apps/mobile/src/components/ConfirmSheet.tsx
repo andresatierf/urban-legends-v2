@@ -5,7 +5,8 @@ import { Sheet } from "./Sheet";
 
 /**
  * A Sheet that asks before a write. It closes only once the write lands; a
- * refusal stays under the confirm button, inside the sheet.
+ * refusal stays under the confirm button, inside the sheet, worded by
+ * `describeRefusal` when given.
  */
 export function ConfirmSheet({
   title,
@@ -13,14 +14,16 @@ export function ConfirmSheet({
   confirmLabel,
   onConfirm,
   onClose,
+  describeRefusal,
 }: {
   title: string;
   body: string;
   confirmLabel: string;
   onConfirm: () => Promise<unknown>;
   onClose: () => void;
+  describeRefusal?: (error: unknown) => string;
 }) {
-  const { message, pending, run } = useInlineRefusal();
+  const { message, pending, run } = useInlineRefusal(describeRefusal);
 
   const confirm = async () => {
     if (await run(onConfirm)) onClose();

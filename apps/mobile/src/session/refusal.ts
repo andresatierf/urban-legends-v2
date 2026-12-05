@@ -32,7 +32,9 @@ function refusalData(error: unknown): Record<string, unknown> {
  * it. `capReached` names the Cap, the day or week and, for a per-person Cap, the
  * member `memberName` resolves from its `userId`; it falls back to the bare
  * message when that name is unknown. `invalidEvidenceCount` gives the range it
- * asks for. Anything else is `refusalMessage`'s.
+ * asks for. `invalidTransition` means the Entry was reviewed, deleted or
+ * otherwise moved on since it was loaded (the generic message speaks of
+ * Competition phases). Anything else is `refusalMessage`'s.
  */
 export function entryRefusalText(
   error: unknown,
@@ -49,5 +51,6 @@ export function entryRefusalText(
     const { min, max } = refusalData(error) as { min: number; max: number };
     return m["error.invalidEvidenceCount.range"]({ min, max });
   }
+  if (code === "invalidTransition") return m["entries.changedMeanwhile"]();
   return refusalMessage(error);
 }

@@ -818,6 +818,7 @@
   "entries.removeImageAt": "Remove image {index}",
   "entries.cameraDenied": "Allow camera access in Settings to take a photo.",
   "entries.nothingToFulfil": "There is nothing for you to fulfil on this entry.",
+  "entries.nothingToEdit": "There is nothing for you to edit on this entry.",
   "entries.approvedTitle": "Approved entries",
   "entries.approvedEmptyTitle": "No approved entries yet",
   "entries.approvedEmptyBody": "Entries show up here once a Reviewer approves them.",
