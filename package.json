@@ -23,7 +23,7 @@
     "test": "turbo run test",
     "e2e": "bun run --filter @urban-legends/web e2e",
     "codegen": "bun run --filter @urban-legends/backend codegen",
-    "fallow": "fallow dead-code --fail-on-issues && fallow dupes --fail-on-issues"
+    "fallow": "fallow --fail-on-issues"
   },
   "devDependencies": {
     "fallow": "3.54.0",
