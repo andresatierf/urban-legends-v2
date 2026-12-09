@@ -19,8 +19,10 @@
     "packages/backend/testing/modules.jest.ts",
     // Uniwind's generated theme types.
     "apps/mobile/uniwind-types.d.ts",
-    // The inlang project: tool config the paraglide-js CLI reads by convention, never imported, and which
-    // inlang's own generated .gitignore hides from fallow once codegen has run.
+    // The inlang project: tool config the paraglide-js CLI reads by convention, never imported. Needed only
+    // before codegen (a fresh clone, CI): codegen writes inlang's own project.inlang/.gitignore, which fallow
+    // honours and which hides these files too, so after codegen fallow's "excluded no file" note for this
+    // entry is expected.
     "packages/i18n/project.inlang/**"
   ],
   "supportEntry": [
@@ -57,16 +59,16 @@
   // and instance count: if the code or the count changes, fallow reports it again for a fresh look.
   "duplicates": {
     "ignoredClones": [
-      // ADR 0005: each app wires its own session hooks and providers to Clerk, Convex and React. The
-      // session rule itself is shared (`sessionState` in packages/domain); what remains needs React,
-      // convex/react and the backend's `api`, which packages/domain cannot import (the backend
-      // depends on it), and there is no shared React package until a rendering layer is chosen.
+      // Session wiring, not rendered markup: the session rule itself is shared (`sessionState` in
+      // packages/domain), and what remains needs React, Clerk, convex/react and the backend's `api`.
+      // packages/domain cannot import `api` (the backend depends on domain), and ADR 0005, which shares
+      // hooks but keeps components per app, set up no shared React package to hold them.
       "dup:58c23c04:2", // useSessionAuth context, apps/{mobile/src/session,web/src/lib}/session.ts
       "dup:77c06e32:2", // useSession wiring, same files
       "dup:c2b5b810:2", // SessionProviders, apps/mobile/src/session/SessionProviders.tsx and apps/web/src/convex.tsx
-      // The Jest stand-in for apps/mobile/src/entries/uploadImage.ts must keep the real hook's
-      // signature and mutations so `jest.mock` can swap it in (see the ignoreExports entry below).
-      "dup:9c6e9829:2",
+      // The Jest stand-in must keep the real hook's signature and mutations so `jest.mock` can swap
+      // it in (the same reason as its ignoreExports entry above).
+      "dup:9c6e9829:2", // useUploadImage, apps/mobile/{src/entries/uploadImage,test/fakeUploadImage}.ts
       // Form-state boilerplate in AdjustmentForms.tsx (ReverseForm) and teams.$teamId.tsx: the same
       // `useState` pairs for error and pending, then `event.preventDefault()`. The forms validate and
       // submit differently; a shared hook would only rename useState.
