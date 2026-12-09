@@ -19,8 +19,6 @@
     "packages/backend/testing/modules.jest.ts",
     // Uniwind's generated theme types.
     "apps/mobile/uniwind-types.d.ts",
-    // TanStack Router's generated route tree.
-    "apps/web/src/routeTree.gen.ts",
     // The inlang project: tool config the paraglide-js CLI reads by convention, never imported, and which
     // inlang's own generated .gitignore hides from fallow once codegen has run.
     "packages/i18n/project.inlang/**"
@@ -47,7 +45,12 @@
     // Stand-ins for the components' `/test` entries (Jest moduleNameMapper, convex tsconfig paths):
     // callers import `register` from `@convex-dev/*/test`, so it must keep that package's export.
     { "file": "packages/backend/testing/{aggregate,pushNotifications}.jest.ts", "exports": ["register"] },
-    { "file": "packages/backend/testing/{aggregate,pushNotifications}Test.d.ts", "exports": ["register"] }
+    { "file": "packages/backend/testing/{aggregate,pushNotifications}Test.d.ts", "exports": ["register"] },
+    // TanStack Router's generated route tree. Unlike the other generated files it is not in `ignorePatterns`:
+    // the web screen tests reach every route only through it (test/renderAt.tsx), so ignoring it cut the
+    // routes off from the tests and fallow's coverage estimate scored them, and their components, untested.
+    // Its exported route types are the router's registration surface, not ours to prune.
+    { "file": "apps/web/src/routeTree.gen.ts", "exports": ["*"] }
   ],
   "circularDependencies": {
     // The convex-test suites load modules through lazy `import.meta.glob("./**/*.*s")`, which also matches
@@ -66,10 +69,16 @@
       "rules": { "circular-dependencies": "off" }
     },
     {
-      // CRAP weighs complexity by test coverage, and nothing tests the tests: on test code it only restates
-      // cyclomatic complexity, which the plain complexity rules still check.
+      // Test code is exempt from complexity analysis (decided on #249): a test reads top to bottom as a
+      // scenario, so its branching measures the behaviour under test rather than logic to split, and CRAP
+      // would weigh it by coverage nobody measures (nothing tests the tests).
       "files": ["**/*.test.*", "apps/*/test/**", "apps/web/e2e/**", "packages/backend/testing/**"],
-      "rules": { "complexity-crap": "off" }
+      "rules": {
+        "complexity-cyclomatic": "off",
+        "complexity-cognitive": "off",
+        "complexity-crap": "off",
+        "complexity-file-lines": "off"
+      }
     }
   ]
 }

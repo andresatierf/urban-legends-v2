@@ -49,6 +49,41 @@ const noteIssue = (note: string) => {
     : null;
 };
 
+// A refused record: a bad note is the form's own error, anything else a toast
+// with no inline error.
+function recordRefused(thrown: unknown): string | null {
+  if (refusalCode(thrown) === "invalidReason") return noteIssue("");
+  toastRefusal(thrown);
+  return null;
+}
+
+function TeamSelect({
+  id,
+  teams,
+  value,
+  onChange,
+}: {
+  id: string;
+  teams: { teamId: Id<"teams">; name: string }[];
+  value: Id<"teams"> | undefined;
+  onChange: (teamId: Id<"teams"> | undefined) => void;
+}) {
+  return (
+    <SelectField
+      id={id}
+      label={m["mission.recordCompletion.team"]()}
+      value={value ?? ""}
+      onChange={(next) => onChange(teams.find((team) => team.teamId === next)?.teamId)}
+    >
+      {teams.map((team) => (
+        <option key={team.teamId} value={team.teamId}>
+          {team.name}
+        </option>
+      ))}
+    </SelectField>
+  );
+}
+
 // The live Teams the viewer may review, so their own is left out unless they
 // are an Admin; the Team's linkable Entries follow the pick. The note is
 // required, on the Ledger's reason rule, and refused inline with no write; any
@@ -88,30 +123,23 @@ function RecordForm({ mission }: { mission: Mission }) {
         params: { competitionId: mission.competitionId, missionId: mission.missionId, claimId },
       });
     } catch (thrown) {
-      if (refusalCode(thrown) === "invalidReason") setError(noteIssue(""));
-      else toastRefusal(thrown);
+      setError(recordRefused(thrown));
       setPending(false);
     }
   };
 
   return (
     <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
-      <SelectField
+      <TeamSelect
         id={`${id}-team`}
-        label={m["mission.recordCompletion.team"]()}
-        value={teamId ?? ""}
-        onChange={(value) => {
-          setPicked(teams.find((team) => team.teamId === value)?.teamId);
+        teams={teams}
+        value={teamId}
+        onChange={(next) => {
+          setPicked(next);
           // Another Team's Entries are not this one's.
           setLinked([]);
         }}
-      >
-        {teams.map((team) => (
-          <option key={team.teamId} value={team.teamId}>
-            {team.name}
-          </option>
-        ))}
-      </SelectField>
+      />
       <Field id={`${id}-note`} label={m["mission.recordCompletion.note"]()}>
         <textarea
           id={`${id}-note`}
