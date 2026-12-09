@@ -35,12 +35,75 @@ function ConfigurationPage() {
   const ended = competition.status === "ended";
   const update = useMutation(api.competitions.updateConfiguration);
   const versions = useQuery(api.configVersions.list, { competitionId });
-  const [base, setBase] = useState<Base | null>(null);
-  const [draft, setDraft] = useState<Configuration | null>(null);
+  const { base, setBase, draft, setDraft } = useDraft(competitionId, versions?.[0]?.version);
   const [conflict, setConflict] = useState(false);
   const [pending, setPending] = useState(false);
   const [viewing, setViewing] = useState<number | null>(null);
-  const latest = versions?.[0]?.version;
+
+  if (base === null || draft === null || versions === undefined) return <LoadingView />;
+
+  const save = () => {
+    const sent = draft;
+    setPending(true);
+    update({ competitionId, expectedVersion: base.version, config: sent })
+      .then((version) => {
+        setBase({ version, config: sent });
+        toast.success(m["configuration.saved"]({ version }));
+      })
+      .catch((error: unknown) =>
+        saveRefused(error, { sent, stored: base.config, onConflict: () => setConflict(true), onRestore: setDraft }),
+      )
+      .finally(() => setPending(false));
+  };
+
+  const reload = () => {
+    setConflict(false);
+    setBase(null);
+  };
+
+  const restore = (config: Configuration) => {
+    setDraft(config);
+    setViewing(null);
+  };
+
+  const timezoneLocked = competition.status !== "draft";
+  return (
+    <div className="flex flex-col gap-6 p-6">
+      <h1 className={heading}>{m["section.configuration"]()}</h1>
+      <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
+        <div className="flex min-w-0 flex-1 flex-col gap-6">
+          {viewing === null ? (
+            <Editor
+              draft={draft}
+              onChange={setDraft}
+              ended={ended}
+              conflict={conflict}
+              pending={pending}
+              timezoneLocked={timezoneLocked}
+              onSave={save}
+              onReload={reload}
+            />
+          ) : (
+            <Snapshot
+              competitionId={competitionId}
+              version={viewing}
+              timezoneLocked={timezoneLocked}
+              onBack={() => setViewing(null)}
+              onRestore={ended ? undefined : restore}
+            />
+          )}
+        </div>
+        <Versions versions={versions} timezone={competition.timezone} onView={setViewing} />
+      </div>
+    </div>
+  );
+}
+
+// `base` and the draft, both seeded once from the `latest` snapshot and again
+// whenever `base` is cleared (Reload).
+function useDraft(competitionId: Id<"competitions">, latest: number | undefined) {
+  const [base, setBase] = useState<Base | null>(null);
+  const [draft, setDraft] = useState<Configuration | null>(null);
   const current = useQuery(
     api.configVersions.get,
     base === null && latest !== undefined ? { competitionId, version: latest } : "skip",
@@ -52,94 +115,84 @@ function ConfigurationPage() {
     setDraft(current.config);
   }, [base, current]);
 
-  if (base === null || draft === null || versions === undefined) return <LoadingView />;
+  return { base, setBase, draft, setDraft };
+}
 
+// A refused Save: a newer version stored meanwhile is a conflict to reload, and
+// a Tier still in use puts back every Tier the draft dropped, since the refusal
+// is bare. Anything else is a toast.
+function saveRefused(
+  error: unknown,
+  {
+    sent,
+    stored,
+    onConflict,
+    onRestore,
+  }: { sent: Configuration; stored: Configuration; onConflict: () => void; onRestore: (config: Configuration) => void },
+) {
+  const code = refusalCode(error);
+  if (code === "configurationConflict") return onConflict();
+  if (code === "tierInUse") {
+    const { config, restored } = restoreRemovedTiers(sent, stored);
+    onRestore(config);
+    const tiers = new Intl.ListFormat(getLocale(), { type: "conjunction" }).format(
+      restored.map((tier) => tier.label),
+    );
+    return toast.error(m["configuration.tierInUse"]({ tiers }));
+  }
+  toastRefusal(error);
+}
+
+// The draft's form, with the ended notice, the conflict banner and Save.
+function Editor({
+  draft,
+  onChange,
+  ended,
+  conflict,
+  pending,
+  timezoneLocked,
+  onSave,
+  onReload,
+}: {
+  draft: Configuration;
+  onChange: (config: Configuration) => void;
+  ended: boolean;
+  conflict: boolean;
+  pending: boolean;
+  timezoneLocked: boolean;
+  onSave: () => void;
+  onReload: () => void;
+}) {
   const issues = configurationIssues(draft);
-
-  const save = () => {
-    const sent = draft;
-    setPending(true);
-    update({ competitionId, expectedVersion: base.version, config: sent })
-      .then((version) => {
-        setBase({ version, config: sent });
-        toast.success(m["configuration.saved"]({ version }));
-      })
-      .catch((error: unknown) => {
-        const code = refusalCode(error);
-        if (code === "configurationConflict") return setConflict(true);
-        if (code === "tierInUse") {
-          // The refusal is bare, so every Tier the draft dropped goes back.
-          const { config, restored } = restoreRemovedTiers(sent, base.config);
-          setDraft(config);
-          const tiers = new Intl.ListFormat(getLocale(), { type: "conjunction" }).format(
-            restored.map((tier) => tier.label),
-          );
-          return toast.error(m["configuration.tierInUse"]({ tiers }));
-        }
-        toastRefusal(error);
-      })
-      .finally(() => setPending(false));
-  };
-
-  const reload = () => {
-    setConflict(false);
-    setBase(null);
-  };
-
   return (
-    <div className="flex flex-col gap-6 p-6">
-      <h1 className={heading}>{m["section.configuration"]()}</h1>
-      <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
-        <div className="flex min-w-0 flex-1 flex-col gap-6">
-          {viewing === null ? (
-            <>
-              {ended && <p className="text-sm text-muted-foreground">{m["configuration.ended"]()}</p>}
-              {conflict && (
-                <div
-                  role="alert"
-                  className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-destructive/10 p-4 text-sm text-destructive"
-                >
-                  <p>{m["configuration.conflict"]()}</p>
-                  <Button variant="outline" onClick={reload}>
-                    {m["configuration.reload"]()}
-                  </Button>
-                </div>
-              )}
-              <ConfigurationForm
-                value={draft}
-                onChange={setDraft}
-                issues={issues}
-                timezoneLocked={competition.status !== "draft"}
-                readOnly={ended}
-              />
-              {!ended && (
-                <div>
-                  <Button size="lg" disabled={issues.length > 0 || pending || conflict} onClick={save}>
-                    {m["configuration.save"]()}
-                  </Button>
-                </div>
-              )}
-            </>
-          ) : (
-            <Snapshot
-              competitionId={competitionId}
-              version={viewing}
-              timezoneLocked={competition.status !== "draft"}
-              onBack={() => setViewing(null)}
-              onRestore={
-                ended
-                  ? undefined
-                  : (config) => {
-                      setDraft(config);
-                      setViewing(null);
-                    }
-              }
-            />
-          )}
+    <>
+      {ended && <p className="text-sm text-muted-foreground">{m["configuration.ended"]()}</p>}
+      {conflict && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-destructive/10 p-4 text-sm text-destructive"
+        >
+          <p>{m["configuration.conflict"]()}</p>
+          <Button variant="outline" onClick={onReload}>
+            {m["configuration.reload"]()}
+          </Button>
         </div>
-        <Versions versions={versions} timezone={competition.timezone} onView={setViewing} />
-      </div>
-    </div>
+      )}
+      <ConfigurationForm
+        value={draft}
+        onChange={onChange}
+        issues={issues}
+        timezoneLocked={timezoneLocked}
+        readOnly={ended}
+      />
+      {!ended && (
+        <div>
+          <Button size="lg" disabled={issues.length > 0 || pending || conflict} onClick={onSave}>
+            {m["configuration.save"]()}
+          </Button>
+        </div>
+      )}
+    </>
   );
 }
 
