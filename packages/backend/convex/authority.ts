@@ -8,6 +8,7 @@ import {
 
 import type { Doc, Id } from "./_generated/dataModel";
 import type { DatabaseReader, QueryCtx } from "./_generated/server";
+import { liveRole } from "./competitionRoles";
 import { refuse } from "./refusals";
 import { requireUser } from "./users";
 
@@ -36,14 +37,7 @@ export async function loadGrants(
     .map((row) => row.role);
   if (competitionId === undefined) return { systemRoles };
 
-  const competitionRole = (
-    await db
-      .query("competitionRoles")
-      .withIndex("by_competition_and_user", (q) =>
-        q.eq("competitionId", competitionId).eq("userId", userId),
-      )
-      .collect()
-  ).find((row) => row.revokedAt === undefined);
+  const competitionRole = await liveRole(db, competitionId, userId);
   const teamMember = (
     await db
       .query("teamMembers")

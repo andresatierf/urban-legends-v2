@@ -3,9 +3,9 @@ import { api } from "@urban-legends/backend/api";
 import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { useRef, useState } from "react";
-import { EmptyState, LoadingView } from "~/components/states";
-import { Button } from "~/components/ui/button";
+import { useState } from "react";
+import { useLastPage } from "~/components/ledger/Ledger";
+import { EmptyState, LoadingView, ShowMore } from "~/components/states";
 import { useCompetitionScope } from "~/lib/competitionScope";
 import { formatInstant } from "~/lib/datetime";
 
@@ -24,11 +24,7 @@ type Row = Page["rows"][number];
 function ReviewQueue() {
   const { competition } = useCompetitionScope();
   const [limit, setLimit] = useState(PAGE);
-  const result = useQuery(api.entries.reviewQueue, { competitionId: competition._id, limit });
-  // A new limit makes the query undefined until it loads: the last page stays up meanwhile.
-  const last = useRef<Page | undefined>(undefined);
-  if (result !== undefined) last.current = result;
-  const page = result ?? last.current;
+  const page = useLastPage(useQuery(api.entries.reviewQueue, { competitionId: competition._id, limit }), competition._id);
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
@@ -51,13 +47,7 @@ function ReviewQueue() {
               <QueueRow key={row.entryId} row={row} timeZone={competition.timezone} />
             ))}
           </ul>
-          {page.hasMore && (
-            <div>
-              <Button variant="outline" onClick={() => setLimit((l) => l + PAGE)}>
-                {m["entry.showMore"]()}
-              </Button>
-            </div>
-          )}
+          {page.hasMore && <ShowMore onClick={() => setLimit((l) => l + PAGE)} />}
         </>
       )}
     </div>

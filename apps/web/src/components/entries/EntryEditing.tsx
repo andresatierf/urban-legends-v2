@@ -1,4 +1,3 @@
-import { Dialog } from "@base-ui/react/dialog";
 import { useNavigate } from "@tanstack/react-router";
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
@@ -8,9 +7,11 @@ import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { type FormEvent, useId, useState } from "react";
 import { toast } from "sonner";
-import { Field, input } from "~/components/CompetitionDetailsFields";
+import { TextareaField } from "~/components/CompetitionDetailsFields";
+import { OccurredAtField, TierSelect } from "~/components/entries/EntryFields";
 import { ConfirmDialog } from "~/components/ConfirmDialog";
-import { Button, buttonVariants } from "~/components/ui/button";
+import { FormDialog } from "~/components/FormDialog";
+import { Button } from "~/components/ui/button";
 import { userName } from "~/components/UserIdentity";
 import { wallTime, zonedInstant } from "~/lib/datetime";
 
@@ -23,9 +24,6 @@ import { wallTime, zonedInstant } from "~/lib/datetime";
 type Entry = FunctionReturnType<typeof api.entries.get>;
 type Participation = Entry["participations"][number];
 type Team = FunctionReturnType<typeof api.teams.get>;
-
-const popup =
-  "fixed top-1/2 left-1/2 z-50 flex w-md max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-lg bg-background p-6 shadow-lg ring-1 ring-foreground/10 outline-none";
 
 /** A refusal as a sentence, naming a capped member from the Team or the roster. */
 function refusalText(thrown: unknown, entry: Entry, team?: Team): string {
@@ -157,38 +155,21 @@ function EditEntryForm({ entry, team, onDone }: { entry: Entry; team: Team | und
       onSubmit={(event) => void submit(event)}
       className="flex flex-col gap-4 rounded-md border border-border p-4"
     >
-      <Field id={`${id}-tier`} label={m["entry.tier"]()}>
-        <select id={`${id}-tier`} value={tier} onChange={(event) => setTier(event.target.value)} className={`${input} h-9`}>
-          {(options?.tiers ?? [{ key: entry.tier, label: entry.tierLabel }]).map((option) => (
-            <option key={option.key} value={option.key}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-      </Field>
+      <TierSelect
+        id={`${id}-tier`}
+        value={tier}
+        onChange={setTier}
+        tiers={options?.tiers ?? [{ key: entry.tier, label: entry.tierLabel }]}
+      />
 
-      <div className="flex flex-col gap-2">
-        <Field id={`${id}-when`} label={m["entry.occurredAt"]()}>
-          <input
-            id={`${id}-when`}
-            type="datetime-local"
-            value={when}
-            onChange={(event) => setWhen(event.target.value)}
-            className={`${input} h-9`}
-          />
-        </Field>
-        <p className="text-sm text-muted-foreground">{m["competition.timesIn"]({ timezone: entry.timezone })}</p>
-      </div>
+      <OccurredAtField id={`${id}-when`} value={when} onChange={setWhen} timeZone={entry.timezone} />
 
-      <Field id={`${id}-description`} label={m["entry.description"]()}>
-        <textarea
-          id={`${id}-description`}
-          value={description}
-          rows={3}
-          onChange={(event) => setDescription(event.target.value)}
-          className={`${input} py-2`}
-        />
-      </Field>
+      <TextareaField
+        id={`${id}-description`}
+        label={m["entry.description"]()}
+        value={description}
+        onChange={setDescription}
+      />
 
       {error !== null && (
         <p role="alert" className="text-sm text-destructive">
@@ -257,46 +238,35 @@ function AddMembersDialog({
   };
 
   return (
-    <Dialog.Root open={open} onOpenChange={(next) => !next && close()}>
-      <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/40" />
-        <Dialog.Popup className={popup}>
-          <Dialog.Title className="font-heading text-lg font-semibold">{m["entry.addMembers"]()}</Dialog.Title>
-          <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
-            <fieldset className="flex flex-col gap-2">
-              <legend className="mb-2 text-sm font-medium">{m["entry.whoTookPart"]()}</legend>
-              {candidates.map((member) => (
-                <label key={member.userId} className="inline-flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    checked={picked.includes(member.userId)}
-                    onChange={(event) =>
-                      setPicked((current) =>
-                        event.target.checked
-                          ? [...current, member.userId]
-                          : current.filter((userId) => userId !== member.userId),
-                      )
-                    }
-                  />
-                  {userName(member.user)}
-                </label>
-              ))}
-            </fieldset>
-            {error !== null && (
-              <p role="alert" className="text-sm text-destructive">
-                {error}
-              </p>
-            )}
-            <div className="flex justify-end gap-2">
-              <Dialog.Close className={buttonVariants({ variant: "outline" })}>{m["common.cancel"]()}</Dialog.Close>
-              <Button type="submit" disabled={pending}>
-                {m["entry.add"]()}
-              </Button>
-            </div>
-          </form>
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <FormDialog
+      open={open}
+      onClose={close}
+      title={m["entry.addMembers"]()}
+      onSubmit={submit}
+      error={error}
+      submitLabel={m["entry.add"]()}
+      submitDisabled={pending}
+    >
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-2 text-sm font-medium">{m["entry.whoTookPart"]()}</legend>
+        {candidates.map((member) => (
+          <label key={member.userId} className="inline-flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={picked.includes(member.userId)}
+              onChange={(event) =>
+                setPicked((current) =>
+                  event.target.checked
+                    ? [...current, member.userId]
+                    : current.filter((userId) => userId !== member.userId),
+                )
+              }
+            />
+            {userName(member.user)}
+          </label>
+        ))}
+      </fieldset>
+    </FormDialog>
   );
 }
 

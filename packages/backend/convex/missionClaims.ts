@@ -4,7 +4,7 @@ import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { type DatabaseReader, mutation, type MutationCtx, query, type QueryCtx } from "./_generated/server";
 import { type LoadedGrants, loadGrants } from "./authority";
-import { ENTRY_LIST_MAX, tierLabel } from "./entries";
+import { ENTRY_LIST_MAX, reviewQueueViewer, teamEntriesNewestFirst, tierLabel } from "./entries";
 import { consumeUploads } from "./evidence";
 import { awardMissionClaim, reverseSource, validatedReason } from "./ledger";
 import { notify } from "./notifications";
@@ -176,6 +176,14 @@ const claimFields = {
   storageIds: v.array(v.id("_storage")),
 };
 
+// The signed-in caller and the Mission they claim on.
+async function requireMission(ctx: MutationCtx, missionId: Id<"missions">) {
+  const user = await requireUser(ctx);
+  const mission = await ctx.db.get("missions", missionId);
+  if (mission === null) return refuse("notFound");
+  return { user, mission };
+}
+
 /**
  * Claims an open Mission for the caller's Team. Refuses first with the
  * domain's `claimBlock`, which `missions.get` reports as `claimBlockedBy`; then
@@ -185,9 +193,7 @@ const claimFields = {
 export const create = mutation({
   args: { missionId: v.id("missions"), ...claimFields },
   handler: async (ctx, args): Promise<Id<"missionClaims">> => {
-    const user = await requireUser(ctx);
-    const mission = await ctx.db.get("missions", args.missionId);
-    if (mission === null) return refuse("notFound");
+    const { user, mission } = await requireMission(ctx, args.missionId);
     const { teamMember } = await loadGrants(ctx.db, user._id, mission.competitionId);
     const team = teamMember === undefined ? null : await liveTeam(ctx.db, teamMember.teamId);
     const competition = (await ctx.db.get("competitions", mission.competitionId))!;
@@ -416,9 +422,7 @@ export const record = mutation({
     linkedEntryIds: v.array(v.id("entries")),
   },
   handler: async (ctx, args): Promise<Id<"missionClaims">> => {
-    const user = await requireUser(ctx);
-    const mission = await ctx.db.get("missions", args.missionId);
-    if (mission === null) return refuse("notFound");
+    const { user, mission } = await requireMission(ctx, args.missionId);
     const grants = await loadGrants(ctx.db, user._id, mission.competitionId);
     if (!can(grants, "review", { teamId: args.teamId })) return refuse("forbidden");
     const team = await liveTeam(ctx.db, args.teamId);
@@ -528,12 +532,7 @@ async function linkedEntriesView(db: DatabaseReader, competition: Doc<"competiti
 export const reviewQueue = query({
   args: { competitionId: v.id("competitions"), limit: v.number() },
   handler: async (ctx, { competitionId, limit }) => {
-    const user = await requireUser(ctx);
-    const grants = await loadGrants(ctx.db, user._id, competitionId);
-    const isAdmin = grants.systemRoles.includes("admin");
-    if (grants.competitionRole === undefined && !isAdmin) return refuse("forbidden");
-    if ((await ctx.db.get("competitions", competitionId)) === null) return refuse("notFound");
-    const ownTeamId = isAdmin ? undefined : grants.teamMember?.teamId;
+    const { ownTeamId } = await reviewQueueViewer(ctx, competitionId);
 
     const { page, hasMore } = await takePage(
       ctx.db
@@ -592,10 +591,7 @@ export const linkableEntries = query({
     const { competition, teamId } = await linkingTeam(ctx, competitionId, named);
 
     const { page, hasMore } = await takePage(
-      ctx.db
-        .query("entries")
-        .withIndex("by_team_and_occurredAt", (q) => q.eq("teamId", teamId))
-        .order("desc"),
+      teamEntriesNewestFirst(ctx.db, teamId),
       clampLimit(limit, ENTRY_LIST_MAX),
       (entry) => (isLinkable(entry) ? entry : null),
     );

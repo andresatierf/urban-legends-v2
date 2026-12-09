@@ -6,8 +6,8 @@ import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { type FormEvent, useId, useState } from "react";
 import { toast } from "sonner";
-import { input } from "~/components/CompetitionDetailsFields";
 import { ConfirmDialog } from "~/components/ConfirmDialog";
+import { ReasonField } from "~/components/ReasonField";
 import { Button, buttonVariants } from "~/components/ui/button";
 import { FormDialog } from "~/components/ui/dialog";
 
@@ -113,26 +113,7 @@ function RejectForm({ claim, from, onDone }: { claim: Claim; from: "pending" | "
 
   return (
     <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
-      <div className="flex flex-col gap-2">
-        <label htmlFor={id} className="text-sm font-medium">
-          {m["review.reason"]()}
-        </label>
-        <textarea
-          id={id}
-          value={reason}
-          rows={3}
-          required
-          maxLength={ADJUSTMENT_REASON_MAX}
-          aria-invalid={error !== null}
-          onChange={(event) => setReason(event.target.value)}
-          className={`${input} max-w-none py-2`}
-        />
-        {error !== null && (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
-        )}
-      </div>
+      <ReasonField id={id} value={reason} onChange={setReason} error={error} invalid={error !== null} />
       <div className="flex justify-end gap-2">
         <Dialog.Close type="button" className={buttonVariants({ variant: "outline" })}>
           {m["common.cancel"]()}

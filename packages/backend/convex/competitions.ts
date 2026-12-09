@@ -231,7 +231,7 @@ export const create = mutation({
 
 // Every write to a Competition's setup: its manager or an Admin, and never once
 // it has ended. Role grants do not come through here.
-async function requireWritable(ctx: QueryCtx, competitionId: Id<"competitions">) {
+export async function requireWritable(ctx: QueryCtx, competitionId: Id<"competitions">) {
   const user = await require(ctx, "manageCompetition", { competitionId });
   const competition = await ctx.db.get("competitions", competitionId);
   if (competition === null) return refuse("notFound");
@@ -239,16 +239,21 @@ async function requireWritable(ctx: QueryCtx, competitionId: Id<"competitions">)
   return { user, competition };
 }
 
-// A Competition's live Teams, each with its live TeamMembers. `teamMembers` has
-// no Competition index, and a Competition holds tens of Teams, so it is one
-// roster read per Team.
-export async function liveTeamsWithRosters(db: DatabaseReader, competitionId: Id<"competitions">) {
-  const teams = (
+// A Competition's Teams, soft-deleted ones left out.
+export async function liveTeams(db: DatabaseReader, competitionId: Id<"competitions">) {
+  return (
     await db
       .query("teams")
       .withIndex("by_competition", (q) => q.eq("competitionId", competitionId))
       .collect()
   ).filter((team) => team.deletedAt === undefined);
+}
+
+// A Competition's live Teams, each with its live TeamMembers. `teamMembers` has
+// no Competition index, and a Competition holds tens of Teams, so it is one
+// roster read per Team.
+export async function liveTeamsWithRosters(db: DatabaseReader, competitionId: Id<"competitions">) {
+  const teams = await liveTeams(db, competitionId);
   return Promise.all(
     teams.map(async (team) => ({
       team,

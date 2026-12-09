@@ -9,6 +9,7 @@ import { deleteTeamEntries, departTeamEntries } from "./entries";
 import { withdrawTeamClaims } from "./missionClaims";
 import { notify } from "./notifications";
 import { refuse } from "./refusals";
+import { visibleTeam } from "./visibleTeam";
 import { matchesInviteeQuery, requireUser, userIdentity } from "./users";
 
 // Team creation and the Team reads. Unlike the Competition reads these refuse:
@@ -133,11 +134,7 @@ export const create = mutation({
     const user = await requireUser(ctx);
     const competition = await ctx.db.get("competitions", competitionId);
     if (competition === null) return refuse("notFound");
-    const grants = await loadGrants(ctx.db, user._id, competitionId);
-    if (competition.status === "draft" && !can(grants, "viewDraft")) return refuse("notFound");
-
-    if (competition.status !== "registration") refuse("registrationClosed");
-    if (grants.teamMember !== undefined) refuse("alreadyOnTeam");
+    await requireJoinable(ctx.db, user._id, competition);
     const name = await validatedTeamName(ctx.db, competitionId, rawName);
 
     const now = Date.now();
@@ -242,14 +239,8 @@ function rosterOrder(a: Doc<"teamMembers">, b: Doc<"teamMembers">): number {
 export const get = query({
   args: { teamId: v.id("teams") },
   handler: async (ctx, { teamId }) => {
-    const team = await ctx.db.get("teams", teamId);
-    const competition = team === null ? null : await ctx.db.get("competitions", team.competitionId);
-    if (team === null || competition === null) return refuse("notFound");
-
-    const grants = await grantsFor(ctx, await viewerId(ctx), competition._id);
-    if (competition.status === "draft" && !can(grants, "viewDraft")) return refuse("notFound");
+    const { team, competition } = await visibleTeam(ctx, teamId);
     const { deletedAt } = team;
-    if (deletedAt !== undefined && !can(grants, "manageCompetition")) return refuse("notFound");
 
     const members = (await liveRoster(ctx.db, teamId)).sort(rosterOrder);
     const roster = await Promise.all(
@@ -311,16 +302,26 @@ export async function softDeleteTeam(
   await withdrawTeamClaims(ctx, team._id);
 }
 
+// A User starts on a Team only while its Competition takes registrations and
+// they are on no Team in it. A draft they may not see is absent.
+export async function requireJoinable(db: DatabaseReader, userId: Id<"users">, competition: Doc<"competitions">) {
+  const grants = await loadGrants(db, userId, competition._id);
+  if (competition.status === "draft" && !can(grants, "viewDraft")) return refuse("notFound");
+  if (competition.status !== "registration") refuse("registrationClosed");
+  if (grants.teamMember !== undefined) refuse("alreadyOnTeam");
+}
+
 // The Team a Captain act targets, once `require(ctx, "captainTeam", …)` has
 // passed. A soft-deleted Team has no live Captain, so only an Admin reaches the
 // `notFound`.
-async function captainedTeam(db: DatabaseReader, teamId: Id<"teams">): Promise<Doc<"teams">> {
-  const team = await db.get("teams", teamId);
-  const competition = team === null ? null : await db.get("competitions", team.competitionId);
+async function captainedTeam(ctx: MutationCtx, teamId: Id<"teams">) {
+  const actor = await require(ctx, "captainTeam", { teamId });
+  const team = await ctx.db.get("teams", teamId);
+  const competition = team === null ? null : await ctx.db.get("competitions", team.competitionId);
   if (team === null || competition === null) return refuse("notFound");
   if (competition.status === "ended") refuse("competitionEnded");
   if (team.deletedAt !== undefined) refuse("notFound");
-  return team;
+  return { actor, team };
 }
 
 async function refuseIfEnded(db: DatabaseReader, competitionId: Id<"competitions">) {
@@ -347,8 +348,7 @@ export const update = mutation({
     joinPolicy: v.union(v.literal("open"), v.literal("closed")),
   },
   handler: async (ctx, { teamId, name: rawName, joinPolicy }): Promise<null> => {
-    await require(ctx, "captainTeam", { teamId });
-    const team = await captainedTeam(ctx.db, teamId);
+    const { team } = await captainedTeam(ctx, teamId);
     const name = await validatedTeamName(ctx.db, team.competitionId, rawName, teamId);
 
     await ctx.db.patch(teamId, { name, joinPolicy, updatedAt: Date.now() });
@@ -389,13 +389,15 @@ export const leave = mutation({
   },
 });
 
+// The Captain's acts on one of the Team's members.
+const teamMemberArgs = { teamId: v.id("teams"), userId: v.id("users") };
+
 // The Captain ends a member's stint. The Captain cannot be removed: captaincy
 // transfers first.
 export const removeMember = mutation({
-  args: { teamId: v.id("teams"), userId: v.id("users") },
+  args: teamMemberArgs,
   handler: async (ctx, { teamId, userId }): Promise<null> => {
-    const actor = await require(ctx, "captainTeam", { teamId });
-    const team = await captainedTeam(ctx.db, teamId);
+    const { actor, team } = await captainedTeam(ctx, teamId);
     const stint = await liveStint(ctx.db, teamId, userId);
     if (stint === undefined) return refuse("notFound");
     if (stint.role === "captain") refuse("forbidden");
@@ -416,10 +418,9 @@ export const removeMember = mutation({
 // Hands captaincy to a live member. The Captain demoted is read from the roster,
 // not from the actor, so an Admin's transfer still leaves exactly one.
 export const transferCaptaincy = mutation({
-  args: { teamId: v.id("teams"), userId: v.id("users") },
+  args: teamMemberArgs,
   handler: async (ctx, { teamId, userId }): Promise<null> => {
-    const actor = await require(ctx, "captainTeam", { teamId });
-    const team = await captainedTeam(ctx.db, teamId);
+    const { actor, team } = await captainedTeam(ctx, teamId);
     const roster = await liveRoster(ctx.db, teamId);
     const target = roster.find((member) => member.userId === userId);
     if (target === undefined || target.role !== "member") return refuse("notFound");

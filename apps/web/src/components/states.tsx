@@ -16,6 +16,17 @@ function Centred({ children, role }: { children: ReactNode; role?: "status" | "a
   );
 }
 
+// The button under a list whose query limit grows a page at a time.
+export function ShowMore({ onClick }: { onClick: () => void }) {
+  return (
+    <div>
+      <Button variant="outline" onClick={onClick}>
+        {m["entry.showMore"]()}
+      </Button>
+    </div>
+  );
+}
+
 export function LoadingView() {
   return (
     <Centred role="status">

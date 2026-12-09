@@ -2,7 +2,6 @@ import { TableAggregate } from "@convex-dev/aggregate";
 import {
   ADJUSTMENT_AMOUNT_MAX,
   ADJUSTMENT_REASON_MAX,
-  can,
   findTier,
   splitAward,
 } from "@urban-legends/domain";
@@ -18,7 +17,8 @@ import {
   query,
   type QueryCtx,
 } from "./_generated/server";
-import { loadGrants, require } from "./authority";
+import { require } from "./authority";
+import { visibleTeam } from "./visibleTeam";
 import { notify } from "./notifications";
 import { refuse } from "./refusals";
 import { liveRoster } from "./teams";
@@ -460,14 +460,8 @@ function clampedLimit(limit: number) {
 export const listForTeam = query({
   args: { teamId: v.id("teams"), limit: v.number() },
   handler: async (ctx, { teamId, limit }): Promise<{ rows: LedgerRowView[]; hasMore: boolean }> => {
-    const user = await requireUser(ctx);
-    const team = await ctx.db.get("teams", teamId);
-    const competition = team === null ? null : await ctx.db.get("competitions", team.competitionId);
-    if (team === null || competition === null) return refuse("notFound");
-
-    const grants = await loadGrants(ctx.db, user._id, competition._id);
-    if (competition.status === "draft" && !can(grants, "viewDraft")) return refuse("notFound");
-    if (team.deletedAt !== undefined && !can(grants, "manageCompetition")) return refuse("notFound");
+    await requireUser(ctx);
+    const { competition } = await visibleTeam(ctx, teamId);
 
     const clamped = clampedLimit(limit);
     const rows = await ctx.db

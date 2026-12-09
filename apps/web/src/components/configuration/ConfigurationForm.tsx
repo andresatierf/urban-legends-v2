@@ -1,7 +1,8 @@
 import { type Configuration, type ConfigurationIssue, TIMEZONES } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
-import { type ReactNode, useId, useState } from "react";
+import { useId, useState } from "react";
+import { Field } from "~/components/CompetitionDetailsFields";
 import { Button } from "~/components/ui/button";
 import { addCap, addTier, issueAt, moveTier, removeCap, removeTier } from "~/lib/configurationDraft";
 
@@ -359,16 +360,5 @@ function IssueText({ id, issue }: { id: string; issue: ConfigurationIssue | unde
     <p id={id} className="text-sm text-destructive">
       {m[`configuration.issue.${issue.code}`]()}
     </p>
-  );
-}
-
-function Field({ id, label, children }: { id: string; label: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-2">
-      <label htmlFor={id} className="text-sm font-medium">
-        {label}
-      </label>
-      {children}
-    </div>
   );
 }

@@ -12,6 +12,30 @@ import { Sheet } from "../components/Sheet";
 // A Spectator's side of a JoinRequest, shared by the Teams tab and Home. Each
 // row gets its own refusal, shown under the row that caused it.
 
+/** Accept beside its refusing counterpart (Decline, Reject), sharing one pending state. */
+export function DecisionButtons({
+  rejectLabel,
+  pending,
+  onAccept,
+  onReject,
+}: {
+  rejectLabel: string;
+  pending: boolean;
+  onAccept: () => void;
+  onReject: () => void;
+}) {
+  return (
+    <View className="flex-row gap-2">
+      <View className="flex-1">
+        <ActionButton label={m["teams.accept"]()} pending={pending} onPress={onAccept} />
+      </View>
+      <View className="flex-1">
+        <ActionButton label={rejectLabel} variant="outline" pending={pending} onPress={onReject} />
+      </View>
+    </View>
+  );
+}
+
 /** A pending invite: its message as the Team wrote it, then Accept and Decline. */
 export function InviteActions({
   joinRequestId,
@@ -33,19 +57,12 @@ export function InviteActions({
   return (
     <View className="gap-2">
       {message !== undefined && <Text className="font-sans text-card-foreground">{message}</Text>}
-      <View className="flex-row gap-2">
-        <View className="flex-1">
-          <ActionButton label={m["teams.accept"]()} pending={refusal.pending} onPress={() => void onAccept()} />
-        </View>
-        <View className="flex-1">
-          <ActionButton
-            label={m["teams.decline"]()}
-            variant="outline"
-            pending={refusal.pending}
-            onPress={() => void refusal.run(() => reject({ joinRequestId }))}
-          />
-        </View>
-      </View>
+      <DecisionButtons
+        rejectLabel={m["teams.decline"]()}
+        pending={refusal.pending}
+        onAccept={() => void onAccept()}
+        onReject={() => void refusal.run(() => reject({ joinRequestId }))}
+      />
       <InlineRefusal message={refusal.message} />
     </View>
   );
