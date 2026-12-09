@@ -64,12 +64,12 @@
       // only. Breaking them means extracting helper modules, a backend restructure for its own change.
       "files": ["packages/backend/convex/**"],
       "rules": { "circular-dependencies": "off" }
-    },
-    {
-      // CRAP weighs complexity by test coverage, and nothing tests the tests: on test code it only restates
-      // cyclomatic complexity, which the plain complexity rules still check.
-      "files": ["**/*.test.*", "apps/*/test/**", "apps/web/e2e/**", "packages/backend/testing/**"],
-      "rules": { "complexity-crap": "off" }
     }
-  ]
+  ],
+  "health": {
+    // Test code is exempt from complexity analysis: a test reads top to bottom as a specification, so a long
+    // `describe` or a table of cases is clearer than one split to satisfy a function-size limit, and CRAP
+    // (complexity weighed by coverage) is meaningless where nothing tests the tests.
+    "ignore": ["**/*.test.*", "apps/*/test/**", "apps/web/e2e/**", "packages/backend/testing/**"]
+  }
 }
