@@ -388,10 +388,13 @@ export const leave = mutation({
   },
 });
 
+// The Captain's acts on one of the Team's members.
+const teamMemberArgs = { teamId: v.id("teams"), userId: v.id("users") };
+
 // The Captain ends a member's stint. The Captain cannot be removed: captaincy
 // transfers first.
 export const removeMember = mutation({
-  args: { teamId: v.id("teams"), userId: v.id("users") },
+  args: teamMemberArgs,
   handler: async (ctx, { teamId, userId }): Promise<null> => {
     const { actor, team } = await captainedTeam(ctx, teamId);
     const stint = await liveStint(ctx.db, teamId, userId);
@@ -414,7 +417,7 @@ export const removeMember = mutation({
 // Hands captaincy to a live member. The Captain demoted is read from the roster,
 // not from the actor, so an Admin's transfer still leaves exactly one.
 export const transferCaptaincy = mutation({
-  args: { teamId: v.id("teams"), userId: v.id("users") },
+  args: teamMemberArgs,
   handler: async (ctx, { teamId, userId }): Promise<null> => {
     const { actor, team } = await captainedTeam(ctx, teamId);
     const roster = await liveRoster(ctx.db, teamId);

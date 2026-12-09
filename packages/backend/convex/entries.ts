@@ -829,6 +829,14 @@ export async function pageOf<Row>(rows: AsyncIterable<Row>, keep: (row: Row) => 
   return picked;
 }
 
+// A Team's Entries, newest `occurredAt` first.
+export function teamEntriesNewestFirst(db: DatabaseReader, teamId: Id<"teams">) {
+  return db
+    .query("entries")
+    .withIndex("by_team_and_occurredAt", (q) => q.eq("teamId", teamId))
+    .order("desc");
+}
+
 // The viewer of a Competition's review queue: anyone with a Competition role or
 // Admin. `ownTeamId` is the Team left out of their queue, since they cannot
 // review it, unless they are an Admin.
@@ -1030,10 +1038,7 @@ export const listApproved = query({
 
     const clamped = entryListLimit(limit);
     const picked = await pageOf(
-      ctx.db
-        .query("entries")
-        .withIndex("by_team_and_occurredAt", (q) => q.eq("teamId", teamId))
-        .order("desc"),
+      teamEntriesNewestFirst(ctx.db, teamId),
       (entry) => entry.status === "approved",
       clamped,
     );

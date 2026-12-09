@@ -4,7 +4,7 @@ import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { type DatabaseReader, mutation, type MutationCtx, query, type QueryCtx } from "./_generated/server";
 import { type LoadedGrants, loadGrants } from "./authority";
-import { entryListLimit, pageOf, reviewQueueViewer, tierLabel } from "./entries";
+import { entryListLimit, pageOf, reviewQueueViewer, teamEntriesNewestFirst, tierLabel } from "./entries";
 import { consumeUploads } from "./evidence";
 import { awardMissionClaim, reverseSource, validatedReason } from "./ledger";
 import { notify } from "./notifications";
@@ -569,10 +569,7 @@ export const linkableEntries = query({
 
     const clamped = entryListLimit(limit);
     const picked = await pageOf(
-      ctx.db
-        .query("entries")
-        .withIndex("by_team_and_occurredAt", (q) => q.eq("teamId", teamId))
-        .order("desc"),
+      teamEntriesNewestFirst(ctx.db, teamId),
       isLinkable,
       clamped,
     );
