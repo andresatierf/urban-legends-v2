@@ -1,5 +1,5 @@
 import { api } from "@urban-legends/backend/api";
-import type { Membership } from "@urban-legends/domain";
+import { leaveOutcome, type Membership, membersNeeded } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useMutation } from "convex/react";
 import { useState } from "react";
@@ -9,7 +9,7 @@ import { ActionButton } from "../components/ActionButton";
 import { ConfirmSheet } from "../components/ConfirmSheet";
 import { LinkButton } from "../components/LinkButton";
 import { displayName } from "../entries/EntryFields";
-import { canManageMember, leaving, missingMembers } from "./roster";
+import { canManageMember } from "./roster";
 import type { RosterMember, Team } from "./TeamDetails";
 
 // My Team's writes, under TeamDetails. Nothing here shows once the Competition
@@ -34,7 +34,7 @@ export function MyTeamFooter({ team, membership }: { team: Team; membership: Mem
 }
 
 function BelowMinimum({ team }: { team: Team }) {
-  const needed = missingMembers(team);
+  const needed = membersNeeded(team);
   if (needed === 0) return null;
   return (
     <Text className="font-sans text-muted-foreground">
@@ -45,7 +45,9 @@ function BelowMinimum({ team }: { team: Team }) {
 
 function LeaveTeam({ team, membership }: { team: Team; membership: Membership }) {
   const [confirming, setConfirming] = useState(false);
-  const { disbands, mustTransferFirst } = leaving(team, membership);
+  const outcome = leaveOutcome(membership, team.memberCount);
+  const disbands = outcome === "disband";
+  const mustTransferFirst = outcome === "transferFirst";
 
   return (
     <>

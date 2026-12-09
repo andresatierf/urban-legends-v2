@@ -1,4 +1,11 @@
-import { type CompetitionStatus, can, type Grants, type Membership } from "@urban-legends/domain";
+import {
+  type CompetitionStatus,
+  can,
+  type Grants,
+  leaveOutcome,
+  type Membership,
+  membersNeeded,
+} from "@urban-legends/domain";
 
 type Viewer = { status: CompetitionStatus; grants: Grants; membership: Membership; ownTeamId?: string | undefined };
 type TeamFacts = { teamId: string; deletedAt?: number | undefined; memberCount: number; teamSize: { min: number } };
@@ -15,14 +22,9 @@ export function teamActions(viewer: Viewer, team: TeamFacts) {
   const isOwn = viewer.ownTeamId === team.teamId;
   const counting = viewer.status === "registration" || viewer.status === "active";
   return {
-    leave: actionable && isOwn ? leaveAs(viewer.membership, team.memberCount) : null,
+    leave: actionable && isOwn ? leaveOutcome(viewer.membership, team.memberCount) : null,
     edit: actionable && can(viewer.grants, "captainTeam", { teamId: team.teamId }),
     softDelete: actionable && can(viewer.grants, "manageCompetition"),
-    needed: isOwn && counting ? Math.max(0, team.teamSize.min - team.memberCount) : 0,
+    needed: isOwn && counting ? membersNeeded(team) : 0,
   };
-}
-
-function leaveAs(membership: Membership, memberCount: number) {
-  if (membership !== "captain") return "leave" as const;
-  return memberCount > 1 ? ("transferFirst" as const) : ("disband" as const);
 }
