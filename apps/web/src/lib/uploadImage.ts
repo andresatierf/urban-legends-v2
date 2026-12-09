@@ -1,5 +1,6 @@
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
+import { postUpload } from "@urban-legends/domain";
 import { useAction, useMutation } from "convex/react";
 import { useCallback } from "react";
 
@@ -16,9 +17,7 @@ export function useUploadImage(competitionId: Id<"competitions">): (file: File) 
   return useCallback(
     async (file: File) => {
       const url = await generateUploadUrl({ competitionId });
-      const response = await fetch(url, { method: "POST", headers: { "Content-Type": file.type }, body: file });
-      if (!response.ok) throw new Error(`Upload failed with status ${response.status}.`);
-      const { storageId } = (await response.json()) as { storageId: Id<"_storage"> };
+      const storageId = (await postUpload(url, file, file.type)) as Id<"_storage">;
       await registerUpload({ storageId });
       return storageId;
     },
