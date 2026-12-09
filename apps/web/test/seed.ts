@@ -1,6 +1,8 @@
 import type { Doc, Id } from "@urban-legends/backend/dataModel";
 import { type CompetitionStatus, JOIN_REQUEST_TTL_MS } from "@urban-legends/domain";
-import { type SeededRow, seedSeasonFixture, type TestBackend, writeAdjustment } from "@urban-legends/backend/testing";
+import { type SeededRow, seedEndedStint, seedSeasonFixture, type TestBackend } from "@urban-legends/backend/testing";
+
+export { ledgerTotal, seedAdjustment } from "@urban-legends/backend/testing";
 
 // Screen-test seeds over the season fixtures. They mirror the helpers in
 // packages/backend/convex/competitions.test.ts, which a test file cannot export.
@@ -213,39 +215,6 @@ export function seedNotifications(t: TestBackend, clerkUserId: string, rows: See
   });
 }
 
-/**
- * An Adjustment of `amount` on `teamId`, Team-wide or targeted at `userId`,
- * written through the ledger module so the Standings aggregate moves with it.
- * Its author is the Team's creator.
- */
-export function seedAdjustment(t: TestBackend, teamId: Id<"teams">, amount: number, userId?: Id<"users">) {
-  return t.run(async (ctx) => {
-    const team = await ctx.db.get(teamId);
-    if (team === null) throw new Error(`no Team ${teamId}`);
-    return writeAdjustment(ctx, {
-      competitionId: team.competitionId,
-      teamId,
-      ...(userId !== undefined && { userId }),
-      amount,
-      reason: "Seeded adjustment.",
-      createdBy: team.createdBy,
-    });
-  });
-}
-
-/** `teamId`'s total summed by hand from its raw ledger rows, independent of the aggregate. */
-export function ledgerTotal(t: TestBackend, teamId: Id<"teams">) {
-  return t.run(async (ctx) => {
-    const team = await ctx.db.get(teamId);
-    if (team === null) throw new Error(`no Team ${teamId}`);
-    const rows = await ctx.db
-      .query("ledger")
-      .withIndex("by_competition_and_team", (q) => q.eq("competitionId", team.competitionId).eq("teamId", teamId))
-      .collect();
-    return rows.reduce((total, row) => total + row.amount, 0);
-  });
-}
-
 /** A new User who was a Member of `teamId` and has left it: one ended stint. */
 export async function seedFormerMember(
   t: TestBackend,
@@ -254,19 +223,6 @@ export async function seedFormerMember(
   fields: { firstName?: string; lastName?: string } = {},
 ) {
   const userId = await seedUser(t, clerkUserId, fields);
-  await t.run(async (ctx) => {
-    const team = await ctx.db.get(teamId);
-    if (team === null) throw new Error(`no Team ${teamId}`);
-    await ctx.db.insert("teamMembers", {
-      teamId,
-      userId,
-      competitionId: team.competitionId,
-      role: "member",
-      joinedAt: 900,
-      leftAt: 950,
-      createdBy: team.createdBy,
-      updatedAt: 1000,
-    });
-  });
+  await seedEndedStint(t, teamId, userId);
   return userId;
 }
