@@ -12,6 +12,7 @@ import { ConfirmSheet } from "../../../../components/ConfirmSheet";
 import { EmptyState } from "../../../../components/EmptyState";
 import { InlineRefusal } from "../../../../components/InlineRefusal";
 import { LoadingView } from "../../../../components/LoadingView";
+import { useEntryWithOptions } from "../../../../entries/entryWithOptions";
 import {
   displayName,
   type EntryDraft,
@@ -33,11 +34,7 @@ type Participation = Entry["participations"][number];
 // no longer edit (reviewed, or the Competition no longer active) says so.
 export default function EditEntry() {
   const { entryId } = useLocalSearchParams<{ entryId: string }>();
-  const entry = useQuery(api.entries.get, { entryId: entryId as Id<"entries"> });
-  const options = useQuery(
-    api.entries.formOptions,
-    entry === undefined ? "skip" : { competitionId: entry.competitionId },
-  );
+  const { entry, options } = useEntryWithOptions(entryId);
   const team = useQuery(api.teams.get, entry === undefined ? "skip" : { teamId: entry.teamId });
 
   if (entry === undefined) return <LoadingView />;

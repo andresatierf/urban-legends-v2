@@ -9,7 +9,7 @@ import { ActionButton } from "../components/ActionButton";
 import { InlineRefusal, useInlineRefusal } from "../components/InlineRefusal";
 import { Sheet } from "../components/Sheet";
 import { UserIdentity } from "../components/UserIdentity";
-import { MessageInput } from "./JoinActions";
+import { DecisionButtons, MessageInput } from "./JoinActions";
 
 // A Team's side of its JoinRequests, as its Captain sees them on My Team: the
 // requests to answer, the invites sent, and a way to send another. teams.requests
@@ -63,23 +63,12 @@ function RequestRow({ request }: { request: Pending }) {
     <View testID={`request-${joinRequestId}`} className="gap-2 rounded-lg border border-border bg-card p-4">
       <UserIdentity user={request.user} />
       {request.message !== undefined && <Text className="font-sans text-card-foreground">{request.message}</Text>}
-      <View className="flex-row gap-2">
-        <View className="flex-1">
-          <ActionButton
-            label={m["teams.accept"]()}
-            pending={refusal.pending}
-            onPress={() => void refusal.run(() => accept({ joinRequestId }))}
-          />
-        </View>
-        <View className="flex-1">
-          <ActionButton
-            label={m["teams.reject"]()}
-            variant="outline"
-            pending={refusal.pending}
-            onPress={() => void refusal.run(() => reject({ joinRequestId }))}
-          />
-        </View>
-      </View>
+      <DecisionButtons
+        rejectLabel={m["teams.reject"]()}
+        pending={refusal.pending}
+        onAccept={() => void refusal.run(() => accept({ joinRequestId }))}
+        onReject={() => void refusal.run(() => reject({ joinRequestId }))}
+      />
       <InlineRefusal message={refusal.message} />
     </View>
   );

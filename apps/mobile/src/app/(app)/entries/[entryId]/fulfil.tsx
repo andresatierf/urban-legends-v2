@@ -1,7 +1,6 @@
 import { api } from "@urban-legends/backend/api";
-import type { Id } from "@urban-legends/backend/dataModel";
 import { m } from "@urban-legends/i18n";
-import { useMutation, useQuery } from "convex/react";
+import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
@@ -11,6 +10,7 @@ import { ActionButton } from "../../../../components/ActionButton";
 import { EmptyState } from "../../../../components/EmptyState";
 import { InlineRefusal } from "../../../../components/InlineRefusal";
 import { LoadingView } from "../../../../components/LoadingView";
+import { useEntryWithOptions } from "../../../../entries/entryWithOptions";
 import { EvidencePicker } from "../../../../entries/EvidencePicker";
 import { type PickedImage, useUploadImage } from "../../../../entries/uploadImage";
 import { entryRefusalText } from "@urban-legends/domain";
@@ -25,11 +25,7 @@ type Options = FunctionReturnType<typeof api.entries.formOptions>;
 // to the (app) ErrorBoundary, and one they can no longer fulfil says so.
 export default function FulfilParticipation() {
   const { entryId } = useLocalSearchParams<{ entryId: string }>();
-  const entry = useQuery(api.entries.get, { entryId: entryId as Id<"entries"> });
-  const options = useQuery(
-    api.entries.formOptions,
-    entry === undefined ? "skip" : { competitionId: entry.competitionId },
-  );
+  const { entry, options } = useEntryWithOptions(entryId);
   const session = useSession();
 
   if (entry === undefined || options === undefined || session.state !== "signedIn") return <LoadingView />;
