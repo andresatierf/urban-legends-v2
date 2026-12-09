@@ -1,4 +1,3 @@
-import { Dialog } from "@base-ui/react/dialog";
 import { createFileRoute } from "@tanstack/react-router";
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
@@ -10,10 +9,11 @@ import { toast } from "sonner";
 import { EntryManagement, RosterMemberAction } from "~/components/entries/EntryEditing";
 import { EntryStatusBadge, FulfilledMark } from "~/components/entries/EntryParts";
 import { EvidencePicker, type PickedImage } from "~/components/entries/EvidencePicker";
+import { FormDialog } from "~/components/FormDialog";
 import { EvidenceThumbnail, EvidenceViewer, type Viewing } from "~/components/entries/EvidenceViewer";
 import { ReviewActions } from "~/components/entries/ReviewActions";
 import { LoadingView, NotFound, RouteError } from "~/components/states";
-import { Button, buttonVariants } from "~/components/ui/button";
+import { Button } from "~/components/ui/button";
 import { UserIdentity, userName } from "~/components/UserIdentity";
 import { useCompetitionScope } from "~/lib/competitionScope";
 import { formatInstant } from "~/lib/datetime";
@@ -31,9 +31,6 @@ export const Route = createFileRoute("/c/$competitionId/_signedIn/entries/$entry
 
 type Entry = FunctionReturnType<typeof api.entries.get>;
 type Participation = Entry["participations"][number];
-
-const popup =
-  "fixed top-1/2 left-1/2 z-50 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-lg bg-background p-6 shadow-lg ring-1 ring-foreground/10 outline-none";
 
 function EntryPage() {
   const { entryId } = Route.useParams();
@@ -199,29 +196,16 @@ function FulfilDialog({
   };
 
   return (
-    <Dialog.Root open={open} onOpenChange={(next) => !next && close()}>
-      <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/40" />
-        <Dialog.Popup className={`${popup} w-md`}>
-          <Dialog.Title className="font-heading text-lg font-semibold">
-            {fulfilled ? m["entry.replaceTitle"]() : m["entry.fulfilTitle"]()}
-          </Dialog.Title>
-          <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
-            <EvidencePicker value={images} onChange={setImages} />
-            {error !== null && (
-              <p role="alert" className="text-sm text-destructive">
-                {error}
-              </p>
-            )}
-            <div className="flex justify-end gap-2">
-              <Dialog.Close className={buttonVariants({ variant: "outline" })}>{m["common.cancel"]()}</Dialog.Close>
-              <Button type="submit" disabled={pending || options === undefined}>
-                {m["entry.submitEvidence"]()}
-              </Button>
-            </div>
-          </form>
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <FormDialog
+      open={open}
+      onClose={close}
+      title={fulfilled ? m["entry.replaceTitle"]() : m["entry.fulfilTitle"]()}
+      onSubmit={submit}
+      error={error}
+      submitLabel={m["entry.submitEvidence"]()}
+      submitDisabled={pending || options === undefined}
+    >
+      <EvidencePicker value={images} onChange={setImages} />
+    </FormDialog>
   );
 }

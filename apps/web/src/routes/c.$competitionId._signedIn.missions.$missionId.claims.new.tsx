@@ -6,7 +6,7 @@ import { m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { type FormEvent, useId, useState } from "react";
-import { Field, input } from "~/components/CompetitionDetailsFields";
+import { TextareaField } from "~/components/CompetitionDetailsFields";
 import { EvidencePicker, type PickedImage } from "~/components/entries/EvidencePicker";
 import { LinkedEntriesPicker } from "~/components/missions/LinkedEntriesPicker";
 import { LoadingView, NotFound, RouteError } from "~/components/states";
@@ -91,15 +91,7 @@ function ClaimForm({ mission }: { mission: Mission }) {
 
   return (
     <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-6">
-      <Field id={`${id}-note`} label={m["missionClaim.note"]()}>
-        <textarea
-          id={`${id}-note`}
-          value={note}
-          rows={3}
-          onChange={(event) => setNote(event.target.value)}
-          className={`${input} py-2`}
-        />
-      </Field>
+      <TextareaField id={`${id}-note`} label={m["missionClaim.note"]()} value={note} onChange={setNote} />
       <LinkedEntriesPicker
         competitionId={mission.competitionId}
         timeZone={mission.timezone}

@@ -8,7 +8,7 @@ import type { FunctionReturnType } from "convex/server";
 import { X } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
 import { toast } from "sonner";
-import { Field, input } from "~/components/CompetitionDetailsFields";
+import { TextareaField } from "~/components/CompetitionDetailsFields";
 import { ConfirmDialog } from "~/components/ConfirmDialog";
 import { EntryStatusBadge } from "~/components/entries/EntryParts";
 import { EvidencePicker, type PickedImage } from "~/components/entries/EvidencePicker";
@@ -229,15 +229,7 @@ function EditClaimForm({
       onSubmit={(event) => void submit(event)}
       className="flex flex-col gap-6 rounded-lg p-4 ring-1 ring-foreground/10"
     >
-      <Field id={`${id}-note`} label={m["missionClaim.note"]()}>
-        <textarea
-          id={`${id}-note`}
-          value={note}
-          rows={3}
-          onChange={(event) => setNote(event.target.value)}
-          className={`${input} py-2`}
-        />
-      </Field>
+      <TextareaField id={`${id}-note`} label={m["missionClaim.note"]()} value={note} onChange={setNote} />
       <LinkedEntriesPicker competitionId={claim.competitionId} timeZone={timeZone} value={linked} onChange={setLinked} />
       <div className="flex flex-col gap-2">
         {kept.length > 0 && (

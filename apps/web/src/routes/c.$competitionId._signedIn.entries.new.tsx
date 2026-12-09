@@ -6,7 +6,8 @@ import { m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { type FormEvent, useId, useState } from "react";
-import { Field, input } from "~/components/CompetitionDetailsFields";
+import { TextareaField } from "~/components/CompetitionDetailsFields";
+import { OccurredAtField, TierSelect } from "~/components/entries/EntryFields";
 import { PlayerOnly } from "~/components/entries/EntryParts";
 import { EvidencePicker, type PickedImage } from "~/components/entries/EvidencePicker";
 import { LoadingView } from "~/components/states";
@@ -126,43 +127,16 @@ function RecordEntryForm({
 
   return (
     <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-6">
-      <Field id={`${id}-tier`} label={m["entry.tier"]()}>
-        <select
-          id={`${id}-tier`}
-          value={tier}
-          onChange={(event) => setTier(event.target.value)}
-          className={`${input} h-9`}
-        >
-          {options.tiers.map((option) => (
-            <option key={option.key} value={option.key}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-      </Field>
+      <TierSelect id={`${id}-tier`} value={tier} onChange={setTier} tiers={options.tiers} />
 
-      <div className="flex flex-col gap-2">
-        <Field id={`${id}-when`} label={m["entry.occurredAt"]()}>
-          <input
-            id={`${id}-when`}
-            type="datetime-local"
-            value={when}
-            onChange={(event) => setWhen(event.target.value)}
-            className={`${input} h-9`}
-          />
-        </Field>
-        <p className="text-sm text-muted-foreground">{m["competition.timesIn"]({ timezone: competition.timezone })}</p>
-      </div>
+      <OccurredAtField id={`${id}-when`} value={when} onChange={setWhen} timeZone={competition.timezone} />
 
-      <Field id={`${id}-description`} label={m["entry.description"]()}>
-        <textarea
-          id={`${id}-description`}
-          value={description}
-          rows={3}
-          onChange={(event) => setDescription(event.target.value)}
-          className={`${input} py-2`}
-        />
-      </Field>
+      <TextareaField
+        id={`${id}-description`}
+        label={m["entry.description"]()}
+        value={description}
+        onChange={setDescription}
+      />
 
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-2 text-sm font-medium">{m["entry.whoTookPart"]()}</legend>

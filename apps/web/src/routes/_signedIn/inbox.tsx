@@ -4,11 +4,12 @@ import { notificationText } from "@urban-legends/domain";
 import { getLocale, m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Shell } from "~/components/shell/Shell";
 import { EmptyState, LoadingView } from "~/components/states";
 import { Button } from "~/components/ui/button";
 import { formatRelative } from "~/lib/datetime";
+import { useLastLoaded } from "~/lib/lastLoaded";
 import { notificationRoute } from "~/lib/notificationRoute";
 import { toastRefusal } from "~/lib/refusal";
 import { useSession } from "~/lib/session";
@@ -27,11 +28,7 @@ type Item = Page["items"][number];
 function Inbox() {
   const session = useSession();
   const [limit, setLimit] = useState(PAGE);
-  const result = useQuery(api.notifications.list, { limit });
-  // New args make the query undefined until they load: the last page stays up meanwhile.
-  const last = useRef<Page | undefined>(undefined);
-  if (result !== undefined) last.current = result;
-  const page = result ?? last.current;
+  const page = useLastLoaded(useQuery(api.notifications.list, { limit }));
   const markAllRead = useMutation(api.notifications.markAllRead);
 
   // The signed-in gate renders this route for a signed-in session only.

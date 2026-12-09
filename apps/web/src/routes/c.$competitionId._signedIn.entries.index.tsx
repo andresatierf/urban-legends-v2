@@ -3,12 +3,13 @@ import { api } from "@urban-legends/backend/api";
 import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { EntryStatusBadge, FulfilledMark, PlayerOnly } from "~/components/entries/EntryParts";
-import { EmptyState, LoadingView } from "~/components/states";
+import { EmptyState, LoadingView, ShowMore } from "~/components/states";
 import { Button, buttonVariants } from "~/components/ui/button";
 import { UserIdentity } from "~/components/UserIdentity";
 import { useCompetitionScope } from "~/lib/competitionScope";
+import { useLastLoaded } from "~/lib/lastLoaded";
 import { formatInstant } from "~/lib/datetime";
 
 export const Route = createFileRoute("/c/$competitionId/_signedIn/entries/")({
@@ -32,11 +33,7 @@ function EntriesList() {
   const { competition } = useCompetitionScope();
   const [filter, setFilter] = useState<Filter>("all");
   const [limit, setLimit] = useState(PAGE);
-  const result = useQuery(api.entries.listForTeam, { competitionId: competition._id, filter, limit });
-  // New args make the query undefined until they load: the last page stays up meanwhile.
-  const last = useRef<Page | undefined>(undefined);
-  if (result !== undefined) last.current = result;
-  const page = result ?? last.current;
+  const page = useLastLoaded(useQuery(api.entries.listForTeam, { competitionId: competition._id, filter, limit }));
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
@@ -88,13 +85,7 @@ function EntriesList() {
               <EntryRow key={row.entryId} row={row} timeZone={competition.timezone} />
             ))}
           </ul>
-          {page.hasMore && (
-            <div>
-              <Button variant="outline" onClick={() => setLimit((l) => l + PAGE)}>
-                {m["entry.showMore"]()}
-              </Button>
-            </div>
-          )}
+          {page.hasMore && <ShowMore onClick={() => setLimit((l) => l + PAGE)} />}
         </>
       )}
     </div>
