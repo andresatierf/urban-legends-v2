@@ -19,8 +19,10 @@ export const modules: Record<string, () => Promise<unknown>> = {
   "../convex/missionClaims.ts": async () => require("../convex/missionClaims.ts"),
   "../convex/missions.ts": async () => require("../convex/missions.ts"),
   "../convex/notifications.ts": async () => require("../convex/notifications.ts"),
+  "../convex/paging.ts": async () => require("../convex/paging.ts"),
   "../convex/presets.ts": async () => require("../convex/presets.ts"),
   "../convex/refusals.ts": async () => require("../convex/refusals.ts"),
+  "../convex/sameValue.ts": async () => require("../convex/sameValue.ts"),
   "../convex/schema.ts": async () => require("../convex/schema.ts"),
   "../convex/seasonFixtures.ts": async () => require("../convex/seasonFixtures.ts"),
   "../convex/standings.ts": async () => require("../convex/standings.ts"),
@@ -28,4 +30,5 @@ export const modules: Record<string, () => Promise<unknown>> = {
   "../convex/teams.ts": async () => require("../convex/teams.ts"),
   "../convex/testing.ts": async () => require("../convex/testing.ts"),
   "../convex/users.ts": async () => require("../convex/users.ts"),
+  "../convex/visibleTeam.ts": async () => require("../convex/visibleTeam.ts"),
 };

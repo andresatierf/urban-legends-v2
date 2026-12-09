@@ -153,18 +153,11 @@ function integerIssue(value: number, min: number): ConfigurationIssueCode | unde
   return undefined;
 }
 
-// Everything numeric or cross-field the validator cannot say about a
-// Configuration, in field order. The one check every Configuration write runs;
-// each field reports at most one issue.
-export function configurationIssues(config: Configuration): ConfigurationIssue[] {
-  const issues: ConfigurationIssue[] = [];
-  const report = (path: string, code: ConfigurationIssueCode | undefined) => {
-    if (code !== undefined) issues.push({ path, code });
-  };
+type Report = (path: string, code: ConfigurationIssueCode | undefined) => void;
 
-  if (!isTimezone(config.timezone)) report("timezone", "unknownTimezone");
-
-  const { tiers, groupRule } = config.scoring;
+// The Tier list's issues, in field order: none at all, then per Tier an empty or
+// repeated key, an empty label, and non-integer or zero points on either side.
+function tierIssues(tiers: Configuration["scoring"]["tiers"], report: Report) {
   if (tiers.length === 0) report("scoring.tiers", "empty");
   const seenKeys = new Set<string>();
   tiers.forEach((tier, i) => {
@@ -183,40 +176,63 @@ export function configurationIssues(config: Configuration): ConfigurationIssue[]
       );
     }
   });
+}
 
-  const { teamSize } = config;
-  const teamSizeMin = integerIssue(teamSize.min, 1);
-  const teamSizeMax = integerIssue(teamSize.max, 1);
+// A min/max pair's issues: each bound an integer from its own lower bound, and
+// `min` above a valid `max` is `minAboveMax` on `min`.
+function rangeIssues(
+  range: { min: number; max: number },
+  minFloor: number,
+  maxFloor: number,
+): { min: ConfigurationIssueCode | undefined; max: ConfigurationIssueCode | undefined } {
+  const max = integerIssue(range.max, maxFloor);
+  const min =
+    integerIssue(range.min, minFloor) ??
+    (max === undefined && range.min > range.max ? "minAboveMax" : undefined);
+  return { min, max };
+}
 
+// A ratio rule's `min` lies in (0, 1]; a count rule's is an integer from 1 that
+// a valid Team size maximum must not be below.
+function groupRuleIssue(
+  groupRule: Configuration["scoring"]["groupRule"],
+  teamSize: Configuration["teamSize"],
+  teamSizeMaxIssue: ConfigurationIssueCode | undefined,
+): ConfigurationIssueCode | undefined {
   if (groupRule.kind === "ratio") {
-    if (!(groupRule.min > 0 && groupRule.min <= 1)) report("scoring.groupRule.min", "outOfRange");
-  } else {
-    const countIssue = integerIssue(groupRule.min, 1);
-    report(
-      "scoring.groupRule.min",
-      countIssue ??
-        (teamSizeMax === undefined && groupRule.min > teamSize.max ? "exceedsTeamSize" : undefined),
-    );
+    return groupRule.min > 0 && groupRule.min <= 1 ? undefined : "outOfRange";
   }
-
-  const evidence = config.entry.evidencePerParticipation;
-  const evidenceMin = integerIssue(evidence.min, 0);
-  const evidenceMax = integerIssue(evidence.max, 1);
-  report(
-    "entry.evidencePerParticipation.min",
-    evidenceMin ??
-      (evidenceMax === undefined && evidence.min > evidence.max ? "minAboveMax" : undefined),
+  return (
+    integerIssue(groupRule.min, 1) ??
+    (teamSizeMaxIssue === undefined && groupRule.min > teamSize.max ? "exceedsTeamSize" : undefined)
   );
-  report("entry.evidencePerParticipation.max", evidenceMax);
+}
+
+// Everything numeric or cross-field the validator cannot say about a
+// Configuration, in field order. The one check every Configuration write runs;
+// each field reports at most one issue.
+export function configurationIssues(config: Configuration): ConfigurationIssue[] {
+  const issues: ConfigurationIssue[] = [];
+  const report: Report = (path, code) => {
+    if (code !== undefined) issues.push({ path, code });
+  };
+
+  if (!isTimezone(config.timezone)) report("timezone", "unknownTimezone");
+
+  const { tiers, groupRule } = config.scoring;
+  tierIssues(tiers, report);
+
+  const teamSize = rangeIssues(config.teamSize, 1, 1);
+  report("scoring.groupRule.min", groupRuleIssue(groupRule, config.teamSize, teamSize.max));
+
+  const evidence = rangeIssues(config.entry.evidencePerParticipation, 0, 1);
+  report("entry.evidencePerParticipation.min", evidence.min);
+  report("entry.evidencePerParticipation.max", evidence.max);
 
   config.caps.forEach((cap, i) => report(`caps.${i}.max`, integerIssue(cap.max, 1)));
 
-  report(
-    "teamSize.min",
-    teamSizeMin ??
-      (teamSizeMax === undefined && teamSize.min > teamSize.max ? "minAboveMax" : undefined),
-  );
-  report("teamSize.max", teamSizeMax);
+  report("teamSize.min", teamSize.min);
+  report("teamSize.max", teamSize.max);
 
   return issues;
 }
