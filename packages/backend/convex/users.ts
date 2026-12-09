@@ -18,7 +18,7 @@ import { leaveTeamsOnDeletion } from "./teams";
 
 // The Clerk-owned columns of a `users` row. `clerkUpdatedAt` orders writes: the
 // webhook passes Clerk's `updated_at` (ms), the lazy path always passes 0.
-const clerkProfile = v.object({
+export const clerkProfile = v.object({
   clerkUserId: v.string(),
   email: v.optional(v.string()),
   firstName: v.optional(v.string()),
@@ -29,7 +29,7 @@ const clerkProfile = v.object({
 
 type ClerkProfile = Infer<typeof clerkProfile>;
 
-export type Session =
+type Session =
   | { kind: "signedOut" }
   | { kind: "provisioning" }
   | { kind: "deleted"; user: Doc<"users"> & { deletedAt: number } }
@@ -57,12 +57,9 @@ export function userEntry({ _id, email, firstName, lastName }: Doc<"users">) {
 // own scan, cap and projection; competitionRoles.searchUsers and
 // systemRoles.listUsers share this.
 export function matchesUserQuery(user: Doc<"users">, query: string): boolean {
-  const needle = query.trim().toLowerCase();
-  if (needle === "") return false;
-
-  const { email, firstName, lastName } = user;
-  const name = displayName({ email, firstName, lastName }).toLowerCase();
-  return name.includes(needle) || (email ?? "").toLowerCase().includes(needle);
+  const terms = searchTerms(user, query);
+  if (terms === null) return false;
+  return terms.name.includes(terms.needle) || (terms.email ?? "").includes(terms.needle);
 }
 
 // The invitee search rule, which any Captain can run: the trimmed query,
@@ -70,12 +67,18 @@ export function matchesUserQuery(user: Doc<"users">, query: string): boolean {
 // email. An email only ever matches exactly, so a Captain cannot probe
 // addresses by fragment. A blank query matches no one.
 export function matchesInviteeQuery(user: Doc<"users">, query: string): boolean {
-  const needle = query.trim().toLowerCase();
-  if (needle === "") return false;
+  const terms = searchTerms(user, query);
+  if (terms === null) return false;
+  return terms.name.includes(terms.needle) || terms.email === terms.needle;
+}
 
+// Both search rules compare in lower case: the trimmed query against the
+// display name and email. A blank query is null and matches no one.
+function searchTerms(user: Doc<"users">, query: string) {
+  const needle = query.trim().toLowerCase();
+  if (needle === "") return null;
   const { email, firstName, lastName } = user;
-  const name = displayName({ email, firstName, lastName }).toLowerCase();
-  return name.includes(needle) || email?.toLowerCase() === needle;
+  return { needle, name: displayName({ email, firstName, lastName }).toLowerCase(), email: email?.toLowerCase() };
 }
 
 // The one writer of Clerk fields, shared by the webhook and the lazy path. A

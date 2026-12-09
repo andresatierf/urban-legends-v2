@@ -24,6 +24,22 @@ export const Route = createFileRoute("/c/$competitionId")({
 
 function CompetitionLayout() {
   const { competitionId } = Route.useParams();
+  const { competition, scope } = useScope(competitionId);
+
+  // One Shell across every state, so switching Competition swaps the main
+  // column without remounting the frame (and the switcher's open menu).
+  return (
+    <CompetitionScopeContext.Provider value={scope}>
+      <Shell competition={scope?.competition} grants={scope?.grants}>
+        {competition === null ? <NotFound /> : scope === null ? <LoadingView /> : <Outlet />}
+      </Shell>
+    </CompetitionScopeContext.Provider>
+  );
+}
+
+// The Competition (`null` when not found, `undefined` while loading) and the
+// caller's scope in it, remembering it for `/` once found.
+function useScope(competitionId: string) {
   const session = useSession();
 
   // Asked once the Session settles, so a draft's manager never sees the
@@ -42,16 +58,7 @@ function CompetitionLayout() {
     if (foundId !== undefined) writeRememberedCompetition(foundId);
   }, [foundId]);
 
-  // One Shell across every state, so switching Competition swaps the main
-  // column without remounting the frame (and the switcher's open menu).
-  const scope = scopeOf(competition, viewer, session.state === "signedIn");
-  return (
-    <CompetitionScopeContext.Provider value={scope}>
-      <Shell competition={scope?.competition} grants={scope?.grants}>
-        {competition === null ? <NotFound /> : scope === null ? <LoadingView /> : <Outlet />}
-      </Shell>
-    </CompetitionScopeContext.Provider>
-  );
+  return { competition, scope: scopeOf(competition, viewer, session.state === "signedIn") };
 }
 
 // The found Competition with the caller's standing in it, or null while either

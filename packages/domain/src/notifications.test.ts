@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { locales } from "@urban-legends/i18n";
 import {
   notificationText,
+  PUSH_PREFERENCE_CATEGORIES,
   type NotificationEvent,
   type NotificationKind,
   type NotificationNames,
@@ -228,5 +229,12 @@ describe("notificationText", () => {
     const revoked = { kind: "roleRevoked", grant: { scope: "competition", role } } as const;
     expect(body(revoked, "en")).toContain(en);
     expect(body(revoked, "pt")).toContain(pt);
+  });
+});
+
+describe("PUSH_PREFERENCE_CATEGORIES", () => {
+  test("lists each push category once, in settings order, with its label", () => {
+    const listed = PUSH_PREFERENCE_CATEGORIES.map(({ category, label }) => `${category}: ${label({}, { locale: "en" })}`);
+    expect(listed).toEqual(["team: Team", "review: Review", "competition: Competition", "roles: Roles"]);
   });
 });

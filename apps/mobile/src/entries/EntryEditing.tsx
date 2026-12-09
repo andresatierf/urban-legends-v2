@@ -40,8 +40,6 @@ export function entryRefusal(entry: Entry, teammates: Member[] = []) {
  * from any other.
  */
 export function EntryActions({ entry, leaving }: { entry: Entry; leaving: RefObject<boolean> }) {
-  const router = useRouter();
-  const remove = useMutation(api.entries.remove);
   const withdraw = useMutation(api.entries.withdraw);
   const [confirming, setConfirming] = useState<"delete" | "withdraw" | null>(null);
   const close = () => setConfirming(null);
@@ -49,36 +47,12 @@ export function EntryActions({ entry, leaving }: { entry: Entry; leaving: RefObj
 
   return (
     <View className="gap-3">
-      {entry.canEdit && (
-        <>
-          <LinkButton
-            href={{ pathname: "/entries/[entryId]/edit", params: { entryId: entry.entryId } }}
-            label={m["entry.edit"]()}
-          />
-          <ActionButton label={m["entry.delete"]()} variant="outline" onPress={() => setConfirming("delete")} />
-        </>
-      )}
+      <EditActions entry={entry} onDelete={() => setConfirming("delete")} />
       {entry.canWithdraw && (
         <ActionButton label={m["entry.withdraw"]()} variant="outline" onPress={() => setConfirming("withdraw")} />
       )}
       {confirming === "delete" && (
-        <ConfirmSheet
-          title={m["entry.deleteTitle"]()}
-          body={m["entry.deleteBody"]()}
-          confirmLabel={m["entry.delete"]()}
-          describeRefusal={describeRefusal}
-          onConfirm={async () => {
-            leaving.current = true;
-            try {
-              await remove({ entryId: entry.entryId });
-            } catch (error) {
-              leaving.current = false;
-              throw error;
-            }
-            router.dismissTo("/entries");
-          }}
-          onClose={close}
-        />
+        <DeleteSheet entry={entry} leaving={leaving} describeRefusal={describeRefusal} onClose={close} />
       )}
       {confirming === "withdraw" && (
         <ConfirmSheet
@@ -91,5 +65,55 @@ export function EntryActions({ entry, leaving }: { entry: Entry; leaving: RefObj
         />
       )}
     </View>
+  );
+}
+
+// Edit and Delete, for the creator or Captain.
+function EditActions({ entry, onDelete }: { entry: Entry; onDelete: () => void }) {
+  if (!entry.canEdit) return null;
+
+  return (
+    <>
+      <LinkButton
+        href={{ pathname: "/entries/[entryId]/edit", params: { entryId: entry.entryId } }}
+        label={m["entry.edit"]()}
+      />
+      <ActionButton label={m["entry.delete"]()} variant="outline" onPress={onDelete} />
+    </>
+  );
+}
+
+function DeleteSheet({
+  entry,
+  leaving,
+  describeRefusal,
+  onClose,
+}: {
+  entry: Entry;
+  leaving: RefObject<boolean>;
+  describeRefusal: (error: unknown) => string;
+  onClose: () => void;
+}) {
+  const router = useRouter();
+  const remove = useMutation(api.entries.remove);
+
+  return (
+    <ConfirmSheet
+      title={m["entry.deleteTitle"]()}
+      body={m["entry.deleteBody"]()}
+      confirmLabel={m["entry.delete"]()}
+      describeRefusal={describeRefusal}
+      onConfirm={async () => {
+        leaving.current = true;
+        try {
+          await remove({ entryId: entry.entryId });
+        } catch (error) {
+          leaving.current = false;
+          throw error;
+        }
+        router.dismissTo("/entries");
+      }}
+      onClose={onClose}
+    />
   );
 }

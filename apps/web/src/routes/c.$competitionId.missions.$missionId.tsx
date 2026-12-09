@@ -1,9 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { api } from "@urban-legends/backend/api";
-import type { Id } from "@urban-legends/backend/dataModel";
 import { claimBlockedText, refusalCode } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
-import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useId } from "react";
 import { RecordCompletion } from "~/components/missions/RecordCompletion";
@@ -11,8 +9,8 @@ import { ClaimStatusBadge, MissionWindow } from "~/components/missions/PlayerMis
 import { LoadingView, NotFound, RouteError } from "~/components/states";
 import { Badge } from "~/components/ui/badge";
 import { Button, buttonVariants } from "~/components/ui/button";
-import { useCompetitionScope } from "~/lib/competitionScope";
 import { formatRelative } from "~/lib/datetime";
+import { useScopedMission } from "~/lib/scopedMission";
 
 // Public, as the list is: a draft, or a Mission of another Competition, is not-found.
 export const Route = createFileRoute("/c/$competitionId/missions/$missionId")({
@@ -27,12 +25,10 @@ const sectionHeading = "font-heading text-lg font-semibold";
 
 function MissionPage() {
   const { missionId } = Route.useParams();
-  const { competition } = useCompetitionScope();
-  const mission = useQuery(api.missions.get, { missionId: missionId as Id<"missions"> });
+  const mission = useScopedMission(missionId);
 
   if (mission === undefined) return <LoadingView />;
-  // Ids never cross Competitions: another one's Mission is not this one's.
-  if (mission.competitionId !== competition._id) return <NotFound />;
+  if (mission === null) return <NotFound />;
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">

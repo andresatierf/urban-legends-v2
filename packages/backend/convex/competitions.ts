@@ -22,6 +22,7 @@ import { configValidator } from "./competitionConfig";
 import { notify } from "./notifications";
 import { PRESETS } from "./presets";
 import { refuse } from "./refusals";
+import { sameValue } from "./sameValue";
 import { rankedTeams } from "./standings";
 import { getSession } from "./users";
 
@@ -230,7 +231,7 @@ export const create = mutation({
 
 // Every write to a Competition's setup: its manager or an Admin, and never once
 // it has ended. Role grants do not come through here.
-async function requireWritable(ctx: QueryCtx, competitionId: Id<"competitions">) {
+export async function requireWritable(ctx: QueryCtx, competitionId: Id<"competitions">) {
   const user = await require(ctx, "manageCompetition", { competitionId });
   const competition = await ctx.db.get("competitions", competitionId);
   if (competition === null) return refuse("notFound");
@@ -238,16 +239,21 @@ async function requireWritable(ctx: QueryCtx, competitionId: Id<"competitions">)
   return { user, competition };
 }
 
-// A Competition's live Teams, each with its live TeamMembers. `teamMembers` has
-// no Competition index, and a Competition holds tens of Teams, so it is one
-// roster read per Team.
-export async function liveTeamsWithRosters(db: DatabaseReader, competitionId: Id<"competitions">) {
-  const teams = (
+// A Competition's Teams, soft-deleted ones left out.
+export async function liveTeams(db: DatabaseReader, competitionId: Id<"competitions">) {
+  return (
     await db
       .query("teams")
       .withIndex("by_competition", (q) => q.eq("competitionId", competitionId))
       .collect()
   ).filter((team) => team.deletedAt === undefined);
+}
+
+// A Competition's live Teams, each with its live TeamMembers. `teamMembers` has
+// no Competition index, and a Competition holds tens of Teams, so it is one
+// roster read per Team.
+export async function liveTeamsWithRosters(db: DatabaseReader, competitionId: Id<"competitions">) {
+  const teams = await liveTeams(db, competitionId);
   return Promise.all(
     teams.map(async (team) => ({
       team,
@@ -282,29 +288,6 @@ export const updateDetails = mutation({
     await ctx.db.patch(competitionId, { name, ...details, updatedAt: Date.now() });
   },
 });
-
-// Structural equality over Convex values: arrays in order, since Tiers are
-// ordered, and objects by their key sets, since a client-built config's key
-// order need not match the stored one's.
-function sameValue(a: unknown, b: unknown): boolean {
-  if (a === b) return true;
-  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
-  if (Array.isArray(a) || Array.isArray(b)) {
-    return (
-      Array.isArray(a) &&
-      Array.isArray(b) &&
-      a.length === b.length &&
-      a.every((item, i) => sameValue(item, b[i]))
-    );
-  }
-  const aRecord = a as Record<string, unknown>;
-  const bRecord = b as Record<string, unknown>;
-  const keys = Object.keys(aRecord);
-  return (
-    keys.length === Object.keys(bRecord).length &&
-    keys.every((key) => key in bRecord && sameValue(aRecord[key], bRecord[key]))
-  );
-}
 
 const LIVE_ENTRY_STATUSES = ["incomplete", "pending", "approved", "rejected"] as const;
 

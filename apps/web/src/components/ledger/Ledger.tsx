@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router";
 import type { api } from "@urban-legends/backend/api";
 import { getLocale, m } from "@urban-legends/i18n";
 import type { FunctionReturnType } from "convex/server";
-import { type ReactNode, useRef } from "react";
+import type { ReactNode } from "react";
 import { EmptyState } from "~/components/states";
 import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
@@ -12,7 +12,7 @@ import { formatInstant } from "~/lib/datetime";
 import { ledgerTarget } from "~/lib/ledgerTarget";
 import { cn } from "~/lib/utils";
 
-export type LedgerRowView = FunctionReturnType<typeof api.ledger.listForTeam>["rows"][number];
+type LedgerRowView = FunctionReturnType<typeof api.ledger.listForTeam>["rows"][number];
 type LedgerPage<Row> = { rows: Row[]; hasMore: boolean };
 
 /** How many rows each Ledger list shows at first, and how many more each "Show more" adds. */
@@ -27,18 +27,6 @@ export const LEDGER_SOURCES: readonly (readonly [SourceKind, () => string])[] = 
   ["adjustment", m["ledger.source.adjustment"]],
 ];
 const SOURCE_NAME = Object.fromEntries(LEDGER_SOURCES) as Record<SourceKind, () => string>;
-
-/**
- * The last page a Ledger read returned for the same `key`: a raised limit
- * makes `useQuery` undefined until the longer page loads, and the old rows stay
- * up meanwhile. A new `key` (another filter) never shows the old rows: it is
- * undefined until its own page arrives.
- */
-export function useLastPage<Page>(page: Page | undefined, key: string): Page | undefined {
-  const last = useRef<{ key: string; page: Page } | undefined>(undefined);
-  if (page !== undefined) last.current = { key, page };
-  return page ?? (last.current?.key === key ? last.current.page : undefined);
-}
 
 // A signed amount in the app's locale: "+20", "-5". Amounts are never zero.
 function signedAmount(amount: number): string {

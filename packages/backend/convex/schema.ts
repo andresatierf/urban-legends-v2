@@ -6,6 +6,16 @@ import {
   notificationEventValidator,
   notificationPreferencesCategoriesValidator,
 } from "./notifications";
+import { clerkProfile } from "./users";
+
+// The stint columns every grant table shares: a revoked grant is history, not a
+// deletion.
+const grantStint = {
+  revokedAt: v.optional(v.number()),
+  revokedBy: v.optional(v.id("users")),
+  createdBy: v.id("users"),
+  updatedAt: v.number(),
+};
 
 // Partial. Tables follow CONTEXT.md; flesh out per ADR as features land.
 export default defineSchema({
@@ -59,14 +69,9 @@ export default defineSchema({
   // no `createdBy` — the webhook or the person themselves writes the row — and
   // no `status` literal, since `deletedAt` is the only state this row has.
   users: defineTable({
-    clerkUserId: v.string(),
-    email: v.optional(v.string()),
-    firstName: v.optional(v.string()),
-    lastName: v.optional(v.string()),
-    imageUrl: v.optional(v.string()),
+    ...clerkProfile.fields,
     timezone: v.optional(v.string()),
     locale: v.optional(v.string()),
-    clerkUpdatedAt: v.number(),
     updatedAt: v.number(),
     deletedAt: v.optional(v.number()),
     // Absent = deleted via Clerk, today the only path.
@@ -80,10 +85,7 @@ export default defineSchema({
   systemRoles: defineTable({
     userId: v.id("users"),
     role: v.union(v.literal("admin"), v.literal("organizer")),
-    revokedAt: v.optional(v.number()),
-    revokedBy: v.optional(v.id("users")),
-    createdBy: v.id("users"),
-    updatedAt: v.number(),
+    ...grantStint,
   })
     .index("by_user", ["userId"])
     .index("by_role", ["role"]),
@@ -94,10 +96,7 @@ export default defineSchema({
     userId: v.id("users"),
     competitionId: v.id("competitions"),
     role: v.union(v.literal("competition_manager"), v.literal("reviewer")),
-    revokedAt: v.optional(v.number()),
-    revokedBy: v.optional(v.id("users")),
-    createdBy: v.id("users"),
-    updatedAt: v.number(),
+    ...grantStint,
   })
     .index("by_competition_and_user", ["competitionId", "userId"])
     .index("by_user", ["userId"])

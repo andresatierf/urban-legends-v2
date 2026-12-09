@@ -1,4 +1,5 @@
 import { api } from "@urban-legends/backend/api";
+import { type SessionState, sessionState } from "@urban-legends/domain";
 import { useConvexAuth, useQuery } from "convex/react";
 import type { ConvexProviderWithClerk } from "convex/react-clerk";
 import type { FunctionReturnType } from "convex/server";
@@ -25,25 +26,10 @@ export function useSessionAuth(): SessionAuth {
 
 type Viewer = FunctionReturnType<typeof api.users.viewer>;
 
-export type SignedInViewer = Extract<Viewer, { session: "signedIn" }>;
-
-export type Session =
-  | { state: "loading" | "signedOut" | "provisioning" | "deleted" }
-  | { state: "signedIn"; viewer: SignedInViewer };
-
-/**
- * Who is signed in, from Clerk first and then Convex. `viewer` is only asked once
- * Convex holds the token, so a signed-in page never flashes the anonymous
- * `signedOut` answer on the way.
- */
-export function useSession(): Session {
+/** Who is signed in (`sessionState`). `viewer` is only asked once Convex holds the token. */
+export function useSession(): SessionState<Viewer> {
   const { isLoaded, isSignedIn } = useSessionAuth();
   const convex = useConvexAuth();
   const viewer = useQuery(api.users.viewer, convex.isAuthenticated ? {} : "skip");
-
-  if (!isLoaded) return { state: "loading" };
-  if (!isSignedIn) return { state: "signedOut" };
-  if (convex.isLoading || viewer === undefined) return { state: "loading" };
-  if (viewer.session === "signedIn") return { state: "signedIn", viewer };
-  return { state: viewer.session };
+  return sessionState({ authLoaded: isLoaded, signedIn: isSignedIn, convexLoading: convex.isLoading, viewer });
 }

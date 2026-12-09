@@ -2,32 +2,30 @@ import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
 import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
-import type { FunctionReturnType } from "convex/server";
 import { Link } from "expo-router";
+import type { ReactNode } from "react";
 import { Linking, Pressable, ScrollView, Text, View } from "react-native";
 import { formatInstant } from "../../../competition/format";
 import { type CompetitionRow, useCompetition } from "../../../competition/SelectedCompetitionProvider";
+import {
+  hasCompetitionRoleOrAdmin,
+  homeCards,
+  membershipIn,
+  teamIdIn,
+  type Viewer,
+} from "../../../competition/standing";
 import { STATUS_LABEL } from "../../../competition/status";
 import { LinkButton } from "../../../components/LinkButton";
 import { InviteActions, RequestedActions } from "../../../teams/JoinActions";
+import { pendingRelations } from "../../../teams/relations";
 import { TeamPoints } from "../../../teams/TeamPoints";
-
-type Viewer = FunctionReturnType<typeof api.users.viewer>;
 
 export default function Home() {
   const competition = useCompetition();
   const viewer = useQuery(api.users.viewer, { competitionId: competition._id });
   const { timezone } = competition;
   const at = (ms: number) => formatInstant(ms, timezone);
-
-  // Reviewing and managing live on the web; the phone only points there.
-  const holdsRole =
-    viewer !== undefined &&
-    "membership" in viewer &&
-    (viewer.competitionRole !== undefined || viewer.systemRoles.includes("admin"));
-
-  // Static `process.env.EXPO_PUBLIC_*` access: Expo inlines only that exact form.
-  const openOnWeb = () => void Linking.openURL(`${process.env.EXPO_PUBLIC_WEB_URL}/c/${competition._id}`);
+  const { requestsFor, entriesNeedingYou } = homeCards(competition.status, viewer);
 
   return (
     <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-4 p-6">
@@ -53,34 +51,37 @@ export default function Home() {
 
       <MembershipCard competition={competition} viewer={viewer} />
 
-      {competition.status === "registration" &&
-        viewer !== undefined &&
-        "membership" in viewer &&
-        viewer.membership === "captain" && <NeedsYou teamId={viewer.teamId as Id<"teams">} />}
+      {requestsFor !== undefined && <NeedsYou teamId={requestsFor} />}
 
-      {competition.status === "active" && viewer !== undefined && "teamId" in viewer && viewer.teamId !== undefined && (
-        <EntriesNeedingYou competition={competition} />
-      )}
+      {entriesNeedingYou && <EntriesNeedingYou competition={competition} />}
 
-      {holdsRole && (
-        <View className="gap-2 rounded-lg border border-border bg-card p-4">
-          <Text className="font-sans text-card-foreground">{m["competition.roleHolder"]()}</Text>
-          <Pressable accessibilityRole="link" onPress={openOnWeb}>
-            <Text className="font-sans font-medium text-primary">{m["competition.openOnWeb"]()}</Text>
-          </Pressable>
-        </View>
-      )}
+      {hasCompetitionRoleOrAdmin(viewer) && <OpenOnWeb competitionId={competition._id} />}
     </ScrollView>
+  );
+}
+
+// Reviewing and managing live on the web; the phone only points there.
+function OpenOnWeb({ competitionId }: { competitionId: Id<"competitions"> }) {
+  // Static `process.env.EXPO_PUBLIC_*` access: Expo inlines only that exact form.
+  const openOnWeb = () => void Linking.openURL(`${process.env.EXPO_PUBLIC_WEB_URL}/c/${competitionId}`);
+
+  return (
+    <View className="gap-2 rounded-lg border border-border bg-card p-4">
+      <Text className="font-sans text-card-foreground">{m["competition.roleHolder"]()}</Text>
+      <Pressable accessibilityRole="link" onPress={openOnWeb}>
+        <Text className="font-sans font-medium text-primary">{m["competition.openOnWeb"]()}</Text>
+      </Pressable>
+    </View>
   );
 }
 
 // The viewer's own Team, or for a Spectator the way into one while registration
 // is open and a read-only line after it. Nothing until the Membership is known.
 function MembershipCard({ competition, viewer }: { competition: CompetitionRow; viewer: Viewer | undefined }) {
-  if (viewer === undefined || !("membership" in viewer)) return null;
-  if (viewer.teamId !== undefined) {
-    return <TeamCard teamId={viewer.teamId as Id<"teams">} captain={viewer.membership === "captain"} />;
-  }
+  const membership = membershipIn(viewer);
+  const teamId = teamIdIn(viewer);
+  if (membership === undefined) return null;
+  if (teamId !== undefined) return <TeamCard teamId={teamId} captain={membership === "captain"} />;
   if (competition.status !== "registration") {
     return <Text className="font-sans text-muted-foreground">{m["overview.spectatorReadOnly"]()}</Text>;
   }
@@ -91,12 +92,7 @@ function MembershipCard({ competition, viewer }: { competition: CompetitionRow; 
 // the same relations the Teams tab shows, then Create and Browse.
 function JoinCard({ competitionId }: { competitionId: Id<"competitions"> }) {
   const list = useQuery(api.teams.listForViewer, { competitionId });
-  const invites = [];
-  const requests = [];
-  for (const row of list?.teams ?? []) {
-    if (row.relation?.kind === "invited") invites.push({ ...row, relation: row.relation });
-    if (row.relation?.kind === "requested") requests.push({ ...row, relation: row.relation });
-  }
+  const { invites, requests } = pendingRelations(list?.teams);
 
   return (
     <View className="gap-3 rounded-lg border border-border bg-card p-4">
@@ -104,42 +100,45 @@ function JoinCard({ competitionId }: { competitionId: Id<"competitions"> }) {
         <Text className="font-sans font-medium text-card-foreground">{m["overview.joinTitle"]()}</Text>
         <Text className="font-sans text-muted-foreground">{m["overview.joinBody"]()}</Text>
       </View>
-      {invites.length > 0 && (
-        <View className="gap-2">
-          <Text accessibilityRole="header" className="font-sans font-medium text-card-foreground">
-            {m["overview.invitesHeading"]()}
-          </Text>
-          {invites.map(({ teamId, name, relation }) => (
-            <View
-              key={teamId}
-              testID={`invite-${relation.joinRequestId}`}
-              className="gap-2 rounded-md border border-border p-3"
-            >
-              <Text className="font-sans font-medium text-card-foreground">{name}</Text>
-              <InviteActions joinRequestId={relation.joinRequestId} message={relation.message} />
-            </View>
-          ))}
-        </View>
-      )}
-      {requests.length > 0 && (
-        <View className="gap-2">
-          <Text accessibilityRole="header" className="font-sans font-medium text-card-foreground">
-            {m["overview.requestsHeading"]()}
-          </Text>
-          {requests.map(({ teamId, name, relation }) => (
-            <View
-              key={teamId}
-              testID={`request-${relation.joinRequestId}`}
-              className="gap-2 rounded-md border border-border p-3"
-            >
-              <Text className="font-sans font-medium text-card-foreground">{name}</Text>
-              <RequestedActions joinRequestId={relation.joinRequestId} />
-            </View>
-          ))}
-        </View>
-      )}
+      <PendingList heading={m["overview.invitesHeading"]()}>
+        {invites.map(({ teamId, name, relation }) => (
+          <PendingTeam key={teamId} testID={`invite-${relation.joinRequestId}`} name={name}>
+            <InviteActions joinRequestId={relation.joinRequestId} message={relation.message} />
+          </PendingTeam>
+        ))}
+      </PendingList>
+      <PendingList heading={m["overview.requestsHeading"]()}>
+        {requests.map(({ teamId, name, relation }) => (
+          <PendingTeam key={teamId} testID={`request-${relation.joinRequestId}`} name={name}>
+            <RequestedActions joinRequestId={relation.joinRequestId} />
+          </PendingTeam>
+        ))}
+      </PendingList>
       <LinkButton href="/teams/new" label={m["teams.create"]()} />
       <LinkButton href="/teams" label={m["teams.browse"]()} />
+    </View>
+  );
+}
+
+// A headed list of pending invites or requests, absent when there are none.
+function PendingList({ heading, children }: { heading: string; children: ReactNode[] }) {
+  if (children.length === 0) return null;
+
+  return (
+    <View className="gap-2">
+      <Text accessibilityRole="header" className="font-sans font-medium text-card-foreground">
+        {heading}
+      </Text>
+      {children}
+    </View>
+  );
+}
+
+function PendingTeam({ testID, name, children }: { testID: string; name: string; children: ReactNode }) {
+  return (
+    <View testID={testID} className="gap-2 rounded-md border border-border p-3">
+      <Text className="font-sans font-medium text-card-foreground">{name}</Text>
+      {children}
     </View>
   );
 }

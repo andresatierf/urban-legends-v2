@@ -1,5 +1,6 @@
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
+import { postUpload } from "@urban-legends/domain";
 import { useAction, useMutation } from "convex/react";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { useCallback } from "react";
@@ -8,7 +9,7 @@ import { useCallback } from "react";
 export type PickedImage = { uri: string; width: number; height: number; mimeType?: string | undefined };
 
 /** The longest edge an uploaded image keeps, in px. */
-export const UPLOAD_LONG_EDGE = 2048;
+const UPLOAD_LONG_EDGE = 2048;
 const JPEG_QUALITY = 0.8;
 
 // Shrinks the long edge to UPLOAD_LONG_EDGE (never enlarging) and re-encodes as
@@ -39,9 +40,7 @@ export function useUploadImage(competitionId: Id<"competitions">): (image: Picke
       const jpeg = await shrinkToJpeg(image);
       const body = await (await fetch(jpeg)).blob();
       const url = await generateUploadUrl({ competitionId });
-      const response = await fetch(url, { method: "POST", headers: { "Content-Type": "image/jpeg" }, body });
-      if (!response.ok) throw new Error(`Upload failed with status ${response.status}.`);
-      const { storageId } = (await response.json()) as { storageId: Id<"_storage"> };
+      const storageId = (await postUpload(url, body, "image/jpeg")) as Id<"_storage">;
       await registerUpload({ storageId });
       return storageId;
     },

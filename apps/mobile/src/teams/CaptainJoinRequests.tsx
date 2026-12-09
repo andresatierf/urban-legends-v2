@@ -9,7 +9,7 @@ import { ActionButton } from "../components/ActionButton";
 import { InlineRefusal, useInlineRefusal } from "../components/InlineRefusal";
 import { Sheet } from "../components/Sheet";
 import { UserIdentity } from "../components/UserIdentity";
-import { MessageInput } from "./JoinActions";
+import { DecisionButtons, MessageInput } from "./JoinActions";
 
 // A Team's side of its JoinRequests, as its Captain sees them on My Team: the
 // requests to answer, the invites sent, and a way to send another. teams.requests
@@ -63,23 +63,12 @@ function RequestRow({ request }: { request: Pending }) {
     <View testID={`request-${joinRequestId}`} className="gap-2 rounded-lg border border-border bg-card p-4">
       <UserIdentity user={request.user} />
       {request.message !== undefined && <Text className="font-sans text-card-foreground">{request.message}</Text>}
-      <View className="flex-row gap-2">
-        <View className="flex-1">
-          <ActionButton
-            label={m["teams.accept"]()}
-            pending={refusal.pending}
-            onPress={() => void refusal.run(() => accept({ joinRequestId }))}
-          />
-        </View>
-        <View className="flex-1">
-          <ActionButton
-            label={m["teams.reject"]()}
-            variant="outline"
-            pending={refusal.pending}
-            onPress={() => void refusal.run(() => reject({ joinRequestId }))}
-          />
-        </View>
-      </View>
+      <DecisionButtons
+        rejectLabel={m["teams.reject"]()}
+        pending={refusal.pending}
+        onAccept={() => void refusal.run(() => accept({ joinRequestId }))}
+        onReject={() => void refusal.run(() => reject({ joinRequestId }))}
+      />
       <InlineRefusal message={refusal.message} />
     </View>
   );
@@ -100,6 +89,42 @@ function InviteRow({ invite }: { invite: Pending }) {
         onPress={() => void refusal.run(() => cancel({ joinRequestId }))}
       />
       <InlineRefusal message={refusal.message} />
+    </View>
+  );
+}
+
+type Invitee = FunctionReturnType<typeof api.teams.searchInvitees>[number];
+
+// The search's results as radios, nothing before a search, and a line when it found no one.
+function Invitees({
+  results,
+  invitee,
+  onPick,
+}: {
+  results: Invitee[] | undefined;
+  invitee: Id<"users"> | undefined;
+  onPick: (userId: Id<"users">) => void;
+}) {
+  if (results === undefined) return null;
+  if (results.length === 0) return <Text className="font-sans text-muted-foreground">{m["teams.noInvitees"]()}</Text>;
+
+  return (
+    <View accessibilityRole="radiogroup" className="gap-2">
+      {results.map(({ userId, displayName }) => {
+        const checked = invitee === userId;
+        return (
+          <Pressable
+            key={userId}
+            accessibilityRole="radio"
+            accessibilityLabel={displayName}
+            accessibilityState={{ checked }}
+            onPress={() => onPick(userId)}
+            className={`rounded-md border bg-card px-4 py-3 ${checked ? "border-primary" : "border-border"}`}
+          >
+            <Text className="font-sans font-medium text-card-foreground">{displayName}</Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
@@ -133,28 +158,7 @@ function InviteSheet({ teamId, onClose }: { teamId: Id<"teams">; onClose: () => 
         autoCorrect={false}
         className="rounded-md border border-input bg-background px-3 py-2 font-sans text-foreground"
       />
-      {results !== undefined && results.length === 0 && (
-        <Text className="font-sans text-muted-foreground">{m["teams.noInvitees"]()}</Text>
-      )}
-      {results !== undefined && results.length > 0 && (
-        <View accessibilityRole="radiogroup" className="gap-2">
-          {results.map(({ userId, displayName }) => {
-            const checked = invitee === userId;
-            return (
-              <Pressable
-                key={userId}
-                accessibilityRole="radio"
-                accessibilityLabel={displayName}
-                accessibilityState={{ checked }}
-                onPress={() => setPicked(userId)}
-                className={`rounded-md border bg-card px-4 py-3 ${checked ? "border-primary" : "border-border"}`}
-              >
-                <Text className="font-sans font-medium text-card-foreground">{displayName}</Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      )}
+      <Invitees results={results} invitee={invitee} onPick={setPicked} />
       <MessageInput value={message} onChangeText={setMessage} />
       <ActionButton
         label={m["teams.sendInvite"]()}

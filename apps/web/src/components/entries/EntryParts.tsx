@@ -5,6 +5,7 @@ import { Check, Clock } from "lucide-react";
 import type { ReactNode } from "react";
 import { Badge } from "~/components/ui/badge";
 import { useCompetitionScope } from "~/lib/competitionScope";
+import { formatInstant } from "~/lib/datetime";
 
 const VARIANT = {
   incomplete: "outline",
@@ -17,6 +18,15 @@ const VARIANT = {
 /** An Entry's status, translated. */
 export function EntryStatusBadge({ status }: { status: EntryStatus }) {
   return <Badge variant={VARIANT[status]}>{m[`entry.status.${status}`]()}</Badge>;
+}
+
+/** When an Entry happened, in the Competition's time zone, at the end of its row. */
+export function OccurredAt({ at, timeZone }: { at: number; timeZone: string }) {
+  return (
+    <time dateTime={new Date(at).toISOString()} className="ml-auto text-sm text-muted-foreground">
+      {formatInstant(at, timeZone)}
+    </time>
+  );
 }
 
 /** Whether a roster member has fulfilled their Participation, as an icon and a word. */

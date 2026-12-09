@@ -9,8 +9,8 @@ import { resolve } from "node:path";
 
 const REPO = resolve(import.meta.dirname, "../../..");
 
-export const BACKEND_DIR = resolve(REPO, "packages/backend/e2e");
-export const ENV_FILE = resolve(BACKEND_DIR, "e2e.env");
+const BACKEND_DIR = resolve(REPO, "packages/backend/e2e");
+const ENV_FILE = resolve(BACKEND_DIR, "e2e.env");
 const CONVEX_BIN = resolve(REPO, "packages/backend/node_modules/.bin/convex");
 
 // Ports clear of a developer's own local deployment on 3210.

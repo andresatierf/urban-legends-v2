@@ -5,12 +5,12 @@ import type { BareRefusalCode, CompetitionStatus } from "./index";
 // forms (CONTEXT.md: Mission, MissionClaim; docs/storage-schema.md `missions`).
 
 // The longest Mission title, trimmed, in characters.
-export const MISSION_TITLE_MAX = 80;
+const MISSION_TITLE_MAX = 80;
 // The longest Mission criterion (`description`), trimmed, in characters.
-export const MISSION_DESCRIPTION_MAX = 2000;
+const MISSION_DESCRIPTION_MAX = 2000;
 // The most points a Mission awards. A Mission is always a reward: penalties are
 // Adjustments.
-export const MISSION_POINTS_MAX = 1000;
+const MISSION_POINTS_MAX = 1000;
 // The most images of Evidence one MissionClaim carries; a claim may have none.
 export const CLAIM_EVIDENCE_MAX = 10;
 
@@ -29,7 +29,7 @@ export type MissionDraft = {
 export type MissionField = "title" | "description" | "window" | "points" | "maxCompletionsPerTeam";
 
 // Each issue is the bare Refusal the backend throws for it.
-export type MissionIssueCode = Extract<
+type MissionIssueCode = Extract<
   BareRefusalCode,
   | "invalidMissionTitle"
   | "invalidMissionDescription"
@@ -149,4 +149,30 @@ export function claimBlock({
   if (team.pending) return "claimPending";
   if (team.limit !== null && team.approvedCount >= team.limit) return "completionLimitReached";
   return undefined;
+}
+
+type ClaimFields<EntryId extends string> = { note: string; linkedEntryIds: EntryId[] };
+
+// The same set of ids, in any order.
+const sameIdSet = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((id) => b.includes(id));
+
+/**
+ * What a MissionClaim edit sends: only the fields that changed. The note is
+ * sent as typed when it differs (compared trimmed when `ignoreNoteWhitespace`);
+ * the linked Entries, whole, when the set differs; the Evidence whenever
+ * `storageIds` is given, as the whole kept-plus-new set.
+ */
+export function claimChanges<EntryId extends string, StorageId>(
+  before: { note?: string | undefined; linkedEntryIds: readonly EntryId[] },
+  after: ClaimFields<EntryId> & { storageIds?: StorageId[] | undefined },
+  { ignoreNoteWhitespace }: { ignoreNoteWhitespace: boolean },
+): Partial<ClaimFields<EntryId> & { storageIds: StorageId[] }> {
+  const { note, linkedEntryIds, storageIds } = after;
+  const compared = ignoreNoteWhitespace ? note.trim() : note;
+  return {
+    ...(compared !== (before.note ?? "") && { note }),
+    ...(!sameIdSet(linkedEntryIds, before.linkedEntryIds) && { linkedEntryIds }),
+    ...(storageIds !== undefined && { storageIds }),
+  };
 }

@@ -177,7 +177,7 @@ export const notificationPreferencesCategoriesValidator = v.object({
 
 // The category list has one source: the validator above. Adding a category is a
 // key there plus an entry in each of the two records below — never a backfill.
-export type NotificationCategory = keyof Infer<
+type NotificationCategory = keyof Infer<
   typeof notificationPreferencesCategoriesValidator
 >;
 
@@ -354,14 +354,20 @@ export const removePushToken = mutation({
   },
 });
 
+// The caller and their stored preferences row, if they have one yet.
+async function ownPreferences(ctx: QueryCtx) {
+  const user = await requireUser(ctx);
+  const row = await ctx.db
+    .query("notificationPreferences")
+    .withIndex("by_user", (q) => q.eq("userId", user._id))
+    .unique();
+  return { user, row };
+}
+
 export const getNotificationPreferences = query({
   args: {},
   handler: async (ctx): Promise<Preferences> => {
-    const user = await requireUser(ctx);
-    const row = await ctx.db
-      .query("notificationPreferences")
-      .withIndex("by_user", (q) => q.eq("userId", user._id))
-      .unique();
+    const { row } = await ownPreferences(ctx);
     return effectivePreferences(row);
   },
 });
@@ -371,11 +377,7 @@ export const getNotificationPreferences = query({
 export const setNotificationPreferences = mutation({
   args: { categories: notificationPreferencesCategoriesValidator },
   handler: async (ctx, { categories }): Promise<null> => {
-    const user = await requireUser(ctx);
-    const row = await ctx.db
-      .query("notificationPreferences")
-      .withIndex("by_user", (q) => q.eq("userId", user._id))
-      .unique();
+    const { user, row } = await ownPreferences(ctx);
     const updatedAt = Date.now();
     if (row === null) {
       await ctx.db.insert("notificationPreferences", { userId: user._id, categories, updatedAt });

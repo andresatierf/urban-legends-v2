@@ -60,6 +60,30 @@ export function Field({ id, label, children }: { id: string; label: string; chil
   );
 }
 
+export function TextareaField({
+  id,
+  label,
+  value,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+}) {
+  return (
+    <Field id={id} label={label}>
+      <textarea
+        id={id}
+        value={value}
+        rows={3}
+        onChange={(event) => onChange(event.target.value)}
+        className={`${input} py-2`}
+      />
+    </Field>
+  );
+}
+
 export function CompetitionDetailsFields({
   value,
   onChange,

@@ -28,7 +28,7 @@ export function readStoredTheme(storage?: Pick<Storage, "getItem">): ThemePrefer
   }
 }
 
-export function writeStoredTheme(preference: ThemePreference): void {
+function writeStoredTheme(preference: ThemePreference): void {
   try {
     localStorage.setItem(THEME_STORAGE_KEY, preference);
   } catch {

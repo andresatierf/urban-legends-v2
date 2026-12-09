@@ -2,7 +2,7 @@ import { EVIDENCE_MAX_BYTES, isEvidenceContentType } from "@urban-legends/domain
 import { v } from "convex/values";
 
 import { internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { action, internalMutation, mutation, type MutationCtx, query } from "./_generated/server";
 import { loadGrants, require } from "./authority";
 import { refuse } from "./refusals";
@@ -13,19 +13,26 @@ import { requireUser } from "./users";
 // registration is a `pendingUploads` row until a write consumes it as Evidence,
 // and an hourly sweep deletes whatever is never consumed.
 
+// The caller's live Team in a Competition and the Competition, for a write a
+// TeamMember makes: `forbidden` without a live stint, `notFound` for a
+// soft-deleted Team.
+export async function callerTeam(ctx: MutationCtx, competitionId: Id<"competitions">) {
+  const user = await requireUser(ctx);
+  const { teamMember } = await loadGrants(ctx.db, user._id, competitionId);
+  if (teamMember === undefined) return refuse("forbidden");
+  const team = await ctx.db.get("teams", teamMember.teamId);
+  const competition = await ctx.db.get("competitions", competitionId);
+  if (team === null || team.deletedAt !== undefined || competition === null) return refuse("notFound");
+  return { user, team, competition };
+}
+
 // Only a live TeamMember of an `active` Competition may upload. Refusals run in
 // order: Authority (a live stint in the Competition), `notFound` for a
 // soft-deleted Team, `competitionEnded`, then `competitionNotActive`.
 export const generateUploadUrl = mutation({
   args: { competitionId: v.id("competitions") },
   handler: async (ctx, { competitionId }): Promise<string> => {
-    const user = await requireUser(ctx);
-    const { teamMember } = await loadGrants(ctx.db, user._id, competitionId);
-    if (teamMember === undefined) return refuse("forbidden");
-
-    const team = await ctx.db.get("teams", teamMember.teamId);
-    const competition = await ctx.db.get("competitions", competitionId);
-    if (team === null || team.deletedAt !== undefined || competition === null) return refuse("notFound");
+    const { competition } = await callerTeam(ctx, competitionId);
     if (competition.status === "ended") refuse("competitionEnded");
     if (competition.status !== "active") refuse("competitionNotActive");
 
@@ -102,12 +109,16 @@ export async function purgePendingUploads(ctx: MutationCtx, userId: Id<"users">)
     .query("pendingUploads")
     .withIndex("by_user", (q) => q.eq("userId", userId))
     .collect();
-  for (const row of rows) {
-    if ((await ctx.db.system.get("_storage", row.storageId)) !== null) {
-      await ctx.storage.delete(row.storageId);
-    }
-    await ctx.db.delete("pendingUploads", row._id);
+  for (const row of rows) await deletePendingUpload(ctx, row);
+}
+
+// A pending row and its object. The object may already be gone; a pending row
+// never owns Evidence.
+async function deletePendingUpload(ctx: MutationCtx, row: Doc<"pendingUploads">) {
+  if ((await ctx.db.system.get("_storage", row.storageId)) !== null) {
+    await ctx.storage.delete(row.storageId);
   }
+  await ctx.db.delete("pendingUploads", row._id);
 }
 
 // How long an upload may wait to be consumed before the sweep deletes it.
@@ -126,13 +137,7 @@ export const sweepPendingUploads = internalMutation({
       .withIndex("by_creation_time", (q) => q.lt("_creationTime", cutoff))
       .take(SWEEP_BATCH);
 
-    for (const row of stale) {
-      // The object may already be gone; a pending row never owns Evidence.
-      if ((await ctx.db.system.get("_storage", row.storageId)) !== null) {
-        await ctx.storage.delete(row.storageId);
-      }
-      await ctx.db.delete("pendingUploads", row._id);
-    }
+    for (const row of stale) await deletePendingUpload(ctx, row);
     if (stale.length === SWEEP_BATCH) {
       await ctx.scheduler.runAfter(0, internal.evidence.sweepPendingUploads, {});
     }

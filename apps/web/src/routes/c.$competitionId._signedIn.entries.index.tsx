@@ -3,13 +3,13 @@ import { api } from "@urban-legends/backend/api";
 import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { useRef, useState } from "react";
-import { EntryStatusBadge, FulfilledMark, PlayerOnly } from "~/components/entries/EntryParts";
-import { EmptyState, LoadingView } from "~/components/states";
+import { useState } from "react";
+import { EntryStatusBadge, FulfilledMark, OccurredAt, PlayerOnly } from "~/components/entries/EntryParts";
+import { useHeldPage } from "~/lib/heldPage";
+import { EmptyState, LoadingView, ShowMore } from "~/components/states";
 import { Button, buttonVariants } from "~/components/ui/button";
 import { UserIdentity } from "~/components/UserIdentity";
 import { useCompetitionScope } from "~/lib/competitionScope";
-import { formatInstant } from "~/lib/datetime";
 
 export const Route = createFileRoute("/c/$competitionId/_signedIn/entries/")({
   component: () => (
@@ -32,11 +32,10 @@ function EntriesList() {
   const { competition } = useCompetitionScope();
   const [filter, setFilter] = useState<Filter>("all");
   const [limit, setLimit] = useState(PAGE);
-  const result = useQuery(api.entries.listForTeam, { competitionId: competition._id, filter, limit });
-  // New args make the query undefined until they load: the last page stays up meanwhile.
-  const last = useRef<Page | undefined>(undefined);
-  if (result !== undefined) last.current = result;
-  const page = result ?? last.current;
+  const page = useHeldPage(
+    useQuery(api.entries.listForTeam, { competitionId: competition._id, filter, limit }),
+    competition._id,
+  );
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
@@ -88,13 +87,7 @@ function EntriesList() {
               <EntryRow key={row.entryId} row={row} timeZone={competition.timezone} />
             ))}
           </ul>
-          {page.hasMore && (
-            <div>
-              <Button variant="outline" onClick={() => setLimit((l) => l + PAGE)}>
-                {m["entry.showMore"]()}
-              </Button>
-            </div>
-          )}
+          {page.hasMore && <ShowMore onClick={() => setLimit((l) => l + PAGE)} />}
         </>
       )}
     </div>
@@ -115,9 +108,7 @@ function EntryRow({ row, timeZone }: { row: Row; timeZone: string }) {
         </Link>
         {/* listForTeam leaves deleted Entries out; the type still names the status. */}
         {row.status !== "deleted" && <EntryStatusBadge status={row.status} />}
-        <time dateTime={new Date(row.occurredAt).toISOString()} className="ml-auto text-sm text-muted-foreground">
-          {formatInstant(row.occurredAt, timeZone)}
-        </time>
+        <OccurredAt at={row.occurredAt} timeZone={timeZone} />
       </div>
       <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
         {row.roster.map((member) => (

@@ -16,6 +16,17 @@ function Centred({ children, role }: { children: ReactNode; role?: "status" | "a
   );
 }
 
+// The button under a list whose query limit grows a page at a time.
+export function ShowMore({ onClick }: { onClick: () => void }) {
+  return (
+    <div>
+      <Button variant="outline" onClick={onClick}>
+        {m["entry.showMore"]()}
+      </Button>
+    </div>
+  );
+}
+
 export function LoadingView() {
   return (
     <Centred role="status">
@@ -73,15 +84,5 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
         {m["common.retry"]()}
       </Button>
     </Centred>
-  );
-}
-
-// A section whose content lands with its own spec.
-export function SectionPlaceholder({ title }: { title: string }) {
-  return (
-    <div className="flex flex-col gap-2 p-6">
-      <h1 className={heading}>{title}</h1>
-      <p className="text-muted-foreground">{m["section.placeholder"]()}</p>
-    </div>
   );
 }

@@ -1,4 +1,4 @@
-import { can, JOIN_MESSAGE_MAX, JOIN_REQUEST_TTL_MS } from "@urban-legends/domain";
+import { JOIN_MESSAGE_MAX, JOIN_REQUEST_TTL_MS } from "@urban-legends/domain";
 import { v } from "convex/values";
 
 import { internal } from "./_generated/api";
@@ -12,7 +12,7 @@ import {
 import { loadGrants, require } from "./authority";
 import { notify } from "./notifications";
 import { refuse } from "./refusals";
-import { cancelOtherPending, liveRoster } from "./teams";
+import { cancelOtherPending, liveRoster, requireJoinable } from "./teams";
 import { requireUser } from "./users";
 
 // The JoinRequest lifecycle: a User's request to join a Team, a Team's invite
@@ -100,11 +100,7 @@ export const request = mutation({
   handler: async (ctx, { teamId, message }): Promise<Id<"joinRequests">> => {
     const user = await requireUser(ctx);
     const { team, competition } = await liveTeam(ctx.db, teamId);
-    const grants = await loadGrants(ctx.db, user._id, competition._id);
-    if (competition.status === "draft" && !can(grants, "viewDraft")) return refuse("notFound");
-
-    if (competition.status !== "registration") refuse("registrationClosed");
-    if (grants.teamMember !== undefined) refuse("alreadyOnTeam");
+    await requireJoinable(ctx.db, user._id, competition);
     if (team.joinPolicy === "closed") refuse("teamClosed");
     // Only a rejected request locks the User out; a declined invite does not.
     const rejected = await ctx.db

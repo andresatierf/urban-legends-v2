@@ -4,7 +4,7 @@ import { input } from "~/components/CompetitionDetailsFields";
 import { RadioOption } from "~/components/RadioOption";
 
 export type JoinPolicy = "open" | "closed";
-export const JOIN_POLICIES: JoinPolicy[] = ["open", "closed"];
+const JOIN_POLICIES: JoinPolicy[] = ["open", "closed"];
 
 /** Why `name` is refused, checked trimmed as teams.create and teams.update count it; null when it passes. */
 export function teamNameIssue(name: string): string | null {

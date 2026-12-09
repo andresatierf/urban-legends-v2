@@ -83,6 +83,7 @@ describe("falls back to the Inbox, with no Competition to switch to", () => {
       { kind: "roleRevoked", grant: { scope: "competition", role: "reviewer" }, competitionId },
     ],
     ["an unknown kind", { kind: "somethingNew", competitionId }],
+    ["a kind named like an Object method", { kind: "toString", competitionId }],
     ["no kind at all", { competitionId }],
     ["entryApproved without its entryId", { kind: "entryApproved", teamId, competitionId }],
     ["inviteReceived without its joinRequestId", { kind: "inviteReceived", teamId, competitionId }],

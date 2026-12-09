@@ -4,7 +4,7 @@ import type { FunctionReturnType } from "convex/server";
 
 export type CompetitionList = FunctionReturnType<typeof api.competitions.listForViewer>;
 
-export type CompetitionRow = CompetitionList["competitions"][number];
+type CompetitionRow = CompetitionList["competitions"][number];
 
 /**
  * The home's and the switcher's groups, in order: Open (registration and

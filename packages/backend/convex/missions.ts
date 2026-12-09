@@ -1,10 +1,10 @@
-import { can, claimBlock, type MissionDraft, missionIssues, teamClaimState } from "@urban-legends/domain";
+import { can, claimBlock, type Grants, type MissionDraft, missionIssues, teamClaimState } from "@urban-legends/domain";
 import { v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
 import { type DatabaseReader, mutation, type MutationCtx, query, type QueryCtx } from "./_generated/server";
 import { require } from "./authority";
-import { grantsFor, liveTeamsWithRosters, viewerId } from "./competitions";
+import { grantsFor, liveTeamsWithRosters, requireWritable, viewerId } from "./competitions";
 import { claimsOfTeam, teamStanding } from "./missionClaims";
 import { notify } from "./notifications";
 import { refuse } from "./refusals";
@@ -25,11 +25,7 @@ function checkedDraft(draft: MissionDraft): MissionDraft {
 }
 
 async function requireAuthoring(ctx: MutationCtx, competitionId: Id<"competitions">) {
-  const user = await require(ctx, "manageCompetition", { competitionId });
-  const competition = await ctx.db.get("competitions", competitionId);
-  if (competition === null) return refuse("notFound");
-  if (competition.status === "ended") return refuse("competitionEnded");
-  return user;
+  return (await requireWritable(ctx, competitionId)).user;
 }
 
 // The Mission a write acts on, once the caller may author in its Competition.
@@ -254,16 +250,12 @@ export const get = query({
     const { competition, grants, liveTeamId } = await visibleCompetition(ctx, mission.competitionId);
     if (mission.status === "draft" && !can(grants, "manageCompetition")) return refuse("notFound");
 
-    const claims = liveTeamId === undefined ? [] : await claimsOfTeam(ctx.db, mission._id, liveTeamId);
-    const standing = liveTeamId === undefined ? undefined : teamStanding(mission, claims);
-    const claimState = standing === undefined ? undefined : teamClaimState(standing);
+    const team = liveTeamId === undefined ? undefined : await teamClaims(ctx.db, mission, liveTeamId);
     const blockedBy = claimBlock({
       competitionStatus: competition.status,
       missionStatus: mission.status,
-      team: standing,
+      team: team?.standing,
     });
-    // `review` is per Team; a Competition role (or Admin) may review some Team.
-    const reviewer = grants.systemRoles.includes("admin") || grants.competitionRole !== undefined;
 
     return {
       missionId: mission._id,
@@ -277,24 +269,41 @@ export const get = query({
       maxCompletionsPerTeam: mission.maxCompletionsPerTeam,
       status: mission.status,
       teamsCompleted: await teamsCompleted(ctx.db, mission._id),
-      ...(liveTeamId !== undefined && {
-        team: {
-          teamId: liveTeamId,
-          claimState: claimState!,
-          claims: claims.map((claim) => ({
-            claimId: claim._id,
-            status: claim.status,
-            initiator: claim.initiator,
-            createdAt: claim._creationTime,
-          })),
-        },
-      }),
+      ...(team !== undefined && { team: team.view }),
       canClaim: blockedBy === undefined,
       ...(blockedBy !== undefined && { claimBlockedBy: blockedBy }),
-      canRecord: reviewer && mission.status !== "draft" && competition.status === "active",
+      canRecord: mayRecord(grants, mission, competition),
     };
   },
 });
+
+// Recording a completion takes `review`, which is per Team: a Competition role
+// (or Admin) may review some Team. Only on a published Mission while the
+// Competition is active.
+function mayRecord(grants: Grants, mission: Doc<"missions">, competition: Doc<"competitions">) {
+  const reviewer = grants.systemRoles.includes("admin") || grants.competitionRole !== undefined;
+  return reviewer && mission.status !== "draft" && competition.status === "active";
+}
+
+// The viewer's live Team's claims on the Mission, oldest first, its standing
+// and the claim state that standing shows.
+async function teamClaims(db: DatabaseReader, mission: Doc<"missions">, teamId: Id<"teams">) {
+  const claims = await claimsOfTeam(db, mission._id, teamId);
+  const standing = teamStanding(mission, claims);
+  return {
+    standing,
+    view: {
+      teamId,
+      claimState: teamClaimState(standing),
+      claims: claims.map((claim) => ({
+        claimId: claim._id,
+        status: claim.status,
+        initiator: claim.initiator,
+        createdAt: claim._creationTime,
+      })),
+    },
+  };
+}
 
 // Every Mission of the Competition for its managers, drafts included, grouped
 // by status in the public order, each with its count of claims awaiting review.

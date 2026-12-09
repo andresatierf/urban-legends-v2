@@ -12,7 +12,7 @@ import { wallTime, zonedInstant } from "~/lib/datetime";
 // so a refused form never reaches the server.
 
 /** What the inputs hold: the text the manager typed, before it is a draft. */
-export type MissionValues = {
+type MissionValues = {
   title: string;
   description: string;
   startsAt: string;

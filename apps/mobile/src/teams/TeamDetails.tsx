@@ -14,6 +14,7 @@ import { TeamPoints } from "./TeamPoints";
 
 export type Team = FunctionReturnType<typeof api.teams.get>;
 export type RosterMember = Team["roster"][number];
+type Points = FunctionReturnType<typeof api.standings.forTeam>;
 
 /**
  * One Team of the selected Competition and its live roster, Captain first: the
@@ -43,6 +44,21 @@ export function TeamDetails({
   if (team.competitionId !== competition._id) {
     return <EmptyState title={m["shell.notFoundTitle"]()} body={m["shell.notFoundBody"]()} />;
   }
+  return <LoadedTeamDetails team={team} points={points} memberActions={memberActions} footer={children} />;
+}
+
+function LoadedTeamDetails({
+  team,
+  points,
+  memberActions,
+  footer,
+}: {
+  team: Team;
+  points: Points;
+  memberActions?: (member: RosterMember, team: Team) => ReactNode;
+  footer?: (team: Team) => ReactNode;
+}) {
+  const competition = useCompetition();
   const memberPoints = new Map(points.members.map((member) => [member.userId, member.total]));
 
   return (
@@ -110,7 +126,7 @@ export function TeamDetails({
           {m["standings.points"]({ count: points.teamAwards })}
         </Text>
       </View>
-      {children?.(team)}
+      {footer?.(team)}
     </View>
   );
 }

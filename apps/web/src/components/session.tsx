@@ -38,7 +38,7 @@ export function SignedInGate() {
 
 // Once, not `<Navigate>`: that navigates again on every render, and each new
 // location would nest itself into the next `redirect`.
-export function RedirectToSignIn() {
+function RedirectToSignIn() {
   const navigate = useNavigate();
   const href = useLocation({ select: (location) => location.href });
   const started = useRef(false);

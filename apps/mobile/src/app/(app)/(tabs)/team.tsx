@@ -1,13 +1,16 @@
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
+import type { Membership } from "@urban-legends/domain";
 import { useQuery } from "convex/react";
 import { Redirect, useLocalSearchParams } from "expo-router";
 import { useRef } from "react";
 import { ScrollView } from "react-native";
 import { useCompetition } from "../../../competition/SelectedCompetitionProvider";
+import { membershipIn, teamIdIn } from "../../../competition/standing";
 import { LoadingView } from "../../../components/LoadingView";
 import { CaptainJoinRequests } from "../../../teams/CaptainJoinRequests";
 import { MemberActions, MyTeamFooter } from "../../../teams/RosterActions";
+import { answersJoinRequests } from "../../../teams/roster";
 import { TeamDetails } from "../../../teams/TeamDetails";
 import { TeamLedger } from "../../../teams/TeamLedger";
 
@@ -23,17 +26,18 @@ import { TeamLedger } from "../../../teams/TeamLedger";
 export default function MyTeam() {
   const competition = useCompetition();
   const viewer = useQuery(api.users.viewer, { competitionId: competition._id });
-  const { focus } = useLocalSearchParams<{ focus?: string }>();
-  const scrollRef = useRef<ScrollView>(null);
-  // Scrolled once per focus: a later layout (Show more, a new row, a roster
-  // change) must not yank the viewer back. Leaving the focus re-arms it.
-  const scrolled = useRef(false);
-  if (focus !== "ledger") scrolled.current = false;
 
   if (viewer === undefined) return <LoadingView />;
-  if (!("teamId" in viewer) || viewer.teamId === undefined) return <Redirect href="/" />;
-  const { membership } = viewer;
-  const teamId = viewer.teamId as Id<"teams">;
+  const teamId = teamIdIn(viewer);
+  const membership = membershipIn(viewer);
+  if (teamId === undefined || membership === undefined) return <Redirect href="/" />;
+  return <OwnTeam teamId={teamId} membership={membership} />;
+}
+
+function OwnTeam({ teamId, membership }: { teamId: Id<"teams">; membership: Membership }) {
+  const competition = useCompetition();
+  const { focus } = useLocalSearchParams<{ focus?: string }>();
+  const { scrollRef, onLedgerLayout } = useScrollOnceTo(focus === "ledger");
 
   return (
     <ScrollView ref={scrollRef} className="flex-1 bg-background" contentContainerClassName="grow gap-6 p-6">
@@ -43,19 +47,23 @@ export default function MyTeam() {
       >
         {(team) => <MyTeamFooter team={team} membership={membership} />}
       </TeamDetails>
-      {membership === "captain" && competition.status === "registration" && <CaptainJoinRequests teamId={teamId} />}
-      <TeamLedger
-        teamId={teamId}
-        onLayout={
-          focus === "ledger"
-            ? (y) => {
-                if (scrolled.current) return;
-                scrolled.current = true;
-                scrollRef.current?.scrollTo({ y, animated: true });
-              }
-            : undefined
-        }
-      />
+      {answersJoinRequests(membership, competition.status) && <CaptainJoinRequests teamId={teamId} />}
+      <TeamLedger teamId={teamId} onLayout={onLedgerLayout} />
     </ScrollView>
   );
+}
+
+// Scrolled once per focus: a later layout (Show more, a new row, a roster
+// change) must not yank the viewer back. Leaving the focus re-arms it.
+function useScrollOnceTo(focused: boolean) {
+  const scrollRef = useRef<ScrollView>(null);
+  const scrolled = useRef(false);
+  if (!focused) scrolled.current = false;
+
+  const scrollOnce = (y: number) => {
+    if (scrolled.current) return;
+    scrolled.current = true;
+    scrollRef.current?.scrollTo({ y, animated: true });
+  };
+  return { scrollRef, onLedgerLayout: focused ? scrollOnce : undefined };
 }

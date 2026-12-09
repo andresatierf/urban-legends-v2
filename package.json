@@ -22,9 +22,11 @@
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
     "e2e": "bun run --filter @urban-legends/web e2e",
-    "codegen": "bun run --filter @urban-legends/backend codegen"
+    "codegen": "bun run --filter @urban-legends/backend codegen",
+    "fallow": "fallow --fail-on-issues"
   },
   "devDependencies": {
+    "fallow": "3.54.0",
     "turbo": "^2.10.0",
     "typescript": "catalog:"
   },

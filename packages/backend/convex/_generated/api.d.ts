@@ -23,14 +23,17 @@ import type * as ledger from "../ledger.js";
 import type * as missionClaims from "../missionClaims.js";
 import type * as missions from "../missions.js";
 import type * as notifications from "../notifications.js";
+import type * as paging from "../paging.js";
 import type * as presets from "../presets.js";
 import type * as refusals from "../refusals.js";
+import type * as sameValue from "../sameValue.js";
 import type * as seasonFixtures from "../seasonFixtures.js";
 import type * as standings from "../standings.js";
 import type * as systemRoles from "../systemRoles.js";
 import type * as teams from "../teams.js";
 import type * as testing from "../testing.js";
 import type * as users from "../users.js";
+import type * as visibleTeam from "../visibleTeam.js";
 
 import type {
   ApiFromModules,
@@ -54,14 +57,17 @@ declare const fullApi: ApiFromModules<{
   missionClaims: typeof missionClaims;
   missions: typeof missions;
   notifications: typeof notifications;
+  paging: typeof paging;
   presets: typeof presets;
   refusals: typeof refusals;
+  sameValue: typeof sameValue;
   seasonFixtures: typeof seasonFixtures;
   standings: typeof standings;
   systemRoles: typeof systemRoles;
   teams: typeof teams;
   testing: typeof testing;
   users: typeof users;
+  visibleTeam: typeof visibleTeam;
 }>;
 
 /**

@@ -1,0 +1,107 @@
+// The `bun run fallow` gate. Every ignore below carries its reason; fix findings rather than add to them.
+{
+  "$schema": "./node_modules/fallow/schema.json",
+  // Workspace packages are consumed only inside this repo, so an export of a package entry (such as
+  // packages/domain's `export *` barrel) that no workspace imports is dead too.
+  "includeEntryExports": true,
+  "rules": {
+    // An inline `// fallow-ignore-next-line <rule> -- <reason>` must say why.
+    "require-suppression-reason": "error"
+  },
+  "ignorePatterns": [
+    // Sandcastle's own npm package and its agent worktrees, which hold full copies of this repo.
+    ".sandcastle/**",
+    // Convex codegen output (`convex codegen`).
+    "packages/backend/convex/_generated/**",
+    // Paraglide's compiled messages and runtime (`bun run compile` in packages/i18n).
+    "packages/i18n/src/paraglide/**",
+    // The Jest Convex modules map written by scripts/generate-jest-modules.ts.
+    "packages/backend/testing/modules.jest.ts",
+    // Uniwind's generated theme types.
+    "apps/mobile/uniwind-types.d.ts",
+    // The inlang project: tool config the paraglide-js CLI reads by convention, never imported. Needed only
+    // before codegen (a fresh clone, CI): codegen writes inlang's own project.inlang/.gitignore, which fallow
+    // honours and which hides these files too, so after codegen fallow's "excluded no file" note for this
+    // entry is expected.
+    "packages/i18n/project.inlang/**"
+  ],
+  "supportEntry": [
+    // Named by `resolver` in apps/mobile/jest.config.js, an option fallow's Jest plugin does not follow.
+    "apps/mobile/test/resolver.js"
+  ],
+  "ignoreDependencies": [
+    // Babel injects its helper imports at transform time, and apps/mobile/jest.config.js pins them to this
+    // app's copy; no source file imports it.
+    "@babel/runtime",
+    // Loaded by path from packages/i18n/project.inlang/settings.json `modules`, never imported.
+    "@inlang/plugin-message-format"
+  ],
+  "ignoreExports": [
+    // The Jest stand-in for src/entries/uploadImage.ts, swapped in by `jest.mock(..., () =>
+    // jest.requireActual("./fakeUploadImage"))`, so it must export the same name and nothing imports it.
+    { "file": "apps/mobile/test/fakeUploadImage.ts", "exports": ["useUploadImage"] },
+    // shadcn-owned primitives keep their upstream exports so `shadcn add` updates diff cleanly.
+    { "file": "apps/web/src/components/ui/**", "exports": ["*"] },
+    // TanStack Start imports `getRouter` from src/router.tsx by convention.
+    { "file": "apps/web/src/router.tsx", "exports": ["getRouter"] },
+    // Stand-ins for the components' `/test` entries (Jest moduleNameMapper, convex tsconfig paths):
+    // callers import `register` from `@convex-dev/*/test`, so it must keep that package's export.
+    { "file": "packages/backend/testing/{aggregate,pushNotifications}.jest.ts", "exports": ["register"] },
+    { "file": "packages/backend/testing/{aggregate,pushNotifications}Test.d.ts", "exports": ["register"] },
+    // TanStack Router's generated route tree. Unlike the other generated files it is not in `ignorePatterns`:
+    // the web screen tests reach every route only through it (test/renderAt.tsx), so ignoring it cut the
+    // routes off from the tests and fallow's coverage estimate scored them, and their components, untested.
+    // Its exported route types are the router's registration surface, not ours to prune.
+    { "file": "apps/web/src/routeTree.gen.ts", "exports": ["*"] }
+  ],
+  // ── duplication (`fallow dupes`) ─────────────────────────────────────────────────────────────────
+  // Thresholds stay at fallow's defaults. Each ignored clone is a reviewed group, keyed by fingerprint
+  // and instance count: if the code or the count changes, fallow reports it again for a fresh look.
+  "duplicates": {
+    "ignoredClones": [
+      // Session wiring, not rendered markup: the session rule itself is shared (`sessionState` in
+      // packages/domain), and what remains needs React, Clerk, convex/react and the backend's `api`.
+      // packages/domain cannot import `api` (the backend depends on domain), and ADR 0005, which shares
+      // hooks but keeps components per app, set up no shared React package to hold them.
+      "dup:58c23c04:2", // useSessionAuth context, apps/{mobile/src/session,web/src/lib}/session.ts
+      "dup:77c06e32:2", // useSession wiring, same files
+      "dup:c2b5b810:2", // SessionProviders, apps/mobile/src/session/SessionProviders.tsx and apps/web/src/convex.tsx
+      // The Jest stand-in must keep the real hook's signature and mutations so `jest.mock` can swap
+      // it in (the same reason as its ignoreExports entry above).
+      "dup:9c6e9829:2", // useUploadImage, apps/mobile/{src/entries/uploadImage,test/fakeUploadImage}.ts
+      // Form-state boilerplate in AdjustmentForms.tsx (ReverseForm) and teams.$teamId.tsx: the same
+      // `useState` pairs for error and pending, then `event.preventDefault()`. The forms validate and
+      // submit differently; a shared hook would only rename useState.
+      "dup:5d33ab55:2"
+    ]
+  },
+  "circularDependencies": {
+    // The convex-test suites load modules through lazy `import.meta.glob("./**/*.*s")`, which also matches
+    // the *.test.ts files; convex-test only imports a module when a test calls one of its functions, so
+    // those glob edges never form a runtime cycle.
+    "ignoreLazyImports": true
+  },
+  "overrides": [
+    {
+      // Accepted, not fixed here: the Convex function modules form one strongly connected import graph
+      // (users.ts's viewer lookups and account-deletion cascade, teams.ts's `liveRoster`, competitions.ts's
+      // `grantsFor`/`viewerId`, ...), too many cycles to list under `circularDependencies.allow`. Every
+      // cross-module use runs inside a handler, never at module initialisation, so the cycles are static
+      // only. Breaking them means extracting helper modules, a backend restructure for its own change.
+      "files": ["packages/backend/convex/**"],
+      "rules": { "circular-dependencies": "off" }
+    },
+    {
+      // Test code is exempt from complexity analysis (decided on #249): a test reads top to bottom as a
+      // scenario, so its branching measures the behaviour under test rather than logic to split, and CRAP
+      // would weigh it by coverage nobody measures (nothing tests the tests).
+      "files": ["**/*.test.*", "apps/*/test/**", "apps/web/e2e/**", "packages/backend/testing/**"],
+      "rules": {
+        "complexity-cyclomatic": "off",
+        "complexity-cognitive": "off",
+        "complexity-crap": "off",
+        "complexity-file-lines": "off"
+      }
+    }
+  ]
+}
