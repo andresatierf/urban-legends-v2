@@ -1,6 +1,6 @@
 /// <reference types="bun" />
 import { describe, expect, test } from "bun:test";
-import { isInvite, joinOption, pendingRelations, relationOf, type TeamRow } from "./relations";
+import { isInvite, joinOption, pendingRelations, type TeamRow } from "./relations";
 
 const team = (teamId: string, relation?: Record<string, unknown>, rest: Record<string, unknown> = {}) =>
   ({ teamId, name: teamId, memberCount: 2, max: 4, joinPolicy: "open", relation, ...rest }) as unknown as TeamRow;
@@ -23,13 +23,6 @@ describe("pendingRelations", () => {
 
   test("is empty while the list loads", () => {
     expect(pendingRelations(undefined)).toEqual({ invites: [], requests: [] });
-  });
-});
-
-describe("relationOf", () => {
-  test("is the row's relation, or none when it has none", () => {
-    expect(relationOf(team("a", { kind: "rejected" }))).toEqual({ kind: "rejected" });
-    expect(relationOf(team("a"))).toEqual({ kind: "none" });
   });
 });
 

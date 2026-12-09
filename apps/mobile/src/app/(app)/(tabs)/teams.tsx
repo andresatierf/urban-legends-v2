@@ -13,7 +13,7 @@ import { LinkButton } from "../../../components/LinkButton";
 import { LoadingView } from "../../../components/LoadingView";
 import { UserIdentity } from "../../../components/UserIdentity";
 import { InviteActions, RequestedActions, RequestSheet } from "../../../teams/JoinActions";
-import { isInvite, joinOption, relationOf } from "../../../teams/relations";
+import { isInvite, joinOption } from "../../../teams/relations";
 
 type Row = FunctionReturnType<typeof api.teams.listForViewer>["teams"][number];
 
@@ -97,7 +97,8 @@ function TeamRow({
 // nothing more: its Invite only label already says so.
 function RelationAction({ row }: { row: Row }) {
   const router = useRouter();
-  const relation = relationOf(row);
+  // `none` when there is nothing between the viewer and the Team.
+  const relation = row.relation ?? { kind: "none" as const };
 
   if (relation.kind === "invited") {
     return (
