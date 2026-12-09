@@ -1,6 +1,7 @@
 import { api } from "@urban-legends/backend/api";
+import type { Id } from "@urban-legends/backend/dataModel";
 import { m } from "@urban-legends/i18n";
-import { useMutation } from "convex/react";
+import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
@@ -10,8 +11,8 @@ import { ActionButton } from "../../../../components/ActionButton";
 import { EmptyState } from "../../../../components/EmptyState";
 import { InlineRefusal } from "../../../../components/InlineRefusal";
 import { LoadingView } from "../../../../components/LoadingView";
-import { useEntryWithOptions } from "../../../../entries/entryWithOptions";
 import { EvidencePicker } from "../../../../entries/EvidencePicker";
+import { uploadAll } from "../../../../entries/uploadAll";
 import { type PickedImage, useUploadImage } from "../../../../entries/uploadImage";
 import { entryRefusalText } from "@urban-legends/domain";
 import { useSession } from "../../../../session/session";
@@ -25,11 +26,22 @@ type Options = FunctionReturnType<typeof api.entries.formOptions>;
 // to the (app) ErrorBoundary, and one they can no longer fulfil says so.
 export default function FulfilParticipation() {
   const { entryId } = useLocalSearchParams<{ entryId: string }>();
-  const { entry, options } = useEntryWithOptions(entryId);
+  const entry = useQuery(api.entries.get, { entryId: entryId as Id<"entries"> });
+
+  if (entry === undefined) return <LoadingView />;
+  return <EntryToFulfil entry={entry} />;
+}
+
+function EntryToFulfil({ entry }: { entry: Entry }) {
+  const options = useQuery(api.entries.formOptions, { competitionId: entry.competitionId });
   const session = useSession();
 
-  if (entry === undefined || options === undefined || session.state !== "signedIn") return <LoadingView />;
-  const own = entry.participations.find((p) => p.userId === session.viewer.user._id);
+  if (options === undefined || session.state !== "signedIn") return <LoadingView />;
+  return <OwnParticipation entry={entry} options={options} viewerId={session.viewer.user._id} />;
+}
+
+function OwnParticipation({ entry, options, viewerId }: { entry: Entry; options: Options; viewerId: Id<"users"> }) {
+  const own = entry.participations.find((p) => p.userId === viewerId);
   if (!entry.canFulfil || own === undefined) {
     return <EmptyState title={m["shell.fulfilParticipation"]()} body={m["entry.nothingToFulfil"]()} />;
   }
@@ -54,9 +66,7 @@ function FulfilForm({ entry, options, replacing }: { entry: Entry; options: Opti
     setMessage(undefined);
     setPending(true);
     try {
-      const storageIds = [];
-      for (const image of images) storageIds.push(await uploadImage(image));
-      await fulfil({ entryId: entry.entryId, storageIds });
+      await fulfil({ entryId: entry.entryId, storageIds: await uploadAll(images, uploadImage) });
       // Back to the Entry when it is underneath; from Home's Needs you, onto it.
       router.dismissTo({ pathname: "/entries/[entryId]", params: { entryId: entry.entryId } });
     } catch (error) {

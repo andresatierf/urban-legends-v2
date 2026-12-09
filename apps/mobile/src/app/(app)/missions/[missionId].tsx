@@ -1,6 +1,6 @@
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
-import { claimBlockedText } from "@urban-legends/domain";
+import { type ClaimBlock, claimBlockedText } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -49,10 +49,15 @@ export default function MissionCard() {
   );
 }
 
+// Why the disabled Claim is disabled. A viewer on no Team sees no Team section at all.
+function ClaimBlocked({ blockedBy }: { blockedBy: ClaimBlock | undefined }) {
+  if (blockedBy === undefined || blockedBy === "notOnTeam") return null;
+  return <Text className="font-sans text-sm text-muted-foreground">{claimBlockedText(blockedBy)}</Text>;
+}
+
 function TeamSection({ mission, team }: { mission: Mission; team: Team }) {
   const limit = mission.maxCompletionsPerTeam;
   const approved = team.claims.filter((claim) => claim.status === "approved").length;
-  const blockedBy = mission.claimBlockedBy;
   const router = useRouter();
 
   return (
@@ -69,9 +74,7 @@ function TeamSection({ mission, team }: { mission: Mission; team: Team }) {
           disabled={!mission.canClaim}
           onPress={() => router.push({ pathname: "/missions/[missionId]/claim", params: { missionId: mission.missionId } })}
         />
-        {blockedBy !== undefined && blockedBy !== "notOnTeam" && (
-          <Text className="font-sans text-sm text-muted-foreground">{claimBlockedText(blockedBy)}</Text>
-        )}
+        <ClaimBlocked blockedBy={mission.claimBlockedBy} />
       </View>
 
       <View className="gap-3">

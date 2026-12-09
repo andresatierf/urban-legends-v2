@@ -3,16 +3,14 @@ import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
 import { Link } from "expo-router";
 import { Pressable, Text, View } from "react-native";
+import { unreadBadge } from "../notifications/badge";
 import { useSession } from "../session/session";
 import { UserIdentity } from "./UserIdentity";
 
 /** Every tab's header: the Inbox bell with its unread count, then the viewer's avatar into Profile. */
 export function HeaderActions() {
   const session = useSession();
-  const unread = useQuery(api.notifications.unreadCount, {});
-  // No badge while loading or at zero; a capped count is only a floor.
-  const badge =
-    unread === undefined || unread.count === 0 ? undefined : unread.capped ? "99+" : String(unread.count);
+  const badge = unreadBadge(useQuery(api.notifications.unreadCount, {}));
 
   return (
     <View className="mr-4 flex-row items-center gap-4">

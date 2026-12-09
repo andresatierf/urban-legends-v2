@@ -11,7 +11,7 @@ import { ActionButton } from "../../../components/ActionButton";
 import { ConfirmSheet } from "../../../components/ConfirmSheet";
 import { LinkButton } from "../../../components/LinkButton";
 import { LoadingView } from "../../../components/LoadingView";
-import { EvidenceThumbnail } from "../../../entries/EvidenceThumbnail";
+import { EvidenceStrip } from "../../../entries/EvidenceThumbnail";
 import { ENTRY_STATUS_LABEL } from "../../../entries/EntryParts";
 import { CLAIM_STATUS_LABEL } from "../../../missions/MissionParts";
 
@@ -29,68 +29,87 @@ export default function MissionClaim() {
   if (claim === undefined) return <LoadingView />;
   return (
     <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-6 p-6">
-      <View className="gap-1">
-        <View className="flex-row items-start justify-between gap-3">
-          <Link href={{ pathname: "/missions/[missionId]", params: { missionId: claim.missionId } }} asChild>
-            <Pressable
-              accessibilityRole="link"
-              accessibilityLabel={m["missionClaim.openMission"]({ title: claim.missionTitle })}
-              className="flex-1"
-            >
-              <Text accessibilityRole="header" className="font-heading text-2xl font-semibold text-foreground">
-                {claim.missionTitle}
-              </Text>
-            </Pressable>
-          </Link>
-          <Text className="font-sans font-medium text-foreground">{CLAIM_STATUS_LABEL[claim.status]()}</Text>
-        </View>
-        {claim.initiator === "reviewer" && (
-          <Text className="font-sans text-sm text-muted-foreground">{m["missionClaim.recordedByReviewer"]()}</Text>
-        )}
-      </View>
+      <ClaimHeader claim={claim} />
+      <ClaimNotes claim={claim} />
+      <ClaimActions claim={claim} />
+      <LinkedEntries entries={claim.linkedEntries} />
+      <ClaimEvidence evidence={claim.evidence} />
+    </ScrollView>
+  );
+}
 
+function ClaimHeader({ claim }: { claim: Claim }) {
+  return (
+    <View className="gap-1">
+      <View className="flex-row items-start justify-between gap-3">
+        <Link href={{ pathname: "/missions/[missionId]", params: { missionId: claim.missionId } }} asChild>
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel={m["missionClaim.openMission"]({ title: claim.missionTitle })}
+            className="flex-1"
+          >
+            <Text accessibilityRole="header" className="font-heading text-2xl font-semibold text-foreground">
+              {claim.missionTitle}
+            </Text>
+          </Pressable>
+        </Link>
+        <Text className="font-sans font-medium text-foreground">{CLAIM_STATUS_LABEL[claim.status]()}</Text>
+      </View>
+      {claim.initiator === "reviewer" && (
+        <Text className="font-sans text-sm text-muted-foreground">{m["missionClaim.recordedByReviewer"]()}</Text>
+      )}
+    </View>
+  );
+}
+
+// Why the claim was rejected, if it was, and the Team's note.
+function ClaimNotes({ claim }: { claim: Claim }) {
+  return (
+    <>
       {claim.rejectionReason !== undefined && (
         <Text className="font-sans text-destructive">
           {m["entry.rejectionReason"]({ reason: claim.rejectionReason })}
         </Text>
       )}
       {claim.note !== undefined && <Text className="font-sans text-foreground">{claim.note}</Text>}
+    </>
+  );
+}
 
-      <ClaimActions claim={claim} />
+function LinkedEntries({ entries }: { entries: Claim["linkedEntries"] }) {
+  if (entries.length === 0) return null;
 
-      {claim.linkedEntries.length > 0 && (
-        <View className="gap-3">
-          <Text accessibilityRole="header" className="font-heading text-lg font-semibold text-foreground">
-            {m["missionClaim.linkedEntries"]()}
-          </Text>
-          {claim.linkedEntries.map((entry) => (
-            <Link key={entry.entryId} href={{ pathname: "/entries/[entryId]", params: { entryId: entry.entryId } }} asChild>
-              <Pressable
-                testID={`linked-${entry.entryId}`}
-                accessibilityRole="link"
-                className="flex-row items-center justify-between gap-3 rounded-lg border border-border bg-card p-4"
-              >
-                <Text className="flex-1 font-sans font-medium text-card-foreground">{entry.tierLabel}</Text>
-                <Text className="font-sans text-sm text-card-foreground">{ENTRY_STATUS_LABEL[entry.status]()}</Text>
-              </Pressable>
-            </Link>
-          ))}
-        </View>
-      )}
+  return (
+    <View className="gap-3">
+      <Text accessibilityRole="header" className="font-heading text-lg font-semibold text-foreground">
+        {m["missionClaim.linkedEntries"]()}
+      </Text>
+      {entries.map((entry) => (
+        <Link key={entry.entryId} href={{ pathname: "/entries/[entryId]", params: { entryId: entry.entryId } }} asChild>
+          <Pressable
+            testID={`linked-${entry.entryId}`}
+            accessibilityRole="link"
+            className="flex-row items-center justify-between gap-3 rounded-lg border border-border bg-card p-4"
+          >
+            <Text className="flex-1 font-sans font-medium text-card-foreground">{entry.tierLabel}</Text>
+            <Text className="font-sans text-sm text-card-foreground">{ENTRY_STATUS_LABEL[entry.status]()}</Text>
+          </Pressable>
+        </Link>
+      ))}
+    </View>
+  );
+}
 
-      {claim.evidence !== undefined && claim.evidence.length > 0 && (
-        <View className="gap-3">
-          <Text accessibilityRole="header" className="font-heading text-lg font-semibold text-foreground">
-            {m["entry.evidence"]()}
-          </Text>
-          <View className="flex-row flex-wrap gap-2">
-            {claim.evidence.map(({ evidenceId }, index) => (
-              <EvidenceThumbnail key={evidenceId} evidenceId={evidenceId} index={index + 1} />
-            ))}
-          </View>
-        </View>
-      )}
-    </ScrollView>
+function ClaimEvidence({ evidence }: { evidence: Claim["evidence"] }) {
+  if (evidence === undefined || evidence.length === 0) return null;
+
+  return (
+    <View className="gap-3">
+      <Text accessibilityRole="header" className="font-heading text-lg font-semibold text-foreground">
+        {m["entry.evidence"]()}
+      </Text>
+      <EvidenceStrip evidenceIds={evidence.map(({ evidenceId }) => evidenceId)} />
+    </View>
   );
 }
 

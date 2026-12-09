@@ -12,7 +12,6 @@ import { ConfirmSheet } from "../../../../components/ConfirmSheet";
 import { EmptyState } from "../../../../components/EmptyState";
 import { InlineRefusal } from "../../../../components/InlineRefusal";
 import { LoadingView } from "../../../../components/LoadingView";
-import { useEntryWithOptions } from "../../../../entries/entryWithOptions";
 import {
   displayName,
   type EntryDraft,
@@ -20,6 +19,7 @@ import {
   entryDescriptionValid,
   RosterPicker,
 } from "../../../../entries/EntryFields";
+import { entryChanges } from "../../../../entries/edits";
 import { type Entry, entryRefusal } from "../../../../entries/EntryEditing";
 import { RosterMark } from "../../../../entries/EntryParts";
 
@@ -34,11 +34,17 @@ type Participation = Entry["participations"][number];
 // no longer edit (reviewed, or the Competition no longer active) says so.
 export default function EditEntry() {
   const { entryId } = useLocalSearchParams<{ entryId: string }>();
-  const { entry, options } = useEntryWithOptions(entryId);
-  const team = useQuery(api.teams.get, entry === undefined ? "skip" : { teamId: entry.teamId });
+  const entry = useQuery(api.entries.get, { entryId: entryId as Id<"entries"> });
 
   if (entry === undefined) return <LoadingView />;
   if (!entry.canEdit) return <EmptyState title={m["entry.editTitle"]()} body={m["entry.nothingToEdit"]()} />;
+  return <EditableEntry entry={entry} />;
+}
+
+function EditableEntry({ entry }: { entry: Entry }) {
+  const options = useQuery(api.entries.formOptions, { competitionId: entry.competitionId });
+  const team = useQuery(api.teams.get, { teamId: entry.teamId });
+
   if (options === undefined || team === undefined) return <LoadingView />;
   return <EditForm entry={entry} options={options} team={team} />;
 }
@@ -66,22 +72,22 @@ function EditForm({ entry, options, team }: { entry: Entry; options: Options; te
   const picked = adding.filter((userId) => !onRoster.has(userId));
   const describeRefusal = entryRefusal(entry, team.roster);
 
+  const save = async () => {
+    const changes = entryChanges(entry, draft);
+    if (changes !== undefined) await update({ entryId: entry.entryId, ...changes });
+    if (picked.length > 0) await addMembers({ entryId: entry.entryId, userIds: picked as Id<"users">[] });
+  };
+
   const submit = async () => {
     if (!entryDescriptionValid(draft.description)) {
       setMessage(m["entry.descriptionTooLong"]({ max: ENTRY_DESCRIPTION_MAX }));
       return;
     }
-    const changes = {
-      ...(draft.tier !== entry.tier && { tier: draft.tier }),
-      ...(draft.occurredAt !== entry.occurredAt && { occurredAt: draft.occurredAt }),
-      ...(draft.description.trim() !== (entry.description ?? "") && { description: draft.description }),
-    };
 
     setMessage(undefined);
     setPending(true);
     try {
-      if (Object.keys(changes).length > 0) await update({ entryId: entry.entryId, ...changes });
-      if (picked.length > 0) await addMembers({ entryId: entry.entryId, userIds: picked as Id<"users">[] });
+      await save();
       router.dismissTo({ pathname: "/entries/[entryId]", params: { entryId: entry.entryId } });
     } catch (error) {
       setMessage(describeRefusal(error));

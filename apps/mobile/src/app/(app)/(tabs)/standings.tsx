@@ -5,10 +5,12 @@ import type { FunctionReturnType } from "convex/server";
 import { Link } from "expo-router";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { useCompetition } from "../../../competition/SelectedCompetitionProvider";
+import { teamIdIn } from "../../../competition/standing";
 import { EmptyState } from "../../../components/EmptyState";
 import { LoadingView } from "../../../components/LoadingView";
 
-type Row = FunctionReturnType<typeof api.standings.forCompetition>["rows"][number];
+type Standings = FunctionReturnType<typeof api.standings.forCompetition>;
+type Row = Standings["rows"][number];
 
 // The selected Competition's live Teams by total, read from the Standings
 // aggregate, so a ledger write anywhere re-ranks the list in place. Tied Teams
@@ -24,8 +26,10 @@ export default function Standings() {
   if (standings.rows.length === 0) {
     return <EmptyState title={m["standings.emptyTitle"]()} body={m["standings.emptyBody"]()} />;
   }
-  const ownTeamId = "teamId" in viewer ? viewer.teamId : undefined;
+  return <StandingsList standings={standings} ownTeamId={teamIdIn(viewer)} />;
+}
 
+function StandingsList({ standings, ownTeamId }: { standings: Standings; ownTeamId: string | undefined }) {
   return (
     <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-3 p-6">
       {standings.final && (
@@ -65,13 +69,15 @@ function StandingRow({ row, rankAbove, own }: { row: Row; rankAbove: number | un
           <Text className="font-sans font-medium text-card-foreground">
             {m["standings.points"]({ count: row.total })}
           </Text>
-          {row.gapToNext !== undefined && rankAbove !== undefined && (
-            <Text className="font-sans text-sm text-muted-foreground">
-              {m["standings.gap"]({ gap: row.gapToNext, rank: rankAbove })}
-            </Text>
-          )}
+          <Gap gap={row.gapToNext} rankAbove={rankAbove} />
         </View>
       </Pressable>
     </Link>
   );
+}
+
+// How far the row trails the one above; nothing for the leader.
+function Gap({ gap, rankAbove }: { gap: number | undefined; rankAbove: number | undefined }) {
+  if (gap === undefined || rankAbove === undefined) return null;
+  return <Text className="font-sans text-sm text-muted-foreground">{m["standings.gap"]({ gap, rank: rankAbove })}</Text>;
 }

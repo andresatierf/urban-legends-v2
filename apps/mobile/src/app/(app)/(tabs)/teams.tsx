@@ -6,12 +6,14 @@ import { Link, useLocalSearchParams, useRouter } from "expo-router";
 import { useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { useCompetition } from "../../../competition/SelectedCompetitionProvider";
+import { canJoinTeams } from "../../../competition/standing";
 import { ActionButton } from "../../../components/ActionButton";
 import { EmptyState } from "../../../components/EmptyState";
 import { LinkButton } from "../../../components/LinkButton";
 import { LoadingView } from "../../../components/LoadingView";
 import { UserIdentity } from "../../../components/UserIdentity";
 import { InviteActions, RequestedActions, RequestSheet } from "../../../teams/JoinActions";
+import { isInvite, joinOption, relationOf } from "../../../teams/relations";
 
 type Row = FunctionReturnType<typeof api.teams.listForViewer>["teams"][number];
 
@@ -28,11 +30,7 @@ export default function Teams() {
 
   if (list === undefined) return <LoadingView />;
 
-  const canCreate =
-    viewer !== undefined &&
-    "membership" in viewer &&
-    viewer.membership === "spectator" &&
-    competition.status === "registration";
+  const canCreate = canJoinTeams(competition.status, viewer);
   const create = canCreate ? <LinkButton href="/teams/new" label={m["teams.create"]()} /> : undefined;
 
   if (list.teams.length === 0) {
@@ -43,7 +41,7 @@ export default function Teams() {
     <ScrollView ref={scrollRef} className="flex-1 bg-background" contentContainerClassName="gap-3 p-6">
       {create}
       {list.teams.map((row) => {
-        const highlighted = row.relation?.kind === "invited" && row.relation.joinRequestId === invite;
+        const highlighted = isInvite(row, invite);
         return (
           <TeamRow
             key={row.teamId}
@@ -99,37 +97,39 @@ function TeamRow({
 // nothing more: its Invite only label already says so.
 function RelationAction({ row }: { row: Row }) {
   const router = useRouter();
-  const [requesting, setRequesting] = useState(false);
-  const relation = row.relation ?? { kind: "none" as const };
+  const relation = relationOf(row);
 
-  switch (relation.kind) {
-    case "invited":
-      return (
-        <InviteActions
-          joinRequestId={relation.joinRequestId}
-          message={relation.message}
-          // The viewer is a Player now and this tab has gone: follow them to My Team.
-          onAccepted={() => router.navigate("/team")}
-        />
-      );
-    case "requested":
-      return <RequestedActions joinRequestId={relation.joinRequestId} />;
-    case "rejected":
-      return <Text className="font-sans text-muted-foreground">{m["teams.rejected"]()}</Text>;
-    case "member":
-      return null;
-    case "none":
-      if (row.memberCount >= row.max) {
-        return <Text className="font-sans text-muted-foreground">{m["teams.full"]()}</Text>;
-      }
-      if (row.joinPolicy === "closed") return null;
-      return (
-        <>
-          <ActionButton label={m["teams.requestToJoin"]()} variant="outline" onPress={() => setRequesting(true)} />
-          {requesting && (
-            <RequestSheet teamId={row.teamId} teamName={row.name} onClose={() => setRequesting(false)} />
-          )}
-        </>
-      );
+  if (relation.kind === "invited") {
+    return (
+      <InviteActions
+        joinRequestId={relation.joinRequestId}
+        message={relation.message}
+        // The viewer is a Player now and this tab has gone: follow them to My Team.
+        onAccepted={() => router.navigate("/team")}
+      />
+    );
   }
+  if (relation.kind === "requested") return <RequestedActions joinRequestId={relation.joinRequestId} />;
+  return <SettledRelation kind={relation.kind} row={row} />;
+}
+
+// A relation with nothing pending: refused, already on the Team, or none yet.
+function SettledRelation({ kind, row }: { kind: "rejected" | "member" | "none"; row: Row }) {
+  if (kind === "rejected") return <Text className="font-sans text-muted-foreground">{m["teams.rejected"]()}</Text>;
+  if (kind === "member") return null;
+  return <JoinOption row={row} />;
+}
+
+function JoinOption({ row }: { row: Row }) {
+  const [requesting, setRequesting] = useState(false);
+  const option = joinOption(row);
+
+  if (option === "full") return <Text className="font-sans text-muted-foreground">{m["teams.full"]()}</Text>;
+  if (option === "none") return null;
+  return (
+    <>
+      <ActionButton label={m["teams.requestToJoin"]()} variant="outline" onPress={() => setRequesting(true)} />
+      {requesting && <RequestSheet teamId={row.teamId} teamName={row.name} onClose={() => setRequesting(false)} />}
+    </>
+  );
 }
