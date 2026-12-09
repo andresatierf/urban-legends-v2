@@ -150,3 +150,29 @@ export function claimBlock({
   if (team.limit !== null && team.approvedCount >= team.limit) return "completionLimitReached";
   return undefined;
 }
+
+type ClaimFields<EntryId extends string> = { note: string; linkedEntryIds: EntryId[] };
+
+// The same set of ids, in any order.
+const sameIdSet = (a: readonly string[], b: readonly string[]) =>
+  a.length === b.length && a.every((id) => b.includes(id));
+
+/**
+ * What a MissionClaim edit sends: only the fields that changed. The note is
+ * sent as typed when it differs (compared trimmed when `ignoreNoteWhitespace`);
+ * the linked Entries, whole, when the set differs; the Evidence whenever
+ * `storageIds` is given, as the whole kept-plus-new set.
+ */
+export function claimChanges<EntryId extends string, StorageId>(
+  before: { note?: string | undefined; linkedEntryIds: readonly EntryId[] },
+  after: ClaimFields<EntryId> & { storageIds?: StorageId[] | undefined },
+  { ignoreNoteWhitespace }: { ignoreNoteWhitespace: boolean },
+): Partial<ClaimFields<EntryId> & { storageIds: StorageId[] }> {
+  const { note, linkedEntryIds, storageIds } = after;
+  const compared = ignoreNoteWhitespace ? note.trim() : note;
+  return {
+    ...(compared !== (before.note ?? "") && { note }),
+    ...(!sameIdSet(linkedEntryIds, before.linkedEntryIds) && { linkedEntryIds }),
+    ...(storageIds !== undefined && { storageIds }),
+  };
+}

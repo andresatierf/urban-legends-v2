@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   claimBlock,
+  claimChanges,
   type MissionDraft,
   type MissionIssue,
   missionIssues,
@@ -175,5 +176,46 @@ describe("teamClaimStateText", () => {
     ["a used-up limit", { limit: 2, approvedCount: 2, pending: false }, "Completed"],
   ])("%s", (_, input, text) => {
     expect(teamClaimStateText(teamClaimState(input), "en")).toBe(text);
+  });
+});
+
+describe("claimChanges", () => {
+  const before = { note: "Found it", linkedEntryIds: ["E1", "E2"] };
+  const exact = { ignoreNoteWhitespace: false };
+  const trimmed = { ignoreNoteWhitespace: true };
+
+  test("an untouched claim sends nothing", () => {
+    expect(claimChanges(before, { note: "Found it", linkedEntryIds: ["E1", "E2"] }, exact)).toEqual({});
+    expect(claimChanges({ linkedEntryIds: [] }, { note: "", linkedEntryIds: [] }, exact)).toEqual({});
+  });
+
+  test("a changed note is sent as typed", () => {
+    expect(claimChanges(before, { note: "Found two ", linkedEntryIds: ["E1", "E2"] }, exact)).toEqual({
+      note: "Found two ",
+    });
+  });
+
+  test("whitespace around the note counts as a change only when the caller says so", () => {
+    const padded = { note: " Found it ", linkedEntryIds: ["E1", "E2"] };
+    expect(claimChanges(before, padded, exact)).toEqual({ note: " Found it " });
+    expect(claimChanges(before, padded, trimmed)).toEqual({});
+    expect(claimChanges(before, { note: "Found two ", linkedEntryIds: ["E1", "E2"] }, trimmed)).toEqual({
+      note: "Found two ",
+    });
+  });
+
+  test("links are sent whole when the set changed, in any order counting as the same", () => {
+    expect(claimChanges(before, { note: "Found it", linkedEntryIds: ["E2", "E1"] }, exact)).toEqual({});
+    expect(claimChanges(before, { note: "Found it", linkedEntryIds: ["E1"] }, exact)).toEqual({
+      linkedEntryIds: ["E1"],
+    });
+    expect(claimChanges(before, { note: "Found it", linkedEntryIds: ["E1", "E3"] }, exact)).toEqual({
+      linkedEntryIds: ["E1", "E3"],
+    });
+  });
+
+  test("Evidence is sent only when given, as the whole set", () => {
+    const after = { note: "Found it", linkedEntryIds: ["E1", "E2"], storageIds: ["S1", "S3"] };
+    expect(claimChanges(before, after, exact)).toEqual({ storageIds: ["S1", "S3"] });
   });
 });

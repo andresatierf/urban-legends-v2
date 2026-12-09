@@ -1,5 +1,6 @@
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
+import { claimChanges } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -7,7 +8,7 @@ import { useRef } from "react";
 import { EmptyState } from "../../../../components/EmptyState";
 import { LoadingView } from "../../../../components/LoadingView";
 import { ClaimForm } from "../../../../missions/ClaimForm";
-import { claimChanges, claimFormStart } from "../../../../missions/claimEdits";
+import { claimFormStart } from "../../../../missions/claimEdits";
 
 // Edit claim: the creator or Captain changes a pending claim's note, links or
 // Evidence. It says there is nothing to edit unless `canEdit`. Save sends
@@ -36,7 +37,9 @@ export default function EditClaim() {
       currentEvidenceIds={currentEvidenceIds}
       submitLabel={m["missionClaim.saveChanges"]()}
       onSubmit={async (submission) => {
-        await update({ claimId: claim.claimId, ...claimChanges(initial, submission) });
+        // The form sends its note as typed, so whitespace around it counts as a change.
+        const changes = claimChanges(initial, submission, { ignoreNoteWhitespace: false });
+        await update({ claimId: claim.claimId, ...changes });
         router.dismissTo({ pathname: "/claims/[claimId]", params: { claimId: claim.claimId } });
       }}
     />
