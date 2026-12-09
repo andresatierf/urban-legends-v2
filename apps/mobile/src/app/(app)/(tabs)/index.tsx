@@ -7,7 +7,13 @@ import type { ReactNode } from "react";
 import { Linking, Pressable, ScrollView, Text, View } from "react-native";
 import { formatInstant } from "../../../competition/format";
 import { type CompetitionRow, useCompetition } from "../../../competition/SelectedCompetitionProvider";
-import { holdsRole, homeCards, membershipIn, teamIdIn, type Viewer } from "../../../competition/standing";
+import {
+  hasCompetitionRoleOrAdmin,
+  homeCards,
+  membershipIn,
+  teamIdIn,
+  type Viewer,
+} from "../../../competition/standing";
 import { STATUS_LABEL } from "../../../competition/status";
 import { LinkButton } from "../../../components/LinkButton";
 import { InviteActions, RequestedActions } from "../../../teams/JoinActions";
@@ -49,7 +55,7 @@ export default function Home() {
 
       {entriesNeedingYou && <EntriesNeedingYou competition={competition} />}
 
-      {holdsRole(viewer) && <OpenOnWeb competitionId={competition._id} />}
+      {hasCompetitionRoleOrAdmin(viewer) && <OpenOnWeb competitionId={competition._id} />}
     </ScrollView>
   );
 }

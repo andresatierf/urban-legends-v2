@@ -1,7 +1,7 @@
 /// <reference types="bun" />
 import { describe, expect, test } from "bun:test";
 import type { Id } from "@urban-legends/backend/dataModel";
-import { canJoinTeams, holdsRole, homeCards, membershipIn, teamIdIn, type Viewer } from "./standing";
+import { canJoinTeams, hasCompetitionRoleOrAdmin, homeCards, membershipIn, teamIdIn, type Viewer } from "./standing";
 
 const teamId = "team1" as Id<"teams">;
 const user = { _id: "user1", email: "casey@example.com", displayName: "Casey" };
@@ -42,16 +42,16 @@ describe("teamIdIn", () => {
   });
 });
 
-describe("holdsRole", () => {
-  test("is true for a Competition role or a system admin", () => {
-    expect(holdsRole(reviewer)).toBe(true);
-    expect(holdsRole(admin)).toBe(true);
+describe("hasCompetitionRoleOrAdmin", () => {
+  test("is true for a Competition role or an Admin", () => {
+    expect(hasCompetitionRoleOrAdmin(reviewer)).toBe(true);
+    expect(hasCompetitionRoleOrAdmin(admin)).toBe(true);
   });
 
   test("is false for anyone else", () => {
-    expect(holdsRole(undefined)).toBe(false);
-    expect(holdsRole(signedOut)).toBe(false);
-    expect(holdsRole(captain)).toBe(false);
+    expect(hasCompetitionRoleOrAdmin(undefined)).toBe(false);
+    expect(hasCompetitionRoleOrAdmin(signedOut)).toBe(false);
+    expect(hasCompetitionRoleOrAdmin(captain)).toBe(false);
   });
 });
 

@@ -16,11 +16,14 @@ export function membershipIn(viewer: Viewer | undefined): Membership | undefined
 
 /** The viewer's live Team, which a Spectator has none of. */
 export function teamIdIn(viewer: Viewer | undefined): Id<"teams"> | undefined {
-  return viewer !== undefined && "teamId" in viewer ? (viewer.teamId as Id<"teams"> | undefined) : undefined;
+  return viewer !== undefined && "teamId" in viewer ? viewer.teamId : undefined;
 }
 
-/** A Competition role or system admin: reviewing and managing live on the web, where the phone points them. */
-export function holdsRole(viewer: Viewer | undefined): boolean {
+/**
+ * A Competition role, or the Admin System role: reviewing and managing live on
+ * the web, where the phone points them.
+ */
+export function hasCompetitionRoleOrAdmin(viewer: Viewer | undefined): boolean {
   if (viewer === undefined || !("membership" in viewer)) return false;
   return viewer.competitionRole !== undefined || viewer.systemRoles.includes("admin");
 }
