@@ -44,10 +44,10 @@ export function TeamDetails({
   if (team.competitionId !== competition._id) {
     return <EmptyState title={m["shell.notFoundTitle"]()} body={m["shell.notFoundBody"]()} />;
   }
-  return <TeamBody team={team} points={points} memberActions={memberActions} footer={children} />;
+  return <LoadedTeamDetails team={team} points={points} memberActions={memberActions} footer={children} />;
 }
 
-function TeamBody({
+function LoadedTeamDetails({
   team,
   points,
   memberActions,

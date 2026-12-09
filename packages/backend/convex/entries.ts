@@ -329,13 +329,6 @@ async function insertEvidence(
 
 // ── Writes ───────────────────────────────────────────────────────────────────
 
-// The caller's live Team in an `active` Competition, which an Entry is recorded for.
-async function recordingTeam(ctx: MutationCtx, competitionId: Id<"competitions">) {
-  const caller = await callerTeam(ctx, competitionId);
-  requireActive(caller.competition);
-  return caller;
-}
-
 /**
  * Records an Entry for the caller's Team. The caller is the first roster
  * member, fulfilled by their own Evidence; `roster` lists the others, and a
@@ -352,7 +345,9 @@ export const create = mutation({
     storageIds: v.array(v.id("_storage")),
   },
   handler: async (ctx, args): Promise<Id<"entries">> => {
-    const { user, team, competition } = await recordingTeam(ctx, args.competitionId);
+    // The caller's live Team, in an `active` Competition.
+    const { user, team, competition } = await callerTeam(ctx, args.competitionId);
+    requireActive(competition);
 
     checkOccurredAt(competition, args.occurredAt);
     checkTier(competition, args.tier);
@@ -897,7 +892,7 @@ export const listForTeam = query({
         .withIndex("by_team_and_occurredAt", (q) => q.eq("teamId", teamMember.teamId))
         .order("desc"),
       clampLimit(limit, ENTRY_LIST_MAX),
-      (entry) => listedEntry(ctx.db, entry, filter, user._id),
+      (entry) => entryIfListed(ctx.db, entry, filter, user._id),
     );
 
     return {
@@ -920,7 +915,7 @@ export const listForTeam = query({
 // An Entry with its Participations when `filter` keeps it, else null: never a
 // deleted one; `needsMe` an open one waiting on `userId`'s Fulfilment; a status
 // that status.
-async function listedEntry(
+async function entryIfListed(
   db: DatabaseReader,
   entry: Doc<"entries">,
   filter: Infer<typeof listFilter>,

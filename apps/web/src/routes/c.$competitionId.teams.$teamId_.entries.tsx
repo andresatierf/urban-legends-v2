@@ -5,12 +5,13 @@ import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
-import { LEDGER_PAGE, LedgerList, LedgerRow, useLastPage } from "~/components/ledger/Ledger";
+import { LEDGER_PAGE, LedgerList, LedgerRow } from "~/components/ledger/Ledger";
 import { OccurredAt } from "~/components/entries/EntryParts";
 import { EmptyState, LoadingView, NotFound, RouteError } from "~/components/states";
 import { Button, buttonVariants } from "~/components/ui/button";
 import { UserIdentity } from "~/components/UserIdentity";
 import { useCompetitionScope } from "~/lib/competitionScope";
+import { useHeldPage } from "~/lib/heldPage";
 import { refusalCode } from "~/lib/refusal";
 import { useSession } from "~/lib/session";
 
@@ -61,7 +62,7 @@ function TeamEntries() {
 // Show more raises the limit of one reactive query rather than paginating.
 function TeamLedger({ teamId, timeZone }: { teamId: Id<"teams">; timeZone: string }) {
   const [limit, setLimit] = useState(LEDGER_PAGE);
-  const page = useLastPage(useQuery(api.ledger.listForTeam, { teamId, limit }), teamId);
+  const page = useHeldPage(useQuery(api.ledger.listForTeam, { teamId, limit }), teamId);
 
   if (page === undefined) return <LoadingView />;
   return (
@@ -79,7 +80,7 @@ type ApprovedRow = FunctionReturnType<typeof api.entries.listApproved>["rows"][n
 // Evidence: approved Entries are public, their photos are not.
 function ApprovedEntries({ teamId, timeZone }: { teamId: Id<"teams">; timeZone: string }) {
   const [limit, setLimit] = useState(ENTRY_PAGE);
-  const page = useLastPage(useQuery(api.entries.listApproved, { teamId, limit }), teamId);
+  const page = useHeldPage(useQuery(api.entries.listApproved, { teamId, limit }), teamId);
 
   if (page === undefined) return <LoadingView />;
   if (page.rows.length === 0) {

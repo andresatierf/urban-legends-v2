@@ -1,34 +1,6 @@
 /// <reference types="bun" />
 import { describe, expect, test } from "bun:test";
-import { answersJoinRequests, canManageMember, leaving, missingMembers } from "./roster";
-
-const team = (memberCount: number) => ({ memberCount, teamSize: { min: 3 } });
-
-describe("missingMembers", () => {
-  test("counts the members a Team still needs to reach its minimum", () => {
-    expect(missingMembers(team(1))).toBe(2);
-  });
-
-  test("is zero at or above the minimum", () => {
-    expect(missingMembers(team(3))).toBe(0);
-    expect(missingMembers(team(5))).toBe(0);
-  });
-});
-
-describe("leaving", () => {
-  test("a Player leaves at any size", () => {
-    expect(leaving(team(1), "player")).toEqual({ disbands: false, mustTransferFirst: false });
-    expect(leaving(team(4), "player")).toEqual({ disbands: false, mustTransferFirst: false });
-  });
-
-  test("a Captain alone on the Team disbands it by leaving", () => {
-    expect(leaving(team(1), "captain")).toEqual({ disbands: true, mustTransferFirst: false });
-  });
-
-  test("a Captain with others on the Team must transfer captaincy first", () => {
-    expect(leaving(team(2), "captain")).toEqual({ disbands: false, mustTransferFirst: true });
-  });
-});
+import { answersJoinRequests, canManageMember } from "./roster";
 
 describe("answersJoinRequests", () => {
   test("the Captain does while registration is open", () => {

@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
-import { claimIssue, claimRefusalText, refusalCode } from "@urban-legends/domain";
+import { claimChanges, claimIssue, claimRefusalText, refusalCode } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -19,7 +19,6 @@ import { ClaimStatusBadge } from "~/components/missions/PlayerMissionParts";
 import { LoadingView, NotFound, RouteError } from "~/components/states";
 import { Button } from "~/components/ui/button";
 import { useCompetitionScope } from "~/lib/competitionScope";
-import { claimChanges } from "~/lib/claimChanges";
 import { formatInstant, formatRelative } from "~/lib/datetime";
 import { useUploadImage } from "~/lib/uploadImage";
 
@@ -232,6 +231,7 @@ function EditClaimForm({
       const changes = claimChanges(
         { note: claim.note, linkedEntryIds: initialLinks },
         { note, linkedEntryIds: linked, storageIds: evidenceChanged ? await evidenceSet() : undefined },
+        { ignoreNoteWhitespace: true },
       );
       if (Object.keys(changes).length > 0) {
         await update({ claimId: claim.claimId, ...changes });

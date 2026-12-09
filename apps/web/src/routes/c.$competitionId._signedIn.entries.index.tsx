@@ -5,7 +5,7 @@ import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 import { EntryStatusBadge, FulfilledMark, OccurredAt, PlayerOnly } from "~/components/entries/EntryParts";
-import { useLastPage } from "~/components/ledger/Ledger";
+import { useHeldPage } from "~/lib/heldPage";
 import { EmptyState, LoadingView, ShowMore } from "~/components/states";
 import { Button, buttonVariants } from "~/components/ui/button";
 import { UserIdentity } from "~/components/UserIdentity";
@@ -32,7 +32,7 @@ function EntriesList() {
   const { competition } = useCompetitionScope();
   const [filter, setFilter] = useState<Filter>("all");
   const [limit, setLimit] = useState(PAGE);
-  const page = useLastPage(
+  const page = useHeldPage(
     useQuery(api.entries.listForTeam, { competitionId: competition._id, filter, limit }),
     competition._id,
   );

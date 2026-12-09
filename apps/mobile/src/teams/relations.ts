@@ -22,11 +22,6 @@ export function pendingRelations(rows: readonly TeamRow[] | undefined): {
   return { invites, requests };
 }
 
-/** The viewer's relation to the Team, `none` when there is nothing between them. */
-export function relationOf(row: TeamRow): Relation | { kind: "none" } {
-  return row.relation ?? { kind: "none" };
-}
-
 /** Whether the Team's pending invite to the viewer is this one, such as the invite a tapped push names. */
 export function isInvite(row: TeamRow, joinRequestId: string | undefined): boolean {
   return row.relation?.kind === "invited" && row.relation.joinRequestId === joinRequestId;

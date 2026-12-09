@@ -13,12 +13,12 @@ import {
   LedgerList,
   LedgerRow,
   type SourceKind,
-  useLastPage,
 } from "~/components/ledger/Ledger";
 import { LoadingView } from "~/components/states";
 import { Button } from "~/components/ui/button";
 import { FormDialog } from "~/components/ui/dialog";
 import { useCompetitionScope } from "~/lib/competitionScope";
+import { useHeldPage } from "~/lib/heldPage";
 
 export const Route = createFileRoute("/c/$competitionId/_signedIn/manage/ledger")({
   component: ManageLedger,
@@ -89,7 +89,7 @@ type Filters = { teamId?: Id<"teams"> | undefined; sourceKind?: SourceKind | und
 // The rows under the filters, keeping the last filter's page off screen until
 // the new one's lands.
 function useFilteredLedger(competitionId: Id<"competitions">, { teamId, sourceKind }: Filters, limit: number) {
-  return useLastPage(
+  return useHeldPage(
     useQuery(api.ledger.listForCompetition, {
       competitionId,
       limit,
