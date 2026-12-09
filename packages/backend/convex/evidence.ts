@@ -13,19 +13,26 @@ import { requireUser } from "./users";
 // registration is a `pendingUploads` row until a write consumes it as Evidence,
 // and an hourly sweep deletes whatever is never consumed.
 
+// The caller's live Team in a Competition and the Competition, for a write a
+// TeamMember makes: `forbidden` without a live stint, `notFound` for a
+// soft-deleted Team.
+export async function callerTeam(ctx: MutationCtx, competitionId: Id<"competitions">) {
+  const user = await requireUser(ctx);
+  const { teamMember } = await loadGrants(ctx.db, user._id, competitionId);
+  if (teamMember === undefined) return refuse("forbidden");
+  const team = await ctx.db.get("teams", teamMember.teamId);
+  const competition = await ctx.db.get("competitions", competitionId);
+  if (team === null || team.deletedAt !== undefined || competition === null) return refuse("notFound");
+  return { user, team, competition };
+}
+
 // Only a live TeamMember of an `active` Competition may upload. Refusals run in
 // order: Authority (a live stint in the Competition), `notFound` for a
 // soft-deleted Team, `competitionEnded`, then `competitionNotActive`.
 export const generateUploadUrl = mutation({
   args: { competitionId: v.id("competitions") },
   handler: async (ctx, { competitionId }): Promise<string> => {
-    const user = await requireUser(ctx);
-    const { teamMember } = await loadGrants(ctx.db, user._id, competitionId);
-    if (teamMember === undefined) return refuse("forbidden");
-
-    const team = await ctx.db.get("teams", teamMember.teamId);
-    const competition = await ctx.db.get("competitions", competitionId);
-    if (team === null || team.deletedAt !== undefined || competition === null) return refuse("notFound");
+    const { competition } = await callerTeam(ctx, competitionId);
     if (competition.status === "ended") refuse("competitionEnded");
     if (competition.status !== "active") refuse("competitionNotActive");
 

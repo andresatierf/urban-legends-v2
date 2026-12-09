@@ -18,7 +18,7 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { require } from "./authority";
-import { visibleTeam } from "./competitions";
+import { visibleTeam } from "./visibleTeam";
 import { notify } from "./notifications";
 import { refuse } from "./refusals";
 import { liveRoster } from "./teams";

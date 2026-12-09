@@ -3,10 +3,11 @@ import { v } from "convex/values";
 
 import type { Id } from "./_generated/dataModel";
 import { query, type QueryCtx } from "./_generated/server";
-import { grantsFor, liveTeams, viewerId, visibleTeam } from "./competitions";
+import { grantsFor, liveTeams, viewerId } from "./competitions";
 import { ledgerAggregate } from "./ledger";
 import { refuse } from "./refusals";
 import { userIdentity } from "./users";
+import { visibleTeam } from "./visibleTeam";
 
 // The Standings reads. Every total comes from the Standings aggregate, read
 // inside the query so the result is reactive to each ledger write; nothing is

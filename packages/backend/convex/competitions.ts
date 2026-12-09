@@ -22,6 +22,7 @@ import { configValidator } from "./competitionConfig";
 import { notify } from "./notifications";
 import { PRESETS } from "./presets";
 import { refuse } from "./refusals";
+import { sameValue } from "./sameValue";
 import { rankedTeams } from "./standings";
 import { getSession } from "./users";
 
@@ -42,19 +43,6 @@ export async function grantsFor(
   competitionId: Id<"competitions">,
 ): Promise<LoadedGrants> {
   return userId === null ? { systemRoles: [] } : loadGrants(ctx.db, userId, competitionId);
-}
-
-// A Team as the viewer may see it, with its Competition and the viewer's grants:
-// a draft's Team needs `viewDraft`, a soft-deleted one `manageCompetition`.
-// Anything else reads as absent.
-export async function visibleTeam(ctx: QueryCtx, teamId: Id<"teams">) {
-  const team = await ctx.db.get("teams", teamId);
-  const competition = team === null ? null : await ctx.db.get("competitions", team.competitionId);
-  if (team === null || competition === null) return refuse("notFound");
-  const grants = await grantsFor(ctx, await viewerId(ctx), competition._id);
-  if (competition.status === "draft" && !can(grants, "viewDraft")) return refuse("notFound");
-  if (team.deletedAt !== undefined && !can(grants, "manageCompetition")) return refuse("notFound");
-  return { team, competition, grants };
 }
 
 type Status = Doc<"competitions">["status"];
@@ -300,29 +288,6 @@ export const updateDetails = mutation({
     await ctx.db.patch(competitionId, { name, ...details, updatedAt: Date.now() });
   },
 });
-
-// Structural equality over Convex values: arrays in order, since Tiers are
-// ordered, and objects by their key sets, since a client-built config's key
-// order need not match the stored one's.
-function sameValue(a: unknown, b: unknown): boolean {
-  if (a === b) return true;
-  if (typeof a !== "object" || typeof b !== "object" || a === null || b === null) return false;
-  if (Array.isArray(a) || Array.isArray(b)) {
-    return (
-      Array.isArray(a) &&
-      Array.isArray(b) &&
-      a.length === b.length &&
-      a.every((item, i) => sameValue(item, b[i]))
-    );
-  }
-  const aRecord = a as Record<string, unknown>;
-  const bRecord = b as Record<string, unknown>;
-  const keys = Object.keys(aRecord);
-  return (
-    keys.length === Object.keys(bRecord).length &&
-    keys.every((key) => key in bRecord && sameValue(aRecord[key], bRecord[key]))
-  );
-}
 
 const LIVE_ENTRY_STATUSES = ["incomplete", "pending", "approved", "rejected"] as const;
 

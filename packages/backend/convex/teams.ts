@@ -4,11 +4,12 @@ import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { type DatabaseReader, mutation, type MutationCtx, query } from "./_generated/server";
 import { loadGrants, require } from "./authority";
-import { grantsFor, viewerId, visibleTeam } from "./competitions";
+import { grantsFor, viewerId } from "./competitions";
 import { deleteTeamEntries, departTeamEntries } from "./entries";
 import { withdrawTeamClaims } from "./missionClaims";
 import { notify } from "./notifications";
 import { refuse } from "./refusals";
+import { visibleTeam } from "./visibleTeam";
 import { matchesInviteeQuery, requireUser, userIdentity } from "./users";
 
 // Team creation and the Team reads. Unlike the Competition reads these refuse:
@@ -481,40 +482,7 @@ export async function leaveTeamsOnDeletion(
       .collect()
   ).filter((stint) => stint.leftAt === undefined);
 
-  for (const stint of stints) {
-    if ((await ctx.db.get("competitions", stint.competitionId))?.status === "ended") continue;
-    const team = await ctx.db.get("teams", stint.teamId);
-    if (team === null || team.deletedAt !== undefined) continue;
-    const { competitionId } = team;
-    const memberLeft = { kind: "memberLeft" as const, teamId: team._id, userId };
-
-    if (stint.role === "member") {
-      await ctx.db.patch(stint._id, { leftAt: at, updatedAt: at });
-      const captain = (await liveRoster(ctx.db, team._id)).find(
-        (member) => member.role === "captain",
-      );
-      await notify(ctx, {
-        competitionId,
-        recipients: captain === undefined ? [] : [captain.userId],
-        event: memberLeft,
-      });
-      continue;
-    }
-
-    const others = (await liveRoster(ctx.db, team._id)).filter(
-      (member) => member._id !== stint._id,
-    );
-    const successor = others.sort(rosterOrder)[0];
-    if (successor === undefined) {
-      await softDeleteTeam(ctx, team, undefined, at);
-      continue;
-    }
-    await ctx.db.patch(successor._id, { role: "captain", updatedAt: at });
-    await ctx.db.patch(stint._id, { leftAt: at, updatedAt: at });
-    for (const event of [{ kind: "captaincyTransferred" as const, teamId: team._id }, memberLeft]) {
-      await notify(ctx, { competitionId, recipients: [successor.userId], event });
-    }
-  }
+  for (const stint of stints) await leaveTeamOnDeletion(ctx, stint, at);
 
   // Read after the stints, so a solo Captain's own-Team rows keep `teamDeleted`.
   const pending = await ctx.db
@@ -529,6 +497,39 @@ export async function leaveTeamsOnDeletion(
       resolutionReason: "userDeleted",
       updatedAt: at,
     });
+  }
+}
+
+// One live stint's leg of the cascade; an ended Competition's or a deleted
+// Team's stint is left as it is.
+async function leaveTeamOnDeletion(ctx: MutationCtx, stint: Doc<"teamMembers">, at: number) {
+  if ((await ctx.db.get("competitions", stint.competitionId))?.status === "ended") return;
+  const team = await ctx.db.get("teams", stint.teamId);
+  if (team === null || team.deletedAt !== undefined) return;
+  const { competitionId } = team;
+  const memberLeft = { kind: "memberLeft" as const, teamId: team._id, userId: stint.userId };
+
+  if (stint.role === "member") {
+    await ctx.db.patch(stint._id, { leftAt: at, updatedAt: at });
+    const captain = (await liveRoster(ctx.db, team._id)).find((member) => member.role === "captain");
+    await notify(ctx, {
+      competitionId,
+      recipients: captain === undefined ? [] : [captain.userId],
+      event: memberLeft,
+    });
+    return;
+  }
+
+  const others = (await liveRoster(ctx.db, team._id)).filter((member) => member._id !== stint._id);
+  const successor = others.sort(rosterOrder)[0];
+  if (successor === undefined) {
+    await softDeleteTeam(ctx, team, undefined, at);
+    return;
+  }
+  await ctx.db.patch(successor._id, { role: "captain", updatedAt: at });
+  await ctx.db.patch(stint._id, { leftAt: at, updatedAt: at });
+  for (const event of [{ kind: "captaincyTransferred" as const, teamId: team._id }, memberLeft]) {
+    await notify(ctx, { competitionId, recipients: [successor.userId], event });
   }
 }
 
