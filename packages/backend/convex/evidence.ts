@@ -2,7 +2,7 @@ import { EVIDENCE_MAX_BYTES, isEvidenceContentType } from "@urban-legends/domain
 import { v } from "convex/values";
 
 import { internal } from "./_generated/api";
-import type { Id } from "./_generated/dataModel";
+import type { Doc, Id } from "./_generated/dataModel";
 import { action, internalMutation, mutation, type MutationCtx, query } from "./_generated/server";
 import { loadGrants, require } from "./authority";
 import { refuse } from "./refusals";
@@ -102,12 +102,16 @@ export async function purgePendingUploads(ctx: MutationCtx, userId: Id<"users">)
     .query("pendingUploads")
     .withIndex("by_user", (q) => q.eq("userId", userId))
     .collect();
-  for (const row of rows) {
-    if ((await ctx.db.system.get("_storage", row.storageId)) !== null) {
-      await ctx.storage.delete(row.storageId);
-    }
-    await ctx.db.delete("pendingUploads", row._id);
+  for (const row of rows) await deletePendingUpload(ctx, row);
+}
+
+// A pending row and its object. The object may already be gone; a pending row
+// never owns Evidence.
+async function deletePendingUpload(ctx: MutationCtx, row: Doc<"pendingUploads">) {
+  if ((await ctx.db.system.get("_storage", row.storageId)) !== null) {
+    await ctx.storage.delete(row.storageId);
   }
+  await ctx.db.delete("pendingUploads", row._id);
 }
 
 // How long an upload may wait to be consumed before the sweep deletes it.
@@ -126,13 +130,7 @@ export const sweepPendingUploads = internalMutation({
       .withIndex("by_creation_time", (q) => q.lt("_creationTime", cutoff))
       .take(SWEEP_BATCH);
 
-    for (const row of stale) {
-      // The object may already be gone; a pending row never owns Evidence.
-      if ((await ctx.db.system.get("_storage", row.storageId)) !== null) {
-        await ctx.storage.delete(row.storageId);
-      }
-      await ctx.db.delete("pendingUploads", row._id);
-    }
+    for (const row of stale) await deletePendingUpload(ctx, row);
     if (stale.length === SWEEP_BATCH) {
       await ctx.scheduler.runAfter(0, internal.evidence.sweepPendingUploads, {});
     }

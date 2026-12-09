@@ -28,7 +28,7 @@ async function liveRoles(
   ).filter((row) => row.revokedAt === undefined);
 }
 
-async function liveRole(
+export async function liveRole(
   db: DatabaseReader,
   competitionId: Id<"competitions">,
   userId: Id<"users">,

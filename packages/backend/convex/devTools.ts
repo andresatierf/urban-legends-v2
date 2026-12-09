@@ -38,6 +38,19 @@ function placeholderImage() {
   return new Blob([Uint8Array.from(atob(PLACEHOLDER_PNG), (c) => c.charCodeAt(0))], { type: "image/png" });
 }
 
+// The fixture Team's Competition and the Users who play its parts.
+async function fixtureCast(ctx: MutationCtx, presetKey: PresetKey, teamId: Id<"teams">) {
+  const team = (await ctx.db.get("teams", teamId))!;
+  const competition = (await ctx.db.get("competitions", team.competitionId))!;
+  const handle = async (name: string) => (await findByClerkUserId(ctx.db, fixtureClerkUserId(presetKey, name)))!._id;
+  return {
+    competition,
+    creatorId: await handle("creator"),
+    captainId: await handle("captain"),
+    memberId: await handle("member"),
+  };
+}
+
 // Beside the fixture's approved Entry, one Entry in each other status on the
 // fixture's Team, each on its own day so no Cap is broken: a pending solo one
 // by the Captain, an incomplete one waiting on the member, one the creator
@@ -49,12 +62,7 @@ async function seedEntries(
   teamId: Id<"teams">,
   newStorageId: () => Promise<Id<"_storage">>,
 ) {
-  const team = (await ctx.db.get("teams", teamId))!;
-  const competition = (await ctx.db.get("competitions", team.competitionId))!;
-  const handle = async (name: string) => (await findByClerkUserId(ctx.db, fixtureClerkUserId(presetKey, name)))!._id;
-  const creatorId = await handle("creator");
-  const captainId = await handle("captain");
-  const memberId = await handle("member");
+  const { competition, creatorId, captainId, memberId } = await fixtureCast(ctx, presetKey, teamId);
   const tier = competition.config.scoring.tiers[0]!.key;
   const day = (date: number) => Date.UTC(Number(presetKey), 8, date, 7);
 
@@ -136,12 +144,7 @@ async function seedMissions(
   teamId: Id<"teams">,
   newStorageId: () => Promise<Id<"_storage">>,
 ) {
-  const team = (await ctx.db.get("teams", teamId))!;
-  const competition = (await ctx.db.get("competitions", team.competitionId))!;
-  const handle = async (name: string) => (await findByClerkUserId(ctx.db, fixtureClerkUserId(presetKey, name)))!._id;
-  const creatorId = await handle("creator");
-  const captainId = await handle("captain");
-  const memberId = await handle("member");
+  const { competition, creatorId, captainId, memberId } = await fixtureCast(ctx, presetKey, teamId);
   const linkable = (await ctx.db
     .query("entries")
     .withIndex("by_team_and_occurredAt", (q) => q.eq("teamId", teamId))

@@ -44,6 +44,19 @@ export async function grantsFor(
   return userId === null ? { systemRoles: [] } : loadGrants(ctx.db, userId, competitionId);
 }
 
+// A Team as the viewer may see it, with its Competition and the viewer's grants:
+// a draft's Team needs `viewDraft`, a soft-deleted one `manageCompetition`.
+// Anything else reads as absent.
+export async function visibleTeam(ctx: QueryCtx, teamId: Id<"teams">) {
+  const team = await ctx.db.get("teams", teamId);
+  const competition = team === null ? null : await ctx.db.get("competitions", team.competitionId);
+  if (team === null || competition === null) return refuse("notFound");
+  const grants = await grantsFor(ctx, await viewerId(ctx), competition._id);
+  if (competition.status === "draft" && !can(grants, "viewDraft")) return refuse("notFound");
+  if (team.deletedAt !== undefined && !can(grants, "manageCompetition")) return refuse("notFound");
+  return { team, competition, grants };
+}
+
 type Status = Doc<"competitions">["status"];
 
 const HOME_RANK: Record<Status, number> = { active: 0, registration: 1, ended: 2, draft: 3 };
@@ -230,7 +243,7 @@ export const create = mutation({
 
 // Every write to a Competition's setup: its manager or an Admin, and never once
 // it has ended. Role grants do not come through here.
-async function requireWritable(ctx: QueryCtx, competitionId: Id<"competitions">) {
+export async function requireWritable(ctx: QueryCtx, competitionId: Id<"competitions">) {
   const user = await require(ctx, "manageCompetition", { competitionId });
   const competition = await ctx.db.get("competitions", competitionId);
   if (competition === null) return refuse("notFound");
@@ -238,16 +251,21 @@ async function requireWritable(ctx: QueryCtx, competitionId: Id<"competitions">)
   return { user, competition };
 }
 
-// A Competition's live Teams, each with its live TeamMembers. `teamMembers` has
-// no Competition index, and a Competition holds tens of Teams, so it is one
-// roster read per Team.
-export async function liveTeamsWithRosters(db: DatabaseReader, competitionId: Id<"competitions">) {
-  const teams = (
+// A Competition's Teams, soft-deleted ones left out.
+export async function liveTeams(db: DatabaseReader, competitionId: Id<"competitions">) {
+  return (
     await db
       .query("teams")
       .withIndex("by_competition", (q) => q.eq("competitionId", competitionId))
       .collect()
   ).filter((team) => team.deletedAt === undefined);
+}
+
+// A Competition's live Teams, each with its live TeamMembers. `teamMembers` has
+// no Competition index, and a Competition holds tens of Teams, so it is one
+// roster read per Team.
+export async function liveTeamsWithRosters(db: DatabaseReader, competitionId: Id<"competitions">) {
+  const teams = await liveTeams(db, competitionId);
   return Promise.all(
     teams.map(async (team) => ({
       team,

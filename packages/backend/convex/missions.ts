@@ -4,7 +4,7 @@ import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { type DatabaseReader, mutation, type MutationCtx, query, type QueryCtx } from "./_generated/server";
 import { require } from "./authority";
-import { grantsFor, liveTeamsWithRosters, viewerId } from "./competitions";
+import { grantsFor, liveTeamsWithRosters, requireWritable, viewerId } from "./competitions";
 import { claimsOfTeam, teamStanding } from "./missionClaims";
 import { notify } from "./notifications";
 import { refuse } from "./refusals";
@@ -25,11 +25,7 @@ function checkedDraft(draft: MissionDraft): MissionDraft {
 }
 
 async function requireAuthoring(ctx: MutationCtx, competitionId: Id<"competitions">) {
-  const user = await require(ctx, "manageCompetition", { competitionId });
-  const competition = await ctx.db.get("competitions", competitionId);
-  if (competition === null) return refuse("notFound");
-  if (competition.status === "ended") return refuse("competitionEnded");
-  return user;
+  return (await requireWritable(ctx, competitionId)).user;
 }
 
 // The Mission a write acts on, once the caller may author in its Competition.

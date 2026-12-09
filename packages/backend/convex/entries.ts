@@ -13,7 +13,7 @@ import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { type DatabaseReader, mutation, type MutationCtx, query, type QueryCtx } from "./_generated/server";
 import { type LoadedGrants, loadGrants } from "./authority";
-import { grantsFor, viewerId } from "./competitions";
+import { visibleTeam } from "./competitions";
 import { consumeUploads, purgePendingUploads } from "./evidence";
 import { awardEntry, reverseSource, validatedReason } from "./ledger";
 import { notify } from "./notifications";
@@ -456,6 +456,13 @@ function mayWithdraw(caller: Caller): caller is Participant {
   return isParticipant(caller) && caller.own.fulfilledAt === undefined && caller.entry.createdBy !== caller.user._id;
 }
 
+// An Entry's writes need its Team live and its Competition `active`.
+async function requireWritableTeam(db: DatabaseReader, teamId: Id<"teams">, competition: Doc<"competitions">) {
+  const team = await db.get("teams", teamId);
+  if (team === null || team.deletedAt !== undefined) return refuse("notFound");
+  requireActive(competition);
+}
+
 /**
  * An open Entry the caller may write, in the lifecycle refusal order every
  * write to an existing Entry shares: `notFound` for one they cannot see,
@@ -478,9 +485,7 @@ async function writableEntry(ctx: MutationCtx, entryId: Id<"entries">, may: (cal
   const { entry, competition, grants } = await readableEntry(ctx, entryId, user._id);
   const caller: Caller = { user, entry, grants, own: await participationOf(ctx.db, entryId, user._id) };
   if (!may(caller)) return refuse("forbidden");
-  const team = await ctx.db.get("teams", entry.teamId);
-  if (team === null || team.deletedAt !== undefined) return refuse("notFound");
-  requireActive(competition);
+  await requireWritableTeam(ctx.db, entry.teamId, competition);
   if (!isOpen(entry)) return refuse("invalidTransition");
   return { ...caller, competition };
 }
@@ -805,7 +810,37 @@ export const get = query({
   },
 });
 
-export const ENTRY_LIST_MAX = 100;
+const ENTRY_LIST_MAX = 100;
+
+// A caller's page size, clamped to 1..ENTRY_LIST_MAX.
+export function entryListLimit(limit: number) {
+  return Math.min(Math.max(Math.floor(limit), 1), ENTRY_LIST_MAX);
+}
+
+// The first `limit + 1` of `rows` that `keep` accepts: the row past the limit
+// tells the caller whether more remain.
+export async function pageOf<Row>(rows: AsyncIterable<Row>, keep: (row: Row) => boolean, limit: number) {
+  const picked: Row[] = [];
+  for await (const row of rows) {
+    if (!keep(row)) continue;
+    picked.push(row);
+    if (picked.length > limit) break;
+  }
+  return picked;
+}
+
+// The viewer of a Competition's review queue: anyone with a Competition role or
+// Admin. `ownTeamId` is the Team left out of their queue, since they cannot
+// review it, unless they are an Admin.
+export async function reviewQueueViewer(ctx: QueryCtx, competitionId: Id<"competitions">) {
+  const user = await requireUser(ctx);
+  const grants = await loadGrants(ctx.db, user._id, competitionId);
+  const isAdmin = grants.systemRoles.includes("admin");
+  if (grants.competitionRole === undefined && !isAdmin) return refuse("forbidden");
+  const competition = await ctx.db.get("competitions", competitionId);
+  if (competition === null) return refuse("notFound");
+  return { competition, ownTeamId: isAdmin ? undefined : grants.teamMember?.teamId };
+}
 
 const listFilter = v.union(
   v.literal("all"),
@@ -831,7 +866,7 @@ export const listForTeam = query({
     const competition = await ctx.db.get("competitions", competitionId);
     if (competition === null) return refuse("notFound");
 
-    const clamped = Math.min(Math.max(Math.floor(limit), 1), ENTRY_LIST_MAX);
+    const clamped = entryListLimit(limit);
     const picked: { entry: Doc<"entries">; participations: Doc<"participations">[] }[] = [];
     for await (const entry of ctx.db
       .query("entries")
@@ -876,9 +911,7 @@ async function reviewableEntry(ctx: MutationCtx, entryId: Id<"entries">, from: D
   const user = await requireUser(ctx);
   const { entry, competition, grants } = await readableEntry(ctx, entryId, user._id);
   if (!can(grants, "review", { teamId: entry.teamId })) return refuse("forbidden");
-  const team = await ctx.db.get("teams", entry.teamId);
-  if (team === null || team.deletedAt !== undefined) return refuse("notFound");
-  requireActive(competition);
+  await requireWritableTeam(ctx.db, entry.teamId, competition);
   if (entry.status !== from) return refuse("invalidTransition");
   return { user, entry, competition };
 }
@@ -951,23 +984,16 @@ export const reject = mutation({
 export const reviewQueue = query({
   args: { competitionId: v.id("competitions"), limit: v.number() },
   handler: async (ctx, { competitionId, limit }) => {
-    const user = await requireUser(ctx);
-    const grants = await loadGrants(ctx.db, user._id, competitionId);
-    const isAdmin = grants.systemRoles.includes("admin");
-    if (grants.competitionRole === undefined && !isAdmin) return refuse("forbidden");
-    const competition = await ctx.db.get("competitions", competitionId);
-    if (competition === null) return refuse("notFound");
-    const ownTeamId = isAdmin ? undefined : grants.teamMember?.teamId;
+    const { competition, ownTeamId } = await reviewQueueViewer(ctx, competitionId);
 
-    const clamped = Math.min(Math.max(Math.floor(limit), 1), ENTRY_LIST_MAX);
-    const picked: Doc<"entries">[] = [];
-    for await (const entry of ctx.db
-      .query("entries")
-      .withIndex("by_competition_and_status", (q) => q.eq("competitionId", competitionId).eq("status", "pending"))) {
-      if (entry.teamId === ownTeamId) continue;
-      picked.push(entry);
-      if (picked.length > clamped) break;
-    }
+    const clamped = entryListLimit(limit);
+    const picked = await pageOf(
+      ctx.db
+        .query("entries")
+        .withIndex("by_competition_and_status", (q) => q.eq("competitionId", competitionId).eq("status", "pending")),
+      (entry) => entry.teamId !== ownTeamId,
+      clamped,
+    );
 
     return {
       rows: await Promise.all(
@@ -1000,23 +1026,17 @@ export const reviewQueue = query({
 export const listApproved = query({
   args: { teamId: v.id("teams"), limit: v.number() },
   handler: async (ctx, { teamId, limit }) => {
-    const team = await ctx.db.get("teams", teamId);
-    const competition = team === null ? null : await ctx.db.get("competitions", team.competitionId);
-    if (team === null || competition === null) return refuse("notFound");
-    const grants = await grantsFor(ctx, await viewerId(ctx), competition._id);
-    if (competition.status === "draft" && !can(grants, "viewDraft")) return refuse("notFound");
-    if (team.deletedAt !== undefined && !can(grants, "manageCompetition")) return refuse("notFound");
+    const { competition } = await visibleTeam(ctx, teamId);
 
-    const clamped = Math.min(Math.max(Math.floor(limit), 1), ENTRY_LIST_MAX);
-    const picked: Doc<"entries">[] = [];
-    for await (const entry of ctx.db
-      .query("entries")
-      .withIndex("by_team_and_occurredAt", (q) => q.eq("teamId", teamId))
-      .order("desc")) {
-      if (entry.status !== "approved") continue;
-      picked.push(entry);
-      if (picked.length > clamped) break;
-    }
+    const clamped = entryListLimit(limit);
+    const picked = await pageOf(
+      ctx.db
+        .query("entries")
+        .withIndex("by_team_and_occurredAt", (q) => q.eq("teamId", teamId))
+        .order("desc"),
+      (entry) => entry.status === "approved",
+      clamped,
+    );
 
     return {
       rows: await Promise.all(
