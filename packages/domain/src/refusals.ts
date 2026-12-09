@@ -1,7 +1,76 @@
 import { getLocale, type Locale, m } from "@urban-legends/i18n";
+import type { ConfigurationIssue } from "./configuration";
 import { type CapBreach, capReachedText, ENTRY_DESCRIPTION_MAX } from "./entries";
 import { CLAIM_EVIDENCE_MAX, type ClaimBlock } from "./missions";
-import { type DeletedUser, REFUSAL_CODES, type RefusalCode } from "./index";
+import type { DeletedUser } from "./index";
+
+export const REFUSAL_CODES = [
+  "unauthenticated",
+  "notProvisioned",
+  "userDeleted",
+  "forbidden",
+  "notFound",
+  "invalidTimezone",
+  "nameTaken",
+  "invalidDates",
+  "invalidTransition",
+  "invalidConfiguration",
+  "tierInUse",
+  "configurationConflict",
+  "timezoneLocked",
+  "competitionEnded",
+  "registrationClosed",
+  "alreadyOnTeam",
+  "teamFull",
+  "teamClosed",
+  "requestPending",
+  "requestRejected",
+  "requestExpired",
+  "requestResolved",
+  "captainMustTransfer",
+  "invalidName",
+  "invalidMessage",
+  "invalidAmount",
+  "invalidReason",
+  "notOnTeam",
+  "alreadyReversed",
+  "competitionNotActive",
+  "occurredOutsideWindow",
+  "unknownTier",
+  "invalidDescription",
+  "invalidUpload",
+  "invalidEvidenceCount",
+  "capReached",
+  "invalidMissionTitle",
+  "invalidMissionDescription",
+  "invalidMissionPoints",
+  "invalidCompletionLimit",
+  "invalidMissionWindow",
+  "completionLimitReached",
+  "claimPending",
+  "invalidLinkedEntry",
+] as const;
+
+export type RefusalCode = (typeof REFUSAL_CODES)[number];
+
+// The codes a Refusal carries alone, with no payload.
+export type BareRefusalCode = Exclude<
+  RefusalCode,
+  "invalidConfiguration" | "configurationConflict" | "invalidEvidenceCount" | "capReached"
+>;
+
+// Thrown as `ConvexError` data by the backend. A `type` alias, not an
+// `interface`, so it satisfies Convex's `Value` constraint without importing
+// Convex here. A union on `code`: most codes stand alone, `invalidConfiguration`
+// carries every `ConfigurationIssue`, `configurationConflict` the version the
+// edit lost to, `invalidEvidenceCount` the Configuration's bounds and
+// `capReached` the `CapBreach`.
+export type Refusal =
+  | { code: BareRefusalCode }
+  | { code: "invalidConfiguration"; issues: ConfigurationIssue[] }
+  | { code: "configurationConflict"; currentVersion: number }
+  | { code: "invalidEvidenceCount"; min: number; max: number }
+  | ({ code: "capReached" } & CapBreach);
 
 // A backend Refusal as the apps word it. Rendered in `locale`, by default the
 // one the app has set.

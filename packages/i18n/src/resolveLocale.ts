@@ -1,6 +1,6 @@
 import { baseLocale, isLocale, type Locale } from "./paraglide/runtime.js";
 
-export type LocaleCandidates = {
+type LocaleCandidates = {
   /** `User.locale`, once Convex has answered. */
   user?: string | null | undefined;
   /** The local mirror: the `locale` cookie on web, device storage on mobile. */

@@ -25,9 +25,9 @@ export function useSessionAuth(): SessionAuth {
 
 type Viewer = FunctionReturnType<typeof api.users.viewer>;
 
-export type SignedInViewer = Extract<Viewer, { session: "signedIn" }>;
+type SignedInViewer = Extract<Viewer, { session: "signedIn" }>;
 
-export type Session =
+type Session =
   | { state: "loading" | "signedOut" | "provisioning" | "deleted" }
   | { state: "signedIn"; viewer: SignedInViewer };
 

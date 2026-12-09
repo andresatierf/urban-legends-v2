@@ -7,4 +7,4 @@ export {
   isLocale,
   type Locale,
 } from "./paraglide/runtime.js";
-export { resolveLocale, type LocaleCandidates } from "./resolveLocale.js";
+export { resolveLocale } from "./resolveLocale.js";

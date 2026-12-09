@@ -6,7 +6,7 @@ export type Catalogue = {
   render: (locale: string, key: string) => string;
 };
 
-export type Failure =
+type Failure =
   | { kind: "missing-key"; key: string; locale: string }
   | { kind: "render"; key: string; locale: string; reason: string };
 

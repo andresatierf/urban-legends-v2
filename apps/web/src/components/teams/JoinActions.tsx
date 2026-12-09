@@ -144,7 +144,7 @@ export function MessageField({
 }
 
 /** Request, and the dialog that asks to join the Team with an optional message. */
-export function RequestDialog({ teamId, name }: { teamId: Id<"teams">; name: string }) {
+function RequestDialog({ teamId, name }: { teamId: Id<"teams">; name: string }) {
   const [open, setOpen] = useState(false);
   return (
     <FormDialog trigger={m["teams.request"]()} title={m["teams.requestTitle"]({ name })} open={open} onOpenChange={setOpen}>

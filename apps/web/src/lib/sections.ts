@@ -50,7 +50,7 @@ export function switchTarget(
 }
 
 /** The fields of a `competitions.listForViewer` row that name the caller's grants in it. */
-export type RowStanding = {
+type RowStanding = {
   membership: Membership;
   teamId?: string | undefined;
   competitionRole?: CompetitionRole | undefined;

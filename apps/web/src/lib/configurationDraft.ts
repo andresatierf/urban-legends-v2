@@ -3,7 +3,7 @@ import { type Configuration, type ConfigurationIssue, tierKey } from "@urban-leg
 // Pure edits to the Configuration draft `manage/configuration` holds. Each
 // returns a new Configuration and never touches the one it was given.
 
-export type Tier = Configuration["scoring"]["tiers"][number];
+type Tier = Configuration["scoring"]["tiers"][number];
 
 function withTiers(config: Configuration, tiers: Tier[]): Configuration {
   return { ...config, scoring: { ...config.scoring, tiers } };

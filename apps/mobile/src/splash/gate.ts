@@ -2,7 +2,7 @@
 // only once all of them are ready. This module stays pure, with no native imports, so
 // `bun test` can load it; src/splash/index.ts wires it to expo-splash-screen.
 
-export type SplashGate = {
+type SplashGate = {
   /** Takes a hold on the splash; the returned release is idempotent. */
   hold(): () => void;
 };

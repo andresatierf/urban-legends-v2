@@ -12,7 +12,7 @@ export const ENTRY_DESCRIPTION_MAX = 280;
 export const EVIDENCE_CONTENT_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 export const EVIDENCE_MAX_BYTES = 10 * 1024 * 1024;
 
-export type EvidenceContentType = (typeof EVIDENCE_CONTENT_TYPES)[number];
+type EvidenceContentType = (typeof EVIDENCE_CONTENT_TYPES)[number];
 
 export function isEvidenceContentType(type: string): type is EvidenceContentType {
   return (EVIDENCE_CONTENT_TYPES as readonly string[]).includes(type);
@@ -20,11 +20,11 @@ export function isEvidenceContentType(type: string): type is EvidenceContentType
 
 // Every status an Entry moves through (docs/storage-schema.md, `entries`). The
 // reads never return a `deleted` one.
-export const ENTRY_STATUSES = ["incomplete", "pending", "approved", "rejected", "deleted"] as const;
+const ENTRY_STATUSES = ["incomplete", "pending", "approved", "rejected", "deleted"] as const;
 export type EntryStatus = (typeof ENTRY_STATUSES)[number];
 
 // How a roster member is shown: a deleted User is the `DeletedUser` marker.
-export type UserIdentity = DeletedUser | { displayName: string; imageUrl?: string | undefined };
+type UserIdentity = DeletedUser | { displayName: string; imageUrl?: string | undefined };
 
 // One member of an Entry's roster as the reads serve it, in roster order.
 export type EntryRosterMember<UserId extends string = string> = {
@@ -33,14 +33,14 @@ export type EntryRosterMember<UserId extends string = string> = {
   fulfilled: boolean;
 };
 
-export type Tier = Configuration["scoring"]["tiers"][number];
+type Tier = Configuration["scoring"]["tiers"][number];
 
 /** The Tier `tierKey` names in `config`, or undefined when it has none. */
 export function findTier(config: Configuration, tierKey: string): Tier | undefined {
   return config.scoring.tiers.find((tier) => tier.key === tierKey);
 }
 
-export type EntryScore = {
+type EntryScore = {
   // Whether the Group qualification rule holds, so the Tier's group points apply.
   groupQualified: boolean;
   // The Tier's individual or group amount, whichever applies.
@@ -74,8 +74,8 @@ export function scoreEntry(
   return { groupQualified, tierPoints, points: tierPoints };
 }
 
-export type Cap = Configuration["caps"][number];
-export type CapWindow = Cap["window"];
+type Cap = Configuration["caps"][number];
+type CapWindow = Cap["window"];
 
 // An Entry as the Caps see it: its Team, its roster in order (creator first),
 // when it happened and whether the Group qualification rule holds for it. For

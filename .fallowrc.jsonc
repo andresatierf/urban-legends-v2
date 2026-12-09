@@ -1,0 +1,75 @@
+// The `bun run fallow` gate. Every ignore below carries its reason; fix findings rather than add to them.
+{
+  "$schema": "./node_modules/fallow/schema.json",
+  // Workspace packages are consumed only inside this repo, so an export of a package entry (such as
+  // packages/domain's `export *` barrel) that no workspace imports is dead too.
+  "includeEntryExports": true,
+  "rules": {
+    // An inline `// fallow-ignore-next-line <rule> -- <reason>` must say why.
+    "require-suppression-reason": "error"
+  },
+  "ignorePatterns": [
+    // Sandcastle's own npm package and its agent worktrees, which hold full copies of this repo.
+    ".sandcastle/**",
+    // Convex codegen output (`convex codegen`).
+    "packages/backend/convex/_generated/**",
+    // Paraglide's compiled messages and runtime (`bun run compile` in packages/i18n).
+    "packages/i18n/src/paraglide/**",
+    // The Jest Convex modules map written by scripts/generate-jest-modules.ts.
+    "packages/backend/testing/modules.jest.ts",
+    // Uniwind's generated theme types.
+    "apps/mobile/uniwind-types.d.ts",
+    // TanStack Router's generated route tree.
+    "apps/web/src/routeTree.gen.ts",
+    // The inlang project: tool config the paraglide-js CLI reads by convention, never imported, and which
+    // inlang's own generated .gitignore hides from fallow once codegen has run.
+    "packages/i18n/project.inlang/**"
+  ],
+  "supportEntry": [
+    // Named by `resolver` in apps/mobile/jest.config.js, an option fallow's Jest plugin does not follow.
+    "apps/mobile/test/resolver.js"
+  ],
+  "ignoreDependencies": [
+    // Babel injects its helper imports at transform time, and apps/mobile/jest.config.js pins them to this
+    // app's copy; no source file imports it.
+    "@babel/runtime",
+    // Loaded by path from packages/i18n/project.inlang/settings.json `modules`, never imported.
+    "@inlang/plugin-message-format"
+  ],
+  "ignoreExports": [
+    // The Jest stand-in for src/entries/uploadImage.ts, swapped in by `jest.mock(..., () =>
+    // jest.requireActual("./fakeUploadImage"))`, so it must export the same name and nothing imports it.
+    { "file": "apps/mobile/test/fakeUploadImage.ts", "exports": ["useUploadImage"] },
+    // shadcn-owned primitives keep their upstream exports so `shadcn add` updates diff cleanly.
+    { "file": "apps/web/src/components/ui/**", "exports": ["*"] },
+    // TanStack Start imports `getRouter` from src/router.tsx by convention.
+    { "file": "apps/web/src/router.tsx", "exports": ["getRouter"] },
+    // Stand-ins for the components' `/test` entries (Jest moduleNameMapper, convex tsconfig paths):
+    // callers import `register` from `@convex-dev/*/test`, so it must keep that package's export.
+    { "file": "packages/backend/testing/{aggregate,pushNotifications}.jest.ts", "exports": ["register"] },
+    { "file": "packages/backend/testing/{aggregate,pushNotifications}Test.d.ts", "exports": ["register"] }
+  ],
+  "circularDependencies": {
+    // The convex-test suites load modules through lazy `import.meta.glob("./**/*.*s")`, which also matches
+    // the *.test.ts files; convex-test only imports a module when a test calls one of its functions, so
+    // those glob edges never form a runtime cycle.
+    "ignoreLazyImports": true
+  },
+  "overrides": [
+    {
+      // Accepted, not fixed here: the Convex function modules form one strongly connected import graph
+      // (users.ts's viewer lookups and account-deletion cascade, teams.ts's `liveRoster`, competitions.ts's
+      // `grantsFor`/`viewerId`, ...), too many cycles to list under `circularDependencies.allow`. Every
+      // cross-module use runs inside a handler, never at module initialisation, so the cycles are static
+      // only. Breaking them means extracting helper modules, a backend restructure for its own change.
+      "files": ["packages/backend/convex/**"],
+      "rules": { "circular-dependencies": "off" }
+    },
+    {
+      // CRAP weighs complexity by test coverage, and nothing tests the tests: on test code it only restates
+      // cyclomatic complexity, which the plain complexity rules still check.
+      "files": ["**/*.test.*", "apps/*/test/**", "apps/web/e2e/**", "packages/backend/testing/**"],
+      "rules": { "complexity-crap": "off" }
+    }
+  ]
+}

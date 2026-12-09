@@ -18,7 +18,7 @@ type Claim = FunctionReturnType<typeof api.missionClaims.get>;
 type Opened = { kind: "approve"; from: "pending" | "rejected" } | { kind: "reject"; from: "pending" | "approved" };
 
 /** A refused review as a sentence; a stale `from` reads as the claim having changed. */
-export function claimReviewRefusalText(error: unknown): string {
+function claimReviewRefusalText(error: unknown): string {
   return refusalCode(error) === "invalidTransition" ? m["missionClaim.changedMeanwhile"]() : refusalMessage(error);
 }
 

@@ -9,7 +9,7 @@ import appCss from "~/styles.css?url";
 
 // The providers every route renders under. Production passes Clerk and Convex
 // (router.tsx); screen tests pass the same session providers over convex-test.
-export type RouterContext = { Providers: ComponentType<{ children: ReactNode }> };
+type RouterContext = { Providers: ComponentType<{ children: ReactNode }> };
 
 export const Route = createRootRouteWithContext<RouterContext>()({
   head: () => ({

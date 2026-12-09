@@ -177,7 +177,7 @@ export const notificationPreferencesCategoriesValidator = v.object({
 
 // The category list has one source: the validator above. Adding a category is a
 // key there plus an entry in each of the two records below — never a backfill.
-export type NotificationCategory = keyof Infer<
+type NotificationCategory = keyof Infer<
   typeof notificationPreferencesCategoriesValidator
 >;
 

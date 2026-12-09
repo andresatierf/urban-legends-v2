@@ -129,7 +129,7 @@ export function BLANK_CONFIGURATION(timezone: string): Configuration {
   };
 }
 
-export const CONFIGURATION_ISSUE_CODES = [
+const CONFIGURATION_ISSUE_CODES = [
   "empty",
   "duplicate",
   "notInteger",
@@ -139,7 +139,7 @@ export const CONFIGURATION_ISSUE_CODES = [
   "unknownTimezone",
 ] as const;
 
-export type ConfigurationIssueCode = (typeof CONFIGURATION_ISSUE_CODES)[number];
+type ConfigurationIssueCode = (typeof CONFIGURATION_ISSUE_CODES)[number];
 
 // One thing wrong with a Configuration. `path` is dotted, with array indices as
 // segments, e.g. `scoring.tiers.1.key`. A `type` alias so it can travel in a

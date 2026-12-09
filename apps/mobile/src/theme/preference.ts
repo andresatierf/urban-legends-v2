@@ -7,7 +7,7 @@ export type ThemePreference = "light" | "dark" | "system";
 export const THEME_STORAGE_KEY = "theme";
 
 /** The stored value when it names a preference, otherwise `system`. */
-export function parseThemePreference(stored: string | null): ThemePreference {
+function parseThemePreference(stored: string | null): ThemePreference {
   return stored === "light" || stored === "dark" || stored === "system" ? stored : "system";
 }
 

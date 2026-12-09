@@ -19,7 +19,7 @@ type Preview = NonNullable<Entry["preview"]>;
 type Opened = { kind: "approve"; from: "pending" | "rejected" } | { kind: "reject"; from: "pending" | "approved" };
 
 /** What approving awards, e.g. "Approving awards 20 points (group: 3 of 4)." */
-export function previewSentence({ points, groupQualified, fulfilledCount, teamSize }: Preview): string {
+function previewSentence({ points, groupQualified, fulfilledCount, teamSize }: Preview): string {
   const inputs = { count: points, fulfilled: fulfilledCount, teamSize };
   return groupQualified ? m["review.previewGroup"](inputs) : m["review.previewIndividual"](inputs);
 }

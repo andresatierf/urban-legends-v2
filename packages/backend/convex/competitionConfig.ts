@@ -59,7 +59,7 @@ export const configValidator = v.object({
   teamSize: v.object({ min: v.number(), max: v.number() }),
 });
 
-export type Configuration = Infer<typeof configValidator>;
+type Configuration = Infer<typeof configValidator>;
 
 // The domain's hand-written `Configuration` must be this exact shape, both ways,
 // or `configurationIssues` could pass a Configuration the validator rejects.
