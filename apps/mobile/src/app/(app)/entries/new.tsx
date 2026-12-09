@@ -8,12 +8,14 @@ import { Redirect, useRouter } from "expo-router";
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
 import { type CompetitionRow, useCompetition } from "../../../competition/SelectedCompetitionProvider";
+import { teamIdIn } from "../../../competition/standing";
 import { ActionButton } from "../../../components/ActionButton";
 import { EmptyState } from "../../../components/EmptyState";
 import { InlineRefusal } from "../../../components/InlineRefusal";
 import { LoadingView } from "../../../components/LoadingView";
 import { type EntryDraft, EntryFields, entryDescriptionValid, RosterPicker } from "../../../entries/EntryFields";
 import { EvidencePicker } from "../../../entries/EvidencePicker";
+import { uploadAll } from "../../../entries/uploadAll";
 import { type PickedImage, useUploadImage } from "../../../entries/uploadImage";
 import { useSession } from "../../../session/session";
 
@@ -25,17 +27,22 @@ type Team = FunctionReturnType<typeof api.teams.get>;
 // anyone without a Team is sent Home, as the tab does.
 export default function RecordEntry() {
   const competition = useCompetition();
-  const session = useSession();
   const viewer = useQuery(api.users.viewer, { competitionId: competition._id });
-  const teamId = viewer !== undefined && "teamId" in viewer ? viewer.teamId : undefined;
-  const team = useQuery(api.teams.get, teamId === undefined ? "skip" : { teamId: teamId as Id<"teams"> });
-  const options = useQuery(api.entries.formOptions, { competitionId: competition._id });
+  const teamId = teamIdIn(viewer);
 
   if (competition.status !== "active") {
     return <EmptyState title={m["entry.record"]()} body={m["error.competitionNotActive"]()} />;
   }
   if (viewer === undefined) return <LoadingView />;
   if (teamId === undefined) return <Redirect href="/" />;
+  return <TeamRecordEntry competition={competition} teamId={teamId} />;
+}
+
+function TeamRecordEntry({ competition, teamId }: { competition: CompetitionRow; teamId: Id<"teams"> }) {
+  const session = useSession();
+  const team = useQuery(api.teams.get, { teamId });
+  const options = useQuery(api.entries.formOptions, { competitionId: competition._id });
+
   if (team === undefined || options === undefined || session.state !== "signedIn") return <LoadingView />;
   return <RecordEntryForm competition={competition} team={team} options={options} viewerId={session.viewer.user._id} />;
 }
@@ -89,8 +96,7 @@ function RecordEntryForm({
 
     setPending(true);
     try {
-      const storageIds = [];
-      for (const image of images) storageIds.push(await uploadImage(image));
+      const storageIds = await uploadAll(images, uploadImage);
       const entryId = await create({
         competitionId: competition._id,
         tier: draft.tier,

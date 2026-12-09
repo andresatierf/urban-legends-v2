@@ -3,12 +3,15 @@ import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { Link, Redirect, router, useLocalSearchParams } from "expo-router";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Pressable, ScrollView, Switch, Text, View } from "react-native";
 import { formatInstant } from "../../../competition/format";
 import { useCompetition } from "../../../competition/SelectedCompetitionProvider";
+import { teamIdIn } from "../../../competition/standing";
+import { useHeldPage } from "../../../components/heldPage";
 import { LinkButton } from "../../../components/LinkButton";
 import { LoadingView } from "../../../components/LoadingView";
+import { ShowMore } from "../../../components/ShowMore";
 import { ENTRY_STATUS_LABEL, RosterMark } from "../../../entries/EntryParts";
 
 type Page = FunctionReturnType<typeof api.entries.listForTeam>;
@@ -25,7 +28,7 @@ export default function Entries() {
   const viewer = useQuery(api.users.viewer, { competitionId: competition._id });
 
   if (viewer === undefined) return <LoadingView />;
-  if (!("teamId" in viewer) || viewer.teamId === undefined) return <Redirect href="/" />;
+  if (teamIdIn(viewer) === undefined) return <Redirect href="/" />;
   return <TeamEntries />;
 }
 
@@ -34,16 +37,14 @@ function TeamEntries() {
   const params = useLocalSearchParams<{ needsMe?: string }>();
   const needsMe = params.needsMe === "1";
   const [limit, setLimit] = useState(PAGE_SIZE);
-  const result = useQuery(api.entries.listForTeam, {
-    competitionId: competition._id,
-    filter: needsMe ? "needsMe" : "all",
-    limit,
-  });
-  // Show more and the toggle change the query's args, which drops the result
-  // to undefined until the new page arrives; the last page stays up meanwhile.
-  const last = useRef<Page | undefined>(undefined);
-  if (result !== undefined) last.current = result;
-  const page = result ?? last.current;
+  // The toggle changes the read's args too; the last page stays up meanwhile.
+  const page = useHeldPage(
+    useQuery(api.entries.listForTeam, {
+      competitionId: competition._id,
+      filter: needsMe ? "needsMe" : "all",
+      limit,
+    }),
+  );
 
   const toggle = (on: boolean) => {
     setLimit(PAGE_SIZE);
@@ -60,31 +61,31 @@ function TeamEntries() {
       <Text className="font-sans text-sm text-muted-foreground">
         {m["competition.timesIn"]({ timezone: competition.timezone })}
       </Text>
-      {page === undefined ? (
-        <LoadingView />
-      ) : page.rows.length === 0 ? (
-        <View className="gap-1">
-          <Text accessibilityRole="header" className="font-heading text-lg font-semibold text-foreground">
-            {m["entry.emptyTitle"]()}
-          </Text>
-          <Text className="font-sans text-muted-foreground">
-            {needsMe ? m["entry.needsMeEmptyBody"]() : m["entry.emptyBody"]()}
-          </Text>
-        </View>
-      ) : (
-        page.rows.map((row) => <EntryRow key={row.entryId} row={row} timezone={competition.timezone} />)
-      )}
-      {page?.hasMore === true && (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => setLimit((current) => current + PAGE_SIZE)}
-          className="items-center rounded-md border border-border px-4 py-3"
-        >
-          <Text className="font-sans font-medium text-foreground">{m["entry.showMore"]()}</Text>
-        </Pressable>
-      )}
+      <EntryRows page={page} needsMe={needsMe} timezone={competition.timezone} />
+      <ShowMore
+        hasMore={page?.hasMore}
+        label={m["entry.showMore"]()}
+        onPress={() => setLimit((current) => current + PAGE_SIZE)}
+      />
     </ScrollView>
   );
+}
+
+function EntryRows({ page, needsMe, timezone }: { page: Page | undefined; needsMe: boolean; timezone: string }) {
+  if (page === undefined) return <LoadingView />;
+  if (page.rows.length === 0) {
+    return (
+      <View className="gap-1">
+        <Text accessibilityRole="header" className="font-heading text-lg font-semibold text-foreground">
+          {m["entry.emptyTitle"]()}
+        </Text>
+        <Text className="font-sans text-muted-foreground">
+          {needsMe ? m["entry.needsMeEmptyBody"]() : m["entry.emptyBody"]()}
+        </Text>
+      </View>
+    );
+  }
+  return page.rows.map((row) => <EntryRow key={row.entryId} row={row} timezone={timezone} />);
 }
 
 function EntryRow({ row, timezone }: { row: Row; timezone: string }) {

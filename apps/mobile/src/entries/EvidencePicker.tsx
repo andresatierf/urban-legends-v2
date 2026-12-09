@@ -12,6 +12,29 @@ function picked(result: ImagePicker.ImagePickerResult): PickedImage[] {
   return result.assets.map(({ uri, width, height, mimeType }) => ({ uri, width, height, mimeType }));
 }
 
+// The picked images, each with its remove; nothing before the first pick.
+function PickedThumbnails({ images, onChange }: { images: PickedImage[]; onChange: (images: PickedImage[]) => void }) {
+  if (images.length === 0) return null;
+
+  return (
+    <View className="flex-row flex-wrap gap-2">
+      {images.map((image, index) => (
+        <View key={`${image.uri}-${index}`} className="size-20 overflow-hidden rounded-md bg-muted">
+          <Image source={{ uri: image.uri }} className="size-20" />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={m["entry.removeImageAt"]({ index: index + 1 })}
+            onPress={() => onChange(images.filter((_, i) => i !== index))}
+            className="absolute right-1 top-1 size-6 items-center justify-center rounded-full bg-black/60"
+          >
+            <Text className="font-sans text-xs text-white">✕</Text>
+          </Pressable>
+        </View>
+      ))}
+    </View>
+  );
+}
+
 /**
  * A Participation's images before upload: thumbnails with remove, and an Add
  * evidence sheet offering Take photo, or Choose from library with multi-select
@@ -62,23 +85,7 @@ export function EvidencePicker({
           {m["entry.evidenceCount"]({ count: images.length, max })}
         </Text>
       </View>
-      {images.length > 0 && (
-        <View className="flex-row flex-wrap gap-2">
-          {images.map((image, index) => (
-            <View key={`${image.uri}-${index}`} className="size-20 overflow-hidden rounded-md bg-muted">
-              <Image source={{ uri: image.uri }} className="size-20" />
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={m["entry.removeImageAt"]({ index: index + 1 })}
-                onPress={() => onChange(images.filter((_, i) => i !== index))}
-                className="absolute right-1 top-1 size-6 items-center justify-center rounded-full bg-black/60"
-              >
-                <Text className="font-sans text-xs text-white">✕</Text>
-              </Pressable>
-            </View>
-          ))}
-        </View>
-      )}
+      <PickedThumbnails images={images} onChange={onChange} />
       {remaining > 0 && (
         <ActionButton variant="outline" label={m["entry.addEvidence"]()} onPress={() => setOpen(true)} />
       )}

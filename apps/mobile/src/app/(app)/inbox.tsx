@@ -3,11 +3,13 @@ import { notificationText } from "@urban-legends/domain";
 import { getLocale, m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { EmptyState } from "../../components/EmptyState";
+import { useHeldPage } from "../../components/heldPage";
 import { InlineRefusal, useInlineRefusal } from "../../components/InlineRefusal";
 import { LoadingView } from "../../components/LoadingView";
+import { ShowMore } from "../../components/ShowMore";
 import { notificationHref } from "../../notifications/href";
 import { relativeTime } from "../../notifications/relativeTime";
 import { useNotificationNavigation } from "../../notifications/useNotificationNavigation";
@@ -24,12 +26,7 @@ const PAGE_SIZE = 20;
 export default function Inbox() {
   const session = useSession();
   const [limit, setLimit] = useState(PAGE_SIZE);
-  const result = useQuery(api.notifications.list, { limit });
-  // Show more changes the query's args, which drops the result to undefined
-  // until the longer page arrives; the last page stays up meanwhile.
-  const last = useRef<Page | undefined>(undefined);
-  if (result !== undefined) last.current = result;
-  const page = result ?? last.current;
+  const page = useHeldPage(useQuery(api.notifications.list, { limit }));
 
   const markRead = useMutation(api.notifications.markRead);
   const markAllRead = useMutation(api.notifications.markAllRead);
@@ -63,42 +60,52 @@ export default function Inbox() {
         </Pressable>
         <InlineRefusal message={message} />
       </View>
-      {page.items.map((item) => {
-        const { title, body } = notificationText(item.event, item.names, { locale: getLocale() });
-        return (
-          <Pressable
-            key={item._id}
-            accessibilityRole="button"
-            onPress={() => void open(item)}
-            className="flex-row gap-3 rounded-lg border border-border bg-card p-4"
-          >
-            <View className="flex-1 gap-1">
-              <Text className="font-sans font-medium text-card-foreground">{title}</Text>
-              <Text className="font-sans text-muted-foreground">{body}</Text>
-              <View className="flex-row flex-wrap gap-x-2">
-                {item.names.competition !== undefined && (
-                  <Text className="font-sans text-sm text-muted-foreground">{item.names.competition}</Text>
-                )}
-                <Text className="font-sans text-sm text-muted-foreground">
-                  {relativeTime(item._creationTime, now, timezone)}
-                </Text>
-              </View>
-            </View>
-            {item.readAt === undefined && (
-              <View accessibilityLabel={m["inbox.unread"]()} className="mt-1 size-2.5 rounded-full bg-primary" />
-            )}
-          </Pressable>
-        );
-      })}
-      {page.hasMore && (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => setLimit((current) => current + PAGE_SIZE)}
-          className="items-center rounded-md border border-border px-4 py-3"
-        >
-          <Text className="font-sans font-medium text-foreground">{m["inbox.showMore"]()}</Text>
-        </Pressable>
-      )}
+      {page.items.map((item) => (
+        <InboxRow key={item._id} item={item} now={now} timezone={timezone} onPress={() => void open(item)} />
+      ))}
+      <ShowMore
+        hasMore={page.hasMore}
+        label={m["inbox.showMore"]()}
+        onPress={() => setLimit((current) => current + PAGE_SIZE)}
+      />
     </ScrollView>
+  );
+}
+
+function InboxRow({
+  item,
+  now,
+  timezone,
+  onPress,
+}: {
+  item: Item;
+  now: number;
+  timezone: string | undefined;
+  onPress: () => void;
+}) {
+  const { title, body } = notificationText(item.event, item.names, { locale: getLocale() });
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      onPress={onPress}
+      className="flex-row gap-3 rounded-lg border border-border bg-card p-4"
+    >
+      <View className="flex-1 gap-1">
+        <Text className="font-sans font-medium text-card-foreground">{title}</Text>
+        <Text className="font-sans text-muted-foreground">{body}</Text>
+        <View className="flex-row flex-wrap gap-x-2">
+          {item.names.competition !== undefined && (
+            <Text className="font-sans text-sm text-muted-foreground">{item.names.competition}</Text>
+          )}
+          <Text className="font-sans text-sm text-muted-foreground">
+            {relativeTime(item._creationTime, now, timezone)}
+          </Text>
+        </View>
+      </View>
+      {item.readAt === undefined && (
+        <View accessibilityLabel={m["inbox.unread"]()} className="mt-1 size-2.5 rounded-full bg-primary" />
+      )}
+    </Pressable>
   );
 }

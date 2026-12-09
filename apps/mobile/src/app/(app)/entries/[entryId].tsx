@@ -10,8 +10,11 @@ import { LinkButton } from "../../../components/LinkButton";
 import { LoadingView } from "../../../components/LoadingView";
 import { type Entry as EntryView, EntryActions } from "../../../entries/EntryEditing";
 import { ENTRY_STATUS_LABEL, RosterMark } from "../../../entries/EntryParts";
-import { EvidenceThumbnail } from "../../../entries/EvidenceThumbnail";
+import { EvidenceStrip } from "../../../entries/EvidenceThumbnail";
+import { unlessLeaving } from "../../../entries/leaving";
 import { useSession } from "../../../session/session";
+
+type Participation = EntryView["participations"][number];
 
 // One Entry, gated by entries.get rather than by Membership: the Team's members
 // and its reviewers read it at any status, any signed-in User once approved.
@@ -31,47 +34,15 @@ export default function Entry() {
   const leaving = useRef(false);
   const session = useSession();
 
-  if (result instanceof Error) {
-    if (leaving.current) return <LoadingView />;
-    throw result;
-  }
-  const entry = result;
+  const entry = unlessLeaving(result, leaving.current);
   if (entry === undefined || session.state !== "signedIn") return <LoadingView />;
   const own = entry.participations.find((p) => p.userId === session.viewer.user._id);
 
   return (
     <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-6 p-6">
-      <View className="gap-1">
-        <View className="flex-row items-start justify-between gap-3">
-          <Text accessibilityRole="header" className="flex-1 font-heading text-2xl font-semibold text-foreground">
-            {entry.tierLabel}
-          </Text>
-          <Text className="font-sans font-medium text-foreground">{ENTRY_STATUS_LABEL[entry.status]()}</Text>
-        </View>
-        <Text className="font-sans text-foreground">{formatInstant(entry.occurredAt, entry.timezone)}</Text>
-        <Text className="font-sans text-sm text-muted-foreground">
-          {m["competition.timesIn"]({ timezone: entry.timezone })}
-        </Text>
-        {entry.reviewedAt !== undefined && (
-          <Text className="font-sans text-sm text-muted-foreground">
-            {m["entry.reviewedOn"]({ date: formatInstant(entry.reviewedAt, entry.timezone) })}
-          </Text>
-        )}
-      </View>
-
-      {entry.description !== undefined && <Text className="font-sans text-foreground">{entry.description}</Text>}
-      {entry.rejectionReason !== undefined && (
-        <Text className="font-sans text-destructive">
-          {m["entry.rejectionReason"]({ reason: entry.rejectionReason })}
-        </Text>
-      )}
-
-      {entry.canFulfil && (
-        <LinkButton
-          href={{ pathname: "/entries/[entryId]/fulfil", params: { entryId: entry.entryId } }}
-          label={own?.fulfilled === true ? m["entry.replaceEvidence"]() : m["entry.fulfil"]()}
-        />
-      )}
+      <EntryHeader entry={entry} />
+      <EntryNotes entry={entry} />
+      <FulfilLink entry={entry} own={own} />
       <EntryActions entry={entry} leaving={leaving} />
 
       <View className="gap-3">
@@ -81,17 +52,58 @@ export default function Entry() {
         {entry.participations.map((participation) => (
           <View key={participation.participationId} className="rounded-lg border border-border bg-card p-4">
             <RosterMark member={participation}>
-              {participation.evidenceIds !== undefined && participation.evidenceIds.length > 0 && (
-                <View className="flex-row flex-wrap gap-2">
-                  {participation.evidenceIds.map((evidenceId, index) => (
-                    <EvidenceThumbnail key={evidenceId} evidenceId={evidenceId} index={index + 1} />
-                  ))}
-                </View>
-              )}
+              <EvidenceStrip evidenceIds={participation.evidenceIds} />
             </RosterMark>
           </View>
         ))}
       </View>
     </ScrollView>
+  );
+}
+
+function EntryHeader({ entry }: { entry: EntryView }) {
+  return (
+    <View className="gap-1">
+      <View className="flex-row items-start justify-between gap-3">
+        <Text accessibilityRole="header" className="flex-1 font-heading text-2xl font-semibold text-foreground">
+          {entry.tierLabel}
+        </Text>
+        <Text className="font-sans font-medium text-foreground">{ENTRY_STATUS_LABEL[entry.status]()}</Text>
+      </View>
+      <Text className="font-sans text-foreground">{formatInstant(entry.occurredAt, entry.timezone)}</Text>
+      <Text className="font-sans text-sm text-muted-foreground">
+        {m["competition.timesIn"]({ timezone: entry.timezone })}
+      </Text>
+      {entry.reviewedAt !== undefined && (
+        <Text className="font-sans text-sm text-muted-foreground">
+          {m["entry.reviewedOn"]({ date: formatInstant(entry.reviewedAt, entry.timezone) })}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+// The Entry's description and, once rejected, why.
+function EntryNotes({ entry }: { entry: EntryView }) {
+  return (
+    <>
+      {entry.description !== undefined && <Text className="font-sans text-foreground">{entry.description}</Text>}
+      {entry.rejectionReason !== undefined && (
+        <Text className="font-sans text-destructive">
+          {m["entry.rejectionReason"]({ reason: entry.rejectionReason })}
+        </Text>
+      )}
+    </>
+  );
+}
+
+function FulfilLink({ entry, own }: { entry: EntryView; own: Participation | undefined }) {
+  if (!entry.canFulfil) return null;
+
+  return (
+    <LinkButton
+      href={{ pathname: "/entries/[entryId]/fulfil", params: { entryId: entry.entryId } }}
+      label={own?.fulfilled === true ? m["entry.replaceEvidence"]() : m["entry.fulfil"]()}
+    />
   );
 }
