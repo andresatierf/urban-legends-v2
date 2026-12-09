@@ -19,15 +19,15 @@ export default function SignedInGate() {
   const session = useSession();
 
   switch (session.state) {
-    case "loading":
-    case "signedOut":
-      return <LoadingView />;
     case "provisioning":
       return <Provisioning />;
     case "deleted":
       return <SignOutDeleted />;
     case "signedIn":
       return <SignedIn locale={session.viewer.user.locale} />;
+    // Loading, and signed out while the root guard sends the viewer to sign-in.
+    default:
+      return <LoadingView />;
   }
 }
 

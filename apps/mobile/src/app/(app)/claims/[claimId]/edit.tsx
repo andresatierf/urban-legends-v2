@@ -7,10 +7,7 @@ import { useRef } from "react";
 import { EmptyState } from "../../../../components/EmptyState";
 import { LoadingView } from "../../../../components/LoadingView";
 import { ClaimForm } from "../../../../missions/ClaimForm";
-
-function sameEntries(a: readonly string[], b: readonly string[]) {
-  return a.length === b.length && a.every((id) => b.includes(id));
-}
+import { claimChanges, claimFormStart } from "../../../../missions/claimEdits";
 
 // Edit claim: the creator or Captain changes a pending claim's note, links or
 // Evidence. It says there is nothing to edit unless `canEdit`. Save sends
@@ -29,22 +26,17 @@ export default function EditClaim() {
   if (!formShown.current) {
     return <EmptyState title={m["missionClaim.edit"]()} body={m["missionClaim.nothingToEdit"]()} />;
   }
-  const initial = { note: claim.note ?? "", linkedEntryIds: claim.linkedEntries.map((entry) => entry.entryId) };
+  const { initial, currentEvidenceIds } = claimFormStart(claim);
   return (
     <ClaimForm
       title={m["missionClaim.edit"]()}
       competitionId={claim.competitionId}
       timezone={claim.timezone}
       initial={initial}
-      currentEvidenceIds={claim.evidence?.map((item) => item.evidenceId) ?? []}
+      currentEvidenceIds={currentEvidenceIds}
       submitLabel={m["missionClaim.saveChanges"]()}
-      onSubmit={async ({ note, linkedEntryIds, storageIds }) => {
-        await update({
-          claimId: claim.claimId,
-          ...(note !== initial.note && { note }),
-          ...(!sameEntries(linkedEntryIds, initial.linkedEntryIds) && { linkedEntryIds }),
-          ...(storageIds !== undefined && { storageIds }),
-        });
+      onSubmit={async (submission) => {
+        await update({ claimId: claim.claimId, ...claimChanges(initial, submission) });
         router.dismissTo({ pathname: "/claims/[claimId]", params: { claimId: claim.claimId } });
       }}
     />

@@ -39,10 +39,6 @@ export function EntryFields({
     date: new Intl.DateTimeFormat(getLocale(), { dateStyle: "medium", timeZone }).format(value.occurredAt),
     time: new Intl.DateTimeFormat(getLocale(), { timeStyle: "short", timeZone }).format(value.occurredAt),
   };
-  // Android's picker is a dialog that closes itself on a choice; iOS's stays
-  // inline under the field until Done.
-  const closesOnChoice = Platform.OS === "android";
-
   const whenButton = (mode: "date" | "time") => {
     const label = mode === "date" ? m["entry.date"]() : m["entry.time"]();
     return (
@@ -85,29 +81,13 @@ export function EntryFields({
           {whenButton("time")}
         </View>
         {picking !== null && (
-          <View className="gap-2">
-            <DateTimePicker
-              mode={picking}
-              display={closesOnChoice ? "default" : picking === "date" ? "inline" : "spinner"}
-              value={new Date(value.occurredAt)}
-              timeZoneName={timeZone}
-              maximumDate={new Date()}
-              onValueChange={(_event, date) => {
-                set({ occurredAt: date.getTime() });
-                if (closesOnChoice) setPicking(null);
-              }}
-              onDismiss={() => setPicking(null)}
-            />
-            {!closesOnChoice && (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => setPicking(null)}
-                className="items-center rounded-md border border-border bg-card px-4 py-3"
-              >
-                <Text className="font-sans font-medium text-card-foreground">{m["entry.done"]()}</Text>
-              </Pressable>
-            )}
-          </View>
+          <WhenPicker
+            mode={picking}
+            occurredAt={value.occurredAt}
+            timeZone={timeZone}
+            onChange={(occurredAt) => set({ occurredAt })}
+            onClose={() => setPicking(null)}
+          />
         )}
         <Text className="font-sans text-sm text-muted-foreground">{m["competition.timesIn"]({ timezone: timeZone })}</Text>
       </View>
@@ -123,6 +103,50 @@ export function EntryFields({
         />
       </View>
     </>
+  );
+}
+
+// The open date or time picker, in the Competition's zone. Android's picker is a
+// dialog that closes itself on a choice; iOS's stays inline under the field until Done.
+function WhenPicker({
+  mode,
+  occurredAt,
+  timeZone,
+  onChange,
+  onClose,
+}: {
+  mode: "date" | "time";
+  occurredAt: number;
+  timeZone: string;
+  onChange: (occurredAt: number) => void;
+  onClose: () => void;
+}) {
+  const closesOnChoice = Platform.OS === "android";
+
+  return (
+    <View className="gap-2">
+      <DateTimePicker
+        mode={mode}
+        display={closesOnChoice ? "default" : mode === "date" ? "inline" : "spinner"}
+        value={new Date(occurredAt)}
+        timeZoneName={timeZone}
+        maximumDate={new Date()}
+        onValueChange={(_event, date) => {
+          onChange(date.getTime());
+          if (closesOnChoice) onClose();
+        }}
+        onDismiss={onClose}
+      />
+      {!closesOnChoice && (
+        <Pressable
+          accessibilityRole="button"
+          onPress={onClose}
+          className="items-center rounded-md border border-border bg-card px-4 py-3"
+        >
+          <Text className="font-sans font-medium text-card-foreground">{m["entry.done"]()}</Text>
+        </Pressable>
+      )}
+    </View>
   );
 }
 

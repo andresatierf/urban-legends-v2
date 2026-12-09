@@ -3,13 +3,15 @@ import type { Id } from "@urban-legends/backend/dataModel";
 import { getLocale, m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { type Href, Link } from "expo-router";
 import { Pressable, Text, View } from "react-native";
 import { formatInstant } from "../competition/format";
 import { useCompetition } from "../competition/SelectedCompetitionProvider";
 import { EmptyState } from "../components/EmptyState";
+import { useHeldPage } from "../components/heldPage";
 import { LoadingView } from "../components/LoadingView";
+import { ShowMore } from "../components/ShowMore";
 import { UserIdentity } from "../components/UserIdentity";
 
 type Page = FunctionReturnType<typeof api.ledger.listForTeam>;
@@ -25,12 +27,8 @@ const PAGE_SIZE = 20;
  */
 export function TeamLedger({ teamId, onLayout }: { teamId: Id<"teams">; onLayout?: (y: number) => void }) {
   const [limit, setLimit] = useState(PAGE_SIZE);
-  const result = useQuery(api.ledger.listForTeam, { teamId, limit });
-  // Show more changes the args, which drops the result to undefined until the
-  // longer page arrives; the last page stays up meanwhile, but never another Team's.
-  const last = useRef<{ teamId: Id<"teams">; page: Page } | undefined>(undefined);
-  if (result !== undefined) last.current = { teamId, page: result };
-  const page = result ?? (last.current?.teamId === teamId ? last.current.page : undefined);
+  // The last page stays up while a longer one loads, but never another Team's.
+  const page = useHeldPage(useQuery(api.ledger.listForTeam, { teamId, limit }), teamId);
 
   return (
     <View
@@ -41,24 +39,22 @@ export function TeamLedger({ teamId, onLayout }: { teamId: Id<"teams">; onLayout
       <Text accessibilityRole="header" className="font-heading text-lg font-semibold text-foreground">
         {m["ledger.title"]()}
       </Text>
-      {page === undefined ? (
-        <LoadingView section />
-      ) : page.rows.length === 0 ? (
-        <EmptyState section title={m["ledger.emptyTitle"]()} body={m["ledger.emptyBody"]()} />
-      ) : (
-        page.rows.map((row) => <LedgerRowView key={row.ledgerId} row={row} />)
-      )}
-      {page?.hasMore && (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => setLimit((current) => current + PAGE_SIZE)}
-          className="items-center rounded-md border border-border px-4 py-3"
-        >
-          <Text className="font-sans font-medium text-foreground">{m["ledger.showMore"]()}</Text>
-        </Pressable>
-      )}
+      <LedgerRows page={page} />
+      <ShowMore
+        hasMore={page?.hasMore}
+        label={m["ledger.showMore"]()}
+        onPress={() => setLimit((current) => current + PAGE_SIZE)}
+      />
     </View>
   );
+}
+
+function LedgerRows({ page }: { page: Page | undefined }) {
+  if (page === undefined) return <LoadingView section />;
+  if (page.rows.length === 0) {
+    return <EmptyState section title={m["ledger.emptyTitle"]()} body={m["ledger.emptyBody"]()} />;
+  }
+  return page.rows.map((row) => <LedgerRowView key={row.ledgerId} row={row} />);
 }
 
 /** The one name of each source a ledger row comes from, as web's LEDGER_SOURCES. */
@@ -94,16 +90,10 @@ function ledgerTarget(href: string | undefined): Href | undefined {
  */
 function LedgerRowView({ row }: { row: LedgerRow }) {
   const competition = useCompetition();
-  const source = row.label ?? SOURCE_NAME[row.sourceKind]();
-  const target = ledgerTarget(row.href);
   return (
     <View testID={`ledger-row-${row.ledgerId}`} className="gap-1 rounded-lg border border-border bg-card p-4">
       <View className="flex-row items-center gap-3">
-        {row.user !== undefined ? (
-          <UserIdentity user={row.user} />
-        ) : (
-          <Text className="font-sans font-medium text-card-foreground">{m["ledger.team"]()}</Text>
-        )}
+        <LedgerWho user={row.user} />
         <Text
           className={`ml-auto font-sans font-medium ${row.reversal ? "text-muted-foreground" : "text-card-foreground"}`}
         >
@@ -111,15 +101,7 @@ function LedgerRowView({ row }: { row: LedgerRow }) {
         </Text>
       </View>
       <View className="flex-row flex-wrap gap-x-2">
-        {target === undefined ? (
-          <Text className="font-sans text-sm text-muted-foreground">{source}</Text>
-        ) : (
-          <Link href={target} asChild>
-            <Pressable accessibilityRole="link">
-              <Text className="font-sans text-sm text-primary">{source}</Text>
-            </Pressable>
-          </Link>
-        )}
+        <LedgerSource row={row} />
         <Text className="font-sans text-sm text-muted-foreground">
           {formatInstant(row.occurredAt, competition.timezone)}
         </Text>
@@ -127,5 +109,25 @@ function LedgerRowView({ row }: { row: LedgerRow }) {
       </View>
       {row.reason !== undefined && <Text className="font-sans text-sm text-card-foreground">{row.reason}</Text>}
     </View>
+  );
+}
+
+// The member a row credits, or "Team" for a Team-level award.
+function LedgerWho({ user }: { user: LedgerRow["user"] }) {
+  if (user !== undefined) return <UserIdentity user={user} />;
+  return <Text className="font-sans font-medium text-card-foreground">{m["ledger.team"]()}</Text>;
+}
+
+function LedgerSource({ row }: { row: LedgerRow }) {
+  const source = row.label ?? SOURCE_NAME[row.sourceKind]();
+  const target = ledgerTarget(row.href);
+  if (target === undefined) return <Text className="font-sans text-sm text-muted-foreground">{source}</Text>;
+
+  return (
+    <Link href={target} asChild>
+      <Pressable accessibilityRole="link">
+        <Text className="font-sans text-sm text-primary">{source}</Text>
+      </Pressable>
+    </Link>
   );
 }

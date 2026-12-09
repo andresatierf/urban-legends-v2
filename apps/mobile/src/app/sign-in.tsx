@@ -39,6 +39,10 @@ export default function SignIn() {
     setBusy(false);
   }
 
+  const sendSignUpCode = async (email: string) =>
+    (await attempt(() => signUp.create({ emailAddress: email }))) ??
+    (await attempt(() => signUp.verifications.sendEmailCode()));
+
   const sendCode = () =>
     run(async () => {
       const email = emailAddress.trim();
@@ -49,10 +53,7 @@ export default function SignIn() {
       }
       if (!isUnknownEmail(signInError)) return false;
 
-      const signUpError =
-        (await attempt(() => signUp.create({ emailAddress: email }))) ??
-        (await attempt(() => signUp.verifications.sendEmailCode()));
-      if (signUpError !== null) return false;
+      if ((await sendSignUpCode(email)) !== null) return false;
       setStep({ kind: "code", flow: "signUp", emailAddress: email });
       return true;
     });
@@ -81,53 +82,16 @@ export default function SignIn() {
       </Text>
 
       {step.kind === "email" ? (
-        <>
-          <Field label={m["session.emailLabel"]()}>
-            <TextInput
-              accessibilityLabel={m["session.emailLabel"]()}
-              value={emailAddress}
-              onChangeText={setEmailAddress}
-              onSubmitEditing={sendCode}
-              autoCapitalize="none"
-              autoCorrect={false}
-              autoComplete="email"
-              keyboardType="email-address"
-              textContentType="emailAddress"
-              editable={!busy}
-              className="rounded-md border border-input bg-background px-3 py-2 font-sans text-foreground"
-            />
-          </Field>
-          <Button label={m["session.sendCode"]()} onPress={sendCode} disabled={busy || emailAddress.trim() === ""} />
-        </>
+        <EmailStep emailAddress={emailAddress} onChange={setEmailAddress} onSubmit={sendCode} busy={busy} />
       ) : (
-        <>
-          <Text className="font-sans text-muted-foreground">
-            {m["session.codeSentTo"]({ email: step.emailAddress })}
-          </Text>
-          <Field label={m["session.codeLabel"]()}>
-            <TextInput
-              accessibilityLabel={m["session.codeLabel"]()}
-              value={code}
-              onChangeText={setCode}
-              onSubmitEditing={() => verifyCode(step.flow)}
-              autoCapitalize="none"
-              autoCorrect={false}
-              autoComplete="one-time-code"
-              keyboardType="number-pad"
-              textContentType="oneTimeCode"
-              editable={!busy}
-              className="rounded-md border border-input bg-background px-3 py-2 font-sans text-foreground"
-            />
-          </Field>
-          <Button
-            label={m["session.verifyCode"]()}
-            onPress={() => verifyCode(step.flow)}
-            disabled={busy || code.trim() === ""}
-          />
-          <Pressable accessibilityRole="button" onPress={useAnotherEmail} disabled={busy} className="items-center py-2">
-            <Text className="font-sans text-primary">{m["session.useAnotherEmail"]()}</Text>
-          </Pressable>
-        </>
+        <CodeStep
+          emailAddress={step.emailAddress}
+          code={code}
+          onChange={setCode}
+          onSubmit={() => verifyCode(step.flow)}
+          onUseAnotherEmail={useAnotherEmail}
+          busy={busy}
+        />
       )}
 
       {failed && (
@@ -136,6 +100,80 @@ export default function SignIn() {
         </Text>
       )}
     </View>
+  );
+}
+
+function EmailStep({
+  emailAddress,
+  onChange,
+  onSubmit,
+  busy,
+}: {
+  emailAddress: string;
+  onChange: (emailAddress: string) => void;
+  onSubmit: () => void;
+  busy: boolean;
+}) {
+  return (
+    <>
+      <Field label={m["session.emailLabel"]()}>
+        <TextInput
+          accessibilityLabel={m["session.emailLabel"]()}
+          value={emailAddress}
+          onChangeText={onChange}
+          onSubmitEditing={onSubmit}
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="email"
+          keyboardType="email-address"
+          textContentType="emailAddress"
+          editable={!busy}
+          className="rounded-md border border-input bg-background px-3 py-2 font-sans text-foreground"
+        />
+      </Field>
+      <Button label={m["session.sendCode"]()} onPress={onSubmit} disabled={busy || emailAddress.trim() === ""} />
+    </>
+  );
+}
+
+function CodeStep({
+  emailAddress,
+  code,
+  onChange,
+  onSubmit,
+  onUseAnotherEmail,
+  busy,
+}: {
+  emailAddress: string;
+  code: string;
+  onChange: (code: string) => void;
+  onSubmit: () => void;
+  onUseAnotherEmail: () => void;
+  busy: boolean;
+}) {
+  return (
+    <>
+      <Text className="font-sans text-muted-foreground">{m["session.codeSentTo"]({ email: emailAddress })}</Text>
+      <Field label={m["session.codeLabel"]()}>
+        <TextInput
+          accessibilityLabel={m["session.codeLabel"]()}
+          value={code}
+          onChangeText={onChange}
+          onSubmitEditing={onSubmit}
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoComplete="one-time-code"
+          keyboardType="number-pad"
+          textContentType="oneTimeCode"
+          editable={!busy}
+          className="rounded-md border border-input bg-background px-3 py-2 font-sans text-foreground"
+        />
+      </Field>
+      <Button label={m["session.verifyCode"]()} onPress={onSubmit} disabled={busy || code.trim() === ""} />
+      <Pressable accessibilityRole="button" onPress={onUseAnotherEmail} disabled={busy} className="items-center py-2">
+        <Text className="font-sans text-primary">{m["session.useAnotherEmail"]()}</Text>
+      </Pressable>
+    </>
   );
 }
 

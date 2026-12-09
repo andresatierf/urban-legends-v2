@@ -1,6 +1,6 @@
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
-import { claimBlockedText } from "@urban-legends/domain";
+import { type ClaimBlock, claimBlockedText } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
 import { useLocalSearchParams, useRouter } from "expo-router";
@@ -24,15 +24,7 @@ export default function ClaimMission() {
 
   if (mission === undefined) return <LoadingView />;
   if (mission.canClaim) formShown.current = true;
-  if (!formShown.current) {
-    const blockedBy = mission.claimBlockedBy;
-    return (
-      <EmptyState
-        title={m["missionClaim.cannotClaim"]()}
-        body={blockedBy === undefined || blockedBy === "notOnTeam" ? m["missionClaim.joinTeamFirst"]() : claimBlockedText(blockedBy)}
-      />
-    );
-  }
+  if (!formShown.current) return <CannotClaim blockedBy={mission.claimBlockedBy} />;
   return (
     <ClaimForm
       title={m["missionClaim.claimTitle"]({ title: mission.title })}
@@ -51,4 +43,11 @@ export default function ClaimMission() {
       }}
     />
   );
+}
+
+// Why the Team cannot claim the Mission, as the card says it.
+function CannotClaim({ blockedBy }: { blockedBy: ClaimBlock | undefined }) {
+  const body =
+    blockedBy === undefined || blockedBy === "notOnTeam" ? m["missionClaim.joinTeamFirst"]() : claimBlockedText(blockedBy);
+  return <EmptyState title={m["missionClaim.cannotClaim"]()} body={body} />;
 }

@@ -14,53 +14,50 @@ const INBOX: NotificationDestination = { href: "/inbox" };
 export function notificationHref(target: Readonly<Record<string, unknown>>): NotificationDestination {
   const { competitionId } = target;
   if (typeof competitionId !== "string") return INBOX;
-  const href = hrefOf(target);
+  const href = HREFS.get(target.kind)?.(target);
   return href === undefined ? INBOX : { competitionId, href };
 }
 
-function hrefOf(target: Readonly<Record<string, unknown>>): Href | undefined {
-  // An id the payload must carry; undefined when it is missing or not a string.
-  const id = (field: string) => {
-    const value = target[field];
-    return typeof value === "string" ? value : undefined;
-  };
-  const withId = (field: string, to: (value: string) => Href) => {
-    const value = id(field);
-    return value === undefined ? undefined : to(value);
-  };
+type Target = Readonly<Record<string, unknown>>;
 
-  switch (target.kind) {
-    case "joinRequestReceived":
-    case "joinRequestAccepted":
-    case "inviteAccepted":
-    case "memberJoined":
-    case "memberLeft":
-    case "memberRemoved":
-    case "captaincyTransferred":
-      return { pathname: "/team" };
-    case "inviteReceived":
-      return withId("joinRequestId", (invite) => ({ pathname: "/teams", params: { invite } }));
-    case "joinRequestRejected":
-    case "teamDeleted":
-      return { pathname: "/teams" };
-    case "participationRequested":
-      return withId("entryId", (entryId) => ({ pathname: "/entries/[entryId]/fulfil", params: { entryId } }));
-    case "entryApproved":
-    case "entryRejected":
-      return withId("entryId", (entryId) => ({ pathname: "/entries/[entryId]", params: { entryId } }));
-    case "missionClaimApproved":
-    case "missionClaimRejected":
-      return withId("missionClaimId", (claimId) => ({ pathname: "/claims/[claimId]", params: { claimId } }));
-    case "adjustmentPosted":
-      return { pathname: "/team", params: { focus: "ledger" } };
-    case "missionOpened":
-      return withId("missionId", (missionId) => ({ pathname: "/missions/[missionId]", params: { missionId } }));
-    case "competitionStarted":
-      return "/";
-    case "competitionEnded":
-      return "/standings";
-    // No role surface on mobile; roleGranted, roleRevoked and unknown kinds.
-    default:
-      return undefined;
-  }
-}
+// A fixed destination, whatever else the payload carries.
+const always = (href: Href) => () => href;
+
+// A destination built from an id the payload must carry; none when it is missing or not a string.
+const withId = (field: string, to: (value: string) => Href) => (target: Target) => {
+  const value = target[field];
+  return typeof value === "string" ? to(value) : undefined;
+};
+
+const MY_TEAM = always({ pathname: "/team" });
+const TEAMS = always({ pathname: "/teams" });
+const ENTRY = withId("entryId", (entryId) => ({ pathname: "/entries/[entryId]", params: { entryId } }));
+const CLAIM = withId("missionClaimId", (claimId) => ({ pathname: "/claims/[claimId]", params: { claimId } }));
+
+// Each kind's destination. No role surface on mobile, so roleGranted, roleRevoked
+// and kinds not listed here have none.
+// A Map rather than an object, so a kind such as "toString" finds nothing.
+const HREFS = new Map<unknown, (target: Target) => Href | undefined>([
+  ["joinRequestReceived", MY_TEAM],
+  ["joinRequestAccepted", MY_TEAM],
+  ["inviteAccepted", MY_TEAM],
+  ["memberJoined", MY_TEAM],
+  ["memberLeft", MY_TEAM],
+  ["memberRemoved", MY_TEAM],
+  ["captaincyTransferred", MY_TEAM],
+  ["inviteReceived", withId("joinRequestId", (invite) => ({ pathname: "/teams", params: { invite } }))],
+  ["joinRequestRejected", TEAMS],
+  ["teamDeleted", TEAMS],
+  [
+    "participationRequested",
+    withId("entryId", (entryId) => ({ pathname: "/entries/[entryId]/fulfil", params: { entryId } })),
+  ],
+  ["entryApproved", ENTRY],
+  ["entryRejected", ENTRY],
+  ["missionClaimApproved", CLAIM],
+  ["missionClaimRejected", CLAIM],
+  ["adjustmentPosted", always({ pathname: "/team", params: { focus: "ledger" } })],
+  ["missionOpened", withId("missionId", (missionId) => ({ pathname: "/missions/[missionId]", params: { missionId } }))],
+  ["competitionStarted", always("/")],
+  ["competitionEnded", always("/standings")],
+]);

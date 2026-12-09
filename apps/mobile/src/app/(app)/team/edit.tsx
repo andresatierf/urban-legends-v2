@@ -1,11 +1,11 @@
 import { api } from "@urban-legends/backend/api";
-import type { Id } from "@urban-legends/backend/dataModel";
 import { m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useCompetition } from "../../../competition/SelectedCompetitionProvider";
+import { teamIdIn } from "../../../competition/standing";
 import { ActionButton } from "../../../components/ActionButton";
 import { InlineRefusal, useInlineRefusal } from "../../../components/InlineRefusal";
 import { LoadingView } from "../../../components/LoadingView";
@@ -18,7 +18,7 @@ import type { Team } from "../../../teams/TeamDetails";
 export default function EditTeam() {
   const competition = useCompetition();
   const viewer = useQuery(api.users.viewer, { competitionId: competition._id });
-  const teamId = viewer !== undefined && "teamId" in viewer ? (viewer.teamId as Id<"teams"> | undefined) : undefined;
+  const teamId = teamIdIn(viewer);
   const team = useQuery(api.teams.get, teamId === undefined ? "skip" : { teamId });
 
   if (team === undefined) return <LoadingView />;
