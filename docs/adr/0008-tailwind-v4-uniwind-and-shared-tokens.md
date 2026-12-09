@@ -2,6 +2,8 @@
 status: accepted
 ---
 
+> Amended by [ADR-0012](0012-shared-tokens-beyond-colour.md): the shared file now carries statuses, focus aliases, elevation, scrim and the type, radius and motion scales; `sidebar-*` and `chart-*` are gone; the font is Atkinson Hyperlegible Next on both apps.
+
 # Tailwind v4 on both apps, Uniwind on mobile, and a shared CSS token package
 
 Both apps style with **Tailwind v4 class names**; on mobile the classes are resolved by **Uniwind** (OSS tier). The design tokens both apps share (the semantic colours `background`, `foreground`, `card`, `popover`, `primary`, `secondary`, `muted`, `accent`, `destructive`, `border`, `input`, `ring` and their `-foreground` pairs, plus `--radius`, 19 in all, in `oklch`) live in one hand-written file, `packages/tokens/tokens.css`, in the shape `:root { --x: ...; @variant dark { --x: ... } }`. Each app `@import`s it into its own Tailwind entry and keeps its own `@theme inline` mapping (about 20 lines, deliberately duplicated because the two apps map different sets). `sidebar-*`, `chart-*` and font values stay per app; the font token names (`--font-sans` IBM Plex Sans, `--font-heading` Space Grotesk) are the same on both.
