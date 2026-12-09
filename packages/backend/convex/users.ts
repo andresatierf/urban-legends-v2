@@ -29,7 +29,7 @@ const clerkProfile = v.object({
 
 type ClerkProfile = Infer<typeof clerkProfile>;
 
-export type Session =
+type Session =
   | { kind: "signedOut" }
   | { kind: "provisioning" }
   | { kind: "deleted"; user: Doc<"users"> & { deletedAt: number } }

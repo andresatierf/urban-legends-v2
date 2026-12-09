@@ -75,13 +75,3 @@ export function RouteError({ error, reset }: ErrorComponentProps) {
     </Centred>
   );
 }
-
-// A section whose content lands with its own spec.
-export function SectionPlaceholder({ title }: { title: string }) {
-  return (
-    <div className="flex flex-col gap-2 p-6">
-      <h1 className={heading}>{title}</h1>
-      <p className="text-muted-foreground">{m["section.placeholder"]()}</p>
-    </div>
-  );
-}

@@ -5,12 +5,12 @@ import type { BareRefusalCode, CompetitionStatus } from "./index";
 // forms (CONTEXT.md: Mission, MissionClaim; docs/storage-schema.md `missions`).
 
 // The longest Mission title, trimmed, in characters.
-export const MISSION_TITLE_MAX = 80;
+const MISSION_TITLE_MAX = 80;
 // The longest Mission criterion (`description`), trimmed, in characters.
-export const MISSION_DESCRIPTION_MAX = 2000;
+const MISSION_DESCRIPTION_MAX = 2000;
 // The most points a Mission awards. A Mission is always a reward: penalties are
 // Adjustments.
-export const MISSION_POINTS_MAX = 1000;
+const MISSION_POINTS_MAX = 1000;
 // The most images of Evidence one MissionClaim carries; a claim may have none.
 export const CLAIM_EVIDENCE_MAX = 10;
 
@@ -29,7 +29,7 @@ export type MissionDraft = {
 export type MissionField = "title" | "description" | "window" | "points" | "maxCompletionsPerTeam";
 
 // Each issue is the bare Refusal the backend throws for it.
-export type MissionIssueCode = Extract<
+type MissionIssueCode = Extract<
   BareRefusalCode,
   | "invalidMissionTitle"
   | "invalidMissionDescription"

@@ -8,7 +8,7 @@ import { useCallback } from "react";
 export type PickedImage = { uri: string; width: number; height: number; mimeType?: string | undefined };
 
 /** The longest edge an uploaded image keeps, in px. */
-export const UPLOAD_LONG_EDGE = 2048;
+const UPLOAD_LONG_EDGE = 2048;
 const JPEG_QUALITY = 0.8;
 
 // Shrinks the long edge to UPLOAD_LONG_EDGE (never enlarging) and re-encodes as

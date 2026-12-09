@@ -7,7 +7,7 @@ import { reloadPage } from "./reload";
 // Nothing here touches document at module scope: SPA mode prerenders the shell at
 // build time, where it does not exist.
 
-export const LOCALE_COOKIE_MAX_AGE = 31536000;
+const LOCALE_COOKIE_MAX_AGE = 31536000;
 
 export function localeCookie(locale: Locale): string {
   return `locale=${locale}; path=/; max-age=${LOCALE_COOKIE_MAX_AGE}; SameSite=Lax`;

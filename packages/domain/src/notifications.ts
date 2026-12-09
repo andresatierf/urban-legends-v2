@@ -12,7 +12,7 @@ import type { DeletedUser } from "./index";
 // strings satisfy, and the backend checks at compile time that its union and
 // this one agree.
 
-export type RoleGrant =
+type RoleGrant =
   | { scope: "system"; role: SystemRole }
   | { scope: "competition"; role: CompetitionRole };
 
@@ -68,7 +68,7 @@ export type NotificationNames = {
   mission?: string;
 };
 
-export type NotificationText = { title: string; body: string };
+type NotificationText = { title: string; body: string };
 
 // Plain `String` where a runtime has no `Intl`: ADR-0009 has code guard it.
 function formatNumber(n: number, locale: Locale, signed = false): string {

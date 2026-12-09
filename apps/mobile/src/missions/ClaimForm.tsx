@@ -21,7 +21,7 @@ const PAGE_SIZE = 20;
 const fieldLabel = "font-sans font-medium text-foreground";
 
 /** What a claim's form hands back: Evidence only when a new set was picked. */
-export type ClaimSubmission = {
+type ClaimSubmission = {
   note: string;
   linkedEntryIds: Id<"entries">[];
   storageIds?: Id<"_storage">[];

@@ -6,7 +6,7 @@ import { formatInstant } from "~/lib/datetime";
 // claim state, a claim's client checks and refusal sentences are the domain's
 // `teamClaimStateText`, `claimIssue` and `claimRefusalText`, which mobile shares.
 
-export type ClaimStatus = "pending" | "approved" | "rejected" | "withdrawn";
+type ClaimStatus = "pending" | "approved" | "rejected" | "withdrawn";
 
 const CLAIM_VARIANT = {
   pending: "secondary",

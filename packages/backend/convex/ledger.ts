@@ -53,11 +53,11 @@ export const ledgerAggregate = new TableAggregate<{
 });
 
 // The Entry `basis` shape; awardEntry adds `shareIndex` per row.
-export type EntryBasis = Extract<Doc<"ledger">["basis"], { shareIndex: number }>;
+type EntryBasis = Extract<Doc<"ledger">["basis"], { shareIndex: number }>;
 
 // What reverseSource and isLiveSource act on: an Entry's award, a
 // MissionClaim's award, or one Adjustment row.
-export type LedgerSource =
+type LedgerSource =
   | { kind: "entry"; entryId: Id<"entries"> }
   | { kind: "missionClaim"; missionClaimId: Id<"missionClaims"> }
   | { kind: "adjustment"; ledgerId: Id<"ledger"> };

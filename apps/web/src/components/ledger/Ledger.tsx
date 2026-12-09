@@ -12,7 +12,7 @@ import { formatInstant } from "~/lib/datetime";
 import { ledgerTarget } from "~/lib/ledgerTarget";
 import { cn } from "~/lib/utils";
 
-export type LedgerRowView = FunctionReturnType<typeof api.ledger.listForTeam>["rows"][number];
+type LedgerRowView = FunctionReturnType<typeof api.ledger.listForTeam>["rows"][number];
 type LedgerPage<Row> = { rows: Row[]; hasMore: boolean };
 
 /** How many rows each Ledger list shows at first, and how many more each "Show more" adds. */
