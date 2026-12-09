@@ -8,6 +8,7 @@ import { ENTRY_LIST_MAX, tierLabel } from "./entries";
 import { consumeUploads } from "./evidence";
 import { awardMissionClaim, reverseSource, validatedReason } from "./ledger";
 import { notify } from "./notifications";
+import { clampLimit, takePage } from "./paging";
 import { refuse } from "./refusals";
 import { liveRoster } from "./teams";
 import { requireUser } from "./users";
@@ -466,18 +467,6 @@ export const get = query({
     const active = competition.status === "active";
     const editable = active && claim.status === "pending" && managesClaim(user, claim, grants);
 
-    const linkedEntries = [];
-    for (const entryId of claim.linkedEntryIds) {
-      const entry = await ctx.db.get("entries", entryId);
-      if (entry === null) continue;
-      linkedEntries.push({
-        entryId,
-        tierLabel: tierLabel(competition, entry.tier),
-        occurredAt: entry.occurredAt,
-        status: entry.status,
-      });
-    }
-
     return {
       claimId: claim._id,
       missionId: claim.missionId,
@@ -487,12 +476,10 @@ export const get = query({
       timezone: competition.config.timezone,
       initiator: claim.initiator,
       status: claim.status,
-      ...(claim.note !== undefined && { note: claim.note }),
-      ...(claim.rejectionReason !== undefined && { rejectionReason: claim.rejectionReason }),
-      ...(claim.reviewedAt !== undefined && { reviewedAt: claim.reviewedAt }),
+      ...claimNotes(claim),
       createdBy: claim.createdBy,
       createdAt: claim._creationTime,
-      linkedEntries,
+      linkedEntries: await linkedEntriesView(ctx.db, competition, claim.linkedEntryIds),
       ...(viewEvidence && {
         evidence: (await evidenceOf(ctx.db, claim._id)).map((row) => ({
           evidenceId: row._id,
@@ -506,6 +493,31 @@ export const get = query({
     };
   },
 });
+
+// The claim's optional note, rejection reason and review time, each only when set.
+function claimNotes(claim: Doc<"missionClaims">) {
+  return {
+    ...(claim.note !== undefined && { note: claim.note }),
+    ...(claim.rejectionReason !== undefined && { rejectionReason: claim.rejectionReason }),
+    ...(claim.reviewedAt !== undefined && { reviewedAt: claim.reviewedAt }),
+  };
+}
+
+// The linked Entries that still exist, in link order, with their current status.
+async function linkedEntriesView(db: DatabaseReader, competition: Doc<"competitions">, entryIds: Id<"entries">[]) {
+  const linked = [];
+  for (const entryId of entryIds) {
+    const entry = await db.get("entries", entryId);
+    if (entry === null) continue;
+    linked.push({
+      entryId,
+      tierLabel: tierLabel(competition, entry.tier),
+      occurredAt: entry.occurredAt,
+      status: entry.status,
+    });
+  }
+  return linked;
+}
 
 /**
  * The Competition's `pending` claims, oldest made first, for anyone with a
@@ -523,19 +535,17 @@ export const reviewQueue = query({
     if ((await ctx.db.get("competitions", competitionId)) === null) return refuse("notFound");
     const ownTeamId = isAdmin ? undefined : grants.teamMember?.teamId;
 
-    const clamped = Math.min(Math.max(Math.floor(limit), 1), ENTRY_LIST_MAX);
-    const picked: Doc<"missionClaims">[] = [];
-    for await (const claim of ctx.db
-      .query("missionClaims")
-      .withIndex("by_competition_and_status", (q) => q.eq("competitionId", competitionId).eq("status", "pending"))) {
-      if (claim.teamId === ownTeamId) continue;
-      picked.push(claim);
-      if (picked.length > clamped) break;
-    }
+    const { page, hasMore } = await takePage(
+      ctx.db
+        .query("missionClaims")
+        .withIndex("by_competition_and_status", (q) => q.eq("competitionId", competitionId).eq("status", "pending")),
+      clampLimit(limit, ENTRY_LIST_MAX),
+      (claim) => (claim.teamId === ownTeamId ? null : claim),
+    );
 
     return {
       rows: await Promise.all(
-        picked.slice(0, clamped).map(async (claim) => ({
+        page.map(async (claim) => ({
           claimId: claim._id,
           missionId: claim.missionId,
           missionTitle: (await ctx.db.get("missions", claim.missionId))!.title,
@@ -546,10 +556,30 @@ export const reviewQueue = query({
           evidenceCount: (await evidenceOf(ctx.db, claim._id)).length,
         })),
       ),
-      hasMore: picked.length > clamped,
+      hasMore,
     };
   },
 });
+
+// The Team whose Entries the caller may link: `named`, or their own, which
+// they are on or hold `review` on.
+async function linkingTeam(ctx: QueryCtx, competitionId: Id<"competitions">, named: Id<"teams"> | undefined) {
+  const user = await requireUser(ctx);
+  const grants = await loadGrants(ctx.db, user._id, competitionId);
+  const competition = await ctx.db.get("competitions", competitionId);
+  if (competition === null) return refuse("notFound");
+  const teamId = named ?? grants.teamMember?.teamId;
+  if (teamId === undefined) return refuse("forbidden");
+  const team = await ctx.db.get("teams", teamId);
+  if (team === null || team.competitionId !== competitionId) return refuse("notFound");
+  if (!mayLinkFor(grants, teamId)) return refuse("forbidden");
+  return { competition, teamId };
+}
+
+// A Team's own members link its Entries; a `review` holder records for it.
+function mayLinkFor(grants: LoadedGrants, teamId: Id<"teams">) {
+  return grants.teamMember?.teamId === teamId || can(grants, "review", { teamId });
+}
 
 /**
  * The Entries a claim may link, newest `occurredAt` first: the caller's own
@@ -559,35 +589,25 @@ export const reviewQueue = query({
 export const linkableEntries = query({
   args: { competitionId: v.id("competitions"), teamId: v.optional(v.id("teams")), limit: v.number() },
   handler: async (ctx, { competitionId, teamId: named, limit }) => {
-    const user = await requireUser(ctx);
-    const grants = await loadGrants(ctx.db, user._id, competitionId);
-    const competition = await ctx.db.get("competitions", competitionId);
-    if (competition === null) return refuse("notFound");
-    const teamId = named ?? grants.teamMember?.teamId;
-    if (teamId === undefined) return refuse("forbidden");
-    const team = await ctx.db.get("teams", teamId);
-    if (team === null || team.competitionId !== competitionId) return refuse("notFound");
-    if (grants.teamMember?.teamId !== teamId && !can(grants, "review", { teamId })) return refuse("forbidden");
+    const { competition, teamId } = await linkingTeam(ctx, competitionId, named);
 
-    const clamped = Math.min(Math.max(Math.floor(limit), 1), ENTRY_LIST_MAX);
-    const picked: Doc<"entries">[] = [];
-    for await (const entry of ctx.db
-      .query("entries")
-      .withIndex("by_team_and_occurredAt", (q) => q.eq("teamId", teamId))
-      .order("desc")) {
-      if (!isLinkable(entry)) continue;
-      picked.push(entry);
-      if (picked.length > clamped) break;
-    }
+    const { page, hasMore } = await takePage(
+      ctx.db
+        .query("entries")
+        .withIndex("by_team_and_occurredAt", (q) => q.eq("teamId", teamId))
+        .order("desc"),
+      clampLimit(limit, ENTRY_LIST_MAX),
+      (entry) => (isLinkable(entry) ? entry : null),
+    );
 
     return {
-      rows: picked.slice(0, clamped).map((entry) => ({
+      rows: page.map((entry) => ({
         entryId: entry._id,
         tierLabel: tierLabel(competition, entry.tier),
         occurredAt: entry.occurredAt,
         status: entry.status,
       })),
-      hasMore: picked.length > clamped,
+      hasMore,
     };
   },
 });

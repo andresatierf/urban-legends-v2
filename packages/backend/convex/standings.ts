@@ -7,6 +7,7 @@ import { grantsFor, viewerId } from "./competitions";
 import { ledgerAggregate } from "./ledger";
 import { refuse } from "./refusals";
 import { userIdentity } from "./users";
+import { visibleTeam } from "./visibleTeam";
 
 // The Standings reads. Every total comes from the Standings aggregate, read
 // inside the query so the result is reactive to each ledger write; nothing is
@@ -70,13 +71,7 @@ function byPoints(a: Person, b: Person): number {
 export const forTeam = query({
   args: { teamId: v.id("teams") },
   handler: async (ctx, { teamId }) => {
-    const team = await ctx.db.get("teams", teamId);
-    const competition = team === null ? null : await ctx.db.get("competitions", team.competitionId);
-    if (team === null || competition === null) return refuse("notFound");
-
-    const grants = await grantsFor(ctx, await viewerId(ctx), competition._id);
-    if (competition.status === "draft" && !can(grants, "viewDraft")) return refuse("notFound");
-    if (team.deletedAt !== undefined && !can(grants, "manageCompetition")) return refuse("notFound");
+    const { competition } = await visibleTeam(ctx, teamId);
 
     const stints = await ctx.db
       .query("teamMembers")
