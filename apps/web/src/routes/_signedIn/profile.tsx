@@ -1,10 +1,9 @@
 import { Combobox } from "@base-ui/react/combobox";
 import { createFileRoute } from "@tanstack/react-router";
 import { api } from "@urban-legends/backend/api";
-import { TIMEZONES } from "@urban-legends/domain";
+import { PUSH_PREFERENCE_CATEGORIES, TIMEZONES } from "@urban-legends/domain";
 import { getLocale, type Locale, m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
-import type { FunctionReturnType } from "convex/server";
 import { type ChangeEvent, type ReactNode, useId, useMemo, useState } from "react";
 import { Shell } from "~/components/shell/Shell";
 import { Button } from "~/components/ui/button";
@@ -157,15 +156,6 @@ function ThemeField() {
   );
 }
 
-type Category = keyof FunctionReturnType<typeof api.notifications.getNotificationPreferences>;
-
-const CATEGORIES: { category: Category; label: () => string }[] = [
-  { category: "team", label: m["pushPreferences.team"] },
-  { category: "review", label: m["pushPreferences.review"] },
-  { category: "competition", label: m["pushPreferences.competition"] },
-  { category: "roles", label: m["pushPreferences.roles"] },
-];
-
 // Push only: the inbox row is always written. Native checkboxes rather than a
 // switch, because the master needs a mixed state and role=switch has none.
 function PushPreferencesField() {
@@ -173,12 +163,12 @@ function PushPreferencesField() {
   const setPreferences = useMutation(api.notifications.setNotificationPreferences);
 
   if (prefs === undefined) return <fieldset />;
-  const on = CATEGORIES.filter(({ category }) => prefs[category].push).length;
-  const allOn = on === CATEGORIES.length;
+  const on = PUSH_PREFERENCE_CATEGORIES.filter(({ category }) => prefs[category].push).length;
+  const allOn = on === PUSH_PREFERENCE_CATEGORIES.length;
   const mixed = on > 0 && !allOn;
 
   const setAll = () => {
-    const categories = Object.fromEntries(CATEGORIES.map(({ category }) => [category, { push: !allOn }]));
+    const categories = Object.fromEntries(PUSH_PREFERENCE_CATEGORIES.map(({ category }) => [category, { push: !allOn }]));
     setPreferences({ categories }).catch(toastRefusal);
   };
 
@@ -190,7 +180,7 @@ function PushPreferencesField() {
         {m["pushPreferences.all"]()}
       </Checkbox>
       <div className="flex flex-wrap gap-4">
-        {CATEGORIES.map(({ category, label }) => (
+        {PUSH_PREFERENCE_CATEGORIES.map(({ category, label }) => (
           <Checkbox
             key={category}
             checked={prefs[category].push}

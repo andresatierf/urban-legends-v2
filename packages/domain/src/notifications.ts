@@ -82,6 +82,16 @@ function points(amount: number, locale: Locale, signed = false) {
   return { count: Math.abs(amount), points: formatNumber(amount, locale, signed) };
 }
 
+// The notification categories a User turns push on and off for, in the order
+// both apps' settings list them. The backend's preferences validator holds the
+// same keys; each app indexes its stored preferences by `category`.
+export const PUSH_PREFERENCE_CATEGORIES = [
+  { category: "team", label: m["pushPreferences.team"] },
+  { category: "review", label: m["pushPreferences.review"] },
+  { category: "competition", label: m["pushPreferences.competition"] },
+  { category: "roles", label: m["pushPreferences.roles"] },
+] as const;
+
 const ROLE_NAME = {
   admin: m["role.admin"],
   organizer: m["role.organizer"],

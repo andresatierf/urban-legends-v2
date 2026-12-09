@@ -1,7 +1,7 @@
 import { api } from "@urban-legends/backend/api";
+import { PUSH_PREFERENCE_CATEGORIES } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
-import type { FunctionReturnType } from "convex/server";
 import { getPermissionsAsync, PermissionStatus } from "expo-notifications";
 import { type ReactNode, useEffect, useState } from "react";
 import { AppState, Linking, Pressable, ScrollView, Switch, Text, View } from "react-native";
@@ -19,15 +19,6 @@ const THEMES: { value: ThemePreference; label: () => string }[] = [
 const LANGUAGES: { value: Locale; label: () => string }[] = [
   { value: "en", label: m["settings.languageEn"] },
   { value: "pt", label: m["settings.languagePt"] },
-];
-
-type Category = keyof FunctionReturnType<typeof api.notifications.getNotificationPreferences>;
-
-const CATEGORIES: { category: Category; label: () => string }[] = [
-  { category: "team", label: m["pushPreferences.team"] },
-  { category: "review", label: m["pushPreferences.review"] },
-  { category: "competition", label: m["pushPreferences.competition"] },
-  { category: "roles", label: m["pushPreferences.roles"] },
 ];
 
 export default function Settings() {
@@ -77,7 +68,7 @@ function PushPreferences() {
   const permission = useNotificationPermission();
 
   if (prefs === undefined) return null;
-  const allOn = CATEGORIES.every(({ category }) => prefs[category].push);
+  const allOn = PUSH_PREFERENCE_CATEGORIES.every(({ category }) => prefs[category].push);
 
   return (
     <>
@@ -85,10 +76,10 @@ function PushPreferences() {
         label={m["pushPreferences.all"]()}
         value={allOn}
         write={(push) =>
-          setPreferences({ categories: Object.fromEntries(CATEGORIES.map(({ category }) => [category, { push }])) })
+          setPreferences({ categories: Object.fromEntries(PUSH_PREFERENCE_CATEGORIES.map(({ category }) => [category, { push }])) })
         }
       />
-      {CATEGORIES.map(({ category, label }) => (
+      {PUSH_PREFERENCE_CATEGORIES.map(({ category, label }) => (
         <PreferenceSwitch
           key={category}
           label={label()}
