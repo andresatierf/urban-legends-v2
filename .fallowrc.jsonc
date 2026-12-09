@@ -49,6 +49,28 @@
     { "file": "packages/backend/testing/{aggregate,pushNotifications}.jest.ts", "exports": ["register"] },
     { "file": "packages/backend/testing/{aggregate,pushNotifications}Test.d.ts", "exports": ["register"] }
   ],
+  // ── duplication (`fallow dupes`) ─────────────────────────────────────────────────────────────────
+  // Thresholds stay at fallow's defaults. Each ignored clone is a reviewed group, keyed by fingerprint
+  // and instance count: if the code or the count changes, fallow reports it again for a fresh look.
+  "duplicates": {
+    "ignoredClones": [
+      // ADR 0005: each app wires its own session hooks and providers to Clerk, Convex and React. The
+      // session rule itself is shared (`sessionState` in packages/domain); what remains needs React,
+      // convex/react and the backend's `api`, which packages/domain cannot import (the backend
+      // depends on it), and there is no shared React package until a rendering layer is chosen.
+      "dup:58c23c04:2", // useSessionAuth context, apps/{mobile/src/session,web/src/lib}/session.ts
+      "dup:77c06e32:2", // useSession wiring, same files
+      "dup:c2b5b810:2", // SessionProviders, apps/mobile/src/session/SessionProviders.tsx and apps/web/src/convex.tsx
+      // The Jest stand-in for apps/mobile/src/entries/uploadImage.ts must keep the real hook's
+      // signature and mutations so `jest.mock` can swap it in (see the ignoreExports entry below).
+      "dup:9c6e9829:2",
+      // Form-state boilerplate: the same `useState` pairs for error and pending, then
+      // `event.preventDefault()`. The forms validate and submit differently; a shared hook would only
+      // rename useState. claims.$claimId.tsx/claims.new.tsx and AdjustmentForms.tsx/teams.$teamId.tsx.
+      "dup:54bf2419:2",
+      "dup:5d33ab55:2"
+    ]
+  },
   "circularDependencies": {
     // The convex-test suites load modules through lazy `import.meta.glob("./**/*.*s")`, which also matches
     // the *.test.ts files; convex-test only imports a module when a test calls one of its functions, so
