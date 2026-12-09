@@ -1,5 +1,6 @@
 /*
  * Shared design tokens for web (Tailwind v4) and mobile (Uniwind).
+ * The spec for every token, its use and its contrast pairs is docs/design/tokens.md.
  *
  * Each consumer supplies the `dark` variant (order relative to this import
  * does not matter, Tailwind resolves custom variants after parsing):
@@ -7,48 +8,109 @@
  *   mobile: Uniwind's built-in `dark` variant (class, prefers-color-scheme or setTheme).
  * Each consumer also maps these to utilities via its own `@theme inline` block.
  *
- * App-specific tokens (sidebar-*, chart-*, fonts) stay in each app's stylesheet.
+ * Names follow shadcn, because every shadcn and Base UI component reads them:
+ * the principles' "accent" (interactive, selected) is `--primary`, `--accent` is
+ * the hover/highlight tint, and "danger" is `--destructive`.
+ *
+ * Per app, not here: the font family, `--row-height` and the Tailwind resets.
  */
 
 :root {
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.153 0.006 107.1);
-    --card: oklch(1 0 0);
-    --card-foreground: oklch(0.153 0.006 107.1);
+    /* Surfaces and text */
+    --background: oklch(0.995 0.002 250);
+    --foreground: oklch(0.22 0.04 265);
+    --card: oklch(0.995 0.002 250);
+    --card-foreground: oklch(0.22 0.04 265);
     --popover: oklch(1 0 0);
-    --popover-foreground: oklch(0.153 0.006 107.1);
-    --primary: oklch(0.841 0.238 128.85);
-    --primary-foreground: oklch(0.405 0.101 131.063);
-    --secondary: oklch(0.967 0.001 286.375);
-    --secondary-foreground: oklch(0.21 0.006 285.885);
-    --muted: oklch(0.966 0.005 106.5);
-    --muted-foreground: oklch(0.58 0.031 107.3);
-    --accent: oklch(0.966 0.005 106.5);
-    --accent-foreground: oklch(0.228 0.013 107.4);
-    --destructive: oklch(0.577 0.245 27.325);
-    --border: oklch(0.93 0.007 106.5);
-    --input: oklch(0.93 0.007 106.5);
-    --ring: oklch(0.737 0.021 106.9);
+    --popover-foreground: oklch(0.22 0.04 265);
+    --secondary: oklch(0.955 0.01 255);
+    --secondary-foreground: oklch(0.22 0.04 265);
+    --muted: oklch(0.962 0.008 255);
+    --muted-foreground: oklch(0.47 0.03 262);
+    --accent: oklch(0.95 0.02 258);
+    --accent-foreground: oklch(0.32 0.11 262);
+    --border: oklch(0.9 0.012 255);
+    --input: oklch(0.6 0.03 260);
+
+    /* Accent: carrier navy */
+    --primary: oklch(0.4 0.13 262);
+    --primary-foreground: oklch(1 0 0);
+
+    /* Statuses: a mark colour and a -subtle background; only danger is ever a fill */
+    --destructive: oklch(0.53 0.2 25);
+    --destructive-foreground: oklch(1 0 0);
+    --destructive-subtle: oklch(0.96 0.025 25);
+    --success: oklch(0.48 0.11 160);
+    --success-subtle: oklch(0.96 0.03 160);
+    --warning: oklch(0.53 0.13 65);
+    --warning-subtle: oklch(0.965 0.04 80);
+    --info: oklch(0.47 0.17 300);
+    --info-subtle: oklch(0.96 0.03 300);
+
+    /* Focus: aliases, so the ring is always the control's own colour */
+    --ring: var(--primary);
+    --ring-danger: var(--destructive);
+
+    /* Floating layers */
+    --scrim: oklch(0.22 0.04 265 / 0.4);
+    --elevation: 0 8px 24px -8px oklch(0.22 0.04 265 / 0.2), 0 1px 3px oklch(0.22 0.04 265 / 0.08);
+
+    /* Shape: 10px for controls, cards and floating layers; apps derive --radius-sm (6px) */
     --radius: 0.625rem;
 
+    /* Type: five sizes (size / line height), two weights */
+    --type-caption: 0.75rem;
+    --type-caption-leading: 1rem;
+    --type-body: 0.875rem;
+    --type-body-leading: 1.25rem;
+    --type-lead: 1rem;
+    --type-lead-leading: 1.5rem;
+    --type-title: 1.25rem;
+    --type-title-leading: 1.75rem;
+    --type-heading: 1.75rem;
+    --type-heading-leading: 2.125rem;
+    --weight-regular: 400;
+    --weight-semibold: 600;
+
+    /* Motion: two durations, one curve */
+    --motion-fast: 120ms;
+    --motion-base: 200ms;
+    --motion-ease: cubic-bezier(0.25, 1, 0.5, 1);
+
     @variant dark {
-        --background: oklch(0.153 0.006 107.1);
-        --foreground: oklch(0.988 0.003 106.5);
-        --card: oklch(0.228 0.013 107.4);
-        --card-foreground: oklch(0.988 0.003 106.5);
-        --popover: oklch(0.228 0.013 107.4);
-        --popover-foreground: oklch(0.988 0.003 106.5);
-        --primary: oklch(0.768 0.233 130.85);
-        --primary-foreground: oklch(0.405 0.101 131.063);
-        --secondary: oklch(0.274 0.006 286.033);
-        --secondary-foreground: oklch(0.985 0 0);
-        --muted: oklch(0.286 0.016 107.4);
-        --muted-foreground: oklch(0.737 0.021 106.9);
-        --accent: oklch(0.286 0.016 107.4);
-        --accent-foreground: oklch(0.988 0.003 106.5);
-        --destructive: oklch(0.704 0.191 22.216);
-        --border: oklch(1 0 0 / 10%);
-        --input: oklch(1 0 0 / 15%);
-        --ring: oklch(0.58 0.031 107.3);
+        --background: oklch(0.19 0.03 265);
+        --foreground: oklch(0.95 0.01 255);
+        --card: oklch(0.19 0.03 265);
+        --card-foreground: oklch(0.95 0.01 255);
+        --popover: oklch(0.25 0.035 265);
+        --popover-foreground: oklch(0.95 0.01 255);
+        --secondary: oklch(0.26 0.035 265);
+        --secondary-foreground: oklch(0.95 0.01 255);
+        --muted: oklch(0.24 0.03 265);
+        --muted-foreground: oklch(0.74 0.03 260);
+        --accent: oklch(0.29 0.05 262);
+        --accent-foreground: oklch(0.92 0.04 255);
+        --border: oklch(0.32 0.035 265);
+        --input: oklch(0.55 0.04 262);
+
+        --primary: oklch(0.79 0.1 255);
+        --primary-foreground: oklch(0.19 0.03 265);
+
+        --destructive: oklch(0.72 0.16 25);
+        --destructive-foreground: oklch(0.19 0.03 265);
+        --destructive-subtle: oklch(0.26 0.05 25);
+        --success: oklch(0.77 0.12 160);
+        --success-subtle: oklch(0.26 0.04 160);
+        --warning: oklch(0.81 0.12 75);
+        --warning-subtle: oklch(0.27 0.04 75);
+        --info: oklch(0.76 0.12 300);
+        --info-subtle: oklch(0.26 0.05 300);
+
+        --ring: var(--primary);
+        --ring-danger: var(--destructive);
+
+        --scrim: oklch(0.1 0.02 265 / 0.6);
+        /* Shadows don't read on dark: floating layers use the lighter --popover step */
+        --elevation: none;
     }
 }

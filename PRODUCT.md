@@ -55,4 +55,4 @@ Every point is traceable: Standings are derived from an append-only Ledger with 
 
 ## Accessibility & Inclusion
 
-WCAG 2.2 AA in both themes, verified by axe in Playwright plus a manual keyboard pass. Full keyboard navigation on web; screen reader, dynamic type and 44pt/48dp touch targets on mobile.
+WCAG 2.2 AA in both themes, verified by axe in Playwright plus a manual keyboard pass. Full keyboard navigation on web; screen reader, dynamic type and 48pt touch targets on mobile. The design spec is in `docs/design/`.

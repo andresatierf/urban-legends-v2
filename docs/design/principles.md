@@ -4,7 +4,7 @@ The brief: **modern, clean, quiet**. Accessible, fully keyboard navigable, light
 
 Quiet means the content (Competitions, Entries, Missions, the Ledger) carries the page and the interface recedes. Each principle below is a rule with its reason and a check a reviewer or a tool can apply. A design that breaks a rule needs a written reason, not a feeling.
 
-These principles apply to web and mobile alike; where a platform differs, the rule says so. They are the brief the visual direction is judged against. Concrete values (hues, typefaces, shadow and spacing tokens) are fixed by the visual direction and the token set, not here.
+These principles apply to web and mobile alike; where a platform differs, the rule says so. They are the brief the visual direction is judged against. Concrete values (hues, typefaces, shadow and spacing tokens) are fixed by the visual direction and the token set ([`tokens.md`](tokens.md)), not here.
 
 ## 1. Elevation: flat in the page, one shadow for what floats
 
@@ -38,8 +38,9 @@ These principles apply to web and mobile alike; where a platform differs, the ru
 
 ## 6. Icons: labels by default
 
-- **Rule**: an icon goes with a visible label. Icon-only is allowed only for a fixed set of universal controls: close, more (overflow), back, theme toggle, show/hide password. Each icon-only control has an accessible name (`aria-label` on web, `accessibilityLabel` on mobile) and, on web, a tooltip. One icon set (lucide), one stroke weight, two sizes: 16 inline, 20 for navigation and controls. No icons as decoration in headings or empty states.
+- **Rule**: an icon goes with a visible label. Icon-only is allowed only for a fixed set of universal controls: close, more (overflow), back, theme toggle, show/hide password, and the Inbox bell where there is no room for its label (the phone header and the mobile header; the web rail labels it "Inbox"). Each icon-only control has an accessible name (`aria-label` on web, `accessibilityLabel` on mobile) and, on web, a tooltip. One icon set (lucide), one stroke weight, two sizes: 16 inline, 20 for navigation and controls. No icons as decoration in headings or empty states.
 - **Why**: an unlabelled icon is a guess, especially across PT and EN.
+- **Amended** by [Component inventory: components, variants and states](https://github.com/andresatierf/urban-legends-v2/issues/248): the Inbox bell joined the set.
 - **Check**: every icon-only control is in the allowed set and has an accessible name; no other icon sizes.
 
 ## 7. Spacing: one scale, one density
