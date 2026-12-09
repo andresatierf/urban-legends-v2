@@ -3,7 +3,7 @@ import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
 import { CLAIM_EVIDENCE_MAX, claimBlockedText, claimIssue, claimRefusalText, refusalCode } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
-import { useMutation, useQuery } from "convex/react";
+import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { type FormEvent, useId, useState } from "react";
 import { TextareaField } from "~/components/CompetitionDetailsFields";
@@ -11,7 +11,7 @@ import { EvidencePicker, type PickedImage } from "~/components/entries/EvidenceP
 import { LinkedEntriesPicker } from "~/components/missions/LinkedEntriesPicker";
 import { LoadingView, NotFound, RouteError } from "~/components/states";
 import { Button } from "~/components/ui/button";
-import { useCompetitionScope } from "~/lib/competitionScope";
+import { useScopedMission } from "~/lib/scopedMission";
 import { useUploadImage } from "~/lib/uploadImage";
 
 // Claim Mission, for a Player while their Team may claim it. Whether they may
@@ -25,11 +25,10 @@ type Mission = FunctionReturnType<typeof api.missions.get>;
 
 function ClaimMissionPage() {
   const { missionId } = Route.useParams();
-  const { competition } = useCompetitionScope();
-  const mission = useQuery(api.missions.get, { missionId: missionId as Id<"missions"> });
+  const mission = useScopedMission(missionId);
 
   if (mission === undefined) return <LoadingView />;
-  if (mission.competitionId !== competition._id) return <NotFound />;
+  if (mission === null) return <NotFound />;
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">

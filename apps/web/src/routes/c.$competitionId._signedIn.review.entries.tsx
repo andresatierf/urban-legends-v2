@@ -4,9 +4,9 @@ import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
+import { useLastPage } from "~/components/ledger/Ledger";
 import { EmptyState, LoadingView, ShowMore } from "~/components/states";
 import { useCompetitionScope } from "~/lib/competitionScope";
-import { useLastLoaded } from "~/lib/lastLoaded";
 import { formatInstant } from "~/lib/datetime";
 
 export const Route = createFileRoute("/c/$competitionId/_signedIn/review/entries")({
@@ -24,7 +24,7 @@ type Row = Page["rows"][number];
 function ReviewQueue() {
   const { competition } = useCompetitionScope();
   const [limit, setLimit] = useState(PAGE);
-  const page = useLastLoaded(useQuery(api.entries.reviewQueue, { competitionId: competition._id, limit }));
+  const page = useLastPage(useQuery(api.entries.reviewQueue, { competitionId: competition._id, limit }), competition._id);
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">

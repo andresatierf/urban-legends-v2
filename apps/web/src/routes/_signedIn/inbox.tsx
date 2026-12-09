@@ -6,10 +6,10 @@ import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 import { Shell } from "~/components/shell/Shell";
+import { useLastPage } from "~/components/ledger/Ledger";
 import { EmptyState, LoadingView } from "~/components/states";
 import { Button } from "~/components/ui/button";
 import { formatRelative } from "~/lib/datetime";
-import { useLastLoaded } from "~/lib/lastLoaded";
 import { notificationRoute } from "~/lib/notificationRoute";
 import { toastRefusal } from "~/lib/refusal";
 import { useSession } from "~/lib/session";
@@ -28,7 +28,7 @@ type Item = Page["items"][number];
 function Inbox() {
   const session = useSession();
   const [limit, setLimit] = useState(PAGE);
-  const page = useLastLoaded(useQuery(api.notifications.list, { limit }));
+  const page = useLastPage(useQuery(api.notifications.list, { limit }), "inbox");
   const markAllRead = useMutation(api.notifications.markAllRead);
 
   // The signed-in gate renders this route for a signed-in session only.

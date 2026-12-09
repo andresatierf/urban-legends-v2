@@ -4,13 +4,12 @@ import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
-import { EntryStatusBadge, FulfilledMark, PlayerOnly } from "~/components/entries/EntryParts";
+import { EntryStatusBadge, FulfilledMark, OccurredAt, PlayerOnly } from "~/components/entries/EntryParts";
+import { useLastPage } from "~/components/ledger/Ledger";
 import { EmptyState, LoadingView, ShowMore } from "~/components/states";
 import { Button, buttonVariants } from "~/components/ui/button";
 import { UserIdentity } from "~/components/UserIdentity";
 import { useCompetitionScope } from "~/lib/competitionScope";
-import { useLastLoaded } from "~/lib/lastLoaded";
-import { formatInstant } from "~/lib/datetime";
 
 export const Route = createFileRoute("/c/$competitionId/_signedIn/entries/")({
   component: () => (
@@ -33,7 +32,10 @@ function EntriesList() {
   const { competition } = useCompetitionScope();
   const [filter, setFilter] = useState<Filter>("all");
   const [limit, setLimit] = useState(PAGE);
-  const page = useLastLoaded(useQuery(api.entries.listForTeam, { competitionId: competition._id, filter, limit }));
+  const page = useLastPage(
+    useQuery(api.entries.listForTeam, { competitionId: competition._id, filter, limit }),
+    competition._id,
+  );
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
@@ -106,9 +108,7 @@ function EntryRow({ row, timeZone }: { row: Row; timeZone: string }) {
         </Link>
         {/* listForTeam leaves deleted Entries out; the type still names the status. */}
         {row.status !== "deleted" && <EntryStatusBadge status={row.status} />}
-        <time dateTime={new Date(row.occurredAt).toISOString()} className="ml-auto text-sm text-muted-foreground">
-          {formatInstant(row.occurredAt, timeZone)}
-        </time>
+        <OccurredAt at={row.occurredAt} timeZone={timeZone} />
       </div>
       <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
         {row.roster.map((member) => (

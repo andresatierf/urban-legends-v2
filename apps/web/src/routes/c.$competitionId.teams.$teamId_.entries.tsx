@@ -6,11 +6,11 @@ import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 import { LEDGER_PAGE, LedgerList, LedgerRow, useLastPage } from "~/components/ledger/Ledger";
+import { OccurredAt } from "~/components/entries/EntryParts";
 import { EmptyState, LoadingView, NotFound, RouteError } from "~/components/states";
 import { Button, buttonVariants } from "~/components/ui/button";
 import { UserIdentity } from "~/components/UserIdentity";
 import { useCompetitionScope } from "~/lib/competitionScope";
-import { formatInstant } from "~/lib/datetime";
 import { refusalCode } from "~/lib/refusal";
 import { useSession } from "~/lib/session";
 
@@ -117,9 +117,7 @@ function ApprovedEntry({ row, timeZone }: { row: ApprovedRow; timeZone: string }
           {row.tierLabel}
         </Link>
         <span className="text-sm tabular-nums">{m["standings.points"]({ count: row.points })}</span>
-        <time dateTime={new Date(row.occurredAt).toISOString()} className="ml-auto text-sm text-muted-foreground">
-          {formatInstant(row.occurredAt, timeZone)}
-        </time>
+        <OccurredAt at={row.occurredAt} timeZone={timeZone} />
       </div>
       <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
         {row.roster.map((member) => (
