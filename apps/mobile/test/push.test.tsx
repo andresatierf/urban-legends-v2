@@ -11,6 +11,7 @@ import { Alert, type AlertButton } from "react-native";
 import "../src/notifications/push";
 import { renderAt } from "./renderAt";
 import { seedNotifications, seedSeason, seedUser, userIdOf } from "./seed";
+import { findTab } from "./shell";
 
 // The test-only setter behind Constants.expoConfig; jest-expo's manifest is `{}`,
 // so there is no projectId unless a test sets one.
@@ -371,7 +372,7 @@ test("a push from another Competition switches to it before opening its target",
 
   await waitFor(() => expect(screen.getPathname()).toBe("/standings"));
   // A Spectator in 2025, so the tabs are 2025's.
-  await waitFor(() => expect(screen.queryByTestId("tab-teams")).not.toBeNull());
+  await findTab(screen, "Teams");
   expect(screen.getPathname()).toBe("/standings");
   expect(await AsyncStorage.getItem("selectedCompetition")).toBe(y2025);
 });

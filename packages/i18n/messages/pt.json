@@ -176,6 +176,8 @@
   "common.close": "Fechar",
   "shell.notifications": "Notificações",
   "shell.settings": "Definições",
+  "shell.menuButton": "Menu",
+  "shell.tabPosition": "{label}, separador, {position} de {count}",
   "profile.email": "Email",
   "profile.timezone": "Fuso horário",
   "profile.deviceTimezone": "Fuso horário do dispositivo (atualmente {zone})",
