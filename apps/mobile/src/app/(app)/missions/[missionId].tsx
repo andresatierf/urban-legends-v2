@@ -7,8 +7,8 @@ import type { FunctionReturnType } from "convex/server";
 import { Link, useLocalSearchParams, useRouter } from "expo-router";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { formatInstant } from "../../../competition/format";
-import { ActionButton } from "../../../components/ActionButton";
-import { LoadingView } from "../../../components/LoadingView";
+import { Button } from "../../../components/Button";
+import { Loading } from "../../../components/Loading";
 import { CLAIM_STATUS_LABEL, missionWindow } from "../../../missions/MissionParts";
 
 type Mission = FunctionReturnType<typeof api.missions.get>;
@@ -23,7 +23,7 @@ export default function MissionCard() {
   const { missionId } = useLocalSearchParams<{ missionId: string }>();
   const mission = useQuery(api.missions.get, { missionId: missionId as Id<"missions"> });
 
-  if (mission === undefined) return <LoadingView />;
+  if (mission === undefined) return <Loading />;
   return (
     <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-6 p-6">
       <View className="gap-1">
@@ -56,14 +56,9 @@ export default function MissionCard() {
   );
 }
 
-// Why the disabled Claim is disabled. A viewer on no Team sees no Team section at all.
-function ClaimBlocked({ blockedBy }: { blockedBy: ClaimBlock | undefined }) {
-  if (blockedBy === undefined || blockedBy === "notOnTeam") return null;
-  return (
-    <Text className="font-sans text-body font-regular text-muted-foreground">
-      {claimBlockedText(blockedBy)}
-    </Text>
-  );
+// Why Claim is disabled, when it is.
+function claimDisabledReason(blockedBy: ClaimBlock | undefined) {
+  return blockedBy === undefined ? undefined : claimBlockedText(blockedBy);
 }
 
 function TeamSection({ mission, team }: { mission: Mission; team: Team }) {
@@ -80,9 +75,9 @@ function TeamSection({ mission, team }: { mission: Mission; team: Team }) {
       </Text>
 
       <View className="gap-2">
-        <ActionButton
+        <Button
           label={m["mission.claim"]()}
-          disabled={!mission.canClaim}
+          disabledReason={claimDisabledReason(mission.claimBlockedBy)}
           onPress={() =>
             router.push({
               pathname: "/missions/[missionId]/claim",
@@ -90,7 +85,6 @@ function TeamSection({ mission, team }: { mission: Mission; team: Team }) {
             })
           }
         />
-        <ClaimBlocked blockedBy={mission.claimBlockedBy} />
       </View>
 
       <View className="gap-3">

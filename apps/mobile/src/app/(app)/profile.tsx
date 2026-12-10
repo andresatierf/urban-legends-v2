@@ -5,9 +5,9 @@ import { useMutation } from "convex/react";
 import { getCalendars } from "expo-localization";
 import { useState } from "react";
 import { Alert, Pressable, ScrollView, Text, TextInput, View } from "react-native";
-import { InlineRefusal, useInlineRefusal } from "../../components/InlineRefusal";
-import { LinkButton } from "../../components/LinkButton";
-import { LoadingView } from "../../components/LoadingView";
+import { InlineAlert, useInlineRefusal } from "../../components/InlineAlert";
+import { ButtonLink } from "../../components/Button";
+import { Loading } from "../../components/Loading";
 import { UserIdentity } from "../../components/UserIdentity";
 import { useSession, useSessionAuth } from "../../session/session";
 
@@ -16,7 +16,7 @@ const MAX_MATCHES = 20;
 export default function Profile() {
   const session = useSession();
   // The (app) gate renders this only for a signed-in User.
-  if (session.state !== "signedIn") return <LoadingView />;
+  if (session.state !== "signedIn") return <Loading />;
   const { user } = session.viewer;
 
   return (
@@ -36,8 +36,8 @@ export default function Profile() {
       </View>
       <TimezonePicker timezone={user.timezone} />
       <View className="gap-3">
-        <LinkButton href="/settings" label={m["shell.settings"]()} />
-        <LinkButton href="/switch-competition" label={m["shell.switchCompetition"]()} />
+        <ButtonLink href="/settings" label={m["shell.settings"]()} />
+        <ButtonLink href="/switch-competition" label={m["shell.switchCompetition"]()} />
       </View>
       <SignOutButton />
     </ScrollView>
@@ -93,7 +93,7 @@ function TimezonePicker({ timezone }: { timezone: string | undefined }) {
         autoCorrect={false}
         className="rounded-lg border border-input bg-background px-3 py-2 font-sans font-regular text-foreground"
       />
-      <InlineRefusal message={message} />
+      <InlineAlert message={message} />
       <View className="gap-2">
         {option(deviceLabel, null)}
         {matchingTimezones(query).map((zone) => option(zone, zone))}
