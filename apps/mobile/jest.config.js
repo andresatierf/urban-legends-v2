@@ -26,6 +26,10 @@ module.exports = {
     // The aggregate component's `/test` entry is the same raw TypeScript; the
     // Standings cache testConvex registers through it.
     "^@convex-dev/aggregate/test$": "<rootDir>/../../packages/backend/testing/aggregate.jest.ts",
+    // Jest resolves lucide's `react-native` condition to its ESM `.mjs` build, which
+    // Babel's transform pattern skips; its CommonJS build is the same icons.
+    "^lucide-react-native$":
+      "<rootDir>/node_modules/lucide-react-native/dist/cjs/lucide-react-native.js",
   },
   // jest-expo's pattern, plus the optional `.bun/<pkg>@<version>/node_modules/` prefix:
   // Bun's isolated install keeps real package paths there, so the untranspiled React
