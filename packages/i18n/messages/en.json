@@ -618,6 +618,7 @@
   ],
   "standings.gap": "−{gap} to #{rank}",
   "standings.yourTeam": "Your team",
+  "standings.tied": "tied",
   "teams.formerMembers": "Former members",
   "teams.teamAwards": "Team awards",
   "teams.ledgerLink": "Points history",
@@ -754,7 +755,19 @@
   "ledger.source.missionClaim": "Mission",
   "ledger.source.adjustment": "Adjustment",
   "ledger.reversed": "Reversed",
+  "ledger.reversalOf": "Reversal of {source}",
   "ledger.showMore": "Show more",
+  "showMore.all": "All {count} shown",
+  "showMore.shown": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} more shown",
+        "countPlural=other": "{count} more shown"
+      }
+    }
+  ],
   "ledger.emptyTitle": "No points yet",
   "ledger.emptyBody": "Points awarded or taken away appear here.",
   "ledger.signInPrompt": "Sign in to see this team's points history.",

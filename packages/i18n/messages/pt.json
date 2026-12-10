@@ -600,6 +600,7 @@
   ],
   "standings.gap": "−{gap} para o #{rank}",
   "standings.yourTeam": "A tua equipa",
+  "standings.tied": "empatada",
   "teams.formerMembers": "Antigos membros",
   "teams.teamAwards": "Prémios da equipa",
   "teams.ledgerLink": "Histórico de pontos",
@@ -736,7 +737,19 @@
   "ledger.source.missionClaim": "Missão",
   "ledger.source.adjustment": "Ajuste",
   "ledger.reversed": "Revertido",
+  "ledger.reversalOf": "Reversão de {source}",
   "ledger.showMore": "Mostrar mais",
+  "showMore.all": "Todas as {count} mostradas",
+  "showMore.shown": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "Mais {count} mostrada",
+        "countPlural=other": "Mais {count} mostradas"
+      }
+    }
+  ],
   "ledger.emptyTitle": "Ainda sem pontos",
   "ledger.emptyBody": "Os pontos atribuídos ou retirados aparecem aqui.",
   "ledger.signInPrompt": "Inicia sessão para ver o histórico de pontos desta equipa.",

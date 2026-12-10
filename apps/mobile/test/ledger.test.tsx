@@ -2,7 +2,7 @@ import { beforeEach, expect, jest, test } from "@jest/globals";
 import { api } from "@urban-legends/backend/api";
 import type { TestBackend } from "@urban-legends/backend/testing";
 import { act, fireEvent, waitFor, within } from "expo-router/testing-library";
-import { ScrollView } from "react-native";
+import { AccessibilityInfo, ScrollView } from "react-native";
 import { renderAt } from "./renderAt";
 import {
   nameUser,
@@ -67,54 +67,50 @@ async function seedPostedAndReversed(t: TestBackend) {
   return { ...seeded, bonus, penalty, reversal };
 }
 
+// Each ledger row is one stop whose label summarises it, led by its signed amount: "+20, Team, …".
+const ROW = /^[+-]\d+, /;
 async function ledgerRows(screen: Screen) {
-  await screen.findAllByTestId(/^ledger-row-/);
-  return screen.getAllByTestId(/^ledger-row-/);
+  await screen.findAllByLabelText(ROW);
+  return screen.getAllByLabelText(ROW);
 }
-const idsOf = (rows: Awaited<ReturnType<typeof ledgerRows>>) =>
-  rows.map((row) => row.props.testID as string);
+const labelsOf = (rows: Awaited<ReturnType<typeof ledgerRows>>) =>
+  // A linked row is a Pressable, which hands its aria-label on as accessibilityLabel; an unlinked one keeps it.
+  rows.map((row) => (row.props.accessibilityLabel ?? row.props["aria-label"]) as string);
 // A count, not the rows: a failing poll would otherwise pretty-print the whole tree, for seconds.
-const rowCount = (screen: Screen) => screen.queryAllByTestId(/^ledger-row-/).length;
+const rowCount = (screen: Screen) => screen.queryAllByLabelText(ROW).length;
+const WHEN = "[^,]+, 2026, [^,]+";
 
 test("My Team lists its Ledger newest first: a Reversal, a User's penalty, and the reversed original", async () => {
-  let seeded: Awaited<ReturnType<typeof seedPostedAndReversed>> | undefined;
-  const { screen } = await renderAt("/team", {
-    as: "user_sam",
-    seed: async (t) => (seeded = await seedPostedAndReversed(t)),
-  });
-  const { bonus, penalty, reversal } = seeded!;
+  const { screen } = await renderAt("/team", { as: "user_sam", seed: seedPostedAndReversed });
 
   expect(await screen.findByRole("header", { name: "Points history" })).toBeTruthy();
   const rows = await ledgerRows(screen);
-  expect(idsOf(rows)).toEqual([
-    `ledger-row-${reversal}`,
-    `ledger-row-${penalty}`,
-    `ledger-row-${bonus}`,
-  ]);
+  const when = (label: string) =>
+    new RegExp(`^${label.replace("+", "\\+").replace("WHEN", WHEN)}$`);
+  const labels = labelsOf(rows);
+  expect(labels).toHaveLength(3);
+  expect(labels[0]).toMatch(when("-20, Team, Reversal of Adjustment, WHEN, Posted twice"));
+  expect(labels[1]).toMatch(when("-5, Sam, Adjustment, WHEN, Late check-in"));
+  expect(labels[2]).toMatch(when("+20, Team, Adjustment, WHEN, Parade bonus, Reversed"));
   const [undo, fine, original] = rows.map((row) => within(row));
 
-  expect(undo!.getByText("Team")).toBeTruthy();
-  expect(undo!.getByText("Adjustment")).toBeTruthy();
-  expect(undo!.getByText("-20")).toBeTruthy();
-  // Muted: the Reversal's amount takes the muted colour token, an original's does not.
+  // A Reversal is named in text; its amount is muted too, an original's is not.
+  expect(undo!.getByText("Reversal of Adjustment")).toBeTruthy();
   expect(undo!.getByText("-20").props.className).toContain("text-muted-foreground");
   expect(original!.getByText("+20").props.className).not.toContain("text-muted-foreground");
   expect(fine!.getByText("-5").props.className).not.toContain("text-muted-foreground");
-  expect(undo!.getByText("Posted twice")).toBeTruthy();
   expect(undo!.queryByText("Reversed")).toBeNull();
-  expect(undo!.getByText(/2026/)).toBeTruthy();
-
   expect(fine!.getByLabelText("Sam")).toBeTruthy();
   expect(fine!.queryByText("Team")).toBeNull();
-  expect(fine!.getByText("Adjustment")).toBeTruthy();
-  expect(fine!.getByText("-5")).toBeTruthy();
-  expect(fine!.getByText("Late check-in")).toBeTruthy();
-  expect(fine!.queryByText("Reversed")).toBeNull();
+  // "Reversed" is a muted marker, not a badge or the accent colour.
+  expect(original!.getByText("Reversed").props.className).toContain("text-muted-foreground");
+});
 
-  expect(original!.getByText("Team")).toBeTruthy();
-  expect(original!.getByText("+20")).toBeTruthy();
-  expect(original!.getByText("Parade bonus")).toBeTruthy();
-  expect(original!.getByText("Reversed")).toBeTruthy();
+test("the signed points use tabular figures", async () => {
+  const { screen } = await renderAt("/team", { as: "user_sam", seed: seedPostedAndReversed });
+
+  const [, fine] = await ledgerRows(screen);
+  expect(within(fine!).getByText("-5").props.className).toContain("tabular-nums");
 });
 
 test("a Mission row opens its MissionClaim", async () => {
@@ -138,7 +134,7 @@ test("a Mission row opens its MissionClaim", async () => {
     },
   });
 
-  fireEvent.press(await screen.findByRole("link", { name: "Stairs" }));
+  fireEvent.press(await screen.findByRole("link", { name: /, Stairs, / }));
 
   await waitFor(() => expect(screen.getPathname()).toBe(`/claims/${claimId}`));
 });
@@ -148,10 +144,12 @@ test("a Team with no ledger rows says so", async () => {
 
   expect(await screen.findByRole("header", { name: "Points history" })).toBeTruthy();
   expect(await screen.findByText("No points yet")).toBeTruthy();
-  expect(screen.queryAllByTestId(/^ledger-row-/)).toHaveLength(0);
+  expect(rowCount(screen)).toBe(0);
 });
 
-test("Show more loads older rows and goes once nothing is left", async () => {
+test("Show more loads older rows, announces them, focuses the first, and then reads All N shown", async () => {
+  const announced = jest.spyOn(AccessibilityInfo, "announceForAccessibility");
+  const focused = jest.spyOn(AccessibilityInfo, "sendAccessibilityEvent");
   const { screen } = await renderAt("/team", {
     as: "user_sam",
     seed: async (t) => {
@@ -162,14 +160,26 @@ test("Show more loads older rows and goes once nothing is left", async () => {
 
   await waitFor(() => expect(rowCount(screen)).toBe(20));
   // Newest first: the last seeded leads, and the first is past the page.
-  expect(within(screen.getAllByTestId(/^ledger-row-/)[0]!).getByText("+21")).toBeTruthy();
+  expect(labelsOf(screen.getAllByLabelText(ROW))[0]).toMatch(/^\+21, /);
   expect(screen.queryByText("+1")).toBeNull();
+  expect(screen.queryByText(/^All \d+ shown$/)).toBeNull();
 
-  fireEvent.press(screen.getByRole("button", { name: "Show more" }));
+  const more = screen.getByRole("button", { name: "Show more" });
+  expect(more.props.className).toContain("min-h-12");
+  fireEvent.press(more);
 
   await waitFor(() => expect(rowCount(screen)).toBe(21));
   expect(screen.getByText("+1")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+  expect(screen.getByText("All 21 shown")).toBeTruthy();
+  expect(announced).toHaveBeenCalledWith("1 more shown");
+  // The first newly loaded row takes screen-reader focus.
+  const first = screen.getAllByLabelText(ROW)[20]!;
+  expect(focused).toHaveBeenCalledWith(expect.anything(), "focus");
+  // jest-expo's View is a class component: the focused instance carries the row's own props.
+  const target = focused.mock.calls.at(-1)![0] as unknown as { props: Record<string, unknown> };
+  expect(target.props["aria-label"]).toBe(labelsOf([first])[0]);
+  expect(labelsOf([first])[0]).toMatch(/^\+1, /);
 });
 
 test("a new Adjustment appears at the top without a reload", async () => {
@@ -180,7 +190,7 @@ test("a new Adjustment appears at the top without a reload", async () => {
   });
   expect(await ledgerRows(screen)).toHaveLength(3);
 
-  const posted = await act(() =>
+  await act(() =>
     t.withIdentity(MANAGER).mutation(api.ledger.postAdjustment, {
       teamId: seeded!.alpha,
       amount: 12,
@@ -189,10 +199,9 @@ test("a new Adjustment appears at the top without a reload", async () => {
   );
 
   await waitFor(() => expect(rowCount(screen)).toBe(4));
-  const top = screen.getAllByTestId(/^ledger-row-/)[0]!;
-  expect(top.props.testID).toBe(`ledger-row-${posted}`);
-  expect(within(top).getByText("+12")).toBeTruthy();
-  expect(within(top).getByText("Best costume")).toBeTruthy();
+  const top = within(screen.getAllByLabelText(ROW)[0]!);
+  expect(top.getByText("+12")).toBeTruthy();
+  expect(top.getByText("Best costume")).toBeTruthy();
   expect(screen.getPathname()).toBe("/team");
 });
 

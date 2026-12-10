@@ -3,13 +3,13 @@ import { notificationText } from "@urban-legends/domain";
 import { getLocale, m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { useState } from "react";
+import { type Ref, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { EmptyState } from "../../components/EmptyState";
 import { useHeldPage } from "../../components/heldPage";
 import { InlineRefusal, useInlineRefusal } from "../../components/InlineRefusal";
 import { LoadingView } from "../../components/LoadingView";
-import { ShowMore } from "../../components/ShowMore";
+import { ShowMore, useShownRows } from "../../components/ShowMore";
 import { notificationHref } from "../../notifications/href";
 import { relativeTime } from "../../notifications/relativeTime";
 import { useNotificationNavigation } from "../../notifications/useNotificationNavigation";
@@ -27,6 +27,7 @@ export default function Inbox() {
   const session = useSession();
   const [limit, setLimit] = useState(PAGE_SIZE);
   const page = useHeldPage(useQuery(api.notifications.list, { limit }));
+  const rows = useShownRows(page, (loaded) => loaded.items);
 
   const markRead = useMutation(api.notifications.markRead);
   const markAllRead = useMutation(api.notifications.markAllRead);
@@ -61,9 +62,10 @@ export default function Inbox() {
         </Pressable>
         <InlineRefusal message={message} />
       </View>
-      {page.items.map((item) => (
+      {page.items.map((item, index) => (
         <InboxRow
           key={item._id}
+          ref={rows.rowRef(index)}
           item={item}
           now={now}
           timezone={timezone}
@@ -71,6 +73,7 @@ export default function Inbox() {
         />
       ))}
       <ShowMore
+        rows={rows}
         hasMore={page.hasMore}
         label={m["inbox.showMore"]()}
         onPress={() => setLimit((current) => current + PAGE_SIZE)}
@@ -84,16 +87,19 @@ function InboxRow({
   now,
   timezone,
   onPress,
+  ref,
 }: {
   item: Item;
   now: number;
   timezone: string | undefined;
   onPress: () => void;
+  ref?: Ref<View>;
 }) {
   const { title, body } = notificationText(item.event, item.names, { locale: getLocale() });
 
   return (
     <Pressable
+      ref={ref}
       accessibilityRole="button"
       onPress={onPress}
       className="flex-row gap-3 rounded-lg border border-border bg-card p-4"

@@ -72,7 +72,9 @@
     {
       "files": ["apps/mobile/**"],
       "plugins": ["eslint", "typescript", "unicorn", "oxc", "react"],
-      "rules": {}
+      "rules": {
+        "contracts-mobile/no-text-capping": "error"
+      }
     },
     // ── Baseline (docs/design/enforcement.md#rollout-a-ratchet) ──────────────────────────────────
     // Today's violations, one entry per file, by rule. A ticket removes its own entries and never adds

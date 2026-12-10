@@ -3,7 +3,7 @@ import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { Link, Redirect, router, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import { type Ref, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { Switch } from "../../../components/Switch";
 import { formatInstant } from "../../../competition/format";
@@ -12,7 +12,7 @@ import { teamIdIn } from "../../../competition/standing";
 import { useHeldPage } from "../../../components/heldPage";
 import { LinkButton } from "../../../components/LinkButton";
 import { LoadingView } from "../../../components/LoadingView";
-import { ShowMore } from "../../../components/ShowMore";
+import { ShowMore, useShownRows } from "../../../components/ShowMore";
 import { ENTRY_STATUS_LABEL, RosterMark } from "../../../entries/EntryParts";
 
 type Page = FunctionReturnType<typeof api.entries.listForTeam>;
@@ -46,6 +46,7 @@ function TeamEntries() {
       limit,
     }),
   );
+  const rows = useShownRows(page, (loaded) => loaded.rows);
 
   const toggle = (on: boolean) => {
     setLimit(PAGE_SIZE);
@@ -64,8 +65,9 @@ function TeamEntries() {
       <Text className="font-sans text-body font-regular text-muted-foreground">
         {m["competition.timesIn"]({ timezone: competition.timezone })}
       </Text>
-      <EntryRows page={page} needsMe={needsMe} timezone={competition.timezone} />
+      <EntryRows page={page} rows={rows} needsMe={needsMe} timezone={competition.timezone} />
       <ShowMore
+        rows={rows}
         hasMore={page?.hasMore}
         label={m["entry.showMore"]()}
         onPress={() => setLimit((current) => current + PAGE_SIZE)}
@@ -76,10 +78,12 @@ function TeamEntries() {
 
 function EntryRows({
   page,
+  rows,
   needsMe,
   timezone,
 }: {
   page: Page | undefined;
+  rows: ReturnType<typeof useShownRows>;
   needsMe: boolean;
   timezone: string;
 }) {
@@ -99,13 +103,16 @@ function EntryRows({
       </View>
     );
   }
-  return page.rows.map((row) => <EntryRow key={row.entryId} row={row} timezone={timezone} />);
+  return page.rows.map((row, index) => (
+    <EntryRow key={row.entryId} ref={rows.rowRef(index)} row={row} timezone={timezone} />
+  ));
 }
 
-function EntryRow({ row, timezone }: { row: Row; timezone: string }) {
+function EntryRow({ row, timezone, ref }: { row: Row; timezone: string; ref?: Ref<View> }) {
   return (
     <Link href={{ pathname: "/entries/[entryId]", params: { entryId: row.entryId } }} asChild>
       <Pressable
+        ref={ref}
         testID={`entry-${row.entryId}`}
         accessibilityRole="link"
         className="gap-3 rounded-lg border border-border bg-card p-4"
