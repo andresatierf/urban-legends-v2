@@ -5,6 +5,7 @@ import { PUSH_PREFERENCE_CATEGORIES, TIMEZONES } from "@urban-legends/domain";
 import { getLocale, type Locale, m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
 import { type ChangeEvent, type ReactNode, useId, useMemo, useState } from "react";
+import { PageHeader } from "~/components/PageHeader";
 import { Refusal, useRefusal } from "~/components/Refusal";
 import { Shell } from "~/components/shell/Shell";
 import { Button } from "~/components/ui/button";
@@ -30,7 +31,7 @@ function Profile() {
   return (
     <Shell>
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
-        <h1 className="text-heading font-semibold tracking-tight">{m["shell.profile"]()}</h1>
+        <PageHeader title={m["shell.profile"]()} />
         <div className="flex flex-col gap-1">
           <UserIdentity user={user} size="large" />
           {user.email !== undefined && (

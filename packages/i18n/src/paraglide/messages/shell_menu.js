@@ -6,17 +6,17 @@ import { getLocale, experimentalStaticLocale } from '../runtime.js';
 /** @typedef {{}} Shell_MenuInputs */
 
 const en_shell_menu = /** @type {(inputs: Shell_MenuInputs) => LocalizedString} */ () => {
-	return /** @type {LocalizedString} */ (`Open menu`)
+	return /** @type {LocalizedString} */ (`Menu`)
 };
 
 const pt_shell_menu = /** @type {(inputs: Shell_MenuInputs) => LocalizedString} */ () => {
-	return /** @type {LocalizedString} */ (`Abrir menu`)
+	return /** @type {LocalizedString} */ (`Menu`)
 };
 
 /**
 * | output |
 * | --- |
-* | "Open menu" |
+* | "Menu" |
 *
 * @param {Shell_MenuInputs} inputs
 * @param {{ locale?: "en" | "pt" }} options

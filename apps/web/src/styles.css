@@ -87,4 +87,10 @@
   html {
     @apply font-sans;
   }
+  /* The skip link's and a route change's targets take focus but are not controls, so they show
+     no ring (docs/design/accessibility-web.md#route-changes-and-titles). */
+  main[tabindex="-1"]:focus,
+  h1[tabindex="-1"]:focus {
+    outline: none;
+  }
 }
