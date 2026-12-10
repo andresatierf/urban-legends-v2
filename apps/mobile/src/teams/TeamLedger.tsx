@@ -8,7 +8,7 @@ import { Text, View } from "react-native";
 import { useCompetition } from "../competition/SelectedCompetitionProvider";
 import { EmptyState } from "../components/EmptyState";
 import { useHeldPage } from "../components/heldPage";
-import { LoadingView } from "../components/LoadingView";
+import { Loading } from "../components/Loading";
 import { LedgerRow } from "../components/LedgerRow";
 import { ShowMore, useShownRows } from "../components/ShowMore";
 
@@ -60,7 +60,7 @@ export function TeamLedger({
 
 function LedgerRows({ page, rows }: { page: Page | undefined; rows: ShownRows }) {
   const competition = useCompetition();
-  if (page === undefined) return <LoadingView section />;
+  if (page === undefined) return <Loading section />;
   if (page.rows.length === 0) {
     return <EmptyState section title={m["ledger.emptyTitle"]()} body={m["ledger.emptyBody"]()} />;
   }

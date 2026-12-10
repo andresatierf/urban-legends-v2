@@ -2,8 +2,8 @@ import { m } from "@urban-legends/i18n";
 import * as ImagePicker from "expo-image-picker";
 import { useState } from "react";
 import { Image, Pressable, Text, View } from "react-native";
-import { ActionButton } from "../components/ActionButton";
-import { InlineRefusal } from "../components/InlineRefusal";
+import { Button } from "../components/Button";
+import { InlineAlert } from "../components/InlineAlert";
 import { Sheet } from "../components/Sheet";
 import type { PickedImage } from "./uploadImage";
 
@@ -98,18 +98,18 @@ export function EvidencePicker({
       </View>
       <PickedThumbnails images={images} onChange={onChange} />
       {remaining > 0 && (
-        <ActionButton
-          variant="outline"
+        <Button
+          variant="secondary"
           label={m["entry.addEvidence"]()}
           onPress={() => setOpen(true)}
         />
       )}
-      <InlineRefusal message={cameraDenied ? m["entry.cameraDenied"]() : undefined} />
+      <InlineAlert message={cameraDenied ? m["entry.cameraDenied"]() : undefined} />
       {open && (
         <Sheet title={m["entry.addEvidence"]()} onClose={() => setOpen(false)}>
-          <ActionButton label={m["entry.takePhoto"]()} onPress={() => void takePhoto()} />
-          <ActionButton
-            variant="outline"
+          <Button label={m["entry.takePhoto"]()} onPress={() => void takePhoto()} />
+          <Button
+            variant="secondary"
             label={m["entry.chooseFromLibrary"]()}
             onPress={() => void chooseFromLibrary()}
           />

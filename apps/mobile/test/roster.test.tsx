@@ -4,6 +4,7 @@ import type { Id } from "@urban-legends/backend/dataModel";
 import type { TestBackend } from "@urban-legends/backend/testing";
 import { getFunctionName } from "convex/server";
 import { act, fireEvent, waitFor, within } from "expo-router/testing-library";
+import { expectDisabledWithReason } from "./a11y";
 import { renderAt } from "./renderAt";
 import { nameUser, remember, seedSeason, seedTeam, seedUser, userIdOf } from "./seed";
 
@@ -104,7 +105,7 @@ test("a member leaves their Team after confirming, and lands on Home", async () 
   });
 
   const leave = await screen.findByRole("button", { name: "Leave team" });
-  expect(leave.props.accessibilityState).toMatchObject({ disabled: false });
+  expect(leave.props.accessibilityState?.disabled).toBeFalsy();
   fireEvent.press(leave);
   await confirmSheet(
     screen,
@@ -127,7 +128,7 @@ test("a Captain with others on the Team must transfer captaincy before leaving",
   });
 
   const leave = await screen.findByRole("button", { name: "Leave team" });
-  expect(leave.props.accessibilityState).toMatchObject({ disabled: true });
+  expectDisabledWithReason(leave, "Transfer captaincy first");
   expect(screen.getByText("Transfer captaincy first")).toBeTruthy();
 
   fireEvent.press(leave);

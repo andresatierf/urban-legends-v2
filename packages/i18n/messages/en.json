@@ -3,6 +3,8 @@
   "common.appName": "Urban Legends",
   "common.loading": "Loading…",
   "common.retry": "Retry",
+  "common.counter": "{count} of {limit}",
+  "common.opensInBrowser": "Opens in your browser",
   "competition.listEmpty": "No competitions yet.",
   "competition.count": [
     {
@@ -566,10 +568,12 @@
   "teams.cancelInvite": "Cancel invite",
   "teams.sendInvite": "Send invite",
   "teams.inviteSearch": "Search by name or email",
+  "teams.pickInviteeFirst": "Pick someone to invite first.",
   "teams.noInvitees": "No one to invite matches that.",
   "overview.invitesHeading": "Your invites",
   "overview.requestsHeading": "Your requests",
   "entry.record": "Record entry",
+  "entry.recorded": "Entry recorded.",
   "entry.needsMe": "Needs me",
   "entry.emptyTitle": "No entries yet",
   "entry.emptyBody": "Entries your team records show up here.",

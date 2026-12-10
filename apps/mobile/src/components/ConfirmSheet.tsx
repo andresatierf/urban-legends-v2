@@ -1,6 +1,6 @@
 import { Text } from "react-native";
-import { ActionButton } from "./ActionButton";
-import { InlineRefusal, useInlineRefusal } from "./InlineRefusal";
+import { Button } from "./Button";
+import { InlineAlert, useInlineRefusal } from "./InlineAlert";
 import { Sheet } from "./Sheet";
 
 /**
@@ -32,8 +32,8 @@ export function ConfirmSheet({
   return (
     <Sheet title={title} onClose={onClose}>
       <Text className="font-sans font-regular text-foreground">{body}</Text>
-      <ActionButton label={confirmLabel} pending={pending} onPress={() => void confirm()} />
-      <InlineRefusal message={message} />
+      <Button label={confirmLabel} pending={pending} onPress={() => void confirm()} />
+      <InlineAlert message={message} />
     </Sheet>
   );
 }

@@ -7,10 +7,10 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { formatInstant } from "../../../../competition/format";
-import { ActionButton } from "../../../../components/ActionButton";
+import { Button } from "../../../../components/Button";
 import { EmptyState } from "../../../../components/EmptyState";
-import { InlineRefusal } from "../../../../components/InlineRefusal";
-import { LoadingView } from "../../../../components/LoadingView";
+import { InlineAlert } from "../../../../components/InlineAlert";
+import { Loading } from "../../../../components/Loading";
 import { EvidencePicker } from "../../../../entries/EvidencePicker";
 import { uploadAll } from "../../../../entries/uploadAll";
 import { type PickedImage, useUploadImage } from "../../../../entries/uploadImage";
@@ -28,7 +28,7 @@ export default function FulfilParticipation() {
   const { entryId } = useLocalSearchParams<{ entryId: string }>();
   const entry = useQuery(api.entries.get, { entryId: entryId as Id<"entries"> });
 
-  if (entry === undefined) return <LoadingView />;
+  if (entry === undefined) return <Loading />;
   return <EntryToFulfil entry={entry} />;
 }
 
@@ -36,7 +36,7 @@ function EntryToFulfil({ entry }: { entry: Entry }) {
   const options = useQuery(api.entries.formOptions, { competitionId: entry.competitionId });
   const session = useSession();
 
-  if (options === undefined || session.state !== "signedIn") return <LoadingView />;
+  if (options === undefined || session.state !== "signedIn") return <Loading />;
   return <OwnParticipation entry={entry} options={options} viewerId={session.viewer.user._id} />;
 }
 
@@ -111,12 +111,12 @@ function FulfilForm({
       </View>
       <EvidencePicker images={images} onChange={setImages} max={max} />
       <View className="gap-2">
-        <ActionButton
+        <Button
           label={m["entry.submitEvidence"]()}
           pending={pending}
           onPress={() => void submit()}
         />
-        <InlineRefusal message={message} />
+        <InlineAlert message={message} />
       </View>
     </ScrollView>
   );

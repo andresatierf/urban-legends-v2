@@ -7,7 +7,7 @@ import { useCompetition } from "../../../competition/SelectedCompetitionProvider
 import { teamIdIn } from "../../../competition/standing";
 import { EmptyState } from "../../../components/EmptyState";
 import { RowList } from "../../../components/ListRow";
-import { LoadingView } from "../../../components/LoadingView";
+import { Loading } from "../../../components/Loading";
 import { type Standing, StandingsRow } from "../../../components/StandingsRow";
 
 type Standings = FunctionReturnType<typeof api.standings.forCompetition>;
@@ -23,7 +23,7 @@ export default function Standings() {
   const standings = useQuery(api.standings.forCompetition, { competitionId: competition._id });
 
   // The viewer too, so the own Team is marked from the first rows.
-  if (standings === undefined || viewer === undefined) return <LoadingView />;
+  if (standings === undefined || viewer === undefined) return <Loading />;
   if (standings.rows.length === 0) {
     return <EmptyState title={m["standings.emptyTitle"]()} body={m["standings.emptyBody"]()} />;
   }

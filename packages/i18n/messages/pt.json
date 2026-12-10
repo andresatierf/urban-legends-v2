@@ -3,6 +3,8 @@
   "common.appName": "Urban Legends",
   "common.loading": "A carregar…",
   "common.retry": "Tentar novamente",
+  "common.counter": "{count} de {limit}",
+  "common.opensInBrowser": "Abre no navegador",
   "competition.listEmpty": "Ainda não há competições.",
   "competition.count": [
     {
@@ -548,10 +550,12 @@
   "teams.cancelInvite": "Cancelar convite",
   "teams.sendInvite": "Enviar convite",
   "teams.inviteSearch": "Procurar por nome ou email",
+  "teams.pickInviteeFirst": "Escolha primeiro quem convidar.",
   "teams.noInvitees": "Ninguém para convidar corresponde a isso.",
   "overview.invitesHeading": "Os teus convites",
   "overview.requestsHeading": "Os teus pedidos",
   "entry.record": "Novo registo",
+  "entry.recorded": "Registo guardado.",
   "entry.needsMe": "Precisa de mim",
   "entry.emptyTitle": "Ainda sem registos",
   "entry.emptyBody": "Os registos da tua equipa aparecem aqui.",

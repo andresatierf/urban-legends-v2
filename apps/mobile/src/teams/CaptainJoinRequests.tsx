@@ -5,8 +5,8 @@ import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { type ReactNode, useState } from "react";
 import { Pressable, Text, TextInput, View } from "react-native";
-import { ActionButton } from "../components/ActionButton";
-import { InlineRefusal, useInlineRefusal } from "../components/InlineRefusal";
+import { Button } from "../components/Button";
+import { InlineAlert, useInlineRefusal } from "../components/InlineAlert";
 import { Sheet } from "../components/Sheet";
 import { UserIdentity } from "../components/UserIdentity";
 import { DecisionButtons, MessageInput } from "./JoinActions";
@@ -36,7 +36,7 @@ export function CaptainJoinRequests({ teamId }: { teamId: Id<"teams"> }) {
           <InviteRow key={invite.joinRequestId} invite={invite} />
         ))}
       </Section>
-      <ActionButton label={m["teams.sendInvite"]()} onPress={() => setInviting(true)} />
+      <Button label={m["teams.sendInvite"]()} onPress={() => setInviting(true)} />
       {inviting && <InviteSheet teamId={teamId} onClose={() => setInviting(false)} />}
     </View>
   );
@@ -89,7 +89,7 @@ function RequestRow({ request }: { request: Pending }) {
         onAccept={() => void refusal.run(() => accept({ joinRequestId }))}
         onReject={() => void refusal.run(() => reject({ joinRequestId }))}
       />
-      <InlineRefusal message={refusal.message} />
+      <InlineAlert message={refusal.message} />
     </View>
   );
 }
@@ -105,13 +105,13 @@ function InviteRow({ invite }: { invite: Pending }) {
       className="gap-2 rounded-lg border border-border bg-card p-4"
     >
       <UserIdentity user={invite.user} />
-      <ActionButton
+      <Button
         label={m["teams.cancelInvite"]()}
         variant="outline"
         pending={refusal.pending}
         onPress={() => void refusal.run(() => cancel({ joinRequestId }))}
       />
-      <InlineRefusal message={refusal.message} />
+      <InlineAlert message={refusal.message} />
     </View>
   );
 }
@@ -192,13 +192,13 @@ function InviteSheet({ teamId, onClose }: { teamId: Id<"teams">; onClose: () => 
       />
       <Invitees results={results} invitee={invitee} onPick={setPicked} />
       <MessageInput value={message} onChangeText={setMessage} />
-      <ActionButton
+      <Button
         label={m["teams.sendInvite"]()}
         pending={refusal.pending}
-        disabled={invitee === undefined}
+        disabledReason={invitee === undefined ? m["teams.pickInviteeFirst"]() : undefined}
         onPress={() => void send()}
       />
-      <InlineRefusal message={refusal.message} />
+      <InlineAlert message={refusal.message} />
     </Sheet>
   );
 }

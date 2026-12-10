@@ -1,7 +1,7 @@
 import { m } from "@urban-legends/i18n";
 import { type RefObject, useEffect, useRef, useState } from "react";
 import { AccessibilityInfo, Pressable, Text, type View } from "react-native";
-import { announce } from "./announce";
+import { announce } from "../a11y/announce";
 
 /** A paged list's rows, as `ShowMore` follows them: `useShownRows` makes one. */
 type ShownRows = {

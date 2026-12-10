@@ -3,6 +3,7 @@ import { api } from "@urban-legends/backend/api";
 import type { TestBackend } from "@urban-legends/backend/testing";
 import { act, fireEvent, waitFor, within } from "expo-router/testing-library";
 import { AccessibilityInfo, ScrollView } from "react-native";
+import { expectAnnounced, expectTarget } from "./a11y";
 import { renderAt } from "./renderAt";
 import {
   nameUser,
@@ -148,7 +149,6 @@ test("a Team with no ledger rows says so", async () => {
 });
 
 test("Show more loads older rows, announces them, focuses the first, and then reads All N shown", async () => {
-  const announced = jest.spyOn(AccessibilityInfo, "announceForAccessibility");
   const focused = jest.spyOn(AccessibilityInfo, "sendAccessibilityEvent");
   const { screen } = await renderAt("/team", {
     as: "user_sam",
@@ -165,14 +165,14 @@ test("Show more loads older rows, announces them, focuses the first, and then re
   expect(screen.queryByText(/^All \d+ shown$/)).toBeNull();
 
   const more = screen.getByRole("button", { name: "Show more" });
-  expect(more.props.className).toContain("min-h-12");
+  expectTarget(more);
   fireEvent.press(more);
 
   await waitFor(() => expect(rowCount(screen)).toBe(21));
   expect(screen.getByText("+1")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
   expect(screen.getByText("All 21 shown")).toBeTruthy();
-  expect(announced).toHaveBeenCalledWith("1 more shown");
+  expectAnnounced("1 more shown");
   // The first newly loaded row takes screen-reader focus.
   const first = screen.getAllByLabelText(ROW)[20]!;
   expect(focused).toHaveBeenCalledWith(expect.anything(), "focus");

@@ -10,8 +10,8 @@ import { formatInstant } from "../../../competition/format";
 import { useCompetition } from "../../../competition/SelectedCompetitionProvider";
 import { teamIdIn } from "../../../competition/standing";
 import { useHeldPage } from "../../../components/heldPage";
-import { LinkButton } from "../../../components/LinkButton";
-import { LoadingView } from "../../../components/LoadingView";
+import { ButtonLink } from "../../../components/Button";
+import { Loading } from "../../../components/Loading";
 import { ShowMore, useShownRows } from "../../../components/ShowMore";
 import { ENTRY_STATUS_LABEL, RosterMark } from "../../../entries/EntryParts";
 
@@ -28,7 +28,7 @@ export default function Entries() {
   const competition = useCompetition();
   const viewer = useQuery(api.users.viewer, { competitionId: competition._id });
 
-  if (viewer === undefined) return <LoadingView />;
+  if (viewer === undefined) return <Loading />;
   if (teamIdIn(viewer) === undefined) return <Redirect href="/" />;
   return <TeamEntries />;
 }
@@ -56,7 +56,7 @@ function TeamEntries() {
   return (
     <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-4 p-6">
       {competition.status === "active" && (
-        <LinkButton href="/entries/new" label={m["entry.record"]()} />
+        <ButtonLink href="/entries/new" label={m["entry.record"]()} />
       )}
       <View className="flex-row items-center justify-between gap-3">
         <Text className="font-sans font-regular text-foreground">{m["entry.needsMe"]()}</Text>
@@ -87,7 +87,7 @@ function EntryRows({
   needsMe: boolean;
   timezone: string;
 }) {
-  if (page === undefined) return <LoadingView />;
+  if (page === undefined) return <Loading />;
   if (page.rows.length === 0) {
     return (
       <View className="gap-1">

@@ -5,6 +5,7 @@ import type { TestBackend } from "@urban-legends/backend/testing";
 import { getFunctionName } from "convex/server";
 import { act, fireEvent, waitFor, within } from "expo-router/testing-library";
 import { ScrollView } from "react-native";
+import { expectDisabledWithReason } from "./a11y";
 import { renderAt } from "./renderAt";
 import {
   inviteUser,
@@ -483,14 +484,14 @@ test("the Captain finds a Spectator in the Send invite sheet and invites them", 
   fireEvent.press(await screen.findByRole("button", { name: "Send invite" }));
   expect(await screen.findByLabelText("Search by name or email")).toBeTruthy();
   const send = () => screen.getAllByRole("button", { name: "Send invite" }).at(-1)!;
-  expect(send().props.accessibilityState).toMatchObject({ disabled: true });
+  expectDisabledWithReason(send(), "Pick someone to invite first.");
 
   fireEvent.changeText(screen.getByLabelText("Search by name or email"), "Frank");
   fireEvent.press(await screen.findByRole("radio", { name: "Frankie" }));
   expect(screen.getByRole("radio", { name: "Frankie" }).props.accessibilityState).toMatchObject({
     checked: true,
   });
-  expect(send().props.accessibilityState).toMatchObject({ disabled: false });
+  expect(send().props.accessibilityState?.disabled).toBeFalsy();
   fireEvent.changeText(screen.getByLabelText("Message (optional)"), "Join the owls");
   fireEvent.press(send());
 
@@ -519,15 +520,15 @@ test("changing the search after a pick leaves the Send invite submit disabled", 
   const send = () => screen.getAllByRole("button", { name: "Send invite" }).at(-1)!;
   fireEvent.changeText(search, "Frank");
   fireEvent.press(await screen.findByRole("radio", { name: "Frankie" }));
-  expect(send().props.accessibilityState).toMatchObject({ disabled: false });
+  expect(send().props.accessibilityState?.disabled).toBeFalsy();
 
   fireEvent.changeText(search, "zzzz");
   expect(await screen.findByText("No one to invite matches that.")).toBeTruthy();
-  expect(send().props.accessibilityState).toMatchObject({ disabled: true });
+  expectDisabledWithReason(send(), "Pick someone to invite first.");
 
   fireEvent.changeText(search, "");
   await waitFor(() => expect(screen.queryByText("No one to invite matches that.")).toBeNull());
-  expect(send().props.accessibilityState).toMatchObject({ disabled: true });
+  expectDisabledWithReason(send(), "Pick someone to invite first.");
   fireEvent.press(send());
   const sent = mutation.mock.calls.map(([reference]) => getFunctionName(reference));
   expect(sent).not.toContain(getFunctionName(api.joinRequests.invite));
