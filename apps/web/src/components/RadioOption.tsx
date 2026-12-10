@@ -27,10 +27,10 @@ export function RadioOption({
         className="mt-1 accent-primary"
       />
       <div className="flex flex-col gap-1">
-        <label htmlFor={id} className="text-sm font-medium">
+        <label htmlFor={id} className="text-body font-semibold">
           {label}
         </label>
-        <p id={`${id}-description`} className="text-sm text-muted-foreground">
+        <p id={`${id}-description`} className="text-body text-muted-foreground">
           {description}
         </p>
       </div>

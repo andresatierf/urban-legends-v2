@@ -12,9 +12,9 @@ export const Route = createFileRoute("/c/$competitionId/teams/")({
   component: TeamsList,
 });
 
-const sectionHeading = "font-heading text-lg font-semibold";
+const sectionHeading = "text-title font-semibold";
 const list = "flex flex-col divide-y rounded-lg ring-1 ring-foreground/10";
-const nameLink = "truncate font-medium text-primary underline-offset-4 hover:underline";
+const nameLink = "truncate font-semibold text-primary underline-offset-4 hover:underline";
 
 // The live Teams in name order, and for the Competition's managers the deleted
 // ones after them. A Spectator in registration may create one: signed out is a
@@ -35,9 +35,7 @@ function TeamsList() {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 p-6">
       <div className="flex items-center justify-between gap-4">
-        <h1 className="font-heading text-3xl font-semibold tracking-tight">
-          {m["section.teams"]()}
-        </h1>
+        <h1 className="text-heading font-semibold tracking-tight">{m["section.teams"]()}</h1>
         {create}
       </div>
       {data === undefined ? (
@@ -61,10 +59,10 @@ function TeamsList() {
                     {team.name}
                   </Link>
                   <UserIdentity user={team.captain} />
-                  <span className="text-sm text-muted-foreground">
+                  <span className="text-body text-muted-foreground">
                     {m["teams.memberCount"]({ count: team.memberCount, max: team.max })}
                   </span>
-                  <span className="text-sm text-muted-foreground">
+                  <span className="text-body text-muted-foreground">
                     {m[`teams.joinPolicy.${team.joinPolicy}`]()}
                   </span>
                   {joining && <RowAction team={team} />}

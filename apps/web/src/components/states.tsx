@@ -6,7 +6,7 @@ import { refusalMessage } from "~/lib/refusal";
 
 // The shared states a page's main column shows in place of its content.
 
-const heading = "font-heading text-2xl font-semibold tracking-tight";
+const heading = "text-heading font-semibold tracking-tight";
 
 function Centred({ children, role }: { children: ReactNode; role?: "status" | "alert" }) {
   return (
@@ -49,7 +49,7 @@ export function EmptyState({
 }) {
   return (
     <Centred>
-      <h2 className="font-heading text-lg font-semibold">{title}</h2>
+      <h2 className="text-title font-semibold">{title}</h2>
       <p className="text-muted-foreground">{body}</p>
       {action}
     </Centred>

@@ -32,7 +32,7 @@ const ROLES: { role: SystemRole; label: () => string }[] = [
 ];
 
 const input =
-  "h-9 w-full max-w-sm rounded-md border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30";
+  "h-9 w-full max-w-sm rounded-sm border border-input bg-transparent px-3 text-body outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30";
 
 // listUsers refuses a non-Admin, so it is only asked once the gate above has
 // passed. The search box stays mounted while each new query loads, or it would
@@ -50,11 +50,9 @@ function UsersAdmin({ viewerId }: { viewerId: Id<"users"> }) {
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
-      <h1 className="font-heading text-3xl font-semibold tracking-tight">
-        {m["page.adminUsers"]()}
-      </h1>
+      <h1 className="text-heading font-semibold tracking-tight">{m["page.adminUsers"]()}</h1>
       <div className="flex flex-col gap-2">
-        <label htmlFor={searchId} className="text-sm font-medium">
+        <label htmlFor={searchId} className="text-body font-semibold">
           {m["users.search"]()}
         </label>
         <input
@@ -70,7 +68,7 @@ function UsersAdmin({ viewerId }: { viewerId: Id<"users"> }) {
       ) : (
         <>
           {users.length === 0 && (
-            <p className="text-sm text-muted-foreground">{m["users.noMatches"]()}</p>
+            <p className="text-body text-muted-foreground">{m["users.noMatches"]()}</p>
           )}
           <ul aria-label={m["adminUsers.list"]()} className="flex flex-col gap-2">
             {users.map((user) => (
@@ -78,12 +76,12 @@ function UsersAdmin({ viewerId }: { viewerId: Id<"users"> }) {
                 key={user.userId}
                 role="group"
                 aria-label={user.displayName}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-md p-3 ring-1 ring-foreground/10"
+                className="flex flex-wrap items-center justify-between gap-3 rounded-sm p-3 ring-1 ring-foreground/10"
               >
                 <div className="flex min-w-0 flex-col gap-1">
                   <UserIdentity user={user} />
                   {user.email !== undefined && (
-                    <p className="truncate text-sm text-muted-foreground">{user.email}</p>
+                    <p className="truncate text-body text-muted-foreground">{user.email}</p>
                   )}
                 </div>
                 <div className="flex gap-4">
@@ -94,7 +92,7 @@ function UsersAdmin({ viewerId }: { viewerId: Id<"users"> }) {
                       <label
                         key={role}
                         title={locked ? m["adminUsers.ownAdminLocked"]() : undefined}
-                        className="flex items-center gap-2 text-sm"
+                        className="flex items-center gap-2 text-body"
                       >
                         <input
                           type="checkbox"

@@ -30,13 +30,11 @@ function Profile() {
   return (
     <Shell>
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
-        <h1 className="font-heading text-3xl font-semibold tracking-tight">
-          {m["shell.profile"]()}
-        </h1>
+        <h1 className="text-heading font-semibold tracking-tight">{m["shell.profile"]()}</h1>
         <div className="flex flex-col gap-1">
           <UserIdentity user={user} />
           {user.email !== undefined && (
-            <p className="text-sm text-muted-foreground">{user.email}</p>
+            <p className="text-body text-muted-foreground">{user.email}</p>
           )}
         </div>
         <TimezoneField timezone={user.timezone} />
@@ -56,7 +54,7 @@ function Profile() {
 type ZoneItem = { zone: string | null; label: string };
 
 const option =
-  "flex cursor-default items-center rounded-sm px-2 py-1.5 text-sm outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground";
+  "flex cursor-default items-center rounded-sm px-2 py-1.5 text-body outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground";
 
 // The device entry clears the stored zone, so dates follow the device again.
 function TimezoneField({ timezone }: { timezone: SignedInViewer["user"]["timezone"] }) {
@@ -83,7 +81,7 @@ function TimezoneField({ timezone }: { timezone: SignedInViewer["user"]["timezon
 
   return (
     <div className="flex flex-col gap-2">
-      <label htmlFor={inputId} className="text-sm font-medium">
+      <label htmlFor={inputId} className="text-body font-semibold">
         {m["profile.timezone"]()}
       </label>
       <Combobox.Root
@@ -95,12 +93,12 @@ function TimezoneField({ timezone }: { timezone: SignedInViewer["user"]["timezon
       >
         <Combobox.Input
           id={inputId}
-          className="h-9 w-full max-w-sm rounded-md border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
+          className="h-9 w-full max-w-sm rounded-sm border border-input bg-transparent px-3 text-body outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
         />
         <Combobox.Portal>
           <Combobox.Positioner sideOffset={4} align="start" className="z-50">
-            <Combobox.Popup className="max-h-72 w-(--anchor-width) min-w-56 overflow-y-auto rounded-md bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10">
-              <Combobox.Empty className="px-2 py-1.5 text-sm text-muted-foreground empty:hidden">
+            <Combobox.Popup className="max-h-72 w-(--anchor-width) min-w-56 overflow-y-auto rounded-sm bg-popover p-1 text-popover-foreground shadow-elevation ring-1 ring-foreground/10">
+              <Combobox.Empty className="px-2 py-1.5 text-body text-muted-foreground empty:hidden">
                 {m["profile.timezoneEmpty"]()}
               </Combobox.Empty>
               <Combobox.List>
@@ -190,8 +188,8 @@ function PushPreferencesField() {
 
   return (
     <fieldset className="flex flex-col gap-2">
-      <legend className="mb-2 text-sm font-medium">{m["pushPreferences.heading"]()}</legend>
-      <p className="text-sm text-muted-foreground">{m["pushPreferences.hint"]()}</p>
+      <legend className="mb-2 text-body font-semibold">{m["pushPreferences.heading"]()}</legend>
+      <p className="text-body text-muted-foreground">{m["pushPreferences.hint"]()}</p>
       <Checkbox checked={allOn} indeterminate={mixed} onChange={setAll}>
         {m["pushPreferences.all"]()}
       </Checkbox>
@@ -217,7 +215,7 @@ function PushPreferencesField() {
 function RadioGroup({ legend, children }: { legend: string; children: ReactNode }) {
   return (
     <fieldset className="flex flex-col gap-2">
-      <legend className="mb-2 text-sm font-medium">{legend}</legend>
+      <legend className="mb-2 text-body font-semibold">{legend}</legend>
       <div className="flex flex-wrap gap-4">{children}</div>
     </fieldset>
   );
@@ -235,7 +233,7 @@ function Radio({
   children: ReactNode;
 }) {
   return (
-    <label className="flex items-center gap-2 text-sm">
+    <label className="flex items-center gap-2 text-body">
       <input
         type="radio"
         name={name}
@@ -260,7 +258,7 @@ function Checkbox({
   children: ReactNode;
 }) {
   return (
-    <label className="flex items-center gap-2 text-sm">
+    <label className="flex items-center gap-2 text-body">
       {/* React has no indeterminate prop; an inline ref reruns on every render. */}
       <input
         type="checkbox"

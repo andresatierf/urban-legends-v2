@@ -45,18 +45,18 @@ export function LinkedEntriesPicker({
 
   return (
     <fieldset className="flex flex-col gap-2">
-      <legend className="mb-2 text-sm font-medium">{m["missionClaim.linkedEntries"]()}</legend>
+      <legend className="mb-2 text-body font-semibold">{m["missionClaim.linkedEntries"]()}</legend>
       {page === undefined ? (
-        <p className="text-sm text-muted-foreground">{m["common.loading"]()}</p>
+        <p className="text-body text-muted-foreground">{m["common.loading"]()}</p>
       ) : page.rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-body text-muted-foreground">
           {teamId === undefined
             ? m["missionClaim.noLinkable"]()
             : m["mission.recordCompletion.noLinkable"]()}
         </p>
       ) : (
         page.rows.map((entry) => (
-          <label key={entry.entryId} className="inline-flex flex-wrap items-center gap-2 text-sm">
+          <label key={entry.entryId} className="inline-flex flex-wrap items-center gap-2 text-body">
             <input
               type="checkbox"
               checked={value.includes(entry.entryId)}
@@ -68,7 +68,7 @@ export function LinkedEntriesPicker({
                 )
               }
             />
-            <span className="font-medium">{entry.tierLabel}</span>
+            <span className="font-semibold">{entry.tierLabel}</span>
             <span className="text-muted-foreground">
               {formatInstant(entry.occurredAt, timeZone)}
             </span>

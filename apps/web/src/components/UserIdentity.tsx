@@ -43,7 +43,7 @@ function Avatar({ user }: Pick<Props, "user">) {
   if (user.imageUrl !== undefined)
     return <img src={user.imageUrl} alt="" className={cn(circle, "object-cover")} />;
   return (
-    <span className={cn(circle, "text-xs font-medium")} aria-hidden="true">
+    <span className={cn(circle, "text-caption font-semibold")} aria-hidden="true">
       {user.displayName.trim().charAt(0).toUpperCase()}
     </span>
   );

@@ -39,15 +39,15 @@ function TeamEntries() {
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
-      <h1 className="font-heading text-3xl font-semibold tracking-tight">{team.name}</h1>
+      <h1 className="text-heading font-semibold tracking-tight">{team.name}</h1>
       <section aria-labelledby="team-approved-entries" className="flex flex-col gap-3">
-        <h2 id="team-approved-entries" className="font-heading text-lg font-semibold">
+        <h2 id="team-approved-entries" className="text-title font-semibold">
           {m["entry.approvedTitle"]()}
         </h2>
         <ApprovedEntries teamId={team.teamId} timeZone={competition.timezone} />
       </section>
       <section aria-labelledby="team-ledger" className="flex flex-col gap-3">
-        <h2 id="team-ledger" className="font-heading text-lg font-semibold">
+        <h2 id="team-ledger" className="text-title font-semibold">
           {m["ledger.title"]()}
         </h2>
         {session.state === "signedIn" ? (
@@ -119,14 +119,16 @@ function ApprovedEntry({ row, timeZone }: { row: ApprovedRow; timeZone: string }
         <Link
           to="/c/$competitionId/entries/$entryId"
           params={{ competitionId, entryId: row.entryId }}
-          className="font-medium underline-offset-4 hover:underline"
+          className="font-semibold underline-offset-4 hover:underline"
         >
           {row.tierLabel}
         </Link>
-        <span className="text-sm tabular-nums">{m["standings.points"]({ count: row.points })}</span>
+        <span className="text-body tabular-nums">
+          {m["standings.points"]({ count: row.points })}
+        </span>
         <OccurredAt at={row.occurredAt} timeZone={timeZone} />
       </div>
-      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-body">
         {row.roster.map((member) => (
           <li key={member.userId}>
             <UserIdentity user={member.user} />
@@ -141,7 +143,7 @@ function SignInPrompt() {
   const href = useLocation({ select: (location) => location.href });
   return (
     <div className="flex flex-col items-start gap-3 rounded-lg bg-muted px-4 py-3">
-      <p className="text-sm">{m["ledger.signInPrompt"]()}</p>
+      <p className="text-body">{m["ledger.signInPrompt"]()}</p>
       <Link
         to="/sign-in"
         search={{ redirect: href }}

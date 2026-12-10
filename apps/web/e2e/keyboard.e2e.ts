@@ -1,0 +1,105 @@
+import { expect, test } from "@playwright/test";
+import { createCompetition, PHONE, rolePage, setTheme, settle } from "./journey";
+import {
+  expectFirstInvalidFocused,
+  expectFocusNotOnBody,
+  expectFocusRing,
+  expectInsetHighlight,
+  expectNoShortcut,
+  expectRouteChange,
+  expectSkipLink,
+} from "./keyboard";
+import { ADMIN_STATE, PLAYER_STATE } from "./storageState";
+
+// The web keyboard contract (docs/design/accessibility-web.md), one case per assertion
+// with the helpers in e2e/keyboard.ts. A case the app does not pass yet is `fixme`,
+// naming the ticket that makes it pass; that ticket flips it on and adds its own
+// family's representative route.
+
+test.use({ actionTimeout: 30_000 });
+
+test.describe("shell", () => {
+  test.use({ storageState: PLAYER_STATE });
+
+  test.fixme("the skip link is the first Tab stop and lands in main (#277)", async ({ page }) => {
+    await page.goto("/profile");
+    await settle(page);
+    await expectSkipLink(page);
+  });
+
+  test.fixme("a route change focuses the h1 and sets the title (#277)", async ({ page }) => {
+    await page.goto("/profile");
+    await settle(page);
+    const rail = page.getByRole("complementary", { name: "Sidebar" });
+    await expectRouteChange(
+      page,
+      rail.getByRole("link", { name: /^Inbox/ }),
+      "Inbox · Urban Legends",
+    );
+  });
+
+  test("closing the phone drawer with Esc returns focus to its opener", async ({ browser }) => {
+    const page = await rolePage(browser, PLAYER_STATE, PHONE);
+    await page.goto("/profile");
+    await settle(page);
+    const opener = page.getByRole("button", { name: "Open menu" });
+    await opener.focus();
+    await page.keyboard.press("Enter");
+    const drawer = page.getByRole("dialog");
+    await expect(drawer).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(drawer).toBeHidden();
+    await expectFocusNotOnBody(page);
+    await expect(opener).toBeFocused();
+    await page.context().close();
+  });
+
+  test.fixme("the focus ring is 2px, offset 2px and 3:1 in both themes (#269, #271)", async ({
+    page,
+  }) => {
+    await page.goto("/profile");
+    await settle(page);
+    for (const theme of ["light", "dark"] as const) {
+      await setTheme(page, theme);
+      await expectFocusRing(page, page.getByRole("button", { name: "Sign out" }));
+    }
+  });
+
+  test.fixme("a highlighted Combobox item shows the inset ring (#272)", async ({ page }) => {
+    await page.goto("/profile");
+    await settle(page);
+    await page.getByRole("combobox", { name: "Display timezone" }).click();
+    await expectInsetHighlight(page, page.getByRole("listbox"));
+  });
+});
+
+test.describe("forms", () => {
+  test.use({ storageState: ADMIN_STATE });
+
+  test.fixme("submitting empty focuses the first invalid field (#281)", async ({ page }) => {
+    await page.goto("/competitions/new");
+    await settle(page);
+    const form = page.locator("main form");
+    await expectFirstInvalidFocused(form, form.getByRole("button", { name: "Create competition" }));
+  });
+
+  test.fixme("removing a Tier hands focus forward, never to <body> (#281)", async ({ page }) => {
+    const competitionId = await createCompetition(page, "Keyboard Tiers Cup");
+    await page.goto(`/c/${competitionId}/manage/configuration`);
+    await settle(page);
+    await page
+      .getByRole("button", { name: /^Remove / })
+      .first()
+      .click();
+    await expectFocusNotOnBody(page);
+  });
+
+  test.fixme("Alt+T does nothing, even with a toast up (#273)", async ({ page }) => {
+    const competitionId = await createCompetition(page, "Keyboard Toast Cup");
+    await page.goto(`/c/${competitionId}/manage`);
+    await settle(page);
+    await page.getByRole("button", { name: "Save details" }).click();
+    await expect(page.getByText("Details saved.")).toBeVisible();
+    await expectNoShortcut(page, "Alt+T");
+  });
+});

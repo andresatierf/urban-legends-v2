@@ -18,7 +18,7 @@ import { toastRefusal } from "~/lib/refusal";
 type TeamRow = FunctionReturnType<typeof api.teams.listForViewer>["teams"][number];
 type JoinRequestId = Id<"joinRequests">;
 
-const note = "text-sm text-muted-foreground";
+const note = "text-body text-muted-foreground";
 
 // One write at a time from a control; a refusal is a toast.
 function usePendingWrite() {
@@ -137,7 +137,7 @@ export function MessageField({
   const id = useId();
   return (
     <div className="flex flex-col gap-2">
-      <label htmlFor={id} className="text-sm font-medium">
+      <label htmlFor={id} className="text-body font-semibold">
         {m["teams.message"]()}
       </label>
       <textarea
@@ -148,7 +148,7 @@ export function MessageField({
         className={`${input} max-w-none py-2`}
       />
       {error !== null && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-body text-destructive">
           {error}
         </p>
       )}

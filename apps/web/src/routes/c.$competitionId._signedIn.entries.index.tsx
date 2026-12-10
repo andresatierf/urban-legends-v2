@@ -46,10 +46,8 @@ function EntriesList() {
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <h1 className="font-heading text-3xl font-semibold tracking-tight">
-            {m["section.entries"]()}
-          </h1>
-          <p className="text-sm text-muted-foreground">
+          <h1 className="text-heading font-semibold tracking-tight">{m["section.entries"]()}</h1>
+          <p className="text-body text-muted-foreground">
             {m["competition.timesIn"]({ timezone: competition.timezone })}
           </p>
         </div>
@@ -93,7 +91,7 @@ function EntriesList() {
         <>
           <ul
             aria-label={m["entry.title"]()}
-            className="flex flex-col divide-y divide-border rounded-md border border-border"
+            className="flex flex-col divide-y divide-border rounded-sm border border-border"
           >
             {page.rows.map((row) => (
               <EntryRow key={row.entryId} row={row} timeZone={competition.timezone} />
@@ -114,7 +112,7 @@ function EntryRow({ row, timeZone }: { row: Row; timeZone: string }) {
         <Link
           to="/c/$competitionId/entries/$entryId"
           params={{ competitionId, entryId: row.entryId }}
-          className="font-medium underline-offset-4 hover:underline"
+          className="font-semibold underline-offset-4 hover:underline"
         >
           {row.tierLabel}
         </Link>
@@ -122,7 +120,7 @@ function EntryRow({ row, timeZone }: { row: Row; timeZone: string }) {
         {row.status !== "deleted" && <EntryStatusBadge status={row.status} />}
         <OccurredAt at={row.occurredAt} timeZone={timeZone} />
       </div>
-      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-body">
         {row.roster.map((member) => (
           <li key={member.userId} className="inline-flex items-center gap-2">
             <UserIdentity user={member.user} />
@@ -131,7 +129,7 @@ function EntryRow({ row, timeZone }: { row: Row; timeZone: string }) {
         ))}
       </ul>
       {row.rejectionReason !== undefined && (
-        <p className="text-sm text-destructive">
+        <p className="text-body text-destructive">
           {m["entry.rejectionReason"]({ reason: row.rejectionReason })}
         </p>
       )}
