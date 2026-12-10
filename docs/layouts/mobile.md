@@ -52,9 +52,9 @@ A Spectator gains the Entries tab and My Team the moment a live TeamMember exist
 ([Prototype: mobile shell and tab structure](https://github.com/andresatierf/urban-legends-v2/issues/43); prototype on branch `prototype/43-mobile-shell`, not for merge)
 
 - **Tab bar**, five section tabs in this order: **Home**, **Entries**, **Missions**, **My Team**, **Standings**. Spectators get **Home**, **Missions**, **Teams**, **Standings**.
-- **Header** on every section screen, right side: the **Inbox bell** with the unread count, then the **Profile avatar**. Neither is a tab.
+- **Header** on every section screen: on the left a labelled **Menu** button that opens a modal drawer on `--scrim` (the Competition's name, Switch Competition, Inbox, Profile, Settings, and a visible Close); on the right the **Inbox bell** with the unread count, then the **Profile avatar**. None is a tab.
 - **Detail and modal screens push above the tab bar** from the signed-in stack, so back returns to whichever tab was open.
-- The tab bar and headers read the `--background`, `--border`, `--foreground`, `--primary` (active tab) and `--muted-foreground` (inactive tab) tokens through `useCSSVariable`; each is listed in `src/theme/chromeTokens.ts`. `Switch` (`src/components/Switch.tsx`) tints its track `--primary` / `--input` and its thumb `--primary-foreground`.
+- The headers and the shell's icons read the `--background` and `--foreground` tokens through `useCSSVariable`; each is listed in `src/theme/chromeTokens.ts`. The tab bar (`src/shell/TabBar.tsx`) is the app's own component, so it takes the same tokens as classes: `--background`, `--border`, `--primary` (active tab) and `--muted-foreground` (inactive tab). `Switch` (`src/components/Switch.tsx`) tints its track `--primary` / `--input` and its thumb `--primary-foreground`.
 
 ## 3. Screens
 

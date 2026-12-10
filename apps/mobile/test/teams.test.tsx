@@ -7,6 +7,7 @@ import { router } from "expo-router";
 import { act, fireEvent, waitFor, within } from "expo-router/testing-library";
 import { renderAt } from "./renderAt";
 import { nameUser, remember, seedSeason, seedTeam, seedUser, userIdOf } from "./seed";
+import { queryTab } from "./shell";
 
 // The 2026 fixture's Night Owls is open, with `user_2026_captain` and
 // `user_2026_member` on its roster and a `teamSize.max` of 5. Its Users are
@@ -224,9 +225,9 @@ test("creating a Team makes the creator its Captain and opens My Team", async ()
   expect(within(row).getByLabelText("Frankie")).toBeTruthy();
   expect(within(row).getByText("Captain")).toBeTruthy();
 
-  await waitFor(() => expect(screen.queryByTestId("tab-teams")).toBeNull());
-  expect(screen.queryByTestId("tab-team")).not.toBeNull();
-  expect(screen.queryByTestId("tab-entries")).not.toBeNull();
+  await waitFor(() => expect(queryTab(screen, "Teams")).toBeNull());
+  expect(queryTab(screen, "My Team")).not.toBeNull();
+  expect(queryTab(screen, "Entries")).not.toBeNull();
   expect(screen.getPathname()).toBe("/team");
 });
 

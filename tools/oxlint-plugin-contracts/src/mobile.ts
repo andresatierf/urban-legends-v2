@@ -3,15 +3,21 @@
 import type { Rule } from "./harness.ts";
 import type { ContractsPlugin } from "./plugin.ts";
 
-// The two `accessibility*` props with no `aria-*` replacement.
-const KEPT = new Set(["accessibilityHint", "accessibilityLanguage"]);
+// The `accessibility*` props with no `aria-*` replacement: the hint, the language and the
+// iOS Large Content Viewer pair that tab labels and header controls carry.
+const KEPT = new Set([
+  "accessibilityHint",
+  "accessibilityLanguage",
+  "accessibilityShowsLargeContentViewer",
+  "accessibilityLargeContentTitle",
+]);
 
 /** No `accessibility*` props: `role` and `aria-*` only, matching the web vocabulary. */
 const noAccessibilityProps: Rule = {
   meta: {
     messages: {
       ariaInstead:
-        "Use `role` and `aria-*` instead of `{{name}}`; only `accessibilityHint` and `accessibilityLanguage` stay (docs/design/accessibility-mobile.md#roles-and-labels).",
+        "Use `role` and `aria-*` instead of `{{name}}`; only `accessibilityHint`, `accessibilityLanguage` and the Large Content Viewer pair stay (docs/design/accessibility-mobile.md#roles-and-labels).",
     },
   },
   create(context) {

@@ -1,8 +1,9 @@
 /// <reference types="bun" />
 import { expect, test } from "bun:test";
-import { existsSync } from "fs";
+import { existsSync, readFileSync } from "fs";
 import { join } from "path";
 import appJson from "../../app.json";
+import { FONT_FAMILY } from "./fonts";
 
 // docs/design/tokens.md#per-app: Atkinson Hyperlegible Next, static 400 and 600,
 // embedded by the expo-font config plugin, under the family global.css names.
@@ -39,4 +40,10 @@ test("Android embeds the same faces as one family at their weights", () => {
 
 test.each([REGULAR, SEMIBOLD])("%s is installed", (path) => {
   expect(existsSync(join(root, path))).toBe(true);
+});
+
+test("the family the header titles name is the one global.css and the font plugin name", () => {
+  const globalCss = readFileSync(join(root, "global.css"), "utf8");
+  expect(globalCss).toContain(`--font-sans: "${FONT_FAMILY}";`);
+  expect(options?.android.fonts[0]?.fontFamily).toBe(FONT_FAMILY);
 });
