@@ -6,9 +6,9 @@ import { useState } from "react";
 import { ScrollView, View } from "react-native";
 import { useCompetition } from "../../../competition/SelectedCompetitionProvider";
 import { teamIdIn } from "../../../competition/standing";
-import { ActionButton } from "../../../components/ActionButton";
-import { InlineRefusal, useInlineRefusal } from "../../../components/InlineRefusal";
-import { LoadingView } from "../../../components/LoadingView";
+import { Button } from "../../../components/Button";
+import { InlineAlert, useInlineRefusal } from "../../../components/InlineAlert";
+import { Loading } from "../../../components/Loading";
 import { type JoinPolicy, TeamFields, teamNameValid } from "../../../teams/TeamFields";
 import type { Team } from "../../../teams/TeamDetails";
 
@@ -21,7 +21,7 @@ export default function EditTeam() {
   const teamId = teamIdIn(viewer);
   const team = useQuery(api.teams.get, teamId === undefined ? "skip" : { teamId });
 
-  if (team === undefined) return <LoadingView />;
+  if (team === undefined) return <Loading />;
   return <EditTeamForm team={team} />;
 }
 
@@ -58,8 +58,8 @@ function EditTeamForm({ team }: { team: Team }) {
         onChangeJoinPolicy={setJoinPolicy}
       />
       <View className="gap-2">
-        <ActionButton label={m["teams.save"]()} pending={pending} onPress={() => void save()} />
-        <InlineRefusal message={invalidName ? m["error.invalidName"]() : message} />
+        <Button label={m["teams.save"]()} pending={pending} onPress={() => void save()} />
+        <InlineAlert message={invalidName ? m["error.invalidName"]() : message} />
       </View>
     </ScrollView>
   );

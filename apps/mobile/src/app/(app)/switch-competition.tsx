@@ -5,7 +5,8 @@ import {
   useSelectedCompetition,
   useSwitchCompetition,
 } from "../../competition/SelectedCompetitionProvider";
-import { STATUS_LABEL } from "../../competition/status";
+import { STATUS_LABEL, STATUS_TONE } from "../../competition/status";
+import { Badge } from "../../components/Badge";
 
 // Open Competitions first, then ended ones under Past. Drafts are dropped here:
 // listForViewer returns them to their managers and to Admins, but the phone
@@ -30,9 +31,7 @@ export default function SwitchCompetition() {
         className={`gap-1 rounded-lg border p-4 ${selected ? "border-primary bg-card" : "border-border bg-card"}`}
       >
         <Text className="font-sans font-semibold text-card-foreground">{row.name}</Text>
-        <Text className="font-sans font-regular text-muted-foreground">
-          {STATUS_LABEL[row.status]()}
-        </Text>
+        <Badge tone={STATUS_TONE[row.status]} label={STATUS_LABEL[row.status]()} />
       </Pressable>
     );
   };

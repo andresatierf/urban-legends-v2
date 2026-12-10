@@ -6,7 +6,7 @@ import { useMutation, useQuery } from "convex/react";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useRef } from "react";
 import { EmptyState } from "../../../../components/EmptyState";
-import { LoadingView } from "../../../../components/LoadingView";
+import { Loading } from "../../../../components/Loading";
 import { ClaimForm } from "../../../../missions/ClaimForm";
 
 // Claim Mission: the caller's Team claims an open Mission with a note, linked
@@ -22,7 +22,7 @@ export default function ClaimMission() {
   // rather than swapping the form out from under the Player.
   const formShown = useRef(false);
 
-  if (mission === undefined) return <LoadingView />;
+  if (mission === undefined) return <Loading />;
   if (mission.canClaim) formShown.current = true;
   if (!formShown.current) return <CannotClaim blockedBy={mission.claimBlockedBy} />;
   return (

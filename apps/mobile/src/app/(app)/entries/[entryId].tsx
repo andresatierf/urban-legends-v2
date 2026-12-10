@@ -6,8 +6,8 @@ import { useLocalSearchParams } from "expo-router";
 import { useMemo, useRef } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { formatInstant } from "../../../competition/format";
-import { LinkButton } from "../../../components/LinkButton";
-import { LoadingView } from "../../../components/LoadingView";
+import { ButtonLink } from "../../../components/Button";
+import { Loading } from "../../../components/Loading";
 import { type Entry as EntryView, EntryActions } from "../../../entries/EntryEditing";
 import { ENTRY_STATUS_LABEL, RosterMark } from "../../../entries/EntryParts";
 import { EvidenceStrip } from "../../../entries/EvidenceThumbnail";
@@ -35,7 +35,7 @@ export default function Entry() {
   const session = useSession();
 
   const entry = unlessLeaving(result, leaving.current);
-  if (entry === undefined || session.state !== "signedIn") return <LoadingView />;
+  if (entry === undefined || session.state !== "signedIn") return <Loading />;
   const own = entry.participations.find((p) => p.userId === session.viewer.user._id);
 
   return (
@@ -116,7 +116,7 @@ function FulfilLink({ entry, own }: { entry: EntryView; own: Participation | und
   if (!entry.canFulfil) return null;
 
   return (
-    <LinkButton
+    <ButtonLink
       href={{ pathname: "/entries/[entryId]/fulfil", params: { entryId: entry.entryId } }}
       label={own?.fulfilled === true ? m["entry.replaceEvidence"]() : m["entry.fulfil"]()}
     />

@@ -6,9 +6,8 @@ import type { FunctionReturnType } from "convex/server";
 import { useRouter } from "expo-router";
 import { type RefObject, useState } from "react";
 import { View } from "react-native";
-import { ActionButton } from "../components/ActionButton";
+import { Button, ButtonLink } from "../components/Button";
 import { ConfirmSheet } from "../components/ConfirmSheet";
-import { LinkButton } from "../components/LinkButton";
 
 export type Entry = FunctionReturnType<typeof api.entries.get>;
 
@@ -49,9 +48,9 @@ export function EntryActions({ entry, leaving }: { entry: Entry; leaving: RefObj
     <View className="gap-3">
       <EditActions entry={entry} onDelete={() => setConfirming("delete")} />
       {entry.canWithdraw && (
-        <ActionButton
+        <Button
           label={m["entry.withdraw"]()}
-          variant="outline"
+          variant="destructive-outline"
           onPress={() => setConfirming("withdraw")}
         />
       )}
@@ -83,11 +82,11 @@ function EditActions({ entry, onDelete }: { entry: Entry; onDelete: () => void }
 
   return (
     <>
-      <LinkButton
+      <ButtonLink
         href={{ pathname: "/entries/[entryId]/edit", params: { entryId: entry.entryId } }}
         label={m["entry.edit"]()}
       />
-      <ActionButton label={m["entry.delete"]()} variant="outline" onPress={onDelete} />
+      <Button label={m["entry.delete"]()} variant="destructive-outline" onPress={onDelete} />
     </>
   );
 }

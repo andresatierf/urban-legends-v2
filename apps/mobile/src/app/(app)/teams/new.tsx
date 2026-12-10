@@ -5,7 +5,7 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { useCompetition } from "../../../competition/SelectedCompetitionProvider";
-import { InlineRefusal, useInlineRefusal } from "../../../components/InlineRefusal";
+import { InlineAlert, useInlineRefusal } from "../../../components/InlineAlert";
 import { type JoinPolicy, TeamFields, teamNameValid } from "../../../teams/TeamFields";
 
 // Creates a Team with the viewer as its Captain. Only a Spectator during
@@ -55,7 +55,7 @@ export default function NewTeam() {
             {m["teams.submit"]()}
           </Text>
         </Pressable>
-        <InlineRefusal message={invalidName ? m["error.invalidName"]() : message} />
+        <InlineAlert message={invalidName ? m["error.invalidName"]() : message} />
       </View>
     </ScrollView>
   );

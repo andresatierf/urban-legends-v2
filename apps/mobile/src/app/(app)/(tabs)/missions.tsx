@@ -6,7 +6,7 @@ import type { FunctionReturnType } from "convex/server";
 import { Link } from "expo-router";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { useCompetition } from "../../../competition/SelectedCompetitionProvider";
-import { LoadingView } from "../../../components/LoadingView";
+import { Loading } from "../../../components/Loading";
 import { MISSION_STATUS_LABEL, missionWindow } from "../../../missions/MissionParts";
 
 type Row = FunctionReturnType<typeof api.missions.list>[number];
@@ -18,7 +18,7 @@ export default function Missions() {
   const competition = useCompetition();
   const missions = useQuery(api.missions.list, { competitionId: competition._id });
 
-  if (missions === undefined) return <LoadingView />;
+  if (missions === undefined) return <Loading />;
   return (
     <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-4 p-6">
       <Text className="font-sans text-body font-regular text-muted-foreground">

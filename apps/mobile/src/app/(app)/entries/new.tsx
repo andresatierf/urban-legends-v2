@@ -12,10 +12,11 @@ import {
   useCompetition,
 } from "../../../competition/SelectedCompetitionProvider";
 import { teamIdIn } from "../../../competition/standing";
-import { ActionButton } from "../../../components/ActionButton";
+import { announce } from "../../../a11y/announce";
+import { Button } from "../../../components/Button";
 import { EmptyState } from "../../../components/EmptyState";
-import { InlineRefusal } from "../../../components/InlineRefusal";
-import { LoadingView } from "../../../components/LoadingView";
+import { InlineAlert } from "../../../components/InlineAlert";
+import { Loading } from "../../../components/Loading";
 import {
   type EntryDraft,
   EntryFields,
@@ -41,7 +42,7 @@ export default function RecordEntry() {
   if (competition.status !== "active") {
     return <EmptyState title={m["entry.record"]()} body={m["error.competitionNotActive"]()} />;
   }
-  if (viewer === undefined) return <LoadingView />;
+  if (viewer === undefined) return <Loading />;
   if (teamId === undefined) return <Redirect href="/" />;
   return <TeamRecordEntry competition={competition} teamId={teamId} />;
 }
@@ -58,7 +59,7 @@ function TeamRecordEntry({
   const options = useQuery(api.entries.formOptions, { competitionId: competition._id });
 
   if (team === undefined || options === undefined || session.state !== "signedIn")
-    return <LoadingView />;
+    return <Loading />;
   return (
     <RecordEntryForm
       competition={competition}
@@ -128,6 +129,7 @@ function RecordEntryForm({
         roster: roster as Id<"users">[],
         storageIds,
       });
+      announce(m["entry.recorded"]());
       router.replace({ pathname: "/entries/[entryId]", params: { entryId } });
     } catch (error) {
       setMessage(entryRefusalText(error, { timeZone: competition.timezone, memberName }));
@@ -150,8 +152,8 @@ function RecordEntryForm({
       <RosterPicker team={team.roster} viewerId={viewerId} value={roster} onChange={setRoster} />
       <EvidencePicker images={images} onChange={setImages} max={max} />
       <View className="gap-2">
-        <ActionButton label={m["entry.record"]()} pending={pending} onPress={() => void submit()} />
-        <InlineRefusal message={message} />
+        <Button label={m["entry.record"]()} pending={pending} onPress={() => void submit()} />
+        <InlineAlert message={message} />
       </View>
     </ScrollView>
   );
