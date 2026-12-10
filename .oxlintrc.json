@@ -65,7 +65,8 @@
         "jsx-a11y/role-has-required-aria-props": "error",
         "jsx-a11y/role-supports-aria-props": "error",
         "jsx-a11y/scope": "error",
-        "jsx-a11y/tabindex-no-positive": "error"
+        "jsx-a11y/tabindex-no-positive": "error",
+        "contracts-web/icon-button-has-label": "error"
       }
     },
     // Mobile: no jsx-a11y, which assumes the DOM.
