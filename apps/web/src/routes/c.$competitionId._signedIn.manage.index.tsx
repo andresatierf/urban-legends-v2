@@ -2,7 +2,12 @@ import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { createFileRoute } from "@tanstack/react-router";
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
-import { type CompetitionStatus, nextLifecycleStep, PRESET_KEYS, PRESETS } from "@urban-legends/domain";
+import {
+  type CompetitionStatus,
+  nextLifecycleStep,
+  PRESET_KEYS,
+  PRESETS,
+} from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
 import { type FormEvent, useId, useState } from "react";
@@ -32,7 +37,9 @@ function Lifecycle() {
   const { competition } = useCompetitionScope();
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 p-6">
-      <h1 className="font-heading text-3xl font-semibold tracking-tight">{m["section.lifecycle"]()}</h1>
+      <h1 className="font-heading text-3xl font-semibold tracking-tight">
+        {m["section.lifecycle"]()}
+      </h1>
       {/* Initialised from the scope once, so switching Competition starts it afresh. */}
       <DetailsForm key={competition._id} competition={competition} />
       <LifecycleStatus competition={competition} />
@@ -89,7 +96,12 @@ function DetailsForm({ competition }: { competition: ScopedCompetition }) {
         </p>
       </div>
 
-      <CompetitionDetailsFields value={details} onChange={setDetails} timezone={competition.timezone} disabled={ended} />
+      <CompetitionDetailsFields
+        value={details}
+        onChange={setDetails}
+        timezone={competition.timezone}
+        disabled={ended}
+      />
 
       {error !== null && (
         <p role="alert" className="text-sm text-destructive">
@@ -133,8 +145,14 @@ function LifecycleStatus({ competition }: { competition: ScopedCompetition }) {
           </Button>
         )}
       </div>
-      {next === null && <p className="text-sm text-muted-foreground">{m["lifecycle.endedReadOnly"]()}</p>}
-      <ConfirmStep competitionId={competition._id} from={confirming} onClose={() => setConfirming(null)} />
+      {next === null && (
+        <p className="text-sm text-muted-foreground">{m["lifecycle.endedReadOnly"]()}</p>
+      )}
+      <ConfirmStep
+        competitionId={competition._id}
+        from={confirming}
+        onClose={() => setConfirming(null)}
+      />
     </section>
   );
 }
@@ -181,7 +199,9 @@ function ConfirmStep({
         <AlertDialog.Popup className="fixed top-1/2 left-1/2 z-50 flex w-md max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-lg bg-background p-6 shadow-lg ring-1 ring-foreground/10 outline-none">
           {to !== null && (
             <>
-              <AlertDialog.Title className={sectionHeading}>{m[`lifecycle.confirmTitle.${to}`]()}</AlertDialog.Title>
+              <AlertDialog.Title className={sectionHeading}>
+                {m[`lifecycle.confirmTitle.${to}`]()}
+              </AlertDialog.Title>
               <AlertDialog.Description className="text-sm text-muted-foreground">
                 {m[`lifecycle.confirmBody.${to}`]()}
               </AlertDialog.Description>
@@ -194,7 +214,11 @@ function ConfirmStep({
                   ) : (
                     <ul className="list-disc pl-5">
                       <li>{m["lifecycle.pendingEntries"]({ count: warnings.pendingEntries })}</li>
-                      <li>{m["lifecycle.pendingMissionClaims"]({ count: warnings.pendingMissionClaims })}</li>
+                      <li>
+                        {m["lifecycle.pendingMissionClaims"]({
+                          count: warnings.pendingMissionClaims,
+                        })}
+                      </li>
                     </ul>
                   )}
                 </div>
@@ -215,14 +239,20 @@ function ConfirmStep({
   );
 }
 
-function StartWarnings({ teams }: { teams: { teamId: string; name: string; memberCount: number }[] }) {
+function StartWarnings({
+  teams,
+}: {
+  teams: { teamId: string; name: string; memberCount: number }[];
+}) {
   if (teams.length === 0) return <p>{m["lifecycle.noTeamsBelowMinimum"]()}</p>;
   return (
     <>
       <p>{m["lifecycle.teamsBelowMinimum"]()}</p>
       <ul className="list-disc pl-5">
         {teams.map((team) => (
-          <li key={team.teamId}>{m["lifecycle.teamMemberCount"]({ name: team.name, count: team.memberCount })}</li>
+          <li key={team.teamId}>
+            {m["lifecycle.teamMemberCount"]({ name: team.name, count: team.memberCount })}
+          </li>
         ))}
       </ul>
     </>

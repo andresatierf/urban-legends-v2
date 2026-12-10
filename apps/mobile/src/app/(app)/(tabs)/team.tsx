@@ -40,14 +40,22 @@ function OwnTeam({ teamId, membership }: { teamId: Id<"teams">; membership: Memb
   const { scrollRef, onLedgerLayout } = useScrollOnceTo(focus === "ledger");
 
   return (
-    <ScrollView ref={scrollRef} className="flex-1 bg-background" contentContainerClassName="grow gap-6 p-6">
+    <ScrollView
+      ref={scrollRef}
+      className="flex-1 bg-background"
+      contentContainerClassName="grow gap-6 p-6"
+    >
       <TeamDetails
         teamId={teamId}
-        memberActions={(member, team) => <MemberActions member={member} team={team} membership={membership} />}
+        memberActions={(member, team) => (
+          <MemberActions member={member} team={team} membership={membership} />
+        )}
       >
         {(team) => <MyTeamFooter team={team} membership={membership} />}
       </TeamDetails>
-      {answersJoinRequests(membership, competition.status) && <CaptainJoinRequests teamId={teamId} />}
+      {answersJoinRequests(membership, competition.status) && (
+        <CaptainJoinRequests teamId={teamId} />
+      )}
       <TeamLedger teamId={teamId} onLayout={onLedgerLayout} />
     </ScrollView>
   );

@@ -33,16 +33,32 @@ describe("missionIssues", () => {
   test.each<[string, Partial<MissionDraft>, MissionIssue]>([
     ["an empty title", { title: "" }, { field: "title", code: "invalidMissionTitle" }],
     ["a blank title", { title: "   " }, { field: "title", code: "invalidMissionTitle" }],
-    ["an 81-character title", { title: "a".repeat(81) }, { field: "title", code: "invalidMissionTitle" }],
-    ["an empty criterion", { description: "" }, { field: "description", code: "invalidMissionDescription" }],
-    ["a blank criterion", { description: " \n " }, { field: "description", code: "invalidMissionDescription" }],
+    [
+      "an 81-character title",
+      { title: "a".repeat(81) },
+      { field: "title", code: "invalidMissionTitle" },
+    ],
+    [
+      "an empty criterion",
+      { description: "" },
+      { field: "description", code: "invalidMissionDescription" },
+    ],
+    [
+      "a blank criterion",
+      { description: " \n " },
+      { field: "description", code: "invalidMissionDescription" },
+    ],
     [
       "a 2001-character criterion",
       { description: "a".repeat(2001) },
       { field: "description", code: "invalidMissionDescription" },
     ],
     ["equal window bounds", { endsAt: START }, { field: "window", code: "invalidMissionWindow" }],
-    ["a window ending before it starts", { endsAt: START - 1 }, { field: "window", code: "invalidMissionWindow" }],
+    [
+      "a window ending before it starts",
+      { endsAt: START - 1 },
+      { field: "window", code: "invalidMissionWindow" },
+    ],
     ["0 points", { points: 0 }, { field: "points", code: "invalidMissionPoints" }],
     ["negative points", { points: -10 }, { field: "points", code: "invalidMissionPoints" }],
     ["1001 points", { points: 1001 }, { field: "points", code: "invalidMissionPoints" }],
@@ -83,7 +99,9 @@ describe("missionIssues", () => {
 
   test("reports every broken field, in form order", () => {
     expect(
-      missionIssues(draft({ title: "", description: "", endsAt: START, points: 0, maxCompletionsPerTeam: 0 })),
+      missionIssues(
+        draft({ title: "", description: "", endsAt: START, points: 0, maxCompletionsPerTeam: 0 }),
+      ),
     ).toEqual([
       { field: "title", code: "invalidMissionTitle" },
       { field: "description", code: "invalidMissionDescription" },
@@ -111,14 +129,26 @@ describe("teamClaimState", () => {
       { limit: 3, approvedCount: 1, pending: false },
       { kind: "claimable", completionsLeft: 2 },
     ],
-    ["a limited Mission used up", { limit: 1, approvedCount: 1, pending: false }, { kind: "completed" }],
+    [
+      "a limited Mission used up",
+      { limit: 1, approvedCount: 1, pending: false },
+      { kind: "completed" },
+    ],
     [
       "a limit lowered below the approved count",
       { limit: 2, approvedCount: 3, pending: false },
       { kind: "completed" },
     ],
-    ["a limited Mission with a pending claim", { limit: 3, approvedCount: 1, pending: true }, { kind: "pending" }],
-    ["a used-up Mission with a pending claim", { limit: 1, approvedCount: 1, pending: true }, { kind: "completed" }],
+    [
+      "a limited Mission with a pending claim",
+      { limit: 3, approvedCount: 1, pending: true },
+      { kind: "pending" },
+    ],
+    [
+      "a used-up Mission with a pending claim",
+      { limit: 1, approvedCount: 1, pending: true },
+      { kind: "completed" },
+    ],
     [
       "an unlimited Mission never claimed",
       { limit: null, approvedCount: 0, pending: false },
@@ -142,23 +172,51 @@ describe("teamClaimState", () => {
 describe("claimBlock", () => {
   const team = { limit: 1, approvedCount: 0, pending: false };
   test.each<[string, Parameters<typeof claimBlock>[0], ReturnType<typeof claimBlock>]>([
-    ["no live Team", { competitionStatus: "ended", missionStatus: "closed", team: undefined }, "notOnTeam"],
-    ["an ended Competition", { competitionStatus: "ended", missionStatus: "closed", team }, "competitionEnded"],
-    ["a Competition in registration", { competitionStatus: "registration", missionStatus: "closed", team }, "competitionNotActive"],
-    ["a closed Mission", { competitionStatus: "active", missionStatus: "closed", team: { ...team, pending: true } }, "invalidTransition"],
+    [
+      "no live Team",
+      { competitionStatus: "ended", missionStatus: "closed", team: undefined },
+      "notOnTeam",
+    ],
+    [
+      "an ended Competition",
+      { competitionStatus: "ended", missionStatus: "closed", team },
+      "competitionEnded",
+    ],
+    [
+      "a Competition in registration",
+      { competitionStatus: "registration", missionStatus: "closed", team },
+      "competitionNotActive",
+    ],
+    [
+      "a closed Mission",
+      { competitionStatus: "active", missionStatus: "closed", team: { ...team, pending: true } },
+      "invalidTransition",
+    ],
     [
       "a pending claim on a used-up limit",
-      { competitionStatus: "active", missionStatus: "open", team: { limit: 1, approvedCount: 1, pending: true } },
+      {
+        competitionStatus: "active",
+        missionStatus: "open",
+        team: { limit: 1, approvedCount: 1, pending: true },
+      },
       "claimPending",
     ],
     [
       "a used-up limit",
-      { competitionStatus: "active", missionStatus: "open", team: { limit: 2, approvedCount: 2, pending: false } },
+      {
+        competitionStatus: "active",
+        missionStatus: "open",
+        team: { limit: 2, approvedCount: 2, pending: false },
+      },
       "completionLimitReached",
     ],
     [
       "an Unlimited Mission claimed often",
-      { competitionStatus: "active", missionStatus: "open", team: { limit: null, approvedCount: 9, pending: false } },
+      {
+        competitionStatus: "active",
+        missionStatus: "open",
+        team: { limit: null, approvedCount: 9, pending: false },
+      },
       undefined,
     ],
   ])("%s", (_, input, block) => {
@@ -168,7 +226,11 @@ describe("claimBlock", () => {
 
 describe("teamClaimStateText", () => {
   test.each<[string, Parameters<typeof teamClaimState>[0], string]>([
-    ["a repeatable Mission says how many are left", { limit: 3, approvedCount: 0, pending: false }, "3 left"],
+    [
+      "a repeatable Mission says how many are left",
+      { limit: 3, approvedCount: 0, pending: false },
+      "3 left",
+    ],
     ["down to its last completion", { limit: 2, approvedCount: 1, pending: false }, "1 left"],
     ["a single-completion Mission", { limit: 1, approvedCount: 0, pending: false }, "Claimable"],
     ["an Unlimited Mission", { limit: null, approvedCount: 5, pending: false }, "Claimable"],
@@ -185,12 +247,18 @@ describe("claimChanges", () => {
   const trimmed = { ignoreNoteWhitespace: true };
 
   test("an untouched claim sends nothing", () => {
-    expect(claimChanges(before, { note: "Found it", linkedEntryIds: ["E1", "E2"] }, exact)).toEqual({});
-    expect(claimChanges({ linkedEntryIds: [] }, { note: "", linkedEntryIds: [] }, exact)).toEqual({});
+    expect(claimChanges(before, { note: "Found it", linkedEntryIds: ["E1", "E2"] }, exact)).toEqual(
+      {},
+    );
+    expect(claimChanges({ linkedEntryIds: [] }, { note: "", linkedEntryIds: [] }, exact)).toEqual(
+      {},
+    );
   });
 
   test("a changed note is sent as typed", () => {
-    expect(claimChanges(before, { note: "Found two ", linkedEntryIds: ["E1", "E2"] }, exact)).toEqual({
+    expect(
+      claimChanges(before, { note: "Found two ", linkedEntryIds: ["E1", "E2"] }, exact),
+    ).toEqual({
       note: "Found two ",
     });
   });
@@ -199,19 +267,25 @@ describe("claimChanges", () => {
     const padded = { note: " Found it ", linkedEntryIds: ["E1", "E2"] };
     expect(claimChanges(before, padded, exact)).toEqual({ note: " Found it " });
     expect(claimChanges(before, padded, trimmed)).toEqual({});
-    expect(claimChanges(before, { note: "Found two ", linkedEntryIds: ["E1", "E2"] }, trimmed)).toEqual({
+    expect(
+      claimChanges(before, { note: "Found two ", linkedEntryIds: ["E1", "E2"] }, trimmed),
+    ).toEqual({
       note: "Found two ",
     });
   });
 
   test("links are sent whole when the set changed, in any order counting as the same", () => {
-    expect(claimChanges(before, { note: "Found it", linkedEntryIds: ["E2", "E1"] }, exact)).toEqual({});
+    expect(claimChanges(before, { note: "Found it", linkedEntryIds: ["E2", "E1"] }, exact)).toEqual(
+      {},
+    );
     expect(claimChanges(before, { note: "Found it", linkedEntryIds: ["E1"] }, exact)).toEqual({
       linkedEntryIds: ["E1"],
     });
-    expect(claimChanges(before, { note: "Found it", linkedEntryIds: ["E1", "E3"] }, exact)).toEqual({
-      linkedEntryIds: ["E1", "E3"],
-    });
+    expect(claimChanges(before, { note: "Found it", linkedEntryIds: ["E1", "E3"] }, exact)).toEqual(
+      {
+        linkedEntryIds: ["E1", "E3"],
+      },
+    );
   });
 
   test("Evidence is sent only when given, as the whole set", () => {

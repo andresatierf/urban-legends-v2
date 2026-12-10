@@ -38,7 +38,13 @@ const ROUTES: { [K in NotificationKind]: (c: string, event: EventOf<K>) => strin
 };
 
 /** The item's route. A plain `string`, so links to routes not declared yet still typecheck. */
-export function notificationRoute({ competitionId, event }: { competitionId?: string; event: NotificationEvent }): string {
+export function notificationRoute({
+  competitionId,
+  event,
+}: {
+  competitionId?: string;
+  event: NotificationEvent;
+}): string {
   // Only System-scope role events have no Competition.
   if (competitionId === undefined) return "/";
   return (ROUTES[event.kind] as Route)(`/c/${competitionId}`, event);

@@ -6,7 +6,13 @@ import { Text, View } from "react-native";
  * A status line while something is on its way: full-screen by default, or one
  * line in place of a section of a scrolling screen with `section`.
  */
-export function LoadingView({ children, section = false }: { children?: ReactNode; section?: boolean }) {
+export function LoadingView({
+  children,
+  section = false,
+}: {
+  children?: ReactNode;
+  section?: boolean;
+}) {
   return (
     <View
       accessibilityLiveRegion="polite"

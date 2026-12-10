@@ -12,7 +12,10 @@ export function claimFormStart(claim: {
   evidence?: readonly { evidenceId: Id<"evidence"> }[];
 }): { initial: ClaimFields; currentEvidenceIds: Id<"evidence">[] } {
   return {
-    initial: { note: claim.note ?? "", linkedEntryIds: claim.linkedEntries.map((entry) => entry.entryId) },
+    initial: {
+      note: claim.note ?? "",
+      linkedEntryIds: claim.linkedEntries.map((entry) => entry.entryId),
+    },
     currentEvidenceIds: claim.evidence?.map((item) => item.evidenceId) ?? [],
   };
 }

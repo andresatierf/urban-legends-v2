@@ -12,15 +12,15 @@ The component inventory for web and mobile. Decided in [Component inventory: com
 
 Every interactive component, both platforms.
 
-| State | Look and behaviour |
-|---|---|
-| Rest | — |
-| Hover (web only) | `--accent` tint on `secondary`, `outline` and `ghost`. Filled variants go one step darker in light and lighter in dark |
-| Pressed | The same tint, one step stronger |
-| Focus-visible | The contract ring: 2px outline, 2px offset, `--ring` or `--ring-danger` |
-| Pending | Label hidden, centred spinner, width locked. Native `disabled` plus `aria-busy`. The accessible name is unchanged |
-| Disabled with a reason | `aria-disabled` plus a visible reason (`aria-describedby` on web, a hint on mobile). Focusable and inert |
-| Invalid (fields) | `aria-invalid` and the `--ring-danger` ring |
+| State                  | Look and behaviour                                                                                                     |
+| ---------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Rest                   | —                                                                                                                      |
+| Hover (web only)       | `--accent` tint on `secondary`, `outline` and `ghost`. Filled variants go one step darker in light and lighter in dark |
+| Pressed                | The same tint, one step stronger                                                                                       |
+| Focus-visible          | The contract ring: 2px outline, 2px offset, `--ring` or `--ring-danger`                                                |
+| Pending                | Label hidden, centred spinner, width locked. Native `disabled` plus `aria-busy`. The accessible name is unchanged      |
+| Disabled with a reason | `aria-disabled` plus a visible reason (`aria-describedby` on web, a hint on mobile). Focusable and inert               |
+| Invalid (fields)       | `aria-invalid` and the `--ring-danger` ring                                                                            |
 
 Native `disabled` is used only while a request is in flight. Opacity is never the only signal of a disabled control.
 
@@ -30,23 +30,23 @@ Native `disabled` is used only while a request is in flight. Opacity is never th
 
 Web `Button` (also styles links through `buttonVariants`); mobile `Button` and `ButtonLink` (renamed from `ActionButton` and `LinkButton`).
 
-| Variant | Look | Use |
-|---|---|---|
-| `default` | `--primary` fill | The one primary action per view |
-| `secondary` | `--secondary` fill, no border | Any other button: page headers, dialog footers (Cancel), forms |
-| `outline` | `--border` hairline, no fill | Inline actions in rows and toolbars only: in-row Accept, Reverse, Show more, filters |
-| `ghost` | No fill or border | Icon-only controls and menu triggers only |
-| `destructive-outline` | Danger text, `--ring-danger` | Triggers for a destructive action: Delete, Reject, Leave, Withdraw |
-| `destructive` | `--destructive` fill, `--destructive-foreground` label | Only the confirm step inside a ConfirmDialog or ConfirmSheet |
+| Variant               | Look                                                   | Use                                                                                  |
+| --------------------- | ------------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| `default`             | `--primary` fill                                       | The one primary action per view                                                      |
+| `secondary`           | `--secondary` fill, no border                          | Any other button: page headers, dialog footers (Cancel), forms                       |
+| `outline`             | `--border` hairline, no fill                           | Inline actions in rows and toolbars only: in-row Accept, Reverse, Show more, filters |
+| `ghost`               | No fill or border                                      | Icon-only controls and menu triggers only                                            |
+| `destructive-outline` | Danger text, `--ring-danger`                           | Triggers for a destructive action: Delete, Reject, Leave, Withdraw                   |
+| `destructive`         | `--destructive` fill, `--destructive-foreground` label | Only the confirm step inside a ConfirmDialog or ConfirmSheet                         |
 
 Web sizes (heights are `min-h`, so labels wrap and PT text never clips):
 
-| Size | Minimum height | Use |
-|---|---|---|
-| `default` | 36px | Everywhere except rows |
-| `sm` | 32px | Inside a 40px row |
-| `icon` | 36px | Icon-only, default height |
-| `icon-sm` | 32px | Icon-only, in rows |
+| Size      | Minimum height | Use                       |
+| --------- | -------------- | ------------------------- |
+| `default` | 36px           | Everywhere except rows    |
+| `sm`      | 32px           | Inside a 40px row         |
+| `icon`    | 36px           | Icon-only, default height |
+| `icon-sm` | 32px           | Icon-only, in rows        |
 
 `xs`, `icon-xs` and `lg` are deleted (`xs` is 20px, under the 24px target minimum). Mobile has one size, `min-h-12` (48pt), with the same six variants; `hitSlop` only on icon-only controls and text links.
 
@@ -100,12 +100,12 @@ A Field-styled pressable for the Date and Time pickers and for list filters that
 
 Tone rule: **neutral** nothing to do or finished; **info** waiting on someone else; **warning** needs action from the viewer or owner; **success** approved or live; **danger** rejected.
 
-| Subject | neutral | info | warning | success | danger |
-|---|---|---|---|---|---|
-| Competition | draft, ended | registration | | active | |
-| Entry | deleted | pending | incomplete | approved | rejected |
-| MissionClaim | withdrawn | pending | | approved | rejected |
-| Mission | closed (an open Mission shows no badge) | | | | |
+| Subject      | neutral                                 | info         | warning    | success  | danger   |
+| ------------ | --------------------------------------- | ------------ | ---------- | -------- | -------- |
+| Competition  | draft, ended                            | registration |            | active   |          |
+| Entry        | deleted                                 | pending      | incomplete | approved | rejected |
+| MissionClaim | withdrawn                               | pending      |            | approved | rejected |
+| Mission      | closed (an open Mission shows no badge) |              |            |          |          |
 
 ### Tooltip (web, Base UI, new)
 
@@ -125,13 +125,13 @@ Nothing for the first ~300ms, then one quiet indicator where the content will be
 
 ## Overlays
 
-| Web | Mobile | Notes |
-|---|---|---|
-| `Dialog` (`sm` / `md` widths) | Modal screen | Form dialogs. Height capped at `100dvh` minus a margin, scrolling body. The first field gets focus. Replaces the five hand-copied popup class strings. Multi-field forms on mobile are modal screens with Cancel |
-| `ConfirmDialog` (AlertDialog) | `ConfirmSheet` | Cancel comes first and gets focus. The `destructive` fill is allowed here only. A refusal shows as an InlineAlert **inside** it, and it stays open |
-| `EvidenceViewer` | Evidence screen | Close gets focus |
-| `Drawer` (shell) | — | Modal, visible Close. Focus starts on the current section's link and returns to the opener |
-| — | `Sheet` | Single decisions and dialog-sized forms. Scrolls, avoids the keyboard, focuses its title, returns focus to its trigger. Its slide follows Reduce Motion |
+| Web                           | Mobile          | Notes                                                                                                                                                                                                            |
+| ----------------------------- | --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Dialog` (`sm` / `md` widths) | Modal screen    | Form dialogs. Height capped at `100dvh` minus a margin, scrolling body. The first field gets focus. Replaces the five hand-copied popup class strings. Multi-field forms on mobile are modal screens with Cancel |
+| `ConfirmDialog` (AlertDialog) | `ConfirmSheet`  | Cancel comes first and gets focus. The `destructive` fill is allowed here only. A refusal shows as an InlineAlert **inside** it, and it stays open                                                               |
+| `EvidenceViewer`              | Evidence screen | Close gets focus                                                                                                                                                                                                 |
+| `Drawer` (shell)              | —               | Modal, visible Close. Focus starts on the current section's link and returns to the opener                                                                                                                       |
+| —                             | `Sheet`         | Single decisions and dialog-sized forms. Scrolls, avoids the keyboard, focuses its title, returns focus to its trigger. Its slide follows Reduce Motion                                                          |
 
 Every overlay sits on `--scrim`; floating layers use `--popover`, `--elevation` and `--radius`.
 

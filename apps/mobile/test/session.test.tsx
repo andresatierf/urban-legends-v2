@@ -5,15 +5,24 @@ import { act, waitFor } from "expo-router/testing-library";
 import { renderAt } from "./renderAt";
 
 test("a first sign-in shows the setup status until the user row lands, then the signed-in shell", async () => {
-  const { screen, t, mutation, releaseMutations } = await renderAt("/", { as: "user_new", holdMutations: true });
+  const { screen, t, mutation, releaseMutations } = await renderAt("/", {
+    as: "user_new",
+    holdMutations: true,
+  });
 
   expect(await screen.findByText("Setting up your account…")).toBeTruthy();
   await waitFor(() => expect(mutation).toHaveBeenCalledTimes(1));
-  expect(getFunctionName(mutation.mock.calls[0]![0])).toBe(getFunctionName(api.users.ensureCurrent));
+  expect(getFunctionName(mutation.mock.calls[0]![0])).toBe(
+    getFunctionName(api.users.ensureCurrent),
+  );
 
   // The webhook lands while ensureCurrent is still in flight.
   await act(async () => {
-    await t.mutation(internal.users.upsertFromClerk, { clerkUserId: "user_new", firstName: "Lia", clerkUpdatedAt: 1 });
+    await t.mutation(internal.users.upsertFromClerk, {
+      clerkUserId: "user_new",
+      firstName: "Lia",
+      clerkUpdatedAt: 1,
+    });
     releaseMutations();
     await mutation.mock.results[0]!.value;
   });
@@ -41,7 +50,12 @@ test("a deleted user is taken to the account-deleted screen and signed out of Cl
     as: "user_gone",
     seed: (t) =>
       t.run((ctx) =>
-        ctx.db.insert("users", { clerkUserId: "user_gone", clerkUpdatedAt: 1, updatedAt: 1, deletedAt: 1 }),
+        ctx.db.insert("users", {
+          clerkUserId: "user_gone",
+          clerkUpdatedAt: 1,
+          updatedAt: 1,
+          deletedAt: 1,
+        }),
       ),
   });
 

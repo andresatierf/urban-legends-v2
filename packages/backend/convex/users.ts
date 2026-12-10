@@ -78,7 +78,11 @@ function searchTerms(user: Doc<"users">, query: string) {
   const needle = query.trim().toLowerCase();
   if (needle === "") return null;
   const { email, firstName, lastName } = user;
-  return { needle, name: displayName({ email, firstName, lastName }).toLowerCase(), email: email?.toLowerCase() };
+  return {
+    needle,
+    name: displayName({ email, firstName, lastName }).toLowerCase(),
+    email: email?.toLowerCase(),
+  };
 }
 
 // The one writer of Clerk fields, shared by the webhook and the lazy path. A

@@ -8,7 +8,7 @@ The UI is bilingual, English and Portuguese, on web, mobile and in the push text
 
 The more expensive decision is the **locale contract**, since reversing it means migrating data:
 
-- **Bare tags `en` and `pt`**, no region. They are what `User.locale`, the web cookie, device storage and every Convex `{ locale }` call hold. Regional *formatting* is `Intl`'s job, not a second catalogue.
+- **Bare tags `en` and `pt`**, no region. They are what `User.locale`, the web cookie, device storage and every Convex `{ locale }` call hold. Regional _formatting_ is `Intl`'s job, not a second catalogue.
 - **`User.locale` is the truth.** Resolution runs `User.locale` → a local mirror (a `locale` cookie on web, device storage on mobile) → the browser or device preference → `en`. The mirror exists so the first client render is in the right language before Convex answers; the switch writes both. The web renders client-side only (ADR-0010), so the browser preference is `navigator.languages` and there is no `paraglideMiddleware`. The one compiled strategy all three runtimes share is `["cookie", "preferredLanguage", "globalVariable", "baseLocale"]`: web reads the cookie, mobile sets `globalVariable` from its provider, and Convex passes `{ locale }` per call.
 - **No locale in the URL**, so there is one URL per resource.
 - **Identical key sets in both catalogues**, enforced by the i18n package's `codegen`, which gates `typecheck`, `test` and `build` locally through turbo's `^codegen` (and CI, once it exists). A missing key fails the build instead of silently falling back to English. If a real translation backlog ever appears, this rule can be relaxed.

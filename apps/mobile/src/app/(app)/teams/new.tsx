@@ -32,8 +32,17 @@ export default function NewTeam() {
   };
 
   return (
-    <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-6 p-6" keyboardShouldPersistTaps="handled">
-      <TeamFields name={name} onChangeName={setName} joinPolicy={joinPolicy} onChangeJoinPolicy={setJoinPolicy} />
+    <ScrollView
+      className="flex-1 bg-background"
+      contentContainerClassName="gap-6 p-6"
+      keyboardShouldPersistTaps="handled"
+    >
+      <TeamFields
+        name={name}
+        onChangeName={setName}
+        joinPolicy={joinPolicy}
+        onChangeJoinPolicy={setJoinPolicy}
+      />
       <View className="gap-2">
         <Pressable
           accessibilityRole="button"
@@ -42,7 +51,9 @@ export default function NewTeam() {
           onPress={() => void submit()}
           className="items-center rounded-md bg-primary px-4 py-3"
         >
-          <Text className="font-sans font-medium text-primary-foreground">{m["teams.submit"]()}</Text>
+          <Text className="font-sans font-medium text-primary-foreground">
+            {m["teams.submit"]()}
+          </Text>
         </Pressable>
         <InlineRefusal message={invalidName ? m["error.invalidName"]() : message} />
       </View>

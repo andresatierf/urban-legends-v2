@@ -50,7 +50,9 @@ export function Switcher({ competition, compact = false }: Props) {
           >
             {groups.map((group) => (
               <Menu.Group key={group.key}>
-                <Menu.GroupLabel className="px-2 py-1 text-xs text-muted-foreground">{group.label}</Menu.GroupLabel>
+                <Menu.GroupLabel className="px-2 py-1 text-xs text-muted-foreground">
+                  {group.label}
+                </Menu.GroupLabel>
                 {group.rows.map((row) => (
                   <Menu.Item
                     key={row._id}
@@ -71,7 +73,10 @@ export function Switcher({ competition, compact = false }: Props) {
               </Menu.Group>
             ))}
             {groups.length > 0 && <Menu.Separator className="my-1 h-px bg-border" />}
-            <Menu.Item className={item} onClick={() => void navigate({ to: "/", search: { all: true } })}>
+            <Menu.Item
+              className={item}
+              onClick={() => void navigate({ to: "/", search: { all: true } })}
+            >
               {m["shell.allCompetitions"]()}
             </Menu.Item>
           </Menu.Popup>

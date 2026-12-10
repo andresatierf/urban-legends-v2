@@ -25,7 +25,13 @@ const PAGE_SIZE = 20;
  * live. `onLayout` reports the section's offset in its parent, for My Team's
  * `?focus=ledger` to scroll to.
  */
-export function TeamLedger({ teamId, onLayout }: { teamId: Id<"teams">; onLayout?: (y: number) => void }) {
+export function TeamLedger({
+  teamId,
+  onLayout,
+}: {
+  teamId: Id<"teams">;
+  onLayout?: (y: number) => void;
+}) {
   const [limit, setLimit] = useState(PAGE_SIZE);
   // The last page stays up while a longer one loads, but never another Team's.
   const page = useHeldPage(useQuery(api.ledger.listForTeam, { teamId, limit }), teamId);
@@ -36,7 +42,10 @@ export function TeamLedger({ teamId, onLayout }: { teamId: Id<"teams">; onLayout
       className="gap-3"
       onLayout={onLayout && ((event) => onLayout(event.nativeEvent.layout.y))}
     >
-      <Text accessibilityRole="header" className="font-heading text-lg font-semibold text-foreground">
+      <Text
+        accessibilityRole="header"
+        className="font-heading text-lg font-semibold text-foreground"
+      >
         {m["ledger.title"]()}
       </Text>
       <LedgerRows page={page} />
@@ -91,7 +100,10 @@ function ledgerTarget(href: string | undefined): Href | undefined {
 function LedgerRowView({ row }: { row: LedgerRow }) {
   const competition = useCompetition();
   return (
-    <View testID={`ledger-row-${row.ledgerId}`} className="gap-1 rounded-lg border border-border bg-card p-4">
+    <View
+      testID={`ledger-row-${row.ledgerId}`}
+      className="gap-1 rounded-lg border border-border bg-card p-4"
+    >
       <View className="flex-row items-center gap-3">
         <LedgerWho user={row.user} />
         <Text
@@ -105,9 +117,15 @@ function LedgerRowView({ row }: { row: LedgerRow }) {
         <Text className="font-sans text-sm text-muted-foreground">
           {formatInstant(row.occurredAt, competition.timezone)}
         </Text>
-        {row.reversed && <Text className="font-sans text-sm font-medium text-primary">{m["ledger.reversed"]()}</Text>}
+        {row.reversed && (
+          <Text className="font-sans text-sm font-medium text-primary">
+            {m["ledger.reversed"]()}
+          </Text>
+        )}
       </View>
-      {row.reason !== undefined && <Text className="font-sans text-sm text-card-foreground">{row.reason}</Text>}
+      {row.reason !== undefined && (
+        <Text className="font-sans text-sm text-card-foreground">{row.reason}</Text>
+      )}
     </View>
   );
 }
@@ -121,7 +139,8 @@ function LedgerWho({ user }: { user: LedgerRow["user"] }) {
 function LedgerSource({ row }: { row: LedgerRow }) {
   const source = row.label ?? SOURCE_NAME[row.sourceKind]();
   const target = ledgerTarget(row.href);
-  if (target === undefined) return <Text className="font-sans text-sm text-muted-foreground">{source}</Text>;
+  if (target === undefined)
+    return <Text className="font-sans text-sm text-muted-foreground">{source}</Text>;
 
   return (
     <Link href={target} asChild>

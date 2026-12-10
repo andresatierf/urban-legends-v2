@@ -1658,11 +1658,13 @@ const entryBasis = {
 
 test("Entry approval's two per-Participation ledger rows round-trip", async () => {
   const t = convexTest(schema, modules);
-  const { actorId, competitionId, teamId, teammateId, entryId, participationIds } =
-    await seedEntry(t, {
+  const { actorId, competitionId, teamId, teammateId, entryId, participationIds } = await seedEntry(
+    t,
+    {
       entry: { status: "approved", reviewedAt: 1_700_300_001_000 },
       participation: { fulfilledAt: 1_700_300_000_500 },
-    });
+    },
+  );
 
   const ids = await t.run(async (ctx) =>
     Promise.all(
@@ -1974,9 +1976,7 @@ test("all five ledger indexes find the row for each source variant", async () =>
       .unique(),
     byMissionClaim: await ctx.db
       .query("ledger")
-      .withIndex("by_mission_claim", (q) =>
-        q.eq("source.missionClaimId", claimSeed.missionClaimId),
-      )
+      .withIndex("by_mission_claim", (q) => q.eq("source.missionClaimId", claimSeed.missionClaimId))
       .unique(),
     byReversalOf: await ctx.db
       .query("ledger")
@@ -2303,9 +2303,7 @@ test("all three notifications indexes find the row", async () => {
     // The unread count reads exactly this: recipient plus a missing `readAt`.
     byUserAndReadAt: await ctx.db
       .query("notifications")
-      .withIndex("by_user_and_readAt", (q) =>
-        q.eq("userId", first.actorId).eq("readAt", undefined),
-      )
+      .withIndex("by_user_and_readAt", (q) => q.eq("userId", first.actorId).eq("readAt", undefined))
       .unique(),
     byUserAndCompetition: await ctx.db
       .query("notifications")

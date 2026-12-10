@@ -78,8 +78,7 @@ export const listUsers = query({
     return (await ctx.db.query("users").collect())
       .filter(
         (user) =>
-          user.deletedAt === undefined &&
-          (search === undefined || matchesUserQuery(user, search)),
+          user.deletedAt === undefined && (search === undefined || matchesUserQuery(user, search)),
       )
       .map((user) => ({ ...userEntry(user), systemRoles: rolesByUser.get(user._id) ?? [] }));
   },

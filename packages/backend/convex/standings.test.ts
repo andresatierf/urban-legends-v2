@@ -127,7 +127,11 @@ function seedTeamMember(
   });
 }
 
-async function seedSystemRole(t: TestBackend, userId: Id<"users">, role: Doc<"systemRoles">["role"]) {
+async function seedSystemRole(
+  t: TestBackend,
+  userId: Id<"users">,
+  role: Doc<"systemRoles">["role"],
+) {
   await t.run((ctx) =>
     ctx.db.insert("systemRoles", { userId, role, createdBy: userId, updatedAt: 1000 }),
   );
@@ -243,7 +247,9 @@ function handSum(rows: Doc<"ledger">[], keep: (row: Doc<"ledger">) => boolean) {
 
 // The real soft-delete, which also ends every live stint on the Team.
 function softDelete(t: TestBackend, teamId: Id<"teams">, deletedBy: Id<"users">) {
-  return t.run(async (ctx) => softDeleteTeam(ctx, (await ctx.db.get("teams", teamId))!, deletedBy, 2000));
+  return t.run(async (ctx) =>
+    softDeleteTeam(ctx, (await ctx.db.get("teams", teamId))!, deletedBy, 2000),
+  );
 }
 
 function as(t: TestBackend, clerkUserId: string) {
@@ -396,7 +402,9 @@ describe("standings.forCompetition", () => {
       "notFound",
     );
     expect(
-      await refusalCode(as(t, "user_player").query(api.standings.forCompetition, { competitionId })),
+      await refusalCode(
+        as(t, "user_player").query(api.standings.forCompetition, { competitionId }),
+      ),
     ).toBe("notFound");
   });
 

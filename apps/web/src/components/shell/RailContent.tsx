@@ -28,7 +28,9 @@ export function RailContent({ competition, grants, user }: Props) {
   return (
     <div className="flex h-full flex-col gap-4 p-3">
       <Switcher competition={competition} />
-      {competition !== undefined && grants !== undefined && <Sections competition={competition} grants={grants} />}
+      {competition !== undefined && grants !== undefined && (
+        <Sections competition={competition} grants={grants} />
+      )}
       <div className="mt-auto flex items-center justify-between gap-2 border-t border-sidebar-border pt-3">
         {user === undefined ? (
           <>
@@ -37,7 +39,10 @@ export function RailContent({ competition, grants, user }: Props) {
           </>
         ) : (
           <>
-            <Link to="/profile" className="min-w-0 rounded-md px-2 py-1.5 text-sm hover:bg-sidebar-accent">
+            <Link
+              to="/profile"
+              className="min-w-0 rounded-md px-2 py-1.5 text-sm hover:bg-sidebar-accent"
+            >
               <UserIdentity user={user} />
             </Link>
             <InboxBell />
@@ -82,9 +87,13 @@ function Sections({ competition, grants }: { competition: ShellCompetition; gran
 
       {visible("entries") && (
         <div className="flex flex-col gap-0.5">
-          <p className="px-2 text-xs font-medium text-muted-foreground">{m["section.yourTeam"]()}</p>
+          <p className="px-2 text-xs font-medium text-muted-foreground">
+            {m["section.yourTeam"]()}
+          </p>
           <ul className="flex flex-col gap-0.5">
-            {teamId !== undefined && <SectionLink to={`${href("teams")}/${teamId}`} label={m["section.myTeam"]()} />}
+            {teamId !== undefined && (
+              <SectionLink to={`${href("teams")}/${teamId}`} label={m["section.myTeam"]()} />
+            )}
             <SectionLink to={href("entries")} label={m["section.entries"]()} />
           </ul>
         </div>
@@ -111,7 +120,10 @@ function Sections({ competition, grants }: { competition: ShellCompetition; gran
             <li>
               <ul className="ml-3 flex flex-col gap-0.5 border-l border-sidebar-border pl-2">
                 <SectionLink to={href("manage")} label={m["section.lifecycle"]()} exact />
-                <SectionLink to={href("manage/configuration")} label={m["section.configuration"]()} />
+                <SectionLink
+                  to={href("manage/configuration")}
+                  label={m["section.configuration"]()}
+                />
                 <SectionLink to={href("manage/missions")} label={m["section.manageMissions"]()} />
                 <SectionLink to={href("manage/roles")} label={m["section.roles"]()} />
                 <SectionLink to={href("manage/ledger")} label={m["section.ledger"]()} />
@@ -126,7 +138,10 @@ function Sections({ competition, grants }: { competition: ShellCompetition; gran
 
 export function SignInLink() {
   return (
-    <Link to="/sign-in" className="rounded-md px-2 py-1.5 text-sm font-medium hover:bg-sidebar-accent">
+    <Link
+      to="/sign-in"
+      className="rounded-md px-2 py-1.5 text-sm font-medium hover:bg-sidebar-accent"
+    >
       {m["shell.signIn"]()}
     </Link>
   );

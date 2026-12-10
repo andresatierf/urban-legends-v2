@@ -13,7 +13,9 @@ import { STATUS_LABEL } from "../../competition/status";
 export default function SwitchCompetition() {
   const { competition, competitions } = useSelectedCompetition();
   const select = useSwitchCompetition();
-  const open = competitions.filter((row) => row.status === "registration" || row.status === "active");
+  const open = competitions.filter(
+    (row) => row.status === "registration" || row.status === "active",
+  );
   const past = competitions.filter((row) => row.status === "ended");
 
   const item = (row: CompetitionRow) => {
@@ -41,7 +43,10 @@ export default function SwitchCompetition() {
       {open.map(item)}
       {past.length > 0 && (
         <View className="gap-3 pt-3">
-          <Text accessibilityRole="header" className="font-heading text-lg font-semibold text-foreground">
+          <Text
+            accessibilityRole="header"
+            className="font-heading text-lg font-semibold text-foreground"
+          >
             {m["competition.past"]()}
           </Text>
           {past.map(item)}

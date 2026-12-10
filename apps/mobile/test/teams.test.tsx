@@ -46,7 +46,9 @@ function nightOwlsOf(t: TestBackend) {
 
 function teamsNamed(t: TestBackend, name: string) {
   return act(() =>
-    t.run(async (ctx) => (await ctx.db.query("teams").collect()).filter((row) => row.name === name)),
+    t.run(async (ctx) =>
+      (await ctx.db.query("teams").collect()).filter((row) => row.name === name),
+    ),
   );
 }
 
@@ -80,7 +82,10 @@ test("the Teams tab lists each Team in name order with its Captain, head count a
 });
 
 test("once registration has closed, the Teams tab lists the Teams but offers no Create a Team", async () => {
-  const { screen } = await renderAt("/teams", { as: "user_fresh", seed: (t) => seedSpectator(t, "active") });
+  const { screen } = await renderAt("/teams", {
+    as: "user_fresh",
+    seed: (t) => seedSpectator(t, "active"),
+  });
 
   expect(await screen.findByRole("link", { name: /Night Owls/ })).toBeTruthy();
   expect(screen.getByRole("link", { name: /Aardvarks/ })).toBeTruthy();
@@ -94,7 +99,8 @@ test("with no Teams, the Teams tab says so and still offers Create a Team during
       const competitionId = await seedSeason(t, "2026", "registration");
       await t.run(async (ctx) => {
         for (const row of await ctx.db.query("teamMembers").collect()) await ctx.db.delete(row._id);
-        for (const row of await ctx.db.query("joinRequests").collect()) await ctx.db.delete(row._id);
+        for (const row of await ctx.db.query("joinRequests").collect())
+          await ctx.db.delete(row._id);
         const teams = await ctx.db
           .query("teams")
           .withIndex("by_competition", (q) => q.eq("competitionId", competitionId))
@@ -111,7 +117,10 @@ test("with no Teams, the Teams tab says so and still offers Create a Team during
 });
 
 test("pressing a row opens the Team screen with its roster, the Captain marked", async () => {
-  const { screen, t } = await renderAt("/teams", { as: "user_fresh", seed: (t) => seedSpectator(t) });
+  const { screen, t } = await renderAt("/teams", {
+    as: "user_fresh",
+    seed: (t) => seedSpectator(t),
+  });
 
   fireEvent.press(await screen.findByRole("link", { name: /Night Owls/ }));
 
@@ -119,7 +128,9 @@ test("pressing a row opens the Team screen with its roster, the Captain marked",
   await waitFor(() => expect(screen.getPathname()).toBe(`/teams/${teamId}`));
   await expectNightOwlsRoster(screen, t);
   // The pushed header is native: under jest it is only its config's props.
-  expect(screen.UNSAFE_queryAllByProps({ title: "Team", hidden: false, hideBackButton: false })).not.toHaveLength(0);
+  expect(
+    screen.UNSAFE_queryAllByProps({ title: "Team", hidden: false, hideBackButton: false }),
+  ).not.toHaveLength(0);
   expect(router.canGoBack()).toBe(true);
 });
 
@@ -143,20 +154,30 @@ test("a Team of another Competition is not found on the Team screen", async () =
 });
 
 test("Create a Team offers a name and the two join policies, Open by default", async () => {
-  const { screen } = await renderAt("/teams/new", { as: "user_fresh", seed: (t) => seedSpectator(t) });
+  const { screen } = await renderAt("/teams/new", {
+    as: "user_fresh",
+    seed: (t) => seedSpectator(t),
+  });
 
   expect(await screen.findByLabelText("Name")).toBeTruthy();
-  expect(screen.getByRole("radio", { name: /Open/ }).props.accessibilityState).toMatchObject({ checked: true });
-  expect(screen.getByRole("radio", { name: /Invite only/ }).props.accessibilityState).toMatchObject({
-    checked: false,
+  expect(screen.getByRole("radio", { name: /Open/ }).props.accessibilityState).toMatchObject({
+    checked: true,
   });
+  expect(screen.getByRole("radio", { name: /Invite only/ }).props.accessibilityState).toMatchObject(
+    {
+      checked: false,
+    },
+  );
 });
 
 test.each([
   ["a blank name", "   "],
   ["a 41-character name", "x".repeat(41)],
 ])("Create a Team refuses %s before sending anything", async (_, name) => {
-  const { screen, t, mutation } = await renderAt("/teams/new", { as: "user_fresh", seed: (t) => seedSpectator(t) });
+  const { screen, t, mutation } = await renderAt("/teams/new", {
+    as: "user_fresh",
+    seed: (t) => seedSpectator(t),
+  });
 
   fireEvent.changeText(await screen.findByLabelText("Name"), name);
   fireEvent.press(screen.getByRole("button", { name: "Create team" }));
@@ -169,7 +190,10 @@ test.each([
 });
 
 test("creating a Team makes the creator its Captain and opens My Team", async () => {
-  const { screen, t } = await renderAt("/teams", { as: "user_fresh", seed: (t) => seedSpectator(t) });
+  const { screen, t } = await renderAt("/teams", {
+    as: "user_fresh",
+    seed: (t) => seedSpectator(t),
+  });
 
   fireEvent.press(await screen.findByRole("link", { name: "Create a Team" }));
   await waitFor(() => expect(screen.getPathname()).toBe("/teams/new"));
@@ -189,7 +213,9 @@ test("creating a Team makes the creator its Captain and opens My Team", async ()
         .collect(),
     ),
   );
-  expect(stints.map(({ userId, role }) => ({ userId, role }))).toEqual([{ userId: creatorId, role: "captain" }]);
+  expect(stints.map(({ userId, role }) => ({ userId, role }))).toEqual([
+    { userId: creatorId, role: "captain" },
+  ]);
 
   expect(await screen.findByRole("header", { name: "Zebras" })).toBeTruthy();
   expect(screen.getByText("1 / 5")).toBeTruthy();
@@ -205,7 +231,10 @@ test("creating a Team makes the creator its Captain and opens My Team", async ()
 });
 
 test("a name another Team holds is refused inline under the submit button", async () => {
-  const { screen } = await renderAt("/teams/new", { as: "user_fresh", seed: (t) => seedSpectator(t) });
+  const { screen } = await renderAt("/teams/new", {
+    as: "user_fresh",
+    seed: (t) => seedSpectator(t),
+  });
 
   fireEvent.changeText(await screen.findByLabelText("Name"), "night owls");
   fireEvent.press(screen.getByRole("button", { name: "Create team" }));
@@ -215,7 +244,10 @@ test("a name another Team holds is refused inline under the submit button", asyn
 });
 
 test("My Team shows a Player's Team and its roster, the Captain marked", async () => {
-  const { screen, t } = await renderAt("/team", { as: "user_2026_member", seed: (t) => seedNamedSeason(t, "active") });
+  const { screen, t } = await renderAt("/team", {
+    as: "user_2026_member",
+    seed: (t) => seedNamedSeason(t, "active"),
+  });
 
   await expectNightOwlsRoster(screen, t);
 });
@@ -249,8 +281,13 @@ test("Home's Browse Teams opens the Teams tab", async () => {
 });
 
 test("Home tells a Spectator after registration that they are following", async () => {
-  const { screen } = await renderAt("/", { as: "user_fresh", seed: (t) => seedSpectator(t, "active") });
+  const { screen } = await renderAt("/", {
+    as: "user_fresh",
+    seed: (t) => seedSpectator(t, "active"),
+  });
 
-  expect(await screen.findByText("Registration is closed: you are following this competition.")).toBeTruthy();
+  expect(
+    await screen.findByText("Registration is closed: you are following this competition."),
+  ).toBeTruthy();
   expect(screen.queryByRole("link", { name: "Create a Team" })).toBeNull();
 });

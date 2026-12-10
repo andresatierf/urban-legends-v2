@@ -23,7 +23,9 @@ const renderSettings = (seed: (t: TestBackend) => Promise<unknown> = seedLia) =>
 
 // Read outside t.run, which returns undefined as null.
 const storedCategories = (t: TestBackend) =>
-  act(async () => (await t.run((ctx) => ctx.db.query("notificationPreferences").first()))?.categories);
+  act(
+    async () => (await t.run((ctx) => ctx.db.query("notificationPreferences").first()))?.categories,
+  );
 
 const permission = (status: Notifications.PermissionStatus) =>
   jest.mocked(Notifications.getPermissionsAsync).mockResolvedValue({
@@ -34,7 +36,8 @@ const permission = (status: Notifications.PermissionStatus) =>
   });
 
 type Screen = Awaited<ReturnType<typeof renderSettings>>["screen"];
-const values = (screen: Screen) => SWITCHES.map((name) => screen.getByRole("switch", { name }).props.value);
+const values = (screen: Screen) =>
+  SWITCHES.map((name) => screen.getByRole("switch", { name }).props.value);
 
 test("every switch is on while no preferences are stored", async () => {
   const { screen } = await renderSettings();
@@ -70,7 +73,11 @@ test("with one Category off, All categories starts off and switching it on turns
   const { screen, t } = await renderSettings(async (t) => {
     const userId = await seedLia(t);
     await t.run((ctx) =>
-      ctx.db.insert("notificationPreferences", { userId, categories: { review: { push: false } }, updatedAt: 1 }),
+      ctx.db.insert("notificationPreferences", {
+        userId,
+        categories: { review: { push: false } },
+        updatedAt: 1,
+      }),
     );
   });
 
@@ -96,7 +103,9 @@ test("when the system has denied push, Settings says so, links to the system set
   expect(openSettings).toHaveBeenCalledTimes(1);
 
   fireEvent(screen.getByRole("switch", { name: "Roles" }), "valueChange", false);
-  await waitFor(() => expect(screen.getByRole("switch", { name: "Roles" }).props.value).toBe(false));
+  await waitFor(() =>
+    expect(screen.getByRole("switch", { name: "Roles" }).props.value).toBe(false),
+  );
   expect(await storedCategories(t)).toEqual({ roles: { push: false } });
 });
 

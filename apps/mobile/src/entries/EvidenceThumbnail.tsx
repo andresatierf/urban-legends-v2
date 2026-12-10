@@ -6,7 +6,11 @@ import { Link } from "expo-router";
 import { Image, Pressable, View } from "react-native";
 
 /** A row of Evidence thumbnails, numbered from 1; nothing when there is none. */
-export function EvidenceStrip({ evidenceIds }: { evidenceIds: readonly Id<"evidence">[] | undefined }) {
+export function EvidenceStrip({
+  evidenceIds,
+}: {
+  evidenceIds: readonly Id<"evidence">[] | undefined;
+}) {
   if (evidenceIds === undefined || evidenceIds.length === 0) return null;
 
   return (

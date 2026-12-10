@@ -21,7 +21,12 @@ export function SelectField({
 }) {
   return (
     <Field id={id} label={label}>
-      <select id={id} value={value} onChange={(event) => onChange(event.target.value)} className={fieldControl}>
+      <select
+        id={id}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className={fieldControl}
+      >
         {children}
       </select>
     </Field>

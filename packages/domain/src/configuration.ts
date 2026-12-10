@@ -57,8 +57,7 @@ export const PRESETS: Record<
 > = {
   "2025": {
     label: "Urban Legends 2025",
-    description:
-      "Last year's format: a ratio group rule and one entry per person per day.",
+    description: "Last year's format: a ratio group rule and one entry per person per day.",
     config: {
       timezone: "Europe/Lisbon",
       scoring: {

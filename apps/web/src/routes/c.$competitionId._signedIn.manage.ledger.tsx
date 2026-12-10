@@ -49,8 +49,12 @@ function ManageLedger() {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="font-heading text-3xl font-semibold tracking-tight">{m["section.ledger"]()}</h1>
-        {!ended && teams.teams.length > 0 && <Button onClick={() => setPosting(true)}>{m["ledger.post"]()}</Button>}
+        <h1 className="font-heading text-3xl font-semibold tracking-tight">
+          {m["section.ledger"]()}
+        </h1>
+        {!ended && teams.teams.length > 0 && (
+          <Button onClick={() => setPosting(true)}>{m["ledger.post"]()}</Button>
+        )}
       </div>
       {ended && <p className="rounded-lg bg-muted px-4 py-3 text-sm">{m["ledger.ended"]()}</p>}
       <LedgerFilters
@@ -68,7 +72,12 @@ function ManageLedger() {
           page={page}
           onShowMore={() => setLimit((current) => current + LEDGER_PAGE)}
           renderRow={(row) => (
-            <LedgerRow key={row.ledgerId} row={row} team={row.team.name} timeZone={competition.timezone}>
+            <LedgerRow
+              key={row.ledgerId}
+              row={row}
+              team={row.team.name}
+              timeZone={competition.timezone}
+            >
               {!ended && reversible(row) && (
                 <Button variant="outline" size="sm" onClick={() => setReversing(row)}>
                   {m["ledger.reverse"]()}
@@ -78,7 +87,12 @@ function ManageLedger() {
           )}
         />
       )}
-      <PostDialog open={posting} teams={teams.teams} filteredTeamId={filters.teamId} onClose={() => setPosting(false)} />
+      <PostDialog
+        open={posting}
+        teams={teams.teams}
+        filteredTeamId={filters.teamId}
+        onClose={() => setPosting(false)}
+      />
       <ReverseDialog row={reversing} onClose={() => setReversing(null)} />
     </div>
   );
@@ -88,7 +102,11 @@ type Filters = { teamId?: Id<"teams"> | undefined; sourceKind?: SourceKind | und
 
 // The rows under the filters, keeping the last filter's page off screen until
 // the new one's lands.
-function useFilteredLedger(competitionId: Id<"competitions">, { teamId, sourceKind }: Filters, limit: number) {
+function useFilteredLedger(
+  competitionId: Id<"competitions">,
+  { teamId, sourceKind }: Filters,
+  limit: number,
+) {
   return useHeldPage(
     useQuery(api.ledger.listForCompetition, {
       competitionId,
@@ -116,7 +134,9 @@ function PostDialog({
     <FormDialog open={open} onOpenChange={(next) => !next && onClose()} title={m["ledger.post"]()}>
       <PostForm
         teams={teams}
-        initialTeamId={teams.find((team) => team.teamId === filteredTeamId)?.teamId ?? teams[0]?.teamId}
+        initialTeamId={
+          teams.find((team) => team.teamId === filteredTeamId)?.teamId ?? teams[0]?.teamId
+        }
         onDone={onClose}
       />
     </FormDialog>
@@ -159,7 +179,9 @@ function LedgerFilters({
         id={`${filterId}-team`}
         label={m["ledger.filterTeam"]()}
         value={teamId ?? ""}
-        onChange={(value) => onChange({ ...filters, teamId: teams.find((team) => team.teamId === value)?.teamId })}
+        onChange={(value) =>
+          onChange({ ...filters, teamId: teams.find((team) => team.teamId === value)?.teamId })
+        }
       >
         <option value="">{m["ledger.allTeams"]()}</option>
         {teams.map((team) => (
@@ -172,7 +194,9 @@ function LedgerFilters({
         id={`${filterId}-source`}
         label={m["ledger.filterSource"]()}
         value={sourceKind ?? ""}
-        onChange={(value) => onChange({ ...filters, sourceKind: LEDGER_SOURCES.find(([kind]) => kind === value)?.[0] })}
+        onChange={(value) =>
+          onChange({ ...filters, sourceKind: LEDGER_SOURCES.find(([kind]) => kind === value)?.[0] })
+        }
       >
         <option value="">{m["ledger.allSources"]()}</option>
         {LEDGER_SOURCES.map(([kind, name]) => (
@@ -190,5 +214,9 @@ function LedgerFilters({
 function TeamTotal({ teamId }: { teamId: Id<"teams"> }) {
   const points = useQuery(api.standings.forTeam, { teamId });
   if (points === undefined) return null;
-  return <p className="pb-2 text-sm font-medium tabular-nums">{m["standings.points"]({ count: points.total })}</p>;
+  return (
+    <p className="pb-2 text-sm font-medium tabular-nums">
+      {m["standings.points"]({ count: points.total })}
+    </p>
+  );
 }

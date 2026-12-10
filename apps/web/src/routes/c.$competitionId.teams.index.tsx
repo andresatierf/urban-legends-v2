@@ -35,7 +35,9 @@ function TeamsList() {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 p-6">
       <div className="flex items-center justify-between gap-4">
-        <h1 className="font-heading text-3xl font-semibold tracking-tight">{m["section.teams"]()}</h1>
+        <h1 className="font-heading text-3xl font-semibold tracking-tight">
+          {m["section.teams"]()}
+        </h1>
         {create}
       </div>
       {data === undefined ? (
@@ -47,7 +49,10 @@ function TeamsList() {
           ) : (
             <ul className={list}>
               {data.teams.map((team) => (
-                <li key={team.teamId} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
+                <li
+                  key={team.teamId}
+                  className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3"
+                >
                   <Link
                     to="/c/$competitionId/teams/$teamId"
                     params={{ competitionId, teamId: team.teamId }}
@@ -59,7 +64,9 @@ function TeamsList() {
                   <span className="text-sm text-muted-foreground">
                     {m["teams.memberCount"]({ count: team.memberCount, max: team.max })}
                   </span>
-                  <span className="text-sm text-muted-foreground">{m[`teams.joinPolicy.${team.joinPolicy}`]()}</span>
+                  <span className="text-sm text-muted-foreground">
+                    {m[`teams.joinPolicy.${team.joinPolicy}`]()}
+                  </span>
                   {joining && <RowAction team={team} />}
                 </li>
               ))}

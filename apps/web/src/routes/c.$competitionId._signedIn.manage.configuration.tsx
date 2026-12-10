@@ -51,7 +51,12 @@ function ConfigurationPage() {
         toast.success(m["configuration.saved"]({ version }));
       })
       .catch((error: unknown) =>
-        saveRefused(error, { sent, stored: base.config, onConflict: () => setConflict(true), onRestore: setDraft }),
+        saveRefused(error, {
+          sent,
+          stored: base.config,
+          onConflict: () => setConflict(true),
+          onRestore: setDraft,
+        }),
       )
       .finally(() => setPending(false));
   };
@@ -128,7 +133,12 @@ function saveRefused(
     stored,
     onConflict,
     onRestore,
-  }: { sent: Configuration; stored: Configuration; onConflict: () => void; onRestore: (config: Configuration) => void },
+  }: {
+    sent: Configuration;
+    stored: Configuration;
+    onConflict: () => void;
+    onRestore: (config: Configuration) => void;
+  },
 ) {
   const code = refusalCode(error);
   if (code === "configurationConflict") return onConflict();
@@ -218,10 +228,17 @@ function Snapshot({
   return (
     <>
       <div className="flex flex-col gap-1">
-        <h2 className="font-heading text-xl font-semibold">{m["configuration.version"]({ version })}</h2>
+        <h2 className="font-heading text-xl font-semibold">
+          {m["configuration.version"]({ version })}
+        </h2>
         <p className="text-sm text-muted-foreground">{m["configuration.snapshot"]()}</p>
       </div>
-      <ConfigurationForm value={snapshot.config} issues={[]} timezoneLocked={timezoneLocked} readOnly />
+      <ConfigurationForm
+        value={snapshot.config}
+        issues={[]}
+        timezoneLocked={timezoneLocked}
+        readOnly
+      />
       <div className="flex gap-2">
         <Button variant="outline" size="lg" onClick={onBack}>
           {m["configuration.back"]()}

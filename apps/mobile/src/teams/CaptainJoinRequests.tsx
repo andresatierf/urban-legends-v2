@@ -42,13 +42,28 @@ export function CaptainJoinRequests({ teamId }: { teamId: Id<"teams"> }) {
   );
 }
 
-function Section({ title, empty, children }: { title: string; empty: string; children: ReactNode[] }) {
+function Section({
+  title,
+  empty,
+  children,
+}: {
+  title: string;
+  empty: string;
+  children: ReactNode[];
+}) {
   return (
     <View className="gap-3">
-      <Text accessibilityRole="header" className="font-heading text-lg font-semibold text-foreground">
+      <Text
+        accessibilityRole="header"
+        className="font-heading text-lg font-semibold text-foreground"
+      >
         {title}
       </Text>
-      {children.length === 0 ? <Text className="font-sans text-muted-foreground">{empty}</Text> : children}
+      {children.length === 0 ? (
+        <Text className="font-sans text-muted-foreground">{empty}</Text>
+      ) : (
+        children
+      )}
     </View>
   );
 }
@@ -60,9 +75,14 @@ function RequestRow({ request }: { request: Pending }) {
   const { joinRequestId } = request;
 
   return (
-    <View testID={`request-${joinRequestId}`} className="gap-2 rounded-lg border border-border bg-card p-4">
+    <View
+      testID={`request-${joinRequestId}`}
+      className="gap-2 rounded-lg border border-border bg-card p-4"
+    >
       <UserIdentity user={request.user} />
-      {request.message !== undefined && <Text className="font-sans text-card-foreground">{request.message}</Text>}
+      {request.message !== undefined && (
+        <Text className="font-sans text-card-foreground">{request.message}</Text>
+      )}
       <DecisionButtons
         rejectLabel={m["teams.reject"]()}
         pending={refusal.pending}
@@ -80,7 +100,10 @@ function InviteRow({ invite }: { invite: Pending }) {
   const { joinRequestId } = invite;
 
   return (
-    <View testID={`invite-${joinRequestId}`} className="gap-2 rounded-lg border border-border bg-card p-4">
+    <View
+      testID={`invite-${joinRequestId}`}
+      className="gap-2 rounded-lg border border-border bg-card p-4"
+    >
       <UserIdentity user={invite.user} />
       <ActionButton
         label={m["teams.cancelInvite"]()}
@@ -106,7 +129,8 @@ function Invitees({
   onPick: (userId: Id<"users">) => void;
 }) {
   if (results === undefined) return null;
-  if (results.length === 0) return <Text className="font-sans text-muted-foreground">{m["teams.noInvitees"]()}</Text>;
+  if (results.length === 0)
+    return <Text className="font-sans text-muted-foreground">{m["teams.noInvitees"]()}</Text>;
 
   return (
     <View accessibilityRole="radiogroup" className="gap-2">
@@ -136,7 +160,10 @@ function InviteSheet({ teamId, onClose }: { teamId: Id<"teams">; onClose: () => 
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<Id<"users"> | undefined>(undefined);
   const [message, setMessage] = useState("");
-  const results = useQuery(api.teams.searchInvitees, query.trim() === "" ? "skip" : { teamId, query });
+  const results = useQuery(
+    api.teams.searchInvitees,
+    query.trim() === "" ? "skip" : { teamId, query },
+  );
   // A pick counts only while its radio is on screen, so a changed search never
   // invites someone the Captain can no longer see.
   const invitee = results?.find(({ userId }) => userId === picked)?.userId;
@@ -144,7 +171,8 @@ function InviteSheet({ teamId, onClose }: { teamId: Id<"teams">; onClose: () => 
   const send = async () => {
     if (invitee === undefined) return;
     const trimmed = message.trim();
-    if (await refusal.run(() => invite({ teamId, userId: invitee, message: trimmed || undefined }))) onClose();
+    if (await refusal.run(() => invite({ teamId, userId: invitee, message: trimmed || undefined })))
+      onClose();
   };
 
   return (

@@ -418,12 +418,18 @@ type CompetitionLedgerRowView = LedgerRowView & { team: { teamId: Id<"teams">; n
 // route. An Entry row: the Entry's Tier label, read by key from the current
 // Configuration (the `tierInUse` guard keeps the key present). A MissionClaim
 // row: the Mission's current title and the claim under its Mission.
-async function sourceTarget(ctx: QueryCtx, row: Doc<"ledger">): Promise<Pick<LedgerRowView, "label" | "href">> {
+async function sourceTarget(
+  ctx: QueryCtx,
+  row: Doc<"ledger">,
+): Promise<Pick<LedgerRowView, "label" | "href">> {
   switch (row.source.kind) {
     case "entry": {
       const entry = (await ctx.db.get("entries", row.source.entryId))!;
       const competition = (await ctx.db.get("competitions", row.competitionId))!;
-      return { label: findTier(competition.config, entry.tier)?.label ?? entry.tier, href: `entries/${entry._id}` };
+      return {
+        label: findTier(competition.config, entry.tier)?.label ?? entry.tier,
+        href: `entries/${entry._id}`,
+      };
     }
     case "missionClaim": {
       const claim = (await ctx.db.get("missionClaims", row.source.missionClaimId))!;
@@ -545,7 +551,10 @@ export const adjustmentTargets = query({
       .collect();
     const userIds = [...new Set(stints.map((stint) => stint.userId))];
     return Promise.all(
-      userIds.map(async (userId) => ({ userId, user: userIdentity(await ctx.db.get("users", userId)) })),
+      userIds.map(async (userId) => ({
+        userId,
+        user: userIdentity(await ctx.db.get("users", userId)),
+      })),
     );
   },
 });

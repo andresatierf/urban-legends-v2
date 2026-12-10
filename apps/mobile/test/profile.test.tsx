@@ -16,7 +16,12 @@ afterEach(() => {
 const seedLia =
   (fields: { timezone?: string } = {}) =>
   (t: TestBackend) =>
-    seedUser(t, "user_lia", { firstName: "Lia", email: "lia@example.test", locale: "en", ...fields });
+    seedUser(t, "user_lia", {
+      firstName: "Lia",
+      email: "lia@example.test",
+      locale: "en",
+      ...fields,
+    });
 
 const storedTimezone = (t: TestBackend) =>
   // Read outside t.run, which returns undefined as null.
@@ -50,7 +55,10 @@ test("searching for a zone and picking it stores it and shows it as the display 
 });
 
 test("choosing the device timezone clears the stored zone", async () => {
-  const { screen, t } = await renderAt("/profile", { as: "user_lia", seed: seedLia({ timezone: "Asia/Tokyo" }) });
+  const { screen, t } = await renderAt("/profile", {
+    as: "user_lia",
+    seed: seedLia({ timezone: "Asia/Tokyo" }),
+  });
 
   expect(current(await screen.findByTestId("timezone-current"))).toBe("Asia/Tokyo");
 

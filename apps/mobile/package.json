@@ -2,7 +2,6 @@
   "name": "@urban-legends/mobile",
   "version": "0.0.0",
   "private": true,
-  "//": "@testing-library/react-native is pinned to 13.3.3: expo-router/testing-library's renderRouter is not compatible with RNTL 14 (expo/expo#47444). Lift the pin at SDK 58.",
   "main": "index.ts",
   "scripts": {
     "dev": "expo start",
@@ -55,5 +54,6 @@
     "jest-expo": "~57.0.5",
     "react-test-renderer": "19.2.3",
     "typescript": "catalog:"
-  }
+  },
+  "//": "@testing-library/react-native is pinned to 13.3.3: expo-router/testing-library's renderRouter is not compatible with RNTL 14 (expo/expo#47444). Lift the pin at SDK 58."
 }

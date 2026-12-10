@@ -7,13 +7,21 @@ import type { FunctionReturnType } from "convex/server";
 import { Redirect, useRouter } from "expo-router";
 import { useState } from "react";
 import { ScrollView, View } from "react-native";
-import { type CompetitionRow, useCompetition } from "../../../competition/SelectedCompetitionProvider";
+import {
+  type CompetitionRow,
+  useCompetition,
+} from "../../../competition/SelectedCompetitionProvider";
 import { teamIdIn } from "../../../competition/standing";
 import { ActionButton } from "../../../components/ActionButton";
 import { EmptyState } from "../../../components/EmptyState";
 import { InlineRefusal } from "../../../components/InlineRefusal";
 import { LoadingView } from "../../../components/LoadingView";
-import { type EntryDraft, EntryFields, entryDescriptionValid, RosterPicker } from "../../../entries/EntryFields";
+import {
+  type EntryDraft,
+  EntryFields,
+  entryDescriptionValid,
+  RosterPicker,
+} from "../../../entries/EntryFields";
 import { EvidencePicker } from "../../../entries/EvidencePicker";
 import { uploadAll } from "../../../entries/uploadAll";
 import { type PickedImage, useUploadImage } from "../../../entries/uploadImage";
@@ -38,13 +46,27 @@ export default function RecordEntry() {
   return <TeamRecordEntry competition={competition} teamId={teamId} />;
 }
 
-function TeamRecordEntry({ competition, teamId }: { competition: CompetitionRow; teamId: Id<"teams"> }) {
+function TeamRecordEntry({
+  competition,
+  teamId,
+}: {
+  competition: CompetitionRow;
+  teamId: Id<"teams">;
+}) {
   const session = useSession();
   const team = useQuery(api.teams.get, { teamId });
   const options = useQuery(api.entries.formOptions, { competitionId: competition._id });
 
-  if (team === undefined || options === undefined || session.state !== "signedIn") return <LoadingView />;
-  return <RecordEntryForm competition={competition} team={team} options={options} viewerId={session.viewer.user._id} />;
+  if (team === undefined || options === undefined || session.state !== "signedIn")
+    return <LoadingView />;
+  return (
+    <RecordEntryForm
+      competition={competition}
+      team={team}
+      options={options}
+      viewerId={session.viewer.user._id}
+    />
+  );
 }
 
 // Every check the client can make runs before anything is uploaded; the rest,
@@ -85,7 +107,8 @@ function RecordEntryForm({
     if (!entryDescriptionValid(draft.description)) {
       return m["entry.descriptionTooLong"]({ max: ENTRY_DESCRIPTION_MAX });
     }
-    if (images.length < min || images.length > max) return m["error.invalidEvidenceCount.range"]({ min, max });
+    if (images.length < min || images.length > max)
+      return m["error.invalidEvidenceCount.range"]({ min, max });
     return undefined;
   };
 
@@ -113,8 +136,17 @@ function RecordEntryForm({
   };
 
   return (
-    <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-6 p-6" keyboardShouldPersistTaps="handled">
-      <EntryFields tiers={options.tiers} timeZone={competition.timezone} value={draft} onChange={setDraft} />
+    <ScrollView
+      className="flex-1 bg-background"
+      contentContainerClassName="gap-6 p-6"
+      keyboardShouldPersistTaps="handled"
+    >
+      <EntryFields
+        tiers={options.tiers}
+        timeZone={competition.timezone}
+        value={draft}
+        onChange={setDraft}
+      />
       <RosterPicker team={team.roster} viewerId={viewerId} value={roster} onChange={setRoster} />
       <EvidencePicker images={images} onChange={setImages} max={max} />
       <View className="gap-2">

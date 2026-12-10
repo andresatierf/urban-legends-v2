@@ -10,7 +10,12 @@ import type { TestBackend } from "./client";
  * written through the ledger module so the Standings aggregate moves with it.
  * Its author is the Team's creator.
  */
-export function seedAdjustment(t: TestBackend, teamId: Id<"teams">, amount: number, userId?: Id<"users">) {
+export function seedAdjustment(
+  t: TestBackend,
+  teamId: Id<"teams">,
+  amount: number,
+  userId?: Id<"users">,
+) {
   return t.run(async (ctx) => {
     const team = await ctx.db.get(teamId);
     if (team === null) throw new Error(`no Team ${teamId}`);
@@ -32,7 +37,9 @@ export function ledgerTotal(t: TestBackend, teamId: Id<"teams">) {
     if (team === null) throw new Error(`no Team ${teamId}`);
     const rows = await ctx.db
       .query("ledger")
-      .withIndex("by_competition_and_team", (q) => q.eq("competitionId", team.competitionId).eq("teamId", teamId))
+      .withIndex("by_competition_and_team", (q) =>
+        q.eq("competitionId", team.competitionId).eq("teamId", teamId),
+      )
       .collect();
     return rows.reduce((total, row) => total + row.amount, 0);
   });

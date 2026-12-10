@@ -27,7 +27,9 @@ afterEach(() => {
 // Seed helpers stay in this file: a non-test module under convex/ would be
 // bundled by Convex.
 function seedUser(t: TestBackend, clerkUserId: string) {
-  return t.run((ctx) => ctx.db.insert("users", { clerkUserId, clerkUpdatedAt: 1000, updatedAt: 1000 }));
+  return t.run((ctx) =>
+    ctx.db.insert("users", { clerkUserId, clerkUpdatedAt: 1000, updatedAt: 1000 }),
+  );
 }
 
 function seedCompetition(
@@ -60,7 +62,14 @@ function seedTeam(
   extra: { deletedAt?: number } = {},
 ) {
   return t.run((ctx) =>
-    ctx.db.insert("teams", { competitionId, name, joinPolicy: "open", createdBy, updatedAt: 1000, ...extra }),
+    ctx.db.insert("teams", {
+      competitionId,
+      name,
+      joinPolicy: "open",
+      createdBy,
+      updatedAt: 1000,
+      ...extra,
+    }),
   );
 }
 
@@ -86,7 +95,9 @@ function seedTeamMember(
 }
 
 function seedSystemRole(t: TestBackend, userId: Id<"users">, role: Doc<"systemRoles">["role"]) {
-  return t.run((ctx) => ctx.db.insert("systemRoles", { userId, role, createdBy: userId, updatedAt: 1000 }));
+  return t.run((ctx) =>
+    ctx.db.insert("systemRoles", { userId, role, createdBy: userId, updatedAt: 1000 }),
+  );
 }
 
 function seedCompetitionRole(
@@ -96,7 +107,13 @@ function seedCompetitionRole(
   role: Doc<"competitionRoles">["role"],
 ) {
   return t.run((ctx) =>
-    ctx.db.insert("competitionRoles", { userId, competitionId, role, createdBy: userId, updatedAt: 1000 }),
+    ctx.db.insert("competitionRoles", {
+      userId,
+      competitionId,
+      role,
+      createdBy: userId,
+      updatedAt: 1000,
+    }),
   );
 }
 
@@ -130,7 +147,9 @@ describe("evidence.generateUploadUrl", () => {
     const t = testConvex(modules);
     const { competitionId } = await seedWorld(t);
 
-    const url = await as(t, "user_member").mutation(api.evidence.generateUploadUrl, { competitionId });
+    const url = await as(t, "user_member").mutation(api.evidence.generateUploadUrl, {
+      competitionId,
+    });
 
     expect(url).toMatch(/^https:\/\//);
   });
@@ -158,7 +177,9 @@ describe("evidence.generateUploadUrl", () => {
     await seedTeamMember(t, strangerId, await seedTeam(t, elsewhere, strangerId, "Elsewhere"));
 
     for (const caller of ["user_stranger", "user_leaver", "user_reviewer", "user_admin"]) {
-      expect(await refusalOf(as(t, caller).mutation(api.evidence.generateUploadUrl, { competitionId }))).toEqual({
+      expect(
+        await refusalOf(as(t, caller).mutation(api.evidence.generateUploadUrl, { competitionId })),
+      ).toEqual({
         code: "forbidden",
       });
     }
@@ -168,9 +189,17 @@ describe("evidence.generateUploadUrl", () => {
     const t = testConvex(modules);
     const { ownerId, competitionId } = await seedWorld(t);
     const ghostId = await seedUser(t, "user_ghost");
-    await seedTeamMember(t, ghostId, await seedTeam(t, competitionId, ownerId, "Gone", { deletedAt: 1500 }));
+    await seedTeamMember(
+      t,
+      ghostId,
+      await seedTeam(t, competitionId, ownerId, "Gone", { deletedAt: 1500 }),
+    );
 
-    expect(await refusalOf(as(t, "user_ghost").mutation(api.evidence.generateUploadUrl, { competitionId }))).toEqual({
+    expect(
+      await refusalOf(
+        as(t, "user_ghost").mutation(api.evidence.generateUploadUrl, { competitionId }),
+      ),
+    ).toEqual({
       code: "notFound",
     });
   });
@@ -179,12 +208,20 @@ describe("evidence.generateUploadUrl", () => {
     const t = testConvex(modules);
     const { competitionId } = await seedWorld(t, "ended");
 
-    expect(await refusalOf(as(t, "user_member").mutation(api.evidence.generateUploadUrl, { competitionId }))).toEqual({
+    expect(
+      await refusalOf(
+        as(t, "user_member").mutation(api.evidence.generateUploadUrl, { competitionId }),
+      ),
+    ).toEqual({
       code: "competitionEnded",
     });
 
     await t.run((ctx) => ctx.db.patch(competitionId, { status: "registration" }));
-    expect(await refusalOf(as(t, "user_member").mutation(api.evidence.generateUploadUrl, { competitionId }))).toEqual({
+    expect(
+      await refusalOf(
+        as(t, "user_member").mutation(api.evidence.generateUploadUrl, { competitionId }),
+      ),
+    ).toEqual({
       code: "competitionNotActive",
     });
   });
@@ -193,7 +230,11 @@ describe("evidence.generateUploadUrl", () => {
     const t = testConvex(modules);
     const { competitionId } = await seedWorld(t, "ended");
 
-    expect(await refusalOf(as(t, "user_stranger").mutation(api.evidence.generateUploadUrl, { competitionId }))).toEqual({
+    expect(
+      await refusalOf(
+        as(t, "user_stranger").mutation(api.evidence.generateUploadUrl, { competitionId }),
+      ),
+    ).toEqual({
       code: "forbidden",
     });
   });
@@ -223,16 +264,19 @@ function pendingUploadsOf(t: TestBackend, userId: Id<"users">) {
 const MAX_BYTES = 10 * 1024 * 1024;
 
 describe("evidence.registerUpload", () => {
-  test.each(["image/jpeg", "image/png", "image/webp"])("registers a %s object for the caller", async (type) => {
-    const t = testConvex(modules);
-    const { memberId } = await seedWorld(t);
-    const storageId = await storeObject(t, type);
+  test.each(["image/jpeg", "image/png", "image/webp"])(
+    "registers a %s object for the caller",
+    async (type) => {
+      const t = testConvex(modules);
+      const { memberId } = await seedWorld(t);
+      const storageId = await storeObject(t, type);
 
-    await as(t, "user_member").action(api.evidence.registerUpload, { storageId });
+      await as(t, "user_member").action(api.evidence.registerUpload, { storageId });
 
-    expect(await pendingUploadsOf(t, memberId)).toEqual([storageId]);
-    expect(await objectExists(t, storageId)).toBe(true);
-  });
+      expect(await pendingUploadsOf(t, memberId)).toEqual([storageId]);
+      expect(await objectExists(t, storageId)).toBe(true);
+    },
+  );
 
   test("accepts an object of exactly 10 MB", async () => {
     const t = testConvex(modules);
@@ -254,7 +298,9 @@ describe("evidence.registerUpload", () => {
     const { memberId } = await seedWorld(t);
     const storageId = await storeObject(t, type, size);
 
-    expect(await refusalOf(as(t, "user_member").action(api.evidence.registerUpload, { storageId }))).toEqual({
+    expect(
+      await refusalOf(as(t, "user_member").action(api.evidence.registerUpload, { storageId })),
+    ).toEqual({
       code: "invalidUpload",
     });
     expect(await objectExists(t, storageId)).toBe(false);
@@ -267,7 +313,9 @@ describe("evidence.registerUpload", () => {
     const storageId = await storeObject(t, "image/png");
     await t.run((ctx) => ctx.storage.delete(storageId));
 
-    expect(await refusalOf(as(t, "user_member").action(api.evidence.registerUpload, { storageId }))).toEqual({
+    expect(
+      await refusalOf(as(t, "user_member").action(api.evidence.registerUpload, { storageId })),
+    ).toEqual({
       code: "invalidUpload",
     });
   });
@@ -323,7 +371,9 @@ describe("consumeUploads", () => {
     const { memberId } = await seedWorld(t);
     const storageId = await registered(t, "user_member");
 
-    expect(await refusalOf(t.run((ctx) => consumeUploads(ctx, memberId, [storageId, storageId])))).toEqual({
+    expect(
+      await refusalOf(t.run((ctx) => consumeUploads(ctx, memberId, [storageId, storageId]))),
+    ).toEqual({
       code: "invalidUpload",
     });
   });
@@ -408,11 +458,25 @@ describe("evidence.url", () => {
   async function seedRoles(t: TestBackend) {
     const world = await seedWorld(t);
     const { evidenceId, storageId } = await seedEvidence(t, world.teamId, world.memberId);
-    await seedCompetitionRole(t, await seedUser(t, "user_reviewer"), world.competitionId, "reviewer");
-    await seedCompetitionRole(t, await seedUser(t, "user_manager"), world.competitionId, "competition_manager");
+    await seedCompetitionRole(
+      t,
+      await seedUser(t, "user_reviewer"),
+      world.competitionId,
+      "reviewer",
+    );
+    await seedCompetitionRole(
+      t,
+      await seedUser(t, "user_manager"),
+      world.competitionId,
+      "competition_manager",
+    );
     await seedSystemRole(t, await seedUser(t, "user_admin"), "admin");
     const rivalId = await seedUser(t, "user_rival");
-    await seedTeamMember(t, rivalId, await seedTeam(t, world.competitionId, world.ownerId, "Early Birds"));
+    await seedTeamMember(
+      t,
+      rivalId,
+      await seedTeam(t, world.competitionId, world.ownerId, "Early Birds"),
+    );
     const expected = await t.run((ctx) => ctx.storage.getUrl(storageId));
     return { ...world, evidenceId, expected };
   }
@@ -432,7 +496,9 @@ describe("evidence.url", () => {
     const t = testConvex(modules);
     const { evidenceId } = await seedRoles(t);
 
-    expect(await refusalOf(as(t, caller).query(api.evidence.url, { evidenceId }))).toEqual({ code: "forbidden" });
+    expect(await refusalOf(as(t, caller).query(api.evidence.url, { evidenceId }))).toEqual({
+      code: "forbidden",
+    });
   });
 
   test("refuses a missing row as notFound, and a signed-out caller first", async () => {
@@ -443,6 +509,8 @@ describe("evidence.url", () => {
     expect(await refusalOf(as(t, "user_member").query(api.evidence.url, { evidenceId }))).toEqual({
       code: "notFound",
     });
-    expect(await refusalOf(t.query(api.evidence.url, { evidenceId }))).toEqual({ code: "unauthenticated" });
+    expect(await refusalOf(t.query(api.evidence.url, { evidenceId }))).toEqual({
+      code: "unauthenticated",
+    });
   });
 });

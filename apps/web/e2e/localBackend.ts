@@ -4,10 +4,17 @@
 // then watches the deployment's env and retries once the variables below are
 // set. Playwright waits for its "Convex functions ready!" line.
 import { spawn } from "node:child_process";
-import { clerkIssuer, convex, convexCommand, LOCAL_CONVEX_SITE_PORT, LOCAL_CONVEX_URL } from "./localConvex";
+import {
+  clerkIssuer,
+  convex,
+  convexCommand,
+  LOCAL_CONVEX_SITE_PORT,
+  LOCAL_CONVEX_URL,
+} from "./localConvex";
 
 const publishableKey = process.env["VITE_CLERK_PUBLISHABLE_KEY"];
-if (!publishableKey) throw new Error("VITE_CLERK_PUBLISHABLE_KEY is not set; see the README's E2E section.");
+if (!publishableKey)
+  throw new Error("VITE_CLERK_PUBLISHABLE_KEY is not set; see the README's E2E section.");
 
 const [bin, args, options] = convexCommand([
   "dev",
@@ -23,7 +30,9 @@ const [bin, args, options] = convexCommand([
   String(LOCAL_CONVEX_SITE_PORT),
 ]);
 const dev = spawn(bin, args, options);
-const exited = new Promise<number>((resolve) => dev.on("exit", (code, signal) => resolve(code ?? (signal ? 1 : 0))));
+const exited = new Promise<number>((resolve) =>
+  dev.on("exit", (code, signal) => resolve(code ?? (signal ? 1 : 0))),
+);
 
 // Stop the backend with this wrapper, so a rerun finds the ports free.
 for (const signal of ["SIGINT", "SIGTERM"] as const) {

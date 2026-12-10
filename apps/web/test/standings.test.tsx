@@ -38,11 +38,14 @@ async function rows() {
   await main().findAllByRole("listitem");
   return main().getAllByRole("listitem");
 }
-const names = (items: HTMLElement[]) => items.map((row) => within(row).getByRole("link").textContent);
+const names = (items: HTMLElement[]) =>
+  items.map((row) => within(row).getByRole("link").textContent);
 
 describe("the Standings page", () => {
   test("ranks the live Teams by total, ties sharing a rank, with the gap to the row above", async () => {
-    const { seeded } = await renderAt(({ c2026 }: Seeded) => `/c/${c2026}/standings`, { seed: seeding() });
+    const { seeded } = await renderAt(({ c2026 }: Seeded) => `/c/${c2026}/standings`, {
+      seed: seeding(),
+    });
 
     const items = await rows();
     expect(names(items)).toEqual(["Alpha", "bravo", "Night Owls"]);
@@ -61,7 +64,9 @@ describe("the Standings page", () => {
   });
 
   test("each Team name links to its Team page", async () => {
-    const { seeded } = await renderAt(({ c2026 }: Seeded) => `/c/${c2026}/standings`, { seed: seeding() });
+    const { seeded } = await renderAt(({ c2026 }: Seeded) => `/c/${c2026}/standings`, {
+      seed: seeding(),
+    });
 
     const [alpha, bravo, owls] = (await rows()).map((row) => within(row).getByRole("link"));
     expect(href(alpha!)).toBe(`/c/${seeded.c2026}/teams/${seeded.alpha}`);
@@ -70,7 +75,10 @@ describe("the Standings page", () => {
   });
 
   test("marks only the viewer's own Team", async () => {
-    await renderAt(({ c2026 }: Seeded) => `/c/${c2026}/standings`, { as: "user_2026_member", seed: seeding() });
+    await renderAt(({ c2026 }: Seeded) => `/c/${c2026}/standings`, {
+      as: "user_2026_member",
+      seed: seeding(),
+    });
 
     const items = await rows();
     const marked = items.filter((row) => within(row).queryByText("Your team") !== null);
@@ -94,7 +102,10 @@ describe("the Standings page", () => {
   });
 
   test("a soft-deleted Team never appears", async () => {
-    await renderAt(({ c2026 }: Seeded) => `/c/${c2026}/standings`, { as: "user_2026_creator", seed: seeding() });
+    await renderAt(({ c2026 }: Seeded) => `/c/${c2026}/standings`, {
+      as: "user_2026_creator",
+      seed: seeding(),
+    });
 
     await rows();
     expect(main().queryByText("Ghosts")).toBeNull();
@@ -111,7 +122,9 @@ describe("the Standings page", () => {
 
     await screen.findByRole("main");
     expect(await main().findByRole("heading", { name: "No standings yet" })).toBeTruthy();
-    expect(main().getByText("Teams appear here, ranked by points, once they are created.")).toBeTruthy();
+    expect(
+      main().getByText("Teams appear here, ranked by points, once they are created."),
+    ).toBeTruthy();
     expect(main().queryAllByRole("listitem")).toHaveLength(0);
   });
 
@@ -120,7 +133,8 @@ describe("the Standings page", () => {
       seed: async (t) => {
         const ids = await seedFixtures(t);
         await t.run(async (ctx) => {
-          for (const member of await ctx.db.query("teamMembers").collect()) await ctx.db.delete(member._id);
+          for (const member of await ctx.db.query("teamMembers").collect())
+            await ctx.db.delete(member._id);
           await ctx.db.delete(ids.team2026);
         });
         return ids;
@@ -149,7 +163,9 @@ describe("the Standings page", () => {
       });
     });
 
-    await waitFor(() => expect(names(main().getAllByRole("listitem"))).toEqual(["Night Owls", "Alpha", "bravo"]));
+    await waitFor(() =>
+      expect(names(main().getAllByRole("listitem"))).toEqual(["Night Owls", "Alpha", "bravo"]),
+    );
     const [owls, alpha, bravo] = main()
       .getAllByRole("listitem")
       .map((row) => within(row));

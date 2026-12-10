@@ -24,13 +24,20 @@ type Row = Page["rows"][number];
 function ReviewQueue() {
   const { competition } = useCompetitionScope();
   const [limit, setLimit] = useState(PAGE);
-  const page = useHeldPage(useQuery(api.entries.reviewQueue, { competitionId: competition._id, limit }), competition._id);
+  const page = useHeldPage(
+    useQuery(api.entries.reviewQueue, { competitionId: competition._id, limit }),
+    competition._id,
+  );
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
       <header className="flex flex-col gap-1">
-        <h1 className="font-heading text-3xl font-semibold tracking-tight">{m["section.reviewEntries"]()}</h1>
-        <p className="text-sm text-muted-foreground">{m["competition.timesIn"]({ timezone: competition.timezone })}</p>
+        <h1 className="font-heading text-3xl font-semibold tracking-tight">
+          {m["section.reviewEntries"]()}
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          {m["competition.timesIn"]({ timezone: competition.timezone })}
+        </p>
       </header>
 
       {page === undefined ? (
@@ -67,7 +74,10 @@ function QueueRow({ row, timeZone }: { row: Row; timeZone: string }) {
           {row.tierLabel}
         </Link>
         <span className="text-sm">{row.team.name}</span>
-        <time dateTime={new Date(row.occurredAt).toISOString()} className="ml-auto text-sm text-muted-foreground">
+        <time
+          dateTime={new Date(row.occurredAt).toISOString()}
+          className="ml-auto text-sm text-muted-foreground"
+        >
           {formatInstant(row.occurredAt, timeZone)}
         </time>
       </div>

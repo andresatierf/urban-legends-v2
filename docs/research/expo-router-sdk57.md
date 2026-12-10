@@ -49,14 +49,14 @@ throughout is `data: { notificationId, kind, competitionId? }` from
 
 ## 1. Versions and what "SDK 57" pins
 
-| Package | SDK 57 version | Source |
-| --- | --- | --- |
-| `expo` | 57.0.23 (`sdk-57` and `latest` dist-tags) | [S1] |
-| `expo-router` | 57.0.21 (`sdk-57` and `latest`); 58.0.4 is `next` | [S2] |
-| `expo-notifications` | 57.0.19 | [S3] |
-| `expo-linking` | ~57.0.10 (template) | [S11] |
-| React Native | 0.86, "intended to have no breaking changes from 0.85" | [S23] |
-| `@clerk/expo` | 4.6.8 (2026-09-15), peer `expo >=54 <58` | [S17] |
+| Package              | SDK 57 version                                         | Source |
+| -------------------- | ------------------------------------------------------ | ------ |
+| `expo`               | 57.0.23 (`sdk-57` and `latest` dist-tags)              | [S1]   |
+| `expo-router`        | 57.0.21 (`sdk-57` and `latest`); 58.0.4 is `next`      | [S2]   |
+| `expo-notifications` | 57.0.19                                                | [S3]   |
+| `expo-linking`       | ~57.0.10 (template)                                    | [S11]  |
+| React Native         | 0.86, "intended to have no breaking changes from 0.85" | [S23]  |
+| `@clerk/expo`        | 4.6.8 (2026-09-15), peer `expo >=54 <58`               | [S17]  |
 
 `expo-router` 57.0.0 (2026-06-25) itself has a single changelog line (a type fix); the
 57.x patch line added `expo-router/native-stack` and `expo-router/js-stack` subpaths, screen
@@ -90,18 +90,18 @@ resolves to v57.0.0, but unversioned guide pages are edited ahead of releases, s
 
 ### Notation
 
-| Name | Meaning | Source |
-| --- | --- | --- |
-| `home.tsx`, `feed/favorites.tsx` | static route `/home`, `/feed/favorites` | [S6] |
-| `[competitionId].tsx` | dynamic segment; read with `useLocalSearchParams` | [S6] |
-| `[...rest].tsx` | catch-all; value is `string[]` | [S28] |
-| `(tabs)/` | route group, omitted from the URL; `(a,b)` shares one screen between groups | [S6][S29] |
-| `index.tsx` | default route of its directory; the first `index.tsx` matching `/` is the app's initial screen | [S6][S30] |
-| `_layout.tsx` | not a page; declares how sibling routes relate (Stack/Tabs/Slot); rendered before its children | [S6] |
-| `+not-found.tsx` | unmatched routes | [S6] |
-| `+native-intent.tsx` | exports `redirectSystemPath({ path, initial })` to rewrite incoming native URLs | [S6][S31] |
-| `+html.tsx`, `+middleware.ts` | web-only | [S6] |
-| `*.native.tsx` / `*.web.tsx` / `*.ios.tsx` | platform-specific modules (also for route files when `platformRoutes` is on) | [S30][S9] |
+| Name                                       | Meaning                                                                                        | Source    |
+| ------------------------------------------ | ---------------------------------------------------------------------------------------------- | --------- |
+| `home.tsx`, `feed/favorites.tsx`           | static route `/home`, `/feed/favorites`                                                        | [S6]      |
+| `[competitionId].tsx`                      | dynamic segment; read with `useLocalSearchParams`                                              | [S6]      |
+| `[...rest].tsx`                            | catch-all; value is `string[]`                                                                 | [S28]     |
+| `(tabs)/`                                  | route group, omitted from the URL; `(a,b)` shares one screen between groups                    | [S6][S29] |
+| `index.tsx`                                | default route of its directory; the first `index.tsx` matching `/` is the app's initial screen | [S6][S30] |
+| `_layout.tsx`                              | not a page; declares how sibling routes relate (Stack/Tabs/Slot); rendered before its children | [S6]      |
+| `+not-found.tsx`                           | unmatched routes                                                                               | [S6]      |
+| `+native-intent.tsx`                       | exports `redirectSystemPath({ path, initial })` to rewrite incoming native URLs                | [S6][S31] |
+| `+html.tsx`, `+middleware.ts`              | web-only                                                                                       | [S6]      |
+| `*.native.tsx` / `*.web.tsx` / `*.ios.tsx` | platform-specific modules (also for route files when `platformRoutes` is on)                   | [S30][S9] |
 
 Reserved param names (never put them in a payload or href): `screen`, `params`, `initial`,
 `state`. Our `notificationId`, `kind`, `competitionId` are fine. [S28]
@@ -252,29 +252,31 @@ Adapted to our payload, which carries no URL:
 
 ```tsx
 // src/lib/notification-href.ts  (pure, unit-testable, shared with the in-app list)
-import type { Href } from 'expo-router';
+import type { Href } from "expo-router";
 
 export function hrefForNotification(data: unknown): Href | null {
-  if (!data || typeof data !== 'object') return null;
+  if (!data || typeof data !== "object") return null;
   const { kind, competitionId } = data as { kind?: string; competitionId?: string };
-  switch (kind) { // kind values are placeholders; the real vocabulary is decided in the notifications spec
-    case 'competition.started':
-    case 'competition.reviewed':
+  switch (
+    kind // kind values are placeholders; the real vocabulary is decided in the notifications spec
+  ) {
+    case "competition.started":
+    case "competition.reviewed":
       return competitionId
-        ? { pathname: '/competitions/[competitionId]', params: { competitionId } }
-        : '/notifications';
+        ? { pathname: "/competitions/[competitionId]", params: { competitionId } }
+        : "/notifications";
     default:
-      return '/notifications';
+      return "/notifications";
   }
 }
 ```
 
 ```tsx
 // src/app/(app)/_layout.tsx  (inside the signed-in group, so auth is already loaded)
-import * as Notifications from 'expo-notifications';
-import { Stack, useRouter } from 'expo-router';
-import { useEffect } from 'react';
-import { hrefForNotification } from '@/lib/notification-href';
+import * as Notifications from "expo-notifications";
+import { Stack, useRouter } from "expo-router";
+import { useEffect } from "react";
+import { hrefForNotification } from "@/lib/notification-href";
 
 function useNotificationNavigation() {
   const router = useRouter();
@@ -357,12 +359,12 @@ Why each piece:
 
 ### Push and auth interplay, summarised
 
-| App state at tap | Delivered via | Router state | Handling |
-| --- | --- | --- | --- |
-| Terminated | `getLastNotificationResponse()` at startup (listener may miss it) | fresh; initial URL is the root URL, guards evaluated once Clerk loads | observer in `(app)/_layout` runs after sign-in is known; `push(href, { withAnchor: true })`, then clear |
-| Background | `addNotificationResponseReceivedListener` | intact | `push(href)`, then clear |
-| Foreground | listener (if the handler chose to show the notification) | intact | same; consider in-app UI instead of a push for some kinds |
-| Signed out (any) | as above | `(app)` guard false, push to a protected href redirects to `sign-in` | hold the href until `isSignedIn`, or drop it |
+| App state at tap | Delivered via                                                     | Router state                                                          | Handling                                                                                                |
+| ---------------- | ----------------------------------------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| Terminated       | `getLastNotificationResponse()` at startup (listener may miss it) | fresh; initial URL is the root URL, guards evaluated once Clerk loads | observer in `(app)/_layout` runs after sign-in is known; `push(href, { withAnchor: true })`, then clear |
+| Background       | `addNotificationResponseReceivedListener`                         | intact                                                                | `push(href)`, then clear                                                                                |
+| Foreground       | listener (if the handler chose to show the notification)          | intact                                                                | same; consider in-app UI instead of a push for some kinds                                               |
+| Signed out (any) | as above                                                          | `(app)` guard false, push to a protected href redirects to `sign-in`  | hold the href until `isSignedIn`, or drop it                                                            |
 
 Sources: [S20][S21][S14][S38].
 

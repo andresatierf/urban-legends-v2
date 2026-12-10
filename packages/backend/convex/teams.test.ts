@@ -377,9 +377,7 @@ describe("teams.create", () => {
     await seedTeam(t, other, managerId, "Foxes");
 
     const teamId = await create(t, "user_player", { competitionId, name: "Foxes" });
-    expect((await t.run((ctx) => ctx.db.get("teams", teamId)))?.competitionId).toBe(
-      competitionId,
-    );
+    expect((await t.run((ctx) => ctx.db.get("teams", teamId)))?.competitionId).toBe(competitionId);
   });
 
   test("cancels the creator's pending requests and invites in this Competition only", async () => {
@@ -590,9 +588,7 @@ describe("teams.listForViewer", () => {
     await seedTeam(t, competitionId, managerId, "Foxes");
     await seedUser(t, "user_spectator");
 
-    expect(await refusalCode(t.query(api.teams.listForViewer, { competitionId }))).toBe(
-      "notFound",
-    );
+    expect(await refusalCode(t.query(api.teams.listForViewer, { competitionId }))).toBe("notFound");
     expect(
       await refusalCode(as(t, "user_spectator").query(api.teams.listForViewer, { competitionId })),
     ).toBe("notFound");
@@ -607,9 +603,7 @@ describe("teams.listForViewer", () => {
     const { competitionId } = await seed(t);
     await t.run((ctx) => ctx.db.delete("competitions", competitionId));
 
-    expect(await refusalCode(t.query(api.teams.listForViewer, { competitionId }))).toBe(
-      "notFound",
-    );
+    expect(await refusalCode(t.query(api.teams.listForViewer, { competitionId }))).toBe("notFound");
   });
 });
 
@@ -777,9 +771,7 @@ describe("teams.update", () => {
     const adminId = await seedUser(t, "user_admin");
     await seedSystemRole(t, adminId, "admin");
 
-    expect(await refusalCode(update(t, "user_admin", { teamId, name: "Back" }))).toBe(
-      "notFound",
-    );
+    expect(await refusalCode(update(t, "user_admin", { teamId, name: "Back" }))).toBe("notFound");
   });
 
   test.each(["registration", "active"] as const)("succeeds in %s", async (status) => {
@@ -907,9 +899,9 @@ describe("teams.leave", () => {
     const { teamId, memberStint } = await seedRoster(t, status);
 
     await leave(t, "user_member", teamId);
-    expect(
-      (await t.run((ctx) => ctx.db.get("teamMembers", memberStint)))?.leftAt,
-    ).toEqual(expect.any(Number));
+    expect((await t.run((ctx) => ctx.db.get("teamMembers", memberStint)))?.leftAt).toEqual(
+      expect.any(Number),
+    );
   });
 
   test("refuses competitionEnded once the Competition has ended", async () => {
@@ -934,9 +926,9 @@ describe("teams.removeMember", () => {
 
     expect(await removeMember(t, "user_captain", teamId, memberId)).toBeNull();
 
-    expect(
-      (await t.run((ctx) => ctx.db.get("teamMembers", memberStint)))?.leftAt,
-    ).toEqual(expect.any(Number));
+    expect((await t.run((ctx) => ctx.db.get("teamMembers", memberStint)))?.leftAt).toEqual(
+      expect.any(Number),
+    );
     expect(await t.run((ctx) => ctx.db.get("teamMembers", captainStint))).not.toHaveProperty(
       "leftAt",
     );
@@ -959,12 +951,8 @@ describe("teams.removeMember", () => {
     const before = await snapshot(t);
 
     expect(await refusalCode(removeMember(t, "user_member", teamId, otherId))).toBe("forbidden");
-    expect(await refusalCode(removeMember(t, "user_manager", teamId, otherId))).toBe(
-      "forbidden",
-    );
-    expect(await refusalCode(removeMember(t, "user_member", teamId, captainId))).toBe(
-      "forbidden",
-    );
+    expect(await refusalCode(removeMember(t, "user_manager", teamId, otherId))).toBe("forbidden");
+    expect(await refusalCode(removeMember(t, "user_member", teamId, captainId))).toBe("forbidden");
     expect(await snapshot(t)).toEqual(before);
   });
 
@@ -980,9 +968,7 @@ describe("teams.removeMember", () => {
     const before = await snapshot(t);
 
     for (const userId of [outsider, former, bear]) {
-      expect(await refusalCode(removeMember(t, "user_captain", teamId, userId))).toBe(
-        "notFound",
-      );
+      expect(await refusalCode(removeMember(t, "user_captain", teamId, userId))).toBe("notFound");
     }
     expect(await snapshot(t)).toEqual(before);
   });
@@ -995,9 +981,7 @@ describe("teams.removeMember", () => {
     const before = await snapshot(t);
 
     for (const clerkUserId of ["user_captain", "user_admin"]) {
-      expect(await refusalCode(removeMember(t, clerkUserId, teamId, captainId))).toBe(
-        "forbidden",
-      );
+      expect(await refusalCode(removeMember(t, clerkUserId, teamId, captainId))).toBe("forbidden");
     }
     expect(await snapshot(t)).toEqual(before);
   });
@@ -1007,9 +991,9 @@ describe("teams.removeMember", () => {
     const { teamId, memberId, memberStint } = await seedRoster(t, status);
 
     await removeMember(t, "user_captain", teamId, memberId);
-    expect(
-      (await t.run((ctx) => ctx.db.get("teamMembers", memberStint)))?.leftAt,
-    ).toEqual(expect.any(Number));
+    expect((await t.run((ctx) => ctx.db.get("teamMembers", memberStint)))?.leftAt).toEqual(
+      expect.any(Number),
+    );
   });
 
   test("refuses competitionEnded once the Competition has ended", async () => {
@@ -1302,9 +1286,7 @@ describe("the User deletion cascade, Teams leg", () => {
         updatedAt: at,
       });
       for (const id of [captainStint, otherStint]) {
-        expect(stints.find((row) => row._id === id)).toEqual(
-          before.find((row) => row._id === id),
-        );
+        expect(stints.find((row) => row._id === id)).toEqual(before.find((row) => row._id === id));
       }
       const rows = await notificationRows(t);
       expect(rows).toHaveLength(1);
@@ -1523,9 +1505,9 @@ describe("the User deletion cascade, Teams leg", () => {
       user: await t.run((ctx) => ctx.db.get("users", captainId)),
     };
 
-    expect(
-      await t.mutation(internal.users.deleteFromClerk, { clerkUserId: "user_captain" }),
-    ).toBe("alreadyDeleted");
+    expect(await t.mutation(internal.users.deleteFromClerk, { clerkUserId: "user_captain" })).toBe(
+      "alreadyDeleted",
+    );
     expect({
       ...(await snapshot(t)),
       user: await t.run((ctx) => ctx.db.get("users", captainId)),

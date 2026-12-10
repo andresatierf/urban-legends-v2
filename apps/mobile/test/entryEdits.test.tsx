@@ -40,7 +40,9 @@ async function seedOpenEntry(t: TestBackend): Promise<Season> {
   await nameUser(t, "user_2026_member", "Morgan");
   const rileyId = await seedUser(t, "user_riley", { firstName: "Riley" });
   await remember(competitionId);
-  const team = (await t.run(async (ctx) => (await ctx.db.query("teams").collect()).find((row) => row.name === "Night Owls")))!;
+  const team = (await t.run(async (ctx) =>
+    (await ctx.db.query("teams").collect()).find((row) => row.name === "Night Owls"),
+  ))!;
   await t.run((ctx) =>
     ctx.db.insert("teamMembers", {
       teamId: team._id,
@@ -60,7 +62,14 @@ async function seedOpenEntry(t: TestBackend): Promise<Season> {
     description: "Night run.",
     roster: [{ userId: morganId, evidence: 1 }, { userId: rileyId }],
   });
-  return { competitionId, teamId: team._id, caseyId: await userIdOf(t, "user_2026_captain"), morganId, rileyId, openId };
+  return {
+    competitionId,
+    teamId: team._id,
+    caseyId: await userIdOf(t, "user_2026_captain"),
+    morganId,
+    rileyId,
+    openId,
+  };
 }
 
 function atOpenEntry(suffix = "") {
@@ -89,7 +98,10 @@ test("the creator gets Edit and Delete but no Withdraw on their open Entry", asy
 });
 
 test("the Captain, off the roster, gets Edit and Delete too", async () => {
-  const { screen } = await renderAt(atOpenEntry(), { as: "user_2026_captain", seed: seedOpenEntry });
+  const { screen } = await renderAt(atOpenEntry(), {
+    as: "user_2026_captain",
+    seed: seedOpenEntry,
+  });
 
   await onEntry(screen);
   expect(screen.getByRole("link", { name: "Edit" })).toBeTruthy();
@@ -139,7 +151,10 @@ test("once the Competition has ended nobody can edit, delete or withdraw", async
 });
 
 test("Edit Entry on an Entry the viewer may not edit says there is nothing to edit", async () => {
-  const { screen } = await renderAt(atOpenEntry("/edit"), { as: "user_riley", seed: seedOpenEntry });
+  const { screen } = await renderAt(atOpenEntry("/edit"), {
+    as: "user_riley",
+    seed: seedOpenEntry,
+  });
 
   expect(await screen.findByText("There is nothing for you to edit on this entry.")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Save changes" })).toBeNull();
@@ -159,7 +174,9 @@ test("the creator changes the Tier and description and is back on the Entry", as
 
   const description = await screen.findByLabelText("Description (optional)");
   expect(description.props.value).toBe("Night run.");
-  expect(screen.getByRole("radio", { name: "Regular" }).props.accessibilityState).toMatchObject({ checked: true });
+  expect(screen.getByRole("radio", { name: "Regular" }).props.accessibilityState).toMatchObject({
+    checked: true,
+  });
   fireEvent.press(screen.getByRole("radio", { name: "Urban Sports" }));
   fireEvent.changeText(description, "Night run over the bridge.");
   fireEvent.press(screen.getByRole("button", { name: "Save changes" }));
@@ -235,7 +252,9 @@ test("moving the Entry onto a day its creator already has an Entry is refused in
   );
   fireEvent.press(screen.getByRole("button", { name: "Save changes" }));
 
-  expect(await screen.findByText("Morgan already has 1 entry on Oct 2 (limit: 1 per person per day).")).toBeTruthy();
+  expect(
+    await screen.findByText("Morgan already has 1 entry on Oct 2 (limit: 1 per person per day)."),
+  ).toBeTruthy();
   expect(screen.getPathname()).toMatch(/\/edit$/);
 });
 
@@ -289,6 +308,8 @@ test("a delete refused because the Entry was approved meanwhile stays in the she
   await backend!.run((ctx) => ctx.db.patch(seeded!.openId, { status: "approved" }));
   confirmIn(screen, "Delete entry");
 
-  expect(await screen.findByText("This entry changed in the meantime. Check it and try again.")).toBeTruthy();
+  expect(
+    await screen.findByText("This entry changed in the meantime. Check it and try again."),
+  ).toBeTruthy();
   expect(screen.getPathname()).toBe(`/entries/${seeded!.openId}`);
 });

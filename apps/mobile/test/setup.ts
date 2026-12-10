@@ -51,9 +51,13 @@ beforeEach(() => {
   };
   jest.mocked(Notifications.getPermissionsAsync).mockResolvedValue(denied);
   jest.mocked(Notifications.requestPermissionsAsync).mockResolvedValue(denied);
-  jest.mocked(Notifications.getExpoPushTokenAsync).mockRejectedValue(new Error("no push token under Jest"));
+  jest
+    .mocked(Notifications.getExpoPushTokenAsync)
+    .mockRejectedValue(new Error("no push token under Jest"));
   jest.mocked(Notifications.getLastNotificationResponse).mockReturnValue(null);
-  jest.mocked(Notifications.addNotificationResponseReceivedListener).mockReturnValue({ remove: jest.fn() });
+  jest
+    .mocked(Notifications.addNotificationResponseReceivedListener)
+    .mockReturnValue({ remove: jest.fn() });
   jest.mocked(Notifications.clearLastNotificationResponseAsync).mockResolvedValue(undefined);
   jest.mocked(Notifications.setNotificationChannelAsync).mockResolvedValue(null);
 });
@@ -68,7 +72,9 @@ jest.mock("expo-image-picker", () => ({
 beforeEach(() => {
   const ImagePicker = jest.requireMock<typeof import("expo-image-picker")>("expo-image-picker");
   jest.mocked(ImagePicker.launchCameraAsync).mockResolvedValue({ canceled: true, assets: null });
-  jest.mocked(ImagePicker.launchImageLibraryAsync).mockResolvedValue({ canceled: true, assets: null });
+  jest
+    .mocked(ImagePicker.launchImageLibraryAsync)
+    .mockResolvedValue({ canceled: true, assets: null });
   jest.mocked(ImagePicker.requestCameraPermissionsAsync).mockResolvedValue({
     status: Notifications.PermissionStatus.GRANTED,
     granted: true,
@@ -92,7 +98,10 @@ jest.mock("@react-native-community/datetimepicker", () => {
   return {
     __esModule: true,
     default: (props: { mode?: string; testID?: string }) =>
-      createElement(View, { ...props, testID: props.testID ?? `date-picker-${props.mode ?? "date"}` }),
+      createElement(View, {
+        ...props,
+        testID: props.testID ?? `date-picker-${props.mode ?? "date"}`,
+      }),
   };
 });
 

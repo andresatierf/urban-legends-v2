@@ -11,7 +11,9 @@ const INBOX: NotificationDestination = { href: "/inbox" };
  * (`{ kind, notificationId, competitionId?, ...ids }`) share it. Anything it
  * cannot place, or place without its Competition, falls back to the Inbox.
  */
-export function notificationHref(target: Readonly<Record<string, unknown>>): NotificationDestination {
+export function notificationHref(
+  target: Readonly<Record<string, unknown>>,
+): NotificationDestination {
   const { competitionId } = target;
   if (typeof competitionId !== "string") return INBOX;
   const href = HREFS.get(target.kind)?.(target);
@@ -31,8 +33,14 @@ const withId = (field: string, to: (value: string) => Href) => (target: Target) 
 
 const MY_TEAM = always({ pathname: "/team" });
 const TEAMS = always({ pathname: "/teams" });
-const ENTRY = withId("entryId", (entryId) => ({ pathname: "/entries/[entryId]", params: { entryId } }));
-const CLAIM = withId("missionClaimId", (claimId) => ({ pathname: "/claims/[claimId]", params: { claimId } }));
+const ENTRY = withId("entryId", (entryId) => ({
+  pathname: "/entries/[entryId]",
+  params: { entryId },
+}));
+const CLAIM = withId("missionClaimId", (claimId) => ({
+  pathname: "/claims/[claimId]",
+  params: { claimId },
+}));
 
 // Each kind's destination. No role surface on mobile, so roleGranted, roleRevoked
 // and kinds not listed here have none.
@@ -45,19 +53,31 @@ const HREFS = new Map<unknown, (target: Target) => Href | undefined>([
   ["memberLeft", MY_TEAM],
   ["memberRemoved", MY_TEAM],
   ["captaincyTransferred", MY_TEAM],
-  ["inviteReceived", withId("joinRequestId", (invite) => ({ pathname: "/teams", params: { invite } }))],
+  [
+    "inviteReceived",
+    withId("joinRequestId", (invite) => ({ pathname: "/teams", params: { invite } })),
+  ],
   ["joinRequestRejected", TEAMS],
   ["teamDeleted", TEAMS],
   [
     "participationRequested",
-    withId("entryId", (entryId) => ({ pathname: "/entries/[entryId]/fulfil", params: { entryId } })),
+    withId("entryId", (entryId) => ({
+      pathname: "/entries/[entryId]/fulfil",
+      params: { entryId },
+    })),
   ],
   ["entryApproved", ENTRY],
   ["entryRejected", ENTRY],
   ["missionClaimApproved", CLAIM],
   ["missionClaimRejected", CLAIM],
   ["adjustmentPosted", always({ pathname: "/team", params: { focus: "ledger" } })],
-  ["missionOpened", withId("missionId", (missionId) => ({ pathname: "/missions/[missionId]", params: { missionId } }))],
+  [
+    "missionOpened",
+    withId("missionId", (missionId) => ({
+      pathname: "/missions/[missionId]",
+      params: { missionId },
+    })),
+  ],
   ["competitionStarted", always("/")],
   ["competitionEnded", always("/standings")],
 ]);

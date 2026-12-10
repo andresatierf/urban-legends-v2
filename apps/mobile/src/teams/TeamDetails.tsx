@@ -44,7 +44,14 @@ export function TeamDetails({
   if (team.competitionId !== competition._id) {
     return <EmptyState title={m["shell.notFoundTitle"]()} body={m["shell.notFoundBody"]()} />;
   }
-  return <LoadedTeamDetails team={team} points={points} memberActions={memberActions} footer={children} />;
+  return (
+    <LoadedTeamDetails
+      team={team}
+      points={points}
+      memberActions={memberActions}
+      footer={children}
+    />
+  );
 }
 
 function LoadedTeamDetails({
@@ -64,19 +71,27 @@ function LoadedTeamDetails({
   return (
     <View className="gap-6">
       <View className="gap-1">
-        <Text accessibilityRole="header" className="font-heading text-2xl font-semibold text-foreground">
+        <Text
+          accessibilityRole="header"
+          className="font-heading text-2xl font-semibold text-foreground"
+        >
           {team.name}
         </Text>
         <View className="flex-row gap-4">
           <Text className="font-sans text-muted-foreground">
             {m["teams.memberCount"]({ count: team.memberCount, max: team.teamSize.max })}
           </Text>
-          <Text className="font-sans text-muted-foreground">{m[`teams.joinPolicy.${team.joinPolicy}`]()}</Text>
+          <Text className="font-sans text-muted-foreground">
+            {m[`teams.joinPolicy.${team.joinPolicy}`]()}
+          </Text>
         </View>
         <TeamPoints testID="team-points" rank={points.rank} total={points.total} />
       </View>
       <View className="gap-3">
-        <Text accessibilityRole="header" className="font-heading text-lg font-semibold text-foreground">
+        <Text
+          accessibilityRole="header"
+          className="font-heading text-lg font-semibold text-foreground"
+        >
           {m["teams.roster"]()}
         </Text>
         {team.roster.map((member) => (
@@ -88,7 +103,9 @@ function LoadedTeamDetails({
             <View className="flex-row items-center gap-3">
               <UserIdentity user={member.user} />
               {member.role === "captain" && (
-                <Text className="font-sans text-sm font-medium text-primary">{m["teams.role.captain"]()}</Text>
+                <Text className="font-sans text-sm font-medium text-primary">
+                  {m["teams.role.captain"]()}
+                </Text>
               )}
               <Text className="ml-auto font-sans text-sm text-card-foreground">
                 {m["standings.points"]({ count: memberPoints.get(member.userId) ?? 0 })}
@@ -103,7 +120,10 @@ function LoadedTeamDetails({
       </View>
       {points.formerMembers.length > 0 && (
         <View className="gap-3">
-          <Text accessibilityRole="header" className="font-heading text-lg font-semibold text-foreground">
+          <Text
+            accessibilityRole="header"
+            className="font-heading text-lg font-semibold text-foreground"
+          >
             {m["teams.formerMembers"]()}
           </Text>
           {points.formerMembers.map((former) => (

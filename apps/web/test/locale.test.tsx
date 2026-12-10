@@ -44,7 +44,9 @@ test("a pt user's inbox renders its items in pt", async () => {
   const seed = async (t: TestBackend) => {
     const { c2026 } = await seedFixtures(t);
     await seedRita("pt")(t);
-    await seedNotifications(t, "user_pt", [{ competitionId: c2026, event: { kind: "competitionStarted" } }]);
+    await seedNotifications(t, "user_pt", [
+      { competitionId: c2026, event: { kind: "competitionStarted" } },
+    ]);
   };
   await renderAt("/inbox", { as: "user_pt", seed });
   await waitFor(() => expect(document.cookie).toContain("locale=pt"));

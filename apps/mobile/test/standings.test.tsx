@@ -49,7 +49,8 @@ function seeding(status: CompetitionStatus = "active") {
       if (team === undefined) throw new Error("the fixture wrote no Night Owls");
       return team._id;
     });
-    const captain = (clerkUserId: string, firstName: string) => seedUser(t, clerkUserId, { firstName });
+    const captain = (clerkUserId: string, firstName: string) =>
+      seedUser(t, clerkUserId, { firstName });
     const bravo = await seedTeam(t, competitionId, {
       name: "bravo",
       joinPolicy: "closed",
@@ -80,7 +81,8 @@ async function rows(screen: Screen) {
   await screen.findAllByTestId(/^standing-/);
   return screen.getAllByTestId(/^standing-/);
 }
-const idsOf = (items: Awaited<ReturnType<typeof rows>>) => items.map((row) => row.props.testID as string);
+const idsOf = (items: Awaited<ReturnType<typeof rows>>) =>
+  items.map((row) => row.props.testID as string);
 
 test("the Standings rank the live Teams by total, ties sharing a rank, each with the gap to the row above", async () => {
   let seeded: Seeded | undefined;
@@ -140,7 +142,9 @@ test("the Standings wait for the viewer, so the own Team is marked from the firs
   expect(screen.queryAllByTestId(/^standing-/)).toHaveLength(0);
 
   await act(async () => releaseQueries());
-  const marked = (await rows(screen)).filter((row) => within(row).queryByText("Your team") !== null);
+  const marked = (await rows(screen)).filter(
+    (row) => within(row).queryByText("Your team") !== null,
+  );
   expect(idsOf(marked)).toEqual([`standing-${seeded!.nightOwls}`]);
 });
 
@@ -167,7 +171,8 @@ test("with only soft-deleted Teams, the Standings show the empty state", async (
     seed: async (t) => {
       const competitionId = await seedSeason(t, "2026", "active");
       await t.run(async (ctx) => {
-        for (const team of await ctx.db.query("teams").collect()) await ctx.db.patch(team._id, { deletedAt: 5000 });
+        for (const team of await ctx.db.query("teams").collect())
+          await ctx.db.patch(team._id, { deletedAt: 5000 });
       });
       await seedUser(t, "user_fresh");
       await remember(competitionId);
@@ -202,7 +207,11 @@ test("a new ledger row re-ranks the list in place, with no navigation", async ()
     seed: async (t) => (seeded = await seeding()(t)),
   });
   const { alpha, bravo, nightOwls, owls } = seeded!;
-  expect(idsOf(await rows(screen))).toEqual([`standing-${alpha}`, `standing-${bravo}`, `standing-${nightOwls}`]);
+  expect(idsOf(await rows(screen))).toEqual([
+    `standing-${alpha}`,
+    `standing-${bravo}`,
+    `standing-${nightOwls}`,
+  ]);
 
   await act(() => seedAdjustment(t, nightOwls, 25));
 
@@ -311,7 +320,10 @@ test("My Team shows the same rank, total and breakdown, above the roster actions
 
   const summary = screen.getByTestId("team-points");
   const leave = await screen.findByRole("button", { name: "Leave team" });
-  expect(screen.UNSAFE_root.findAll((node) => node === summary || node === leave)).toEqual([summary, leave]);
+  expect(screen.UNSAFE_root.findAll((node) => node === summary || node === leave)).toEqual([
+    summary,
+    leave,
+  ]);
 });
 
 test("Home shows a Player their Team's rank and points", async () => {
@@ -331,7 +343,9 @@ test("Home shows a Player their Team's rank and points", async () => {
 test("Home shows a Spectator no rank or points", async () => {
   const { screen } = await renderAt("/", { as: "user_fresh", seed: seeding() });
 
-  expect(await screen.findByText("Registration is closed: you are following this competition.")).toBeTruthy();
+  expect(
+    await screen.findByText("Registration is closed: you are following this competition."),
+  ).toBeTruthy();
   expect(screen.queryByTestId("team-card")).toBeNull();
   expect(screen.queryByText(/^#\d+$/)).toBeNull();
   expect(screen.queryByText(/^-?\d+ points?$/)).toBeNull();

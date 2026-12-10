@@ -8,7 +8,14 @@ import { type ReactNode, useId } from "react";
 import { StatusBadge } from "~/components/StatusBadge";
 import { CancelRequest, InviteAnswer } from "~/components/teams/JoinActions";
 import { buttonVariants } from "~/components/ui/button";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "~/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "~/components/ui/card";
 import { type CompetitionScope, useCompetitionScope } from "~/lib/competitionScope";
 import { formatInstant } from "~/lib/datetime";
 
@@ -41,8 +48,12 @@ function Overview() {
             to: at(competition.registrationClosesAt),
           })}
         </dd>
-        <dd>{m["overview.playDates"]({ from: at(competition.startsAt), to: at(competition.endsAt) })}</dd>
-        <dd className="text-muted-foreground">{m["overview.timezone"]({ zone: competition.timezone })}</dd>
+        <dd>
+          {m["overview.playDates"]({ from: at(competition.startsAt), to: at(competition.endsAt) })}
+        </dd>
+        <dd className="text-muted-foreground">
+          {m["overview.timezone"]({ zone: competition.timezone })}
+        </dd>
       </dl>
       <MembershipCard scope={scope} />
       {next !== null && next !== "draft" && (
@@ -69,12 +80,19 @@ function Overview() {
 // The caller's own Team, or for a Spectator the way into one while registration
 // is open and a read-only line after it. Accepting an invite makes the live
 // scope a Player's, which swaps in the Team's card with no navigation. A draft has no Teams to show.
-function MembershipCard({ scope: { competition, membership, teamId } }: { scope: CompetitionScope }) {
+function MembershipCard({
+  scope: { competition, membership, teamId },
+}: {
+  scope: CompetitionScope;
+}) {
   const competitionId = competition._id;
   if (membership !== "spectator" && teamId !== undefined) {
-    return <TeamCard competitionId={competitionId} teamId={teamId} captain={membership === "captain"} />;
+    return (
+      <TeamCard competitionId={competitionId} teamId={teamId} captain={membership === "captain"} />
+    );
   }
-  if (competition.status === "registration") return <CreateOrJoinCard competitionId={competitionId} />;
+  if (competition.status === "registration")
+    return <CreateOrJoinCard competitionId={competitionId} />;
   if (competition.status === "draft") return null;
   return <p className="text-sm text-muted-foreground">{m["overview.spectatorReadOnly"]()}</p>;
 }
@@ -124,7 +142,10 @@ function CreateOrJoinCard({ competitionId }: { competitionId: Id<"competitions">
       {requested.length > 0 && (
         <PendingList title={m["overview.requestsTitle"]()}>
           {requested.map((team) => (
-            <li key={team.teamId} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <li
+              key={team.teamId}
+              className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
+            >
               {teamLink(team)}
               <CancelRequest joinRequestId={team.relation.joinRequestId} />
             </li>
@@ -132,10 +153,18 @@ function CreateOrJoinCard({ competitionId }: { competitionId: Id<"competitions">
         </PendingList>
       )}
       <CardFooter className="flex flex-wrap gap-2">
-        <Link to="/c/$competitionId/teams/new" params={{ competitionId }} className={buttonVariants()}>
+        <Link
+          to="/c/$competitionId/teams/new"
+          params={{ competitionId }}
+          className={buttonVariants()}
+        >
           {m["teams.create"]()}
         </Link>
-        <Link to="/c/$competitionId/teams" params={{ competitionId }} className={buttonVariants({ variant: "outline" })}>
+        <Link
+          to="/c/$competitionId/teams"
+          params={{ competitionId }}
+          className={buttonVariants({ variant: "outline" })}
+        >
           {m["teams.browse"]()}
         </Link>
       </CardFooter>
@@ -157,7 +186,15 @@ function PendingList({ title, children }: { title: string; children: ReactNode }
   );
 }
 
-function TeamCard({ competitionId, teamId, captain }: { competitionId: string; teamId: string; captain: boolean }) {
+function TeamCard({
+  competitionId,
+  teamId,
+  captain,
+}: {
+  competitionId: string;
+  teamId: string;
+  captain: boolean;
+}) {
   const team = useQuery(api.teams.get, { teamId: teamId as Id<"teams"> });
   const points = useQuery(api.standings.forTeam, { teamId: teamId as Id<"teams"> });
   return (
@@ -173,9 +210,13 @@ function TeamCard({ competitionId, teamId, captain }: { competitionId: string; t
           <CardHeader>
             <CardTitle>{team.name}</CardTitle>
             <CardDescription className="flex gap-4">
-              <span>{m["teams.memberCount"]({ count: team.memberCount, max: team.teamSize.max })}</span>
+              <span>
+                {m["teams.memberCount"]({ count: team.memberCount, max: team.teamSize.max })}
+              </span>
               <span>{captain ? m["teams.role.captain"]() : m["teams.role.member"]()}</span>
-              {points.rank !== undefined && <span>{m["standings.rank"]({ rank: points.rank })}</span>}
+              {points.rank !== undefined && (
+                <span>{m["standings.rank"]({ rank: points.rank })}</span>
+              )}
               <span>{m["standings.points"]({ count: points.total })}</span>
             </CardDescription>
           </CardHeader>

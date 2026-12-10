@@ -35,7 +35,8 @@ export default function Inbox() {
 
   // The (app) gate renders this only for a signed-in User.
   if (session.state !== "signedIn" || page === undefined) return <LoadingView />;
-  if (page.items.length === 0) return <EmptyState title={m["inbox.emptyTitle"]()} body={m["inbox.emptyBody"]()} />;
+  if (page.items.length === 0)
+    return <EmptyState title={m["inbox.emptyTitle"]()} body={m["inbox.emptyBody"]()} />;
 
   const { timezone } = session.viewer.user;
   const now = Date.now();
@@ -61,7 +62,13 @@ export default function Inbox() {
         <InlineRefusal message={message} />
       </View>
       {page.items.map((item) => (
-        <InboxRow key={item._id} item={item} now={now} timezone={timezone} onPress={() => void open(item)} />
+        <InboxRow
+          key={item._id}
+          item={item}
+          now={now}
+          timezone={timezone}
+          onPress={() => void open(item)}
+        />
       ))}
       <ShowMore
         hasMore={page.hasMore}
@@ -96,7 +103,9 @@ function InboxRow({
         <Text className="font-sans text-muted-foreground">{body}</Text>
         <View className="flex-row flex-wrap gap-x-2">
           {item.names.competition !== undefined && (
-            <Text className="font-sans text-sm text-muted-foreground">{item.names.competition}</Text>
+            <Text className="font-sans text-sm text-muted-foreground">
+              {item.names.competition}
+            </Text>
           )}
           <Text className="font-sans text-sm text-muted-foreground">
             {relativeTime(item._creationTime, now, timezone)}
@@ -104,7 +113,10 @@ function InboxRow({
         </View>
       </View>
       {item.readAt === undefined && (
-        <View accessibilityLabel={m["inbox.unread"]()} className="mt-1 size-2.5 rounded-full bg-primary" />
+        <View
+          accessibilityLabel={m["inbox.unread"]()}
+          className="mt-1 size-2.5 rounded-full bg-primary"
+        />
       )}
     </Pressable>
   );

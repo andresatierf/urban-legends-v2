@@ -16,7 +16,12 @@ export function TierSelect({
 }) {
   return (
     <Field id={id} label={m["entry.tier"]()}>
-      <select id={id} value={value} onChange={(event) => onChange(event.target.value)} className={`${input} h-9`}>
+      <select
+        id={id}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className={`${input} h-9`}
+      >
         {tiers.map((option) => (
           <option key={option.key} value={option.key}>
             {option.label}
@@ -50,7 +55,9 @@ export function OccurredAtField({
           className={`${input} h-9`}
         />
       </Field>
-      <p className="text-sm text-muted-foreground">{m["competition.timesIn"]({ timezone: timeZone })}</p>
+      <p className="text-sm text-muted-foreground">
+        {m["competition.timesIn"]({ timezone: timeZone })}
+      </p>
     </div>
   );
 }

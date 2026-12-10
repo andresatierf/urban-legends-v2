@@ -1,7 +1,13 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
-import { CLAIM_EVIDENCE_MAX, claimBlockedText, claimIssue, claimRefusalText, refusalCode } from "@urban-legends/domain";
+import {
+  CLAIM_EVIDENCE_MAX,
+  claimBlockedText,
+  claimIssue,
+  claimRefusalText,
+  refusalCode,
+} from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -18,7 +24,8 @@ import { useUploadImage } from "~/lib/uploadImage";
 // is `missions.get`'s `canClaim`: anyone else gets the reason instead of the form.
 export const Route = createFileRoute("/c/$competitionId/_signedIn/missions/$missionId/claims/new")({
   component: ClaimMissionPage,
-  errorComponent: (props) => (refusalCode(props.error) === "notFound" ? <NotFound /> : <RouteError {...props} />),
+  errorComponent: (props) =>
+    refusalCode(props.error) === "notFound" ? <NotFound /> : <RouteError {...props} />,
 });
 
 type Mission = FunctionReturnType<typeof api.missions.get>;
@@ -33,7 +40,9 @@ function ClaimMissionPage() {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
       <header className="flex flex-col gap-1">
-        <h1 className="font-heading text-3xl font-semibold tracking-tight">{m["mission.claim"]()}</h1>
+        <h1 className="font-heading text-3xl font-semibold tracking-tight">
+          {m["mission.claim"]()}
+        </h1>
         <Link
           to="/c/$competitionId/missions/$missionId"
           params={{ competitionId: mission.competitionId, missionId: mission.missionId }}
@@ -77,7 +86,12 @@ function ClaimForm({ mission }: { mission: Mission }) {
     try {
       const storageIds = [];
       for (const { file } of images) storageIds.push(await uploadImage(file));
-      const claimId = await create({ missionId: mission.missionId, note, linkedEntryIds: linked, storageIds });
+      const claimId = await create({
+        missionId: mission.missionId,
+        note,
+        linkedEntryIds: linked,
+        storageIds,
+      });
       await navigate({
         to: "/c/$competitionId/missions/$missionId/claims/$claimId",
         params: { competitionId: mission.competitionId, missionId: mission.missionId, claimId },
@@ -90,7 +104,12 @@ function ClaimForm({ mission }: { mission: Mission }) {
 
   return (
     <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-6">
-      <TextareaField id={`${id}-note`} label={m["missionClaim.note"]()} value={note} onChange={setNote} />
+      <TextareaField
+        id={`${id}-note`}
+        label={m["missionClaim.note"]()}
+        value={note}
+        onChange={setNote}
+      />
       <LinkedEntriesPicker
         competitionId={mission.competitionId}
         timeZone={mission.timezone}
@@ -99,7 +118,9 @@ function ClaimForm({ mission }: { mission: Mission }) {
       />
       <div className="flex flex-col gap-1">
         <EvidencePicker value={images} onChange={setImages} />
-        <p className="text-xs text-muted-foreground">{m["missionClaim.tooManyImages"]({ max: CLAIM_EVIDENCE_MAX })}</p>
+        <p className="text-xs text-muted-foreground">
+          {m["missionClaim.tooManyImages"]({ max: CLAIM_EVIDENCE_MAX })}
+        </p>
       </div>
 
       {error !== null && (

@@ -53,7 +53,9 @@ function TeamEntries() {
 
   return (
     <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-4 p-6">
-      {competition.status === "active" && <LinkButton href="/entries/new" label={m["entry.record"]()} />}
+      {competition.status === "active" && (
+        <LinkButton href="/entries/new" label={m["entry.record"]()} />
+      )}
       <View className="flex-row items-center justify-between gap-3">
         <Text className="font-sans text-foreground">{m["entry.needsMe"]()}</Text>
         <Switch accessibilityLabel={m["entry.needsMe"]()} value={needsMe} onValueChange={toggle} />
@@ -71,12 +73,23 @@ function TeamEntries() {
   );
 }
 
-function EntryRows({ page, needsMe, timezone }: { page: Page | undefined; needsMe: boolean; timezone: string }) {
+function EntryRows({
+  page,
+  needsMe,
+  timezone,
+}: {
+  page: Page | undefined;
+  needsMe: boolean;
+  timezone: string;
+}) {
   if (page === undefined) return <LoadingView />;
   if (page.rows.length === 0) {
     return (
       <View className="gap-1">
-        <Text accessibilityRole="header" className="font-heading text-lg font-semibold text-foreground">
+        <Text
+          accessibilityRole="header"
+          className="font-heading text-lg font-semibold text-foreground"
+        >
           {m["entry.emptyTitle"]()}
         </Text>
         <Text className="font-sans text-muted-foreground">
@@ -99,9 +112,13 @@ function EntryRow({ row, timezone }: { row: Row; timezone: string }) {
         <View className="flex-row items-start justify-between gap-3">
           <View className="flex-1 gap-1">
             <Text className="font-sans font-medium text-card-foreground">{row.tierLabel}</Text>
-            <Text className="font-sans text-sm text-muted-foreground">{formatInstant(row.occurredAt, timezone)}</Text>
+            <Text className="font-sans text-sm text-muted-foreground">
+              {formatInstant(row.occurredAt, timezone)}
+            </Text>
           </View>
-          <Text className="font-sans text-sm font-medium text-card-foreground">{ENTRY_STATUS_LABEL[row.status]()}</Text>
+          <Text className="font-sans text-sm font-medium text-card-foreground">
+            {ENTRY_STATUS_LABEL[row.status]()}
+          </Text>
         </View>
         {row.rejectionReason !== undefined && (
           <Text className="font-sans text-sm text-destructive">

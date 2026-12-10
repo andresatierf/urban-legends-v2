@@ -35,7 +35,9 @@ function Standings() {
         <ol className="flex flex-col divide-y rounded-lg ring-1 ring-foreground/10">
           {standings.rows.map((row, index) => (
             <li key={row.teamId} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
-              <span className="w-10 font-medium tabular-nums">{m["standings.rank"]({ rank: row.rank })}</span>
+              <span className="w-10 font-medium tabular-nums">
+                {m["standings.rank"]({ rank: row.rank })}
+              </span>
               <Link
                 to="/c/$competitionId/teams/$teamId"
                 params={{ competitionId, teamId: row.teamId }}
@@ -43,11 +45,18 @@ function Standings() {
               >
                 {row.name}
               </Link>
-              {row.teamId === teamId && <Badge variant="secondary">{m["standings.yourTeam"]()}</Badge>}
-              <span className="text-sm tabular-nums">{m["standings.points"]({ count: row.total })}</span>
+              {row.teamId === teamId && (
+                <Badge variant="secondary">{m["standings.yourTeam"]()}</Badge>
+              )}
+              <span className="text-sm tabular-nums">
+                {m["standings.points"]({ count: row.total })}
+              </span>
               {row.gapToNext !== undefined && (
                 <span className="text-sm text-muted-foreground tabular-nums">
-                  {m["standings.gap"]({ gap: row.gapToNext, rank: standings.rows[index - 1]!.rank })}
+                  {m["standings.gap"]({
+                    gap: row.gapToNext,
+                    rank: standings.rows[index - 1]!.rank,
+                  })}
                 </span>
               )}
             </li>

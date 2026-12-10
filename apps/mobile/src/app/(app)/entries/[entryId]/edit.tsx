@@ -37,7 +37,8 @@ export default function EditEntry() {
   const entry = useQuery(api.entries.get, { entryId: entryId as Id<"entries"> });
 
   if (entry === undefined) return <LoadingView />;
-  if (!entry.canEdit) return <EmptyState title={m["entry.editTitle"]()} body={m["entry.nothingToEdit"]()} />;
+  if (!entry.canEdit)
+    return <EmptyState title={m["entry.editTitle"]()} body={m["entry.nothingToEdit"]()} />;
   return <EditableEntry entry={entry} />;
 }
 
@@ -75,7 +76,8 @@ function EditForm({ entry, options, team }: { entry: Entry; options: Options; te
   const save = async () => {
     const changes = entryChanges(entry, draft);
     if (changes !== undefined) await update({ entryId: entry.entryId, ...changes });
-    if (picked.length > 0) await addMembers({ entryId: entry.entryId, userIds: picked as Id<"users">[] });
+    if (picked.length > 0)
+      await addMembers({ entryId: entry.entryId, userIds: picked as Id<"users">[] });
   };
 
   const submit = async () => {
@@ -96,24 +98,49 @@ function EditForm({ entry, options, team }: { entry: Entry; options: Options; te
   };
 
   return (
-    <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-6 p-6" keyboardShouldPersistTaps="handled">
-      <EntryFields tiers={options.tiers} timeZone={entry.timezone} value={draft} onChange={setDraft} />
+    <ScrollView
+      className="flex-1 bg-background"
+      contentContainerClassName="gap-6 p-6"
+      keyboardShouldPersistTaps="handled"
+    >
+      <EntryFields
+        tiers={options.tiers}
+        timeZone={entry.timezone}
+        value={draft}
+        onChange={setDraft}
+      />
 
       <View className="gap-3">
-        <Text accessibilityRole="header" className="font-heading text-lg font-semibold text-foreground">
+        <Text
+          accessibilityRole="header"
+          className="font-heading text-lg font-semibold text-foreground"
+        >
           {m["entry.roster"]()}
         </Text>
         {entry.participations.map((participation) => (
-          <RosterRow key={participation.participationId} entry={entry} participation={participation} />
+          <RosterRow
+            key={participation.participationId}
+            entry={entry}
+            participation={participation}
+          />
         ))}
       </View>
 
       {teammates.length > 0 && (
-        <RosterPicker team={teammates} value={picked} onChange={setAdding} label={m["entry.addMembers"]()} />
+        <RosterPicker
+          team={teammates}
+          value={picked}
+          onChange={setAdding}
+          label={m["entry.addMembers"]()}
+        />
       )}
 
       <View className="gap-2">
-        <ActionButton label={m["entry.saveChanges"]()} pending={pending} onPress={() => void submit()} />
+        <ActionButton
+          label={m["entry.saveChanges"]()}
+          pending={pending}
+          onPress={() => void submit()}
+        />
         <InlineRefusal message={message} />
       </View>
     </ScrollView>

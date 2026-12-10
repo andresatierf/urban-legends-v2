@@ -13,7 +13,10 @@ const REFUSED_ZONE = "Pacific/Chatham";
 
 vi.mock("@urban-legends/domain", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@urban-legends/domain")>();
-  return { ...actual, isTimezone: (zone: string) => zone !== REFUSED_ZONE && actual.isTimezone(zone) };
+  return {
+    ...actual,
+    isTimezone: (zone: string) => zone !== REFUSED_ZONE && actual.isTimezone(zone),
+  };
 });
 
 afterEach(() => {
@@ -36,7 +39,8 @@ const seedRita =
       }),
     );
 
-const deviceLabel = () => `Device timezone (currently ${Intl.DateTimeFormat().resolvedOptions().timeZone})`;
+const deviceLabel = () =>
+  `Device timezone (currently ${Intl.DateTimeFormat().resolvedOptions().timeZone})`;
 
 async function openProfile(fields?: { timezone?: string }) {
   const rendered = await renderAt("/profile", { as: "user_rita", seed: seedRita(fields) });
@@ -44,7 +48,8 @@ async function openProfile(fields?: { timezone?: string }) {
   return rendered;
 }
 
-const timezoneInput = () => screen.getByRole<HTMLInputElement>("combobox", { name: "Display timezone" });
+const timezoneInput = () =>
+  screen.getByRole<HTMLInputElement>("combobox", { name: "Display timezone" });
 
 // Typed, not pasted: Base UI opens the popup only for an input event with an
 // inputType, and treats a bare change as autofill.
@@ -136,7 +141,9 @@ test("push preferences default to every Category on", async () => {
   await openProfile();
 
   const group = await screen.findByRole("group", { name: "Push notifications" });
-  expect(within(group).getByText("Sent to the mobile app. Your inbox keeps everything.")).toBeTruthy();
+  expect(
+    within(group).getByText("Sent to the mobile app. Your inbox keeps everything."),
+  ).toBeTruthy();
   for (const label of CATEGORY_LABELS) expect(checkbox(label).checked).toBe(true);
   expect(checkbox("All categories").checked).toBe(true);
   expect(checkbox("All categories").indeterminate).toBe(false);
@@ -152,7 +159,8 @@ test("turning one Category off saves only that Category", async () => {
   const rows = await preferencesOf(t, seeded);
   expect(rows).toHaveLength(1);
   expect(rows[0]?.categories).toEqual({ team: { push: false } });
-  for (const label of ["Review", "Competition", "Roles"]) expect(checkbox(label).checked).toBe(true);
+  for (const label of ["Review", "Competition", "Roles"])
+    expect(checkbox(label).checked).toBe(true);
   expect(checkbox("All categories").indeterminate).toBe(true);
   expect(checkbox("All categories").checked).toBe(false);
 });
@@ -163,7 +171,11 @@ test("All categories shows a mixed state and turns every Category on, then off",
     seed: async (t) => {
       const userId = await seedRita()(t);
       await t.run((ctx) =>
-        ctx.db.insert("notificationPreferences", { userId, categories: { review: { push: false } }, updatedAt: 1 }),
+        ctx.db.insert("notificationPreferences", {
+          userId,
+          categories: { review: { push: false } },
+          updatedAt: 1,
+        }),
       );
       return userId;
     },
@@ -191,7 +203,8 @@ test("All categories shows a mixed state and turns every Category on, then off",
   await waitFor(() => expect(checkbox("All categories").checked).toBe(false));
   const stored = (await preferencesOf(t, seeded))[0]?.categories;
   expect(Object.values(stored ?? {}).map((c) => c?.push)).toEqual([false, false, false, false]);
-  for (const label of [...CATEGORY_LABELS, "All categories"]) expect(checkbox(label).checked).toBe(false);
+  for (const label of [...CATEGORY_LABELS, "All categories"])
+    expect(checkbox(label).checked).toBe(false);
   expect(checkbox("All categories").indeterminate).toBe(false);
 });
 

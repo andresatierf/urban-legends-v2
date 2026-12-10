@@ -55,7 +55,8 @@ function SignedInLanding() {
   if (list === undefined) return <FullPageStatus>{m["common.loading"]()}</FullPageStatus>;
 
   const target = webLandingCompetition(list.competitions, readRememberedCompetition());
-  if (target !== null) return <Navigate to="/c/$competitionId" params={{ competitionId: target }} replace />;
+  if (target !== null)
+    return <Navigate to="/c/$competitionId" params={{ competitionId: target }} replace />;
 
   return (
     <Shell>

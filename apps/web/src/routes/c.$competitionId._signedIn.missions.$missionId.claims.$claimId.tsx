@@ -12,7 +12,11 @@ import { TextareaField } from "~/components/CompetitionDetailsFields";
 import { ConfirmDialog } from "~/components/ConfirmDialog";
 import { EntryStatusBadge } from "~/components/entries/EntryParts";
 import { EvidencePicker, type PickedImage } from "~/components/entries/EvidencePicker";
-import { EvidenceThumbnail, EvidenceViewer, type Viewing } from "~/components/entries/EvidenceViewer";
+import {
+  EvidenceThumbnail,
+  EvidenceViewer,
+  type Viewing,
+} from "~/components/entries/EvidenceViewer";
 import { ClaimReviewActions } from "~/components/missions/ClaimReviewActions";
 import { LinkedEntriesPicker } from "~/components/missions/LinkedEntriesPicker";
 import { ClaimStatusBadge } from "~/components/missions/PlayerMissionParts";
@@ -25,9 +29,12 @@ import { useUploadImage } from "~/lib/uploadImage";
 // Gated by `missionClaims.get`, not by Membership: the Team's members and its
 // Reviewers read any status, any signed-in User an approved claim (without its
 // Evidence), and everyone else gets not-found.
-export const Route = createFileRoute("/c/$competitionId/_signedIn/missions/$missionId/claims/$claimId")({
+export const Route = createFileRoute(
+  "/c/$competitionId/_signedIn/missions/$missionId/claims/$claimId",
+)({
   component: ClaimPage,
-  errorComponent: (props) => (refusalCode(props.error) === "notFound" ? <NotFound /> : <RouteError {...props} />),
+  errorComponent: (props) =>
+    refusalCode(props.error) === "notFound" ? <NotFound /> : <RouteError {...props} />,
 });
 
 type Claim = FunctionReturnType<typeof api.missionClaims.get>;
@@ -61,7 +68,9 @@ function ClaimHeader({ claim }: { claim: Claim }) {
   return (
     <header className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="font-heading text-3xl font-semibold tracking-tight">{m["missionClaim.heading"]()}</h1>
+        <h1 className="font-heading text-3xl font-semibold tracking-tight">
+          {m["missionClaim.heading"]()}
+        </h1>
         <ClaimStatusBadge status={claim.status} />
       </div>
       <Link
@@ -72,11 +81,15 @@ function ClaimHeader({ claim }: { claim: Claim }) {
         {claim.missionTitle}
       </Link>
       <p className="flex flex-wrap gap-x-3 text-sm text-muted-foreground">
-        <span>{m["missionClaim.claimedAt"]({ date: formatRelative(claim.createdAt, Date.now()) })}</span>
+        <span>
+          {m["missionClaim.claimedAt"]({ date: formatRelative(claim.createdAt, Date.now()) })}
+        </span>
         {claim.initiator === "reviewer" && <span>{m["missionClaim.recordedByReviewer"]()}</span>}
       </p>
       {claim.rejectionReason !== undefined && (
-        <p className="text-sm text-destructive">{m["entry.rejectionReason"]({ reason: claim.rejectionReason })}</p>
+        <p className="text-sm text-destructive">
+          {m["entry.rejectionReason"]({ reason: claim.rejectionReason })}
+        </p>
       )}
       {claim.note !== undefined && <p className="whitespace-pre-line">{claim.note}</p>}
     </header>
@@ -92,7 +105,10 @@ function LinkedEntries({ claim, timeZone }: { claim: Claim; timeZone: string }) 
       {claim.linkedEntries.length === 0 ? (
         <p className="text-sm text-muted-foreground">{m["missionClaim.noLinked"]()}</p>
       ) : (
-        <ul aria-label={m["missionClaim.linkedEntries"]()} className="flex flex-col divide-y rounded-lg ring-1 ring-foreground/10">
+        <ul
+          aria-label={m["missionClaim.linkedEntries"]()}
+          className="flex flex-col divide-y rounded-lg ring-1 ring-foreground/10"
+        >
           {claim.linkedEntries.map((entry) => (
             <li key={entry.entryId} className="flex flex-wrap items-center gap-3 px-4 py-3">
               <Link
@@ -102,7 +118,9 @@ function LinkedEntries({ claim, timeZone }: { claim: Claim; timeZone: string }) 
               >
                 {entry.tierLabel}
               </Link>
-              <span className="text-sm text-muted-foreground">{formatInstant(entry.occurredAt, timeZone)}</span>
+              <span className="text-sm text-muted-foreground">
+                {formatInstant(entry.occurredAt, timeZone)}
+              </span>
               <EntryStatusBadge status={entry.status} />
             </li>
           ))}
@@ -134,7 +152,9 @@ function ClaimEvidence({
               <EvidenceThumbnail
                 evidenceId={evidenceId}
                 label={label}
-                onOpen={() => onView({ evidenceId, title: m["missionClaim.evidence"](), alt: label })}
+                onOpen={() =>
+                  onView({ evidenceId, title: m["missionClaim.evidence"](), alt: label })
+                }
               />
             </li>
           );
@@ -146,7 +166,15 @@ function ClaimEvidence({
 
 // Edit and Withdraw for the creator or Captain while the claim is pending and
 // the Competition running (`canEdit`, `canWithdraw`), with the edit form inline.
-function ClaimManagement({ claim, timeZone, onView }: { claim: Claim; timeZone: string; onView: (viewing: Viewing) => void }) {
+function ClaimManagement({
+  claim,
+  timeZone,
+  onView,
+}: {
+  claim: Claim;
+  timeZone: string;
+  onView: (viewing: Viewing) => void;
+}) {
   const [editing, setEditing] = useState(false);
   const [withdrawing, setWithdrawing] = useState(false);
   const withdraw = useMutation(api.missionClaims.withdraw);
@@ -173,7 +201,14 @@ function ClaimManagement({ claim, timeZone, onView }: { claim: Claim; timeZone: 
           </Button>
         )}
       </div>
-      {editing && claim.canEdit && <EditClaimForm claim={claim} timeZone={timeZone} onView={onView} onDone={() => setEditing(false)} />}
+      {editing && claim.canEdit && (
+        <EditClaimForm
+          claim={claim}
+          timeZone={timeZone}
+          onView={onView}
+          onDone={() => setEditing(false)}
+        />
+      )}
       <ConfirmDialog
         open={withdrawing}
         title={m["missionClaim.withdrawTitle"]()}
@@ -230,7 +265,11 @@ function EditClaimForm({
       const evidenceChanged = images.length > 0 || kept.length !== current.length;
       const changes = claimChanges(
         { note: claim.note, linkedEntryIds: initialLinks },
-        { note, linkedEntryIds: linked, storageIds: evidenceChanged ? await evidenceSet() : undefined },
+        {
+          note,
+          linkedEntryIds: linked,
+          storageIds: evidenceChanged ? await evidenceSet() : undefined,
+        },
         { ignoreNoteWhitespace: true },
       );
       if (Object.keys(changes).length > 0) {
@@ -251,8 +290,18 @@ function EditClaimForm({
       onSubmit={(event) => void submit(event)}
       className="flex flex-col gap-6 rounded-lg p-4 ring-1 ring-foreground/10"
     >
-      <TextareaField id={`${id}-note`} label={m["missionClaim.note"]()} value={note} onChange={setNote} />
-      <LinkedEntriesPicker competitionId={claim.competitionId} timeZone={timeZone} value={linked} onChange={setLinked} />
+      <TextareaField
+        id={`${id}-note`}
+        label={m["missionClaim.note"]()}
+        value={note}
+        onChange={setNote}
+      />
+      <LinkedEntriesPicker
+        competitionId={claim.competitionId}
+        timeZone={timeZone}
+        value={linked}
+        onChange={setLinked}
+      />
       <div className="flex flex-col gap-2">
         {kept.length > 0 && (
           <>

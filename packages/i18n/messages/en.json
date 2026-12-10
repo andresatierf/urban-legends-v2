@@ -6,13 +6,8 @@
   "competition.listEmpty": "No competitions yet.",
   "competition.count": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} competition",
         "countPlural=other": "{count} competitions"
@@ -61,13 +56,8 @@
   "error.capReached": "That would go over one of this competition's limits on entries.",
   "error.capReached.entries": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "entry",
         "countPlural=other": "entries"
@@ -76,13 +66,8 @@
   ],
   "error.capReached.groupEntries": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "group entry",
         "countPlural=other": "group entries"
@@ -242,9 +227,7 @@
         "input team",
         "local countPlural = count: plural"
       ],
-      "selectors": [
-        "countPlural"
-      ],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "You earned {points} point for {team}.",
         "countPlural=other": "You earned {points} points for {team}."
@@ -263,9 +246,7 @@
         "input mission",
         "local countPlural = count: plural"
       ],
-      "selectors": [
-        "countPlural"
-      ],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{team} earned {points} point for {mission}.",
         "countPlural=other": "{team} earned {points} points for {mission}."
@@ -284,9 +265,7 @@
         "input reason",
         "local countPlural = count: plural"
       ],
-      "selectors": [
-        "countPlural"
-      ],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{points} point for {team}: {reason}",
         "countPlural=other": "{points} points for {team}: {reason}"
@@ -308,9 +287,7 @@
         "input competition",
         "local countPlural = count: plural"
       ],
-      "selectors": [
-        "countPlural"
-      ],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{team} finished #{rank} in {competition} with {points} point.",
         "countPlural=other": "{team} finished #{rank} in {competition} with {points} points."
@@ -437,14 +414,8 @@
   "lifecycle.noTeamsBelowMinimum": "Every Team has at least the minimum number of members.",
   "lifecycle.teamMemberCount": [
     {
-      "declarations": [
-        "input count",
-        "input name",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "input name", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{name} ({count} member)",
         "countPlural=other": "{name} ({count} members)"
@@ -453,13 +424,8 @@
   ],
   "lifecycle.pendingEntries": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} pending entry",
         "countPlural=other": "{count} pending entries"
@@ -468,13 +434,8 @@
   ],
   "lifecycle.pendingMissionClaims": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} pending mission claim",
         "countPlural=other": "{count} pending mission claims"
@@ -495,13 +456,8 @@
   "inbox.justNow": "Just now",
   "inbox.minutesAgo": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} minute ago",
         "countPlural=other": "{count} minutes ago"
@@ -510,13 +466,8 @@
   ],
   "inbox.hoursAgo": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} hour ago",
         "countPlural=other": "{count} hours ago"
@@ -525,13 +476,8 @@
   ],
   "inbox.daysAgo": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} day ago",
         "countPlural=other": "{count} days ago"
@@ -578,14 +524,8 @@
   "teams.softDeleteBody": "Its members leave it, its pending requests and invites are cancelled and its name is freed. Members are notified.",
   "teams.belowMinimum": [
     {
-      "declarations": [
-        "input min",
-        "input needed",
-        "local neededPlural = needed: plural"
-      ],
-      "selectors": [
-        "neededPlural"
-      ],
+      "declarations": ["input min", "input needed", "local neededPlural = needed: plural"],
+      "selectors": ["neededPlural"],
       "match": {
         "neededPlural=one": "Below the minimum of {min}: {needed} more needed",
         "neededPlural=other": "Below the minimum of {min}: {needed} more needed"
@@ -654,13 +594,8 @@
   "home.needsYou": "Needs you",
   "home.pendingRequests": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} pending join request",
         "countPlural=other": "{count} pending join requests"
@@ -673,13 +608,8 @@
   "standings.rank": "#{rank}",
   "standings.points": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} point",
         "countPlural=other": "{count} points"
@@ -696,13 +626,8 @@
   "review.emptyBody": "Pending entries from the teams you review show up here, oldest first.",
   "review.rosterSize": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} person",
         "countPlural=other": "{count} people"
@@ -711,13 +636,8 @@
   ],
   "review.evidenceCount": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} image",
         "countPlural=other": "{count} images"
@@ -738,9 +658,7 @@
         "input teamSize",
         "local countPlural = count: plural"
       ],
-      "selectors": [
-        "countPlural"
-      ],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Approving awards {count} point (group: {fulfilled} of {teamSize}).",
         "countPlural=other": "Approving awards {count} points (group: {fulfilled} of {teamSize})."
@@ -755,9 +673,7 @@
         "input teamSize",
         "local countPlural = count: plural"
       ],
-      "selectors": [
-        "countPlural"
-      ],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Approving awards {count} point (individual: {fulfilled} of {teamSize}).",
         "countPlural=other": "Approving awards {count} points (individual: {fulfilled} of {teamSize})."
@@ -861,13 +777,8 @@
   "ledger.ended": "This competition has ended, so its ledger can no longer change.",
   "mission.points": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} point",
         "countPlural=other": "{count} points"
@@ -878,13 +789,8 @@
   "mission.criterion": "Criterion",
   "mission.limit": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} completion per team",
         "countPlural=other": "{count} completions per team"
@@ -903,13 +809,8 @@
   "mission.emptyBody": "Missions show up here once the organisers open them.",
   "mission.teamsCompleted": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} team completed it",
         "countPlural=other": "{count} teams completed it"
@@ -918,14 +819,8 @@
   ],
   "mission.completionsLeft": [
     {
-      "declarations": [
-        "input left",
-        "input limit",
-        "local limitPlural = limit: plural"
-      ],
-      "selectors": [
-        "limitPlural"
-      ],
+      "declarations": ["input left", "input limit", "local limitPlural = limit: plural"],
+      "selectors": ["limitPlural"],
       "match": {
         "limitPlural=one": "{left} of {limit} completion left",
         "limitPlural=other": "{left} of {limit} completions left"
@@ -943,13 +838,8 @@
   "mission.claimBlocked.completionLimitReached": "Your team has no completions of this mission left.",
   "mission.pendingClaims": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} pending claim",
         "countPlural=other": "{count} pending claims"
@@ -981,13 +871,8 @@
   "mission.manage.confirmTitle.close": "Close this mission?",
   "mission.manage.confirmBody.close": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Teams can no longer claim it. {count} claim is still pending review.",
         "countPlural=other": "Teams can no longer claim it. {count} claims are still pending review."
@@ -1048,13 +933,8 @@
   "missionClaim.reviewQueueEmpty": "Pending claims from the teams you review show up here, oldest first.",
   "missionClaim.linkedCount": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} linked entry",
         "countPlural=other": "{count} linked entries"
@@ -1065,13 +945,8 @@
   "missionClaim.approveAgainTitle": "Approve this claim again?",
   "missionClaim.approvePreview": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Approving awards {count} point.",
         "countPlural=other": "Approving awards {count} points."

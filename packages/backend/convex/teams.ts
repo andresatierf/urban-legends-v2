@@ -304,7 +304,11 @@ export async function softDeleteTeam(
 
 // A User starts on a Team only while its Competition takes registrations and
 // they are on no Team in it. A draft they may not see is absent.
-export async function requireJoinable(db: DatabaseReader, userId: Id<"users">, competition: Doc<"competitions">) {
+export async function requireJoinable(
+  db: DatabaseReader,
+  userId: Id<"users">,
+  competition: Doc<"competitions">,
+) {
   const grants = await loadGrants(db, userId, competition._id);
   if (competition.status === "draft" && !can(grants, "viewDraft")) return refuse("notFound");
   if (competition.status !== "registration") refuse("registrationClosed");
@@ -511,7 +515,9 @@ async function leaveTeamOnDeletion(ctx: MutationCtx, stint: Doc<"teamMembers">, 
 
   if (stint.role === "member") {
     await ctx.db.patch(stint._id, { leftAt: at, updatedAt: at });
-    const captain = (await liveRoster(ctx.db, team._id)).find((member) => member.role === "captain");
+    const captain = (await liveRoster(ctx.db, team._id)).find(
+      (member) => member.role === "captain",
+    );
     await notify(ctx, {
       competitionId,
       recipients: captain === undefined ? [] : [captain.userId],

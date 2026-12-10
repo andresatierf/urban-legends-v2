@@ -1,8 +1,21 @@
-import { can, claimBlock, type Grants, type MissionDraft, missionIssues, teamClaimState } from "@urban-legends/domain";
+import {
+  can,
+  claimBlock,
+  type Grants,
+  type MissionDraft,
+  missionIssues,
+  teamClaimState,
+} from "@urban-legends/domain";
 import { v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
-import { type DatabaseReader, mutation, type MutationCtx, query, type QueryCtx } from "./_generated/server";
+import {
+  type DatabaseReader,
+  mutation,
+  type MutationCtx,
+  query,
+  type QueryCtx,
+} from "./_generated/server";
 import { require } from "./authority";
 import { grantsFor, liveTeamsWithRosters, requireWritable, viewerId } from "./competitions";
 import { claimsOfTeam, teamStanding } from "./missionClaims";
@@ -86,7 +99,9 @@ export const update = mutation({
       endsAt: changes.endsAt ?? mission.endsAt,
       points: changes.points ?? mission.points,
       maxCompletionsPerTeam:
-        changes.maxCompletionsPerTeam === undefined ? mission.maxCompletionsPerTeam : changes.maxCompletionsPerTeam,
+        changes.maxCompletionsPerTeam === undefined
+          ? mission.maxCompletionsPerTeam
+          : changes.maxCompletionsPerTeam,
     });
     await ctx.db.patch("missions", missionId, { ...draft, updatedAt: Date.now() });
     return null;
@@ -186,7 +201,11 @@ function missionsOf(db: DatabaseReader, competitionId: Id<"competitions">) {
     .collect();
 }
 
-function claimsWithStatus(db: DatabaseReader, missionId: Id<"missions">, status: Doc<"missionClaims">["status"]) {
+function claimsWithStatus(
+  db: DatabaseReader,
+  missionId: Id<"missions">,
+  status: Doc<"missionClaims">["status"],
+) {
   return db
     .query("missionClaims")
     .withIndex("by_mission_and_status", (q) => q.eq("missionId", missionId).eq("status", status))
@@ -195,9 +214,9 @@ function claimsWithStatus(db: DatabaseReader, missionId: Id<"missions">, status:
 
 // The Teams with at least one approved claim on the Mission.
 async function teamsCompleted(db: DatabaseReader, missionId: Id<"missions">): Promise<number> {
-  return new Set((await claimsWithStatus(db, missionId, "approved")).map((claim) => claim.teamId)).size;
+  return new Set((await claimsWithStatus(db, missionId, "approved")).map((claim) => claim.teamId))
+    .size;
 }
-
 
 // The caller's grants in the Competition, and their Team when it is live. A
 // Competition the caller may not see as a draft is `notFound`.
@@ -232,7 +251,9 @@ export const list = query({
         status: mission.status,
         teamsCompleted: await teamsCompleted(ctx.db, mission._id),
         ...(liveTeamId !== undefined && {
-          claimState: teamClaimState(teamStanding(mission, await claimsOfTeam(ctx.db, mission._id, liveTeamId))),
+          claimState: teamClaimState(
+            teamStanding(mission, await claimsOfTeam(ctx.db, mission._id, liveTeamId)),
+          ),
         }),
       })),
     );
@@ -247,10 +268,14 @@ export const get = query({
   handler: async (ctx, { missionId }) => {
     const mission = await ctx.db.get("missions", missionId);
     if (mission === null) return refuse("notFound");
-    const { competition, grants, liveTeamId } = await visibleCompetition(ctx, mission.competitionId);
+    const { competition, grants, liveTeamId } = await visibleCompetition(
+      ctx,
+      mission.competitionId,
+    );
     if (mission.status === "draft" && !can(grants, "manageCompetition")) return refuse("notFound");
 
-    const team = liveTeamId === undefined ? undefined : await teamClaims(ctx.db, mission, liveTeamId);
+    const team =
+      liveTeamId === undefined ? undefined : await teamClaims(ctx.db, mission, liveTeamId);
     const blockedBy = claimBlock({
       competitionStatus: competition.status,
       missionStatus: mission.status,

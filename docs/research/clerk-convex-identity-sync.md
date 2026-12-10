@@ -17,6 +17,7 @@ Resolves [#13](https://github.com/andresatierf/urban-legends-v2/issues/13) (part
 Convex, [Storing Users in the Convex Database](https://docs.convex.dev/auth/database-auth):
 
 > There are two ways you can choose from for storing user information in your database (but only the second one allows storing information not contained in the JWT):
+>
 > 1. Have your app's client call a mutation that stores the information from the JWT available on `ctx.auth`
 > 2. Implement a webhook and have your identity provider call it whenever user information changes
 
@@ -121,13 +122,13 @@ Types from `@clerk/backend` 3.18.1 (`dist/api/resources/Webhooks.d.ts`, `JSON.d.
 ```ts
 type Webhook<EvtType, Data> = {
   type: EvtType;
-  object: 'event';
+  object: "event";
   data: Data;
   event_attributes: { http_request: { client_ip: string; user_agent: string } };
 };
 export type UserWebhookEvent =
-  | Webhook<'user.created' | 'user.updated', UserJSON>
-  | Webhook<'user.deleted', UserDeletedJSON>;
+  | Webhook<"user.created" | "user.updated", UserJSON>
+  | Webhook<"user.deleted", UserDeletedJSON>;
 
 export interface DeletedObjectJSON {
   object: string;
@@ -210,6 +211,7 @@ Mechanics, from Svix's [Why verify](https://docs.svix.com/receiving/verifying-pa
 ## Sources
 
 Convex
+
 - https://docs.convex.dev/auth/database-auth
 - https://docs.convex.dev/auth/functions-auth
 - https://docs.convex.dev/auth/clerk
@@ -218,6 +220,7 @@ Convex
 - `convex@1.46.0` `dist/esm/react-clerk/ConvexProviderWithClerk.js` (unpkg)
 
 Clerk
+
 - https://clerk.com/docs/guides/development/webhooks/overview
 - https://clerk.com/docs/guides/development/webhooks/syncing
 - https://clerk.com/docs/guides/development/webhooks/debugging
@@ -239,6 +242,7 @@ Clerk
 - npm registry metadata for `@clerk/clerk-expo` (deprecation notice) and `@clerk/expo`
 
 Svix
+
 - https://docs.svix.com/receiving/verifying-payloads/why
 - https://docs.svix.com/receiving/verifying-payloads/how
 - https://docs.svix.com/retries

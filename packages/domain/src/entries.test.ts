@@ -47,13 +47,21 @@ describe("scoreEntry", () => {
       ...RATIO,
       scoring: { ...RATIO.scoring, groupRule: { kind: "ratio", min: 0.6 } },
     };
-    expect(scoreEntry(config, { tierKey: "regular", fulfilledCount: 3, teamSize: 5 }).groupQualified).toBe(true);
-    expect(scoreEntry(config, { tierKey: "regular", fulfilledCount: 2, teamSize: 5 }).groupQualified).toBe(false);
+    expect(
+      scoreEntry(config, { tierKey: "regular", fulfilledCount: 3, teamSize: 5 }).groupQualified,
+    ).toBe(true);
+    expect(
+      scoreEntry(config, { tierKey: "regular", fulfilledCount: 2, teamSize: 5 }).groupQualified,
+    ).toBe(false);
   });
 
   test("an unknown Tier throws", () => {
     expect(() =>
-      scoreEntry(BLANK_CONFIGURATION("Europe/Lisbon"), { tierKey: "nope", fulfilledCount: 1, teamSize: 1 }),
+      scoreEntry(BLANK_CONFIGURATION("Europe/Lisbon"), {
+        tierKey: "nope",
+        fulfilledCount: 1,
+        teamSize: 1,
+      }),
     ).toThrow();
   });
 });
@@ -63,7 +71,11 @@ const DAY_CAP = { scope: "user", window: "day", max: 1, counts: "all" } as const
 const WEEK_GROUP_CAP = { scope: "team", window: "week", max: 2, counts: "group" } as const;
 
 const at = (iso: string) => Date.parse(iso);
-const entry = (occurredAt: string, roster: string[], { groupQualified = false, teamId = "t1" } = {}): CapEntry => ({
+const entry = (
+  occurredAt: string,
+  roster: string[],
+  { groupQualified = false, teamId = "t1" } = {},
+): CapEntry => ({
   teamId,
   roster,
   occurredAt: at(occurredAt),
@@ -86,7 +98,9 @@ describe("capBreach", () => {
     const candidate = entry("2026-03-12T18:00:00Z", ["ana"]);
     const counted = [entry("2026-03-12T08:00:00Z", ["ana"])];
     expect(capBreach({ caps: [], timeZone: LISBON, candidate, counted })).toBeNull();
-    expect(capBreach({ caps: [{ ...DAY_CAP, max: 2 }], timeZone: LISBON, candidate, counted })).toBeNull();
+    expect(
+      capBreach({ caps: [{ ...DAY_CAP, max: 2 }], timeZone: LISBON, candidate, counted }),
+    ).toBeNull();
   });
 
   test("a user Cap counts the member's Entries on any Team", () => {
@@ -104,26 +118,52 @@ describe("capBreach", () => {
     // Lisbon is UTC+1 in summer: 23:30Z on 11 Jun is already 12 Jun there.
     const candidate = entry("2026-06-12T10:00:00Z", ["ana"]);
     expect(
-      capBreach({ caps: [DAY_CAP], timeZone: LISBON, candidate, counted: [entry("2026-06-11T23:30:00Z", ["ana"])] }),
+      capBreach({
+        caps: [DAY_CAP],
+        timeZone: LISBON,
+        candidate,
+        counted: [entry("2026-06-11T23:30:00Z", ["ana"])],
+      }),
     ).toEqual({ cap: DAY_CAP, userId: "ana", windowStart: at("2026-06-11T23:00:00Z") });
     expect(
-      capBreach({ caps: [DAY_CAP], timeZone: LISBON, candidate, counted: [entry("2026-06-11T22:30:00Z", ["ana"])] }),
+      capBreach({
+        caps: [DAY_CAP],
+        timeZone: LISBON,
+        candidate,
+        counted: [entry("2026-06-11T22:30:00Z", ["ana"])],
+      }),
     ).toBeNull();
   });
 
   test.each([
     // Spring forward on 29 Mar: a 23-hour day from 00:00Z to 23:00Z.
-    ["the short spring day", "2026-03-29T00:10:00Z", "2026-03-29T22:50:00Z", "2026-03-29T23:10:00Z", "2026-03-29T00:00:00Z"],
+    [
+      "the short spring day",
+      "2026-03-29T00:10:00Z",
+      "2026-03-29T22:50:00Z",
+      "2026-03-29T23:10:00Z",
+      "2026-03-29T00:00:00Z",
+    ],
     // Fall back on 25 Oct: a 25-hour day from 23:00Z the day before to 00:00Z the day after.
-    ["the long autumn day", "2026-10-24T23:10:00Z", "2026-10-25T23:50:00Z", "2026-10-26T00:10:00Z", "2026-10-24T23:00:00Z"],
+    [
+      "the long autumn day",
+      "2026-10-24T23:10:00Z",
+      "2026-10-25T23:50:00Z",
+      "2026-10-26T00:10:00Z",
+      "2026-10-24T23:00:00Z",
+    ],
   ])("a DST day spans %s", (_, first, last, nextDay, windowStart) => {
     const counted = [entry(first, ["ana"])];
-    expect(capBreach({ caps: [DAY_CAP], timeZone: LISBON, candidate: entry(last, ["ana"]), counted })).toEqual({
+    expect(
+      capBreach({ caps: [DAY_CAP], timeZone: LISBON, candidate: entry(last, ["ana"]), counted }),
+    ).toEqual({
       cap: DAY_CAP,
       userId: "ana",
       windowStart: at(windowStart),
     });
-    expect(capBreach({ caps: [DAY_CAP], timeZone: LISBON, candidate: entry(nextDay, ["ana"]), counted })).toBeNull();
+    expect(
+      capBreach({ caps: [DAY_CAP], timeZone: LISBON, candidate: entry(nextDay, ["ana"]), counted }),
+    ).toBeNull();
   });
 
   describe("a team week Cap on group Entries", () => {
@@ -200,14 +240,29 @@ describe("capBreach", () => {
     // Mon 29 Dec 2025 00:00 in New York is 05:00Z; Sun 4 Jan 2026 23:00 there is 5 Jan 04:00Z.
     const counted = [entry("2025-12-29T05:00:00Z", ["ana"])];
     expect(
-      capBreach({ caps: [cap], timeZone: zone, candidate: entry("2026-01-05T04:00:00Z", ["ana"]), counted }),
+      capBreach({
+        caps: [cap],
+        timeZone: zone,
+        candidate: entry("2026-01-05T04:00:00Z", ["ana"]),
+        counted,
+      }),
     ).toEqual({ cap, userId: "ana", windowStart: at("2025-12-29T05:00:00Z") });
     expect(
-      capBreach({ caps: [cap], timeZone: zone, candidate: entry("2026-01-05T05:00:00Z", ["ana"]), counted }),
+      capBreach({
+        caps: [cap],
+        timeZone: zone,
+        candidate: entry("2026-01-05T05:00:00Z", ["ana"]),
+        counted,
+      }),
     ).toBeNull();
     // Sun 28 Dec 23:59 in New York belongs to the week before.
     expect(
-      capBreach({ caps: [cap], timeZone: zone, candidate: entry("2025-12-29T04:59:00Z", ["ana"]), counted }),
+      capBreach({
+        caps: [cap],
+        timeZone: zone,
+        candidate: entry("2025-12-29T04:59:00Z", ["ana"]),
+        counted,
+      }),
     ).toBeNull();
   });
 
@@ -216,27 +271,43 @@ describe("capBreach", () => {
     const cap = { scope: "user", window: "week", max: 1, counts: "all" } as const;
     const candidate = entry("2026-04-05T12:00:00Z", ["ana"]);
     expect(
-      capBreach({ caps: [cap], timeZone: LISBON, candidate, counted: [entry("2026-03-29T23:00:00Z", ["ana"])] }),
+      capBreach({
+        caps: [cap],
+        timeZone: LISBON,
+        candidate,
+        counted: [entry("2026-03-29T23:00:00Z", ["ana"])],
+      }),
     ).toEqual({ cap, userId: "ana", windowStart: at("2026-03-29T23:00:00Z") });
     expect(
-      capBreach({ caps: [cap], timeZone: LISBON, candidate, counted: [entry("2026-03-29T22:59:00Z", ["ana"])] }),
+      capBreach({
+        caps: [cap],
+        timeZone: LISBON,
+        candidate,
+        counted: [entry("2026-03-29T22:59:00Z", ["ana"])],
+      }),
     ).toBeNull();
   });
 
   test("reports the first Cap in configured order, then the first member in roster order", () => {
-    const candidate = entry("2026-03-12T18:00:00Z", ["ana", "bea", "caio"], { groupQualified: true });
+    const candidate = entry("2026-03-12T18:00:00Z", ["ana", "bea", "caio"], {
+      groupQualified: true,
+    });
     const counted = [
       entry("2026-03-10T08:00:00Z", ["bea", "caio"], { groupQualified: true }),
       entry("2026-03-11T08:00:00Z", ["bea", "caio"], { groupQualified: true }),
       entry("2026-03-12T08:00:00Z", ["caio"]),
       entry("2026-03-12T09:00:00Z", ["bea"]),
     ];
-    expect(capBreach({ caps: [DAY_CAP, WEEK_GROUP_CAP], timeZone: LISBON, candidate, counted })).toEqual({
+    expect(
+      capBreach({ caps: [DAY_CAP, WEEK_GROUP_CAP], timeZone: LISBON, candidate, counted }),
+    ).toEqual({
       cap: DAY_CAP,
       userId: "bea",
       windowStart: at("2026-03-12T00:00:00Z"),
     });
-    expect(capBreach({ caps: [WEEK_GROUP_CAP, DAY_CAP], timeZone: LISBON, candidate, counted })).toEqual({
+    expect(
+      capBreach({ caps: [WEEK_GROUP_CAP, DAY_CAP], timeZone: LISBON, candidate, counted }),
+    ).toEqual({
       cap: WEEK_GROUP_CAP,
       windowStart: at("2026-03-09T00:00:00Z"),
     });
@@ -267,12 +338,19 @@ describe("capReachedText", () => {
     ],
     [
       "en",
-      { cap: { scope: "user", window: "week", max: 3, counts: "all" }, userId: "ana", windowStart: at("2026-06-07T23:00:00Z") },
+      {
+        cap: { scope: "user", window: "week", max: 3, counts: "all" },
+        userId: "ana",
+        windowStart: at("2026-06-07T23:00:00Z"),
+      },
       "Ana already has 3 entries in the week of Jun 8 (limit: 3 per person per week).",
     ],
     [
       "en",
-      { cap: { scope: "team", window: "day", max: 1, counts: "group" }, windowStart: at("2026-03-12T00:00:00Z") },
+      {
+        cap: { scope: "team", window: "day", max: 1, counts: "group" },
+        windowStart: at("2026-03-12T00:00:00Z"),
+      },
       "Your team already has 1 group entry on Mar 12 (limit: 1 per team per day).",
     ],
   ] as const)("in %s: %p", (locale, breach, text) => {

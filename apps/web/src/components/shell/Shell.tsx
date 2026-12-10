@@ -9,7 +9,13 @@ import { FullPageStatus, Provisioning, SignOutDeleted } from "~/components/sessi
 import { UserIdentity } from "~/components/UserIdentity";
 import { sectionHref } from "~/lib/sections";
 import { useSession } from "~/lib/session";
-import { InboxBell, RailContent, type ShellCompetition, type ShellUser, SignInLink } from "./RailContent";
+import {
+  InboxBell,
+  RailContent,
+  type ShellCompetition,
+  type ShellUser,
+  SignInLink,
+} from "./RailContent";
 import { Switcher } from "./Switcher";
 
 type Props = {
@@ -43,7 +49,8 @@ export function Shell({ competition, grants, children }: Props) {
       return <SignOutDeleted />;
   }
 
-  const user: ShellUser | undefined = session.state === "signedIn" ? session.viewer.user : undefined;
+  const user: ShellUser | undefined =
+    session.state === "signedIn" ? session.viewer.user : undefined;
   const rail = { competition, grants, user };
   const openDrawer = () => setDrawerOpen(true);
 
@@ -117,7 +124,11 @@ function BottomTabs({
 }) {
   const id = competition._id;
   const teamId = grants.teamMember?.teamId;
-  const tab = (key: SectionKey, label: string) => ({ to: sectionHref(id, key), label, exact: key === "overview" });
+  const tab = (key: SectionKey, label: string) => ({
+    to: sectionHref(id, key),
+    label,
+    exact: key === "overview",
+  });
 
   const tabs =
     sectionVisible("entries", grants, competition.status) && teamId !== undefined
@@ -125,7 +136,11 @@ function BottomTabs({
           tab("overview", m["section.overview"]()),
           tab("entries", m["section.entries"]()),
           tab("missions", m["section.missions"]()),
-          { to: `${sectionHref(id, "teams")}/${teamId}`, label: m["section.myTeam"](), exact: false },
+          {
+            to: `${sectionHref(id, "teams")}/${teamId}`,
+            label: m["section.myTeam"](),
+            exact: false,
+          },
         ]
       : [
           tab("overview", m["section.overview"]()),
@@ -138,7 +153,10 @@ function BottomTabs({
     "flex flex-col items-center justify-center px-1 py-2 text-xs text-muted-foreground data-[status=active]:font-medium data-[status=active]:text-foreground";
 
   return (
-    <nav aria-label={m["shell.tabs"]()} className="grid grid-cols-5 border-t border-sidebar-border bg-sidebar lg:hidden">
+    <nav
+      aria-label={m["shell.tabs"]()}
+      className="grid grid-cols-5 border-t border-sidebar-border bg-sidebar lg:hidden"
+    >
       {tabs.map(({ to, label, exact }) => (
         <Link key={to} to={to} activeOptions={{ exact }} className={cell}>
           {label}

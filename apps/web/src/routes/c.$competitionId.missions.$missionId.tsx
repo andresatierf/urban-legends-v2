@@ -15,7 +15,8 @@ import { useScopedMission } from "~/lib/scopedMission";
 // Public, as the list is: a draft, or a Mission of another Competition, is not-found.
 export const Route = createFileRoute("/c/$competitionId/missions/$missionId")({
   component: MissionPage,
-  errorComponent: (props) => (refusalCode(props.error) === "notFound" ? <NotFound /> : <RouteError {...props} />),
+  errorComponent: (props) =>
+    refusalCode(props.error) === "notFound" ? <NotFound /> : <RouteError {...props} />,
 });
 
 type Mission = FunctionReturnType<typeof api.missions.get>;
@@ -35,14 +36,22 @@ function MissionPage() {
       <header className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="font-heading text-3xl font-semibold tracking-tight">{mission.title}</h1>
-          {mission.status !== "open" && <Badge variant="outline">{m[`mission.status.${mission.status}`]()}</Badge>}
+          {mission.status !== "open" && (
+            <Badge variant="outline">{m[`mission.status.${mission.status}`]()}</Badge>
+          )}
         </div>
         <p className="flex flex-wrap gap-x-3 text-sm text-muted-foreground">
           <span>{m["mission.points"]({ count: mission.points })}</span>
-          <MissionWindow startsAt={mission.startsAt} endsAt={mission.endsAt} timeZone={mission.timezone} />
+          <MissionWindow
+            startsAt={mission.startsAt}
+            endsAt={mission.endsAt}
+            timeZone={mission.timezone}
+          />
           <span>{m["competition.timesIn"]({ timezone: mission.timezone })}</span>
         </p>
-        <p className="text-sm text-muted-foreground">{m["mission.teamsCompleted"]({ count: mission.teamsCompleted })}</p>
+        <p className="text-sm text-muted-foreground">
+          {m["mission.teamsCompleted"]({ count: mission.teamsCompleted })}
+        </p>
       </header>
 
       {mission.canRecord && <RecordCompletion mission={mission} />}
@@ -70,7 +79,11 @@ function TeamClaims({ mission, team }: { mission: Mission; team: Team }) {
     <section aria-labelledby="mission-team" className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-3">
         {mission.canClaim ? (
-          <Link to="/c/$competitionId/missions/$missionId/claims/new" params={params} className={buttonVariants({ size: "lg" })}>
+          <Link
+            to="/c/$competitionId/missions/$missionId/claims/new"
+            params={params}
+            className={buttonVariants({ size: "lg" })}
+          >
             {m["mission.claim"]()}
           </Link>
         ) : (
@@ -98,7 +111,10 @@ function TeamClaims({ mission, team }: { mission: Mission; team: Team }) {
       {team.claims.length === 0 ? (
         <p className="text-sm text-muted-foreground">{m["mission.noClaims"]()}</p>
       ) : (
-        <ul aria-label={m["mission.yourClaims"]()} className="flex flex-col divide-y rounded-lg ring-1 ring-foreground/10">
+        <ul
+          aria-label={m["mission.yourClaims"]()}
+          className="flex flex-col divide-y rounded-lg ring-1 ring-foreground/10"
+        >
           {team.claims.map((claim) => (
             <li key={claim.claimId}>
               <Link
@@ -108,10 +124,14 @@ function TeamClaims({ mission, team }: { mission: Mission; team: Team }) {
               >
                 <ClaimStatusBadge status={claim.status} />
                 <span className="text-sm text-muted-foreground">
-                  {m["missionClaim.claimedAt"]({ date: formatRelative(claim.createdAt, Date.now()) })}
+                  {m["missionClaim.claimedAt"]({
+                    date: formatRelative(claim.createdAt, Date.now()),
+                  })}
                 </span>
                 {claim.initiator === "reviewer" && (
-                  <span className="text-sm text-muted-foreground">{m["missionClaim.recordedByReviewer"]()}</span>
+                  <span className="text-sm text-muted-foreground">
+                    {m["missionClaim.recordedByReviewer"]()}
+                  </span>
                 )}
               </Link>
             </li>

@@ -48,7 +48,9 @@ export function TeamFields({ id, name, onNameChange, joinPolicy, onJoinPolicyCha
             onChange={() => onJoinPolicyChange(policy)}
             label={m[`teams.joinPolicy.${policy}`]()}
             description={
-              policy === "open" ? m["teams.joinPolicyOpenDescription"]() : m["teams.joinPolicyClosedDescription"]()
+              policy === "open"
+                ? m["teams.joinPolicyOpenDescription"]()
+                : m["teams.joinPolicyClosedDescription"]()
             }
           />
         ))}

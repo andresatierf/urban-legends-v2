@@ -18,7 +18,12 @@ test("a User with no photo shows their initial beside the name", () => {
 });
 
 test("an avatar alone keeps the name as its accessible label", () => {
-  const { container } = render(<UserIdentity user={{ displayName: "Lia", imageUrl: "https://img/lia.png" }} showName={false} />);
+  const { container } = render(
+    <UserIdentity
+      user={{ displayName: "Lia", imageUrl: "https://img/lia.png" }}
+      showName={false}
+    />,
+  );
 
   expect(container.querySelector("img")?.getAttribute("alt")).toBe("");
   expect(screen.getByText("Lia").className).toContain("sr-only");

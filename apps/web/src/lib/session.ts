@@ -33,5 +33,10 @@ export function useSession(): SessionState<Viewer> {
   const { isLoaded, isSignedIn } = useSessionAuth();
   const convex = useConvexAuth();
   const viewer = useQuery(api.users.viewer, convex.isAuthenticated ? {} : "skip");
-  return sessionState({ authLoaded: isLoaded, signedIn: isSignedIn, convexLoading: convex.isLoading, viewer });
+  return sessionState({
+    authLoaded: isLoaded,
+    signedIn: isSignedIn,
+    convexLoading: convex.isLoading,
+    viewer,
+  });
 }

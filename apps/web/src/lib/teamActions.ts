@@ -7,8 +7,18 @@ import {
   membersNeeded,
 } from "@urban-legends/domain";
 
-type Viewer = { status: CompetitionStatus; grants: Grants; membership: Membership; ownTeamId?: string | undefined };
-type TeamFacts = { teamId: string; deletedAt?: number | undefined; memberCount: number; teamSize: { min: number } };
+type Viewer = {
+  status: CompetitionStatus;
+  grants: Grants;
+  membership: Membership;
+  ownTeamId?: string | undefined;
+};
+type TeamFacts = {
+  teamId: string;
+  deletedAt?: number | undefined;
+  memberCount: number;
+  teamSize: { min: number };
+};
 
 /**
  * What the Team page offers its viewer. `leave` is how the viewer's own Team

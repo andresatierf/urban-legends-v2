@@ -15,11 +15,15 @@ type Claim = FunctionReturnType<typeof api.missionClaims.get>;
 
 // Each action carries the status the page showed when it was opened, so a
 // review of a claim that changed meanwhile is refused rather than misapplied.
-type Opened = { kind: "approve"; from: "pending" | "rejected" } | { kind: "reject"; from: "pending" | "approved" };
+type Opened =
+  | { kind: "approve"; from: "pending" | "rejected" }
+  | { kind: "reject"; from: "pending" | "approved" };
 
 /** A refused review as a sentence; a stale `from` reads as the claim having changed. */
 function claimReviewRefusalText(error: unknown): string {
-  return refusalCode(error) === "invalidTransition" ? m["missionClaim.changedMeanwhile"]() : refusalMessage(error);
+  return refusalCode(error) === "invalidTransition"
+    ? m["missionClaim.changedMeanwhile"]()
+    : refusalMessage(error);
 }
 
 /**
@@ -52,7 +56,11 @@ export function ClaimReviewActions({ claim }: { claim: Claim }) {
       <ConfirmDialog
         open={opened?.kind === "approve"}
         title={again ? m["missionClaim.approveAgainTitle"]() : m["missionClaim.approveTitle"]()}
-        body={claim.points === undefined ? "" : m["missionClaim.approvePreview"]({ count: claim.points })}
+        body={
+          claim.points === undefined
+            ? ""
+            : m["missionClaim.approvePreview"]({ count: claim.points })
+        }
         confirmLabel={again ? m["review.approveAgain"]() : m["review.approve"]()}
         onConfirm={async () => {
           if (opened?.kind !== "approve") return;
@@ -69,9 +77,13 @@ export function ClaimReviewActions({ claim }: { claim: Claim }) {
         open={opened?.kind === "reject"}
         onOpenChange={(next) => !next && close()}
         title={m["missionClaim.rejectTitle"]()}
-        description={opened?.from === "approved" ? m["review.rejectApprovedBody"]() : m["review.rejectBody"]()}
+        description={
+          opened?.from === "approved" ? m["review.rejectApprovedBody"]() : m["review.rejectBody"]()
+        }
       >
-        {opened?.kind === "reject" && <RejectForm claim={claim} from={opened.from} onDone={close} />}
+        {opened?.kind === "reject" && (
+          <RejectForm claim={claim} from={opened.from} onDone={close} />
+        )}
       </FormDialog>
     </div>
   );
@@ -80,7 +92,15 @@ export function ClaimReviewActions({ claim }: { claim: Claim }) {
 // The reason is checked here against the Ledger's limits before any write, and
 // an invalid one stays inline. Any other refusal is a toast, and the dialog
 // closes for the live page to show what is true.
-function RejectForm({ claim, from, onDone }: { claim: Claim; from: "pending" | "approved"; onDone: () => void }) {
+function RejectForm({
+  claim,
+  from,
+  onDone,
+}: {
+  claim: Claim;
+  from: "pending" | "approved";
+  onDone: () => void;
+}) {
   const id = useId();
   const reject = useMutation(api.missionClaims.reject);
   const [reason, setReason] = useState("");
@@ -113,7 +133,13 @@ function RejectForm({ claim, from, onDone }: { claim: Claim; from: "pending" | "
 
   return (
     <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
-      <ReasonField id={id} value={reason} onChange={setReason} error={error} invalid={error !== null} />
+      <ReasonField
+        id={id}
+        value={reason}
+        onChange={setReason}
+        error={error}
+        invalid={error !== null}
+      />
       <div className="flex justify-end gap-2">
         <Dialog.Close type="button" className={buttonVariants({ variant: "outline" })}>
           {m["common.cancel"]()}

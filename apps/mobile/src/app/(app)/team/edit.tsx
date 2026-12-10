@@ -46,8 +46,17 @@ function EditTeamForm({ team }: { team: Team }) {
   };
 
   return (
-    <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-6 p-6" keyboardShouldPersistTaps="handled">
-      <TeamFields name={name} onChangeName={setName} joinPolicy={joinPolicy} onChangeJoinPolicy={setJoinPolicy} />
+    <ScrollView
+      className="flex-1 bg-background"
+      contentContainerClassName="gap-6 p-6"
+      keyboardShouldPersistTaps="handled"
+    >
+      <TeamFields
+        name={name}
+        onChangeName={setName}
+        joinPolicy={joinPolicy}
+        onChangeJoinPolicy={setJoinPolicy}
+      />
       <View className="gap-2">
         <ActionButton label={m["teams.save"]()} pending={pending} onPress={() => void save()} />
         <InlineRefusal message={invalidName ? m["error.invalidName"]() : message} />

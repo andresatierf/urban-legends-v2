@@ -10,7 +10,10 @@ const heading = "font-heading text-2xl font-semibold tracking-tight";
 
 function Centred({ children, role }: { children: ReactNode; role?: "status" | "alert" }) {
   return (
-    <div role={role} className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
+    <div
+      role={role}
+      className="flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center"
+    >
       {children}
     </div>
   );
@@ -35,7 +38,15 @@ export function LoadingView() {
   );
 }
 
-export function EmptyState({ title, body, action }: { title: string; body: string; action?: ReactNode }) {
+export function EmptyState({
+  title,
+  body,
+  action,
+}: {
+  title: string;
+  body: string;
+  action?: ReactNode;
+}) {
   return (
     <Centred>
       <h2 className="font-heading text-lg font-semibold">{title}</h2>
@@ -52,7 +63,11 @@ export function NotFound() {
     <Centred>
       <h1 className={heading}>{m["page.notFoundTitle"]()}</h1>
       <p className="text-muted-foreground">{m["page.notFoundBody"]()}</p>
-      <Link to="/" search={{ all: true }} className="text-primary underline-offset-4 hover:underline">
+      <Link
+        to="/"
+        search={{ all: true }}
+        className="text-primary underline-offset-4 hover:underline"
+      >
         {m["shell.allCompetitions"]()}
       </Link>
     </Centred>

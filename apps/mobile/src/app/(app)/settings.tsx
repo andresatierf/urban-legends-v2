@@ -37,7 +37,12 @@ export default function Settings() {
     <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-6 p-6">
       <Group title={m["settings.theme"]()}>
         {THEMES.map(({ value, label }) => (
-          <Choice key={value} label={label()} selected={preference === value} onPress={() => setTheme(value)} />
+          <Choice
+            key={value}
+            label={label()}
+            selected={preference === value}
+            onPress={() => setTheme(value)}
+          />
         ))}
       </Group>
       <Group title={m["settings.language"]()}>
@@ -76,7 +81,11 @@ function PushPreferences() {
         label={m["pushPreferences.all"]()}
         value={allOn}
         write={(push) =>
-          setPreferences({ categories: Object.fromEntries(PUSH_PREFERENCE_CATEGORIES.map(({ category }) => [category, { push }])) })
+          setPreferences({
+            categories: Object.fromEntries(
+              PUSH_PREFERENCE_CATEGORIES.map(({ category }) => [category, { push }]),
+            ),
+          })
         }
       />
       {PUSH_PREFERENCE_CATEGORIES.map(({ category, label }) => (
@@ -89,13 +98,17 @@ function PushPreferences() {
       ))}
       {permission === PermissionStatus.DENIED && (
         <>
-          <Text className="font-sans text-muted-foreground">{m["pushPreferences.systemDenied"]()}</Text>
+          <Text className="font-sans text-muted-foreground">
+            {m["pushPreferences.systemDenied"]()}
+          </Text>
           <Pressable
             accessibilityRole="button"
             onPress={() => void Linking.openSettings()}
             className="rounded-md border border-border bg-card px-4 py-3"
           >
-            <Text className="font-sans text-card-foreground">{m["pushPreferences.openSettings"]()}</Text>
+            <Text className="font-sans text-card-foreground">
+              {m["pushPreferences.openSettings"]()}
+            </Text>
           </Pressable>
         </>
       )}
@@ -157,7 +170,10 @@ function PreferenceSwitch({
 function Group({ title, children }: { title: string; children: ReactNode }) {
   return (
     <View className="gap-3">
-      <Text accessibilityRole="header" className="font-heading text-lg font-semibold text-foreground">
+      <Text
+        accessibilityRole="header"
+        className="font-heading text-lg font-semibold text-foreground"
+      >
         {title}
       </Text>
       {children}

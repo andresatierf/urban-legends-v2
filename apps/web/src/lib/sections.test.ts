@@ -16,7 +16,16 @@ const to = (who: Who) => ({ _id: "B", status: "active" as const, grants: GRANTS[
 
 // Each section root on A, and where switching to B lands for each target standing.
 const ROOTS: [path: string, expected: Record<Who, string>][] = [
-  ["/c/A", { spectator: "/c/B", player: "/c/B", reviewer: "/c/B", competition_manager: "/c/B", admin: "/c/B" }],
+  [
+    "/c/A",
+    {
+      spectator: "/c/B",
+      player: "/c/B",
+      reviewer: "/c/B",
+      competition_manager: "/c/B",
+      admin: "/c/B",
+    },
+  ],
   [
     "/c/A/standings",
     {
@@ -49,7 +58,13 @@ const ROOTS: [path: string, expected: Record<Who, string>][] = [
   ],
   [
     "/c/A/entries",
-    { spectator: "/c/B", player: "/c/B/entries", reviewer: "/c/B", competition_manager: "/c/B", admin: "/c/B" },
+    {
+      spectator: "/c/B",
+      player: "/c/B/entries",
+      reviewer: "/c/B",
+      competition_manager: "/c/B",
+      admin: "/c/B",
+    },
   ],
   [
     "/c/A/review",
@@ -83,7 +98,13 @@ const ROOTS: [path: string, expected: Record<Who, string>][] = [
   ],
   [
     "/c/A/manage",
-    { spectator: "/c/B", player: "/c/B", reviewer: "/c/B", competition_manager: "/c/B/manage", admin: "/c/B/manage" },
+    {
+      spectator: "/c/B",
+      player: "/c/B",
+      reviewer: "/c/B",
+      competition_manager: "/c/B/manage",
+      admin: "/c/B/manage",
+    },
   ],
   [
     "/c/A/manage/ledger",
@@ -124,9 +145,12 @@ describe("switchTarget from a detail route", () => {
 });
 
 describe("switchTarget from outside a section", () => {
-  test.each(["/", "/profile", "/inbox", "/c/A/bogus", "/competitions/new"])("%s goes to the Overview", (path) => {
-    expect(switchTarget(path, to("admin"))).toBe("/c/B");
-  });
+  test.each(["/", "/profile", "/inbox", "/c/A/bogus", "/competitions/new"])(
+    "%s goes to the Overview",
+    (path) => {
+      expect(switchTarget(path, to("admin"))).toBe("/c/B");
+    },
+  );
 });
 
 describe("switchTarget with a trailing slash", () => {

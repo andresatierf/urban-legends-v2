@@ -17,7 +17,11 @@ async function openAdminUsers(as = "user_admin", extra?: (t: TestBackend) => Pro
     seed: async (t) => {
       await seedFixtures(t);
       await extra?.(t);
-      return seedUser(t, "user_rita", { firstName: "Rita", lastName: "Reis", email: "rita@example.com" });
+      return seedUser(t, "user_rita", {
+        firstName: "Rita",
+        lastName: "Reis",
+        email: "rita@example.com",
+      });
     },
   });
 }
@@ -35,7 +39,9 @@ function organizerRows(t: TestBackend, userId: Id<"users">) {
 
 const users = () => within(screen.getByRole("list", { name: "Users" }));
 const checkbox = (user: string, role: string) =>
-  within(users().getByRole("group", { name: user })).getByRole("checkbox", { name: role }) as HTMLInputElement;
+  within(users().getByRole("group", { name: user })).getByRole("checkbox", {
+    name: role,
+  }) as HTMLInputElement;
 
 // The file's first test pays its cold route load, which under the full turbo run
 // can take most of Vitest's default 5s before its own waits even start.
@@ -69,9 +75,11 @@ describe("the Users admin page", COLD_START, () => {
     const own = checkbox("Sam", "Admin");
     expect(own.checked).toBe(true);
     expect(own.disabled).toBe(true);
-    expect(within(users().getByRole("group", { name: "Sam" })).getByTitle("You can't remove your own Admin role.")).toBe(
-      own.closest("label"),
-    );
+    expect(
+      within(users().getByRole("group", { name: "Sam" })).getByTitle(
+        "You can't remove your own Admin role.",
+      ),
+    ).toBe(own.closest("label"));
     expect(checkbox("Rita Reis", "Admin").disabled).toBe(false);
     expect(checkbox("Rita Reis", "Admin").checked).toBe(false);
   });
@@ -99,7 +107,9 @@ describe("the Users admin page", COLD_START, () => {
   ])("%s gets the Forbidden page and no list", async (as, extra) => {
     await openAdminUsers(as, extra);
 
-    expect(await screen.findByRole("heading", { level: 1, name: "You can't open this page" })).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "You can't open this page" }),
+    ).toBeTruthy();
     expect(screen.queryByRole("list", { name: "Users" })).toBeNull();
   });
 });

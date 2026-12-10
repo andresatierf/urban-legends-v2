@@ -14,7 +14,11 @@ function SignInPage() {
   return (
     <main className="flex min-h-svh flex-col items-center justify-center gap-4 p-6">
       <LanguageToggle />
-      <SignIn routing="hash" forceRedirectUrl={redirect ?? "/"} signUpUrl={withRedirect("/sign-up", redirect)} />
+      <SignIn
+        routing="hash"
+        forceRedirectUrl={redirect ?? "/"}
+        signUpUrl={withRedirect("/sign-up", redirect)}
+      />
     </main>
   );
 }

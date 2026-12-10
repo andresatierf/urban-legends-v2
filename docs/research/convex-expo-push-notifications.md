@@ -26,14 +26,14 @@ README, the npm registry, the Convex components directory, and Expo's push docs.
 
 ## The package
 
-| Fact | Value | Source |
-| --- | --- | --- |
-| npm name | `@convex-dev/expo-push-notifications` | [S1] |
-| `latest` | 0.3.1 (published 2026-01-23) | [S1] |
-| `beta` | 0.4.1-beta.3 (published 2026-06-22); `main` `package.json` also reads 0.4.1-beta.3 | [S1][S2] |
-| Peer dependency | `convex: ^1.24.8` | [S1][S2] |
-| Repo | `github.com/get-convex/expo-push-notifications` | [S1] |
-| Listed on | convex.dev/components/push-notifications | [S9] |
+| Fact            | Value                                                                              | Source   |
+| --------------- | ---------------------------------------------------------------------------------- | -------- |
+| npm name        | `@convex-dev/expo-push-notifications`                                              | [S1]     |
+| `latest`        | 0.3.1 (published 2026-01-23)                                                       | [S1]     |
+| `beta`          | 0.4.1-beta.3 (published 2026-06-22); `main` `package.json` also reads 0.4.1-beta.3 | [S1][S2] |
+| Peer dependency | `convex: ^1.24.8`                                                                  | [S1][S2] |
+| Repo            | `github.com/get-convex/expo-push-notifications`                                    | [S1]     |
+| Listed on       | convex.dev/components/push-notifications                                           | [S9]     |
 
 The 0.4 line rewrote the internals (it now composes the `@convex-dev/workpool` and
 `@convex-dev/rate-limiter` components and adds `segment`/`finalizedAt` scheduling fields),
@@ -87,8 +87,10 @@ Key observations:
 Straight from `src/component/public.ts` (identical logic in 0.3.1 and `main`) [S4]:
 
 ```ts
-const existingToken = await ctx.db.query("pushTokens")
-  .withIndex("userId", (q) => q.eq("userId", userId)).unique();
+const existingToken = await ctx.db
+  .query("pushTokens")
+  .withIndex("userId", (q) => q.eq("userId", userId))
+  .unique();
 if (existingToken !== null) {
   await ctx.db.patch("pushTokens", existingToken._id, { token: pushToken });
   return;
@@ -131,9 +133,9 @@ All in `main` unless noted [S4][S5][S6][S7]:
    - `notificationsPaused`: return `null` and **drop** the notification (not queued, not
      retried later);
    - otherwise insert a `notifications` row in `awaiting_delivery` and return its id.
-   The batch variant is a plain loop over the same handler in one transaction; it is a
-   convenience, not a fan-out primitive. The host still supplies one `{userId,
-   notification}` per recipient.
+     The batch variant is a plain loop over the same handler in one transaction; it is a
+     convenience, not a fan-out primitive. The host still supplies one `{userId,
+     notification}` per recipient.
 2. **Scheduler: mutation.** `ensureBatchRunScheduled` arms a single `nextBatchRun`
    scheduled function at the earliest pending 125 ms segment (with a 250 ms base delay so
    near-simultaneous sends coalesce). `makeBatch` pulls up to `BATCH_SIZE = 100` eligible
@@ -164,18 +166,18 @@ from a query), `getNotificationsForUser` (up to 1000 most recent, by current tok
 
 ## What the host app must still model
 
-| Concern | Component | Host must own |
-| --- | --- | --- |
-| Which device tokens belong to a user | one `pushTokens` row per user | a `pushDevices`-style table if more than one device per user matters, plus the mapping to synthetic component ids (or accept last-device-wins) |
-| Device metadata (platform, app version, last seen, install id) | none; `pushTokens` is `{userId, token, paused?}` | yes, if wanted for debugging or pruning |
-| Token lifecycle on logout / user soft-delete | `removeToken(userId)` deletes the single row | calling it from the host's logout and user-deletion flows |
-| Invalid-token cleanup | none; `DeviceNotRegistered` lands as `state: "failed"` with `errorMessage` | a periodic job that reads failed rows (via `getNotificationsForUser` or by fork) and calls `removeToken`, or simply re-`recordToken` on every app launch |
-| In-app notification (the thing the user reads) | none | the `notifications` table already planned in `docs/storage-schema.md`: type, typed payload, recipient, read state, links to domain rows |
-| Notification-to-user fan-out ("everyone on team X") | none; caller passes explicit `userId` list | host resolves recipients, filters by preferences, then calls `sendPushNotificationBatch` |
-| Preferences per category per channel | only a global per-user `notificationsPaused` (drops, does not defer) | host `notificationPreferences`; decide per send whether to push at all; do not reuse component pause for category prefs |
-| Delivery status on the host row | component `notifications` id + state | optionally store the returned component id (or null) on the host in-app row to surface push status; the id is a string from a foreign table so it cannot be `v.id()` in the host schema |
-| Retention | `finalizedAt` exists "reserved for future GC" but no GC runs; rows accumulate | `deleteNotificationsForUser` on account deletion; otherwise nothing prunes the component's log |
-| Naming collision | component table is called `notifications` (in its own namespace) | fine in Convex (component tables are isolated), but pick a host name that reads unambiguously in docs |
+| Concern                                                        | Component                                                                     | Host must own                                                                                                                                                                           |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Which device tokens belong to a user                           | one `pushTokens` row per user                                                 | a `pushDevices`-style table if more than one device per user matters, plus the mapping to synthetic component ids (or accept last-device-wins)                                          |
+| Device metadata (platform, app version, last seen, install id) | none; `pushTokens` is `{userId, token, paused?}`                              | yes, if wanted for debugging or pruning                                                                                                                                                 |
+| Token lifecycle on logout / user soft-delete                   | `removeToken(userId)` deletes the single row                                  | calling it from the host's logout and user-deletion flows                                                                                                                               |
+| Invalid-token cleanup                                          | none; `DeviceNotRegistered` lands as `state: "failed"` with `errorMessage`    | a periodic job that reads failed rows (via `getNotificationsForUser` or by fork) and calls `removeToken`, or simply re-`recordToken` on every app launch                                |
+| In-app notification (the thing the user reads)                 | none                                                                          | the `notifications` table already planned in `docs/storage-schema.md`: type, typed payload, recipient, read state, links to domain rows                                                 |
+| Notification-to-user fan-out ("everyone on team X")            | none; caller passes explicit `userId` list                                    | host resolves recipients, filters by preferences, then calls `sendPushNotificationBatch`                                                                                                |
+| Preferences per category per channel                           | only a global per-user `notificationsPaused` (drops, does not defer)          | host `notificationPreferences`; decide per send whether to push at all; do not reuse component pause for category prefs                                                                 |
+| Delivery status on the host row                                | component `notifications` id + state                                          | optionally store the returned component id (or null) on the host in-app row to surface push status; the id is a string from a foreign table so it cannot be `v.id()` in the host schema |
+| Retention                                                      | `finalizedAt` exists "reserved for future GC" but no GC runs; rows accumulate | `deleteNotificationsForUser` on account deletion; otherwise nothing prunes the component's log                                                                                          |
+| Naming collision                                               | component table is called `notifications` (in its own namespace)              | fine in Convex (component tables are isolated), but pick a host name that reads unambiguously in docs                                                                                   |
 
 Practical consequence for the v2 model: the component is a **push delivery queue keyed by a
 single token per user**, not a notification model. The host's `notifications` (in-app,

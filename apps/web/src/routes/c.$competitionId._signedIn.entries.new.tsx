@@ -32,7 +32,10 @@ function RecordEntryPage() {
   const { competition, teamId } = useCompetitionScope();
   const session = useSession();
   const options = useQuery(api.entries.formOptions, { competitionId: competition._id });
-  const team = useQuery(api.teams.get, teamId === undefined ? "skip" : { teamId: teamId as Id<"teams"> });
+  const team = useQuery(
+    api.teams.get,
+    teamId === undefined ? "skip" : { teamId: teamId as Id<"teams"> },
+  );
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
@@ -42,7 +45,12 @@ function RecordEntryPage() {
       ) : options === undefined || team === undefined || session.state !== "signedIn" ? (
         <LoadingView />
       ) : (
-        <RecordEntryForm competition={competition} options={options} team={team} viewerId={session.viewer.user._id} />
+        <RecordEntryForm
+          competition={competition}
+          options={options}
+          team={team}
+          viewerId={session.viewer.user._id}
+        />
       )}
     </div>
   );
@@ -92,7 +100,8 @@ function RecordEntryForm({
     if (description.trim().length > ENTRY_DESCRIPTION_MAX) {
       return m["entry.descriptionTooLong"]({ max: ENTRY_DESCRIPTION_MAX });
     }
-    if (images.length < min || images.length > max) return m["error.invalidEvidenceCount.range"]({ min, max });
+    if (images.length < min || images.length > max)
+      return m["error.invalidEvidenceCount.range"]({ min, max });
     return null;
   };
 
@@ -129,7 +138,12 @@ function RecordEntryForm({
     <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-6">
       <TierSelect id={`${id}-tier`} value={tier} onChange={setTier} tiers={options.tiers} />
 
-      <OccurredAtField id={`${id}-when`} value={when} onChange={setWhen} timeZone={competition.timezone} />
+      <OccurredAtField
+        id={`${id}-when`}
+        value={when}
+        onChange={setWhen}
+        timeZone={competition.timezone}
+      />
 
       <TextareaField
         id={`${id}-description`}
@@ -153,7 +167,9 @@ function RecordEntryForm({
               checked={others.includes(member.userId)}
               onChange={(event) =>
                 setOthers((current) =>
-                  event.target.checked ? [...current, member.userId] : current.filter((id) => id !== member.userId),
+                  event.target.checked
+                    ? [...current, member.userId]
+                    : current.filter((id) => id !== member.userId),
                 )
               }
             />

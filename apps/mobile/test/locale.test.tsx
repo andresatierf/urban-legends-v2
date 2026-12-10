@@ -39,7 +39,9 @@ type Rendered = Awaited<ReturnType<typeof renderAt>>;
 
 const updateProfileArgs = (mutation: Rendered["mutation"]) =>
   mutation.mock.calls
-    .filter(([reference]) => getFunctionName(reference) === getFunctionName(api.users.updateProfile))
+    .filter(
+      ([reference]) => getFunctionName(reference) === getFunctionName(api.users.updateProfile),
+    )
     .map(([, args]) => args);
 
 const storedLocale = (t: TestBackend) =>
@@ -70,7 +72,10 @@ test("a language picked on Settings applies only once it is saved, and Settings 
 });
 
 test("a refused language shows the refusal under the control and leaves the language as it was", async () => {
-  const { screen, t, mutation } = await renderAt("/settings", { as: "user_pt", seed: seedRita("en") });
+  const { screen, t, mutation } = await renderAt("/settings", {
+    as: "user_pt",
+    seed: seedRita("en"),
+  });
 
   const portuguese = await screen.findByRole("button", { name: "Português" });
   mutation.mockImplementationOnce(async () => {
@@ -87,7 +92,10 @@ test("a refused language shows the refusal under the control and leaves the lang
 });
 
 test("a first sign-in on an en device stores en as the User's locale, once", async () => {
-  const { screen, t, mutation } = await renderAt("/", { as: "user_new", seed: (t) => seedUser(t, "user_new") });
+  const { screen, t, mutation } = await renderAt("/", {
+    as: "user_new",
+    seed: (t) => seedUser(t, "user_new"),
+  });
 
   expect(await screen.findByText("No competition open")).toBeTruthy();
   await waitFor(() => expect(updateProfileArgs(mutation)).toEqual([{ locale: "en" }]));
@@ -108,7 +116,10 @@ test("a first sign-in stores the mirrored pt, never the device's en, however lat
     if (key === "locale") await new Promise((resolve) => setTimeout(resolve, 200));
     return read(key, callback);
   });
-  const { screen, t, mutation } = await renderAt("/", { as: "user_new", seed: (t) => seedUser(t, "user_new") });
+  const { screen, t, mutation } = await renderAt("/", {
+    as: "user_new",
+    seed: (t) => seedUser(t, "user_new"),
+  });
 
   expect(await screen.findByText("Nenhuma competição aberta")).toBeTruthy();
   await waitFor(async () => expect(await storedLocale(t)).toBe("pt"));

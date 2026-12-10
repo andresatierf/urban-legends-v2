@@ -12,27 +12,27 @@ Decided on the [app layouts map](https://github.com/andresatierf/urban-legends-v
 
 State is **composed from three axes**, evaluated against the selected Competition. It is never a flat enum.
 
-| Axis | Values | Source |
-|---|---|---|
-| **Session** | `signedOut`, `provisioning`, `signedIn` | Clerk session plus the `users` row |
-| **Membership** in the selected Competition | **Spectator**, **Player**, **Captain** | the User's live TeamMember (`teamMembers`) |
-| **Roles** overlay | Reviewer, Competition manager, Organizer, Admin | the role grants; on mobile they only add one line to Home |
+| Axis                                       | Values                                          | Source                                                    |
+| ------------------------------------------ | ----------------------------------------------- | --------------------------------------------------------- |
+| **Session**                                | `signedOut`, `provisioning`, `signedIn`         | Clerk session plus the `users` row                        |
+| **Membership** in the selected Competition | **Spectator**, **Player**, **Captain**          | the User's live TeamMember (`teamMembers`)                |
+| **Roles** overlay                          | Reviewer, Competition manager, Organizer, Admin | the role grants; on mobile they only add one line to Home |
 
 - **Captain** is a Membership value, not a separate shell: same tabs, with Captain actions on the Team screen.
 - **Competition `status`** gates write affordances. On `ended` the tab set does not change; the write actions disappear.
 
 ### Per state
 
-| State | What the app shows |
-|---|---|
-| `signedOut` | **Sign in** only. Nothing is browsable signed out. |
-| `provisioning` (Clerk signed in, no `users` row yet) | A loading screen until the lazy upsert lands. No screen renders with a null User. |
-| Signed in, no Competition to select | **No Competition open**: an empty state with Switch Competition and Profile. |
-| **Spectator** | Four tabs: Home, Missions (read-only), Teams, Standings. During `registration`: the create-or-join path on Home, join and request actions on Teams, Create Team. |
-| **Player** | Five tabs: Home, Entries, Missions, My Team, Standings. Mission claiming, Recording Entries, Fulfilment. |
-| **Captain** | Player tabs; Captain actions on the My Team screen. |
-| Role holder | Their Membership's tabs, plus one line on Home: "You review this Competition on the web", with a link. |
-| Deleted mid-session | The first authenticated query that finds `deletedAt` set forces sign-out to **Account no longer exists**. |
+| State                                                | What the app shows                                                                                                                                               |
+| ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `signedOut`                                          | **Sign in** only. Nothing is browsable signed out.                                                                                                               |
+| `provisioning` (Clerk signed in, no `users` row yet) | A loading screen until the lazy upsert lands. No screen renders with a null User.                                                                                |
+| Signed in, no Competition to select                  | **No Competition open**: an empty state with Switch Competition and Profile.                                                                                     |
+| **Spectator**                                        | Four tabs: Home, Missions (read-only), Teams, Standings. During `registration`: the create-or-join path on Home, join and request actions on Teams, Create Team. |
+| **Player**                                           | Five tabs: Home, Entries, Missions, My Team, Standings. Mission claiming, Recording Entries, Fulfilment.                                                         |
+| **Captain**                                          | Player tabs; Captain actions on the My Team screen.                                                                                                              |
+| Role holder                                          | Their Membership's tabs, plus one line on Home: "You review this Competition on the web", with a link.                                                           |
+| Deleted mid-session                                  | The first authenticated query that finds `deletedAt` set forces sign-out to **Account no longer exists**.                                                        |
 
 A Spectator gains the Entries tab and My Team the moment a live TeamMember exists.
 
@@ -62,35 +62,35 @@ A Spectator gains the Entries tab and My Team the moment a live TeamMember exist
 
 ### Tabs
 
-| Tab | Screen | Content |
-|---|---|---|
-| Home | **Home** | Status and dates; my Team's rank and points; what needs me (unfulfilled Participations; pending JoinRequests for Captains); the role-holder line. Spectator: the same overview, with create-or-join during `registration`. |
-| Entries | **Entries** | The Team's Entries, with a "needs me" filter for Participations I still have to fulfil. Rejected Entries stay listed with their reason. |
-| Missions | **Missions** | `missions.list`: `open` Missions ending soonest first, then `closed` ones most recently ended first; never drafts. Each row its title, points, window in the Competition's zone and status; a Player's row also its Team's state (Claimable, N left, Pending, Completed). A row pushes the Mission. |
-| My Team | **My Team** | Roster with the Captain marked, JoinPolicy, the Team's **Ledger** last (`ledger.listForTeam`, newest first, **Show more** raising the limit; each row its date, User or "Team", source or `label`, signed amount muted on a Reversal, reason and a **Reversed** marker; `?focus=ledger` scrolls to it; no Adjustment authoring), Leave Team. Captain only: pending JoinRequests (accept, reject), send invite, Edit Team, Transfer captaincy, remove member. |
-| Teams (Spectator) | **Teams** | Team list with join/request actions during `registration`, and Create Team. |
-| Standings | **Standings** | Teams ranked from `standings.forCompetition`: each row its rank (`#k`), name, total in points and, below the leader, the gap to the row above ("−10 to #1"). Tied Teams share a rank; a soft-deleted Team never appears. The viewer's own Team is marked **Your team** (`selected`). Headed **Final standings** once `ended`; an empty state with no live Teams. Every ledger write re-ranks the list live. A row pushes that Team's public **Team** screen. No separate per-User standings screen; other Teams are reached only through Standings. |
+| Tab               | Screen        | Content                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ----------------- | ------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Home              | **Home**      | Status and dates; my Team's rank and points; what needs me (unfulfilled Participations; pending JoinRequests for Captains); the role-holder line. Spectator: the same overview, with create-or-join during `registration`.                                                                                                                                                                                                                                                                                                                          |
+| Entries           | **Entries**   | The Team's Entries, with a "needs me" filter for Participations I still have to fulfil. Rejected Entries stay listed with their reason.                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Missions          | **Missions**  | `missions.list`: `open` Missions ending soonest first, then `closed` ones most recently ended first; never drafts. Each row its title, points, window in the Competition's zone and status; a Player's row also its Team's state (Claimable, N left, Pending, Completed). A row pushes the Mission.                                                                                                                                                                                                                                                 |
+| My Team           | **My Team**   | Roster with the Captain marked, JoinPolicy, the Team's **Ledger** last (`ledger.listForTeam`, newest first, **Show more** raising the limit; each row its date, User or "Team", source or `label`, signed amount muted on a Reversal, reason and a **Reversed** marker; `?focus=ledger` scrolls to it; no Adjustment authoring), Leave Team. Captain only: pending JoinRequests (accept, reject), send invite, Edit Team, Transfer captaincy, remove member.                                                                                        |
+| Teams (Spectator) | **Teams**     | Team list with join/request actions during `registration`, and Create Team.                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Standings         | **Standings** | Teams ranked from `standings.forCompetition`: each row its rank (`#k`), name, total in points and, below the leader, the gap to the row above ("−10 to #1"). Tied Teams share a rank; a soft-deleted Team never appears. The viewer's own Team is marked **Your team** (`selected`). Headed **Final standings** once `ended`; an empty state with no live Teams. Every ledger write re-ranks the list live. A row pushes that Team's public **Team** screen. No separate per-User standings screen; other Teams are reached only through Standings. |
 
 ### Pushed above the tab bar
 
-| Screen | Presentation | From | Content |
-|---|---|---|---|
-| **Entry** | card | Entries, Home, Inbox | Roster, Participations, Evidence, review status |
-| **Record Entry** | modal | Entries | Tier, when, description, roster and Evidence |
-| **Fulfil Participation** | modal | Entry, Home, Inbox | Evidence upload |
-| **Edit Entry** | modal | Entry (creator or Captain) | Tier, when, description; remove members, add Teammates |
-| **Mission** | card | Missions, Inbox | Criterion, window in the Competition's zone, points, Teams completed. A Player also gets "N of M completions left", the Team's MissionClaims (each pushing the MissionClaim) and **Claim**, disabled with its reason (`claimBlockedBy`). No Record completion. |
-| **Claim Mission** | modal | Mission (Players only) | Note, linked Entries, up to 10 images of Evidence |
-| **MissionClaim** | card | Mission, Inbox | `missionClaims.get`: status, rejection reason, note, linked Entries (each with its current status, pushing the Entry), Evidence (behind `viewEvidence`, opening the viewer). **Edit** and **Withdraw** (a `ConfirmSheet`) for the creator or Captain on a pending claim. No review actions. |
-| **Edit claim** | modal | MissionClaim (creator or Captain) | Note, linked Entries, replace Evidence |
-| **Team** | card | Standings, Teams | Public roster and per-User points breakdown |
-| **Create Team** | modal | Teams, Home (Spectator, `registration`) | Name, JoinPolicy |
-| **Edit Team** | modal | My Team (Captain) | Name, JoinPolicy |
-| **Evidence viewer** | modal | Entry, MissionClaim, Participation | One item of Evidence |
-| **Inbox** | card | header bell | The Notification inbox across every Competition |
-| **Profile** | card | header avatar | Clerk identity (read-only), display timezone; links to Settings and Switch Competition; Sign out |
-| **Settings** | card | Profile | Theme (light/dark/system), language (EN/PT), Notification preferences per Category with the push toggle |
-| **Switch Competition** | card | Profile, No Competition open | `registration`/`active` Competitions, `ended` under Past |
+| Screen                   | Presentation | From                                    | Content                                                                                                                                                                                                                                                                                     |
+| ------------------------ | ------------ | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Entry**                | card         | Entries, Home, Inbox                    | Roster, Participations, Evidence, review status                                                                                                                                                                                                                                             |
+| **Record Entry**         | modal        | Entries                                 | Tier, when, description, roster and Evidence                                                                                                                                                                                                                                                |
+| **Fulfil Participation** | modal        | Entry, Home, Inbox                      | Evidence upload                                                                                                                                                                                                                                                                             |
+| **Edit Entry**           | modal        | Entry (creator or Captain)              | Tier, when, description; remove members, add Teammates                                                                                                                                                                                                                                      |
+| **Mission**              | card         | Missions, Inbox                         | Criterion, window in the Competition's zone, points, Teams completed. A Player also gets "N of M completions left", the Team's MissionClaims (each pushing the MissionClaim) and **Claim**, disabled with its reason (`claimBlockedBy`). No Record completion.                              |
+| **Claim Mission**        | modal        | Mission (Players only)                  | Note, linked Entries, up to 10 images of Evidence                                                                                                                                                                                                                                           |
+| **MissionClaim**         | card         | Mission, Inbox                          | `missionClaims.get`: status, rejection reason, note, linked Entries (each with its current status, pushing the Entry), Evidence (behind `viewEvidence`, opening the viewer). **Edit** and **Withdraw** (a `ConfirmSheet`) for the creator or Captain on a pending claim. No review actions. |
+| **Edit claim**           | modal        | MissionClaim (creator or Captain)       | Note, linked Entries, replace Evidence                                                                                                                                                                                                                                                      |
+| **Team**                 | card         | Standings, Teams                        | Public roster and per-User points breakdown                                                                                                                                                                                                                                                 |
+| **Create Team**          | modal        | Teams, Home (Spectator, `registration`) | Name, JoinPolicy                                                                                                                                                                                                                                                                            |
+| **Edit Team**            | modal        | My Team (Captain)                       | Name, JoinPolicy                                                                                                                                                                                                                                                                            |
+| **Evidence viewer**      | modal        | Entry, MissionClaim, Participation      | One item of Evidence                                                                                                                                                                                                                                                                        |
+| **Inbox**                | card         | header bell                             | The Notification inbox across every Competition                                                                                                                                                                                                                                             |
+| **Profile**              | card         | header avatar                           | Clerk identity (read-only), display timezone; links to Settings and Switch Competition; Sign out                                                                                                                                                                                            |
+| **Settings**             | card         | Profile                                 | Theme (light/dark/system), language (EN/PT), Notification preferences per Category with the push toggle                                                                                                                                                                                     |
+| **Switch Competition**   | card         | Profile, No Competition open            | `registration`/`active` Competitions, `ended` under Past                                                                                                                                                                                                                                    |
 
 Single-decision writes (accept, reject, join, leave, transfer captaincy, remove member) are actions or confirmation sheets on the owning screen, not screens.
 
@@ -180,25 +180,26 @@ src/app/
   6. Call `Notifications.clearLastNotificationResponseAsync()`. The sync `clearLastNotificationResponse` is deprecated in SDK 57.
 
   Expo Router's linking never reads notification responses, so nothing else does this.
+
 - **Registration**, `usePushRegistration()` in the same module, runs in `SignedIn`, so only after provisioning, once per mount; signing in as another User in the same launch registers again. It asks for permission only while it is `undetermined`, and stops unless the answer is `granted`. On Android it creates the `default` channel first, since a token needs one. It reads the EAS projectId from `Constants.expoConfig.extra.eas.projectId`, falling back to `Constants.easConfig.projectId`, then sends `getExpoPushTokenAsync({ projectId })`'s token to `registerPushToken`. A missing projectId, or any failure, logs one `console.warn` and the app carries on without push. No build sets a projectId yet (no `eas init`), so today every build lands on that warning.
 - SDK 57 hides foreground notifications unless `setNotificationHandler` says otherwise; `push.ts` sets it at module scope to show a banner and a list entry, with no sound and no badge. The `expo-notifications` config plugin is in `app.json`. Push needs a development build, not Expo Go. `app.json` sets a `scheme`.
 - **Tests** get a default `expo-notifications` mock from `test/setup.ts`: permission `denied`, no last response, a token request that rejects. Screen tests that count mutations rely on this, since a `granted` default would send `registerPushToken` in every one. A test that needs a projectId sets `Constants.__rawManifest_TEST` and restores it afterwards; under jest-expo the manifest is `{}`.
 
 All 21 kinds:
 
-| Kinds | Lands on |
-|---|---|
-| `joinRequestReceived`, `joinRequestAccepted`, `inviteAccepted`, `memberJoined`, `memberLeft`, `memberRemoved`, `captaincyTransferred` | My Team |
-| `inviteReceived` | Teams, with the invite highlighted |
-| `joinRequestRejected`, `teamDeleted` | Teams |
-| `participationRequested` | Fulfil Participation for that Entry |
-| `entryApproved`, `entryRejected` | Entry |
-| `missionClaimApproved`, `missionClaimRejected` | MissionClaim |
-| `adjustmentPosted` | My Team, scrolled to the Ledger |
-| `missionOpened` | Mission |
-| `competitionStarted` | Home |
-| `competitionEnded` | Standings |
-| `roleGranted`, `roleRevoked` | Inbox (there is no role surface on mobile) |
+| Kinds                                                                                                                                 | Lands on                                   |
+| ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| `joinRequestReceived`, `joinRequestAccepted`, `inviteAccepted`, `memberJoined`, `memberLeft`, `memberRemoved`, `captaincyTransferred` | My Team                                    |
+| `inviteReceived`                                                                                                                      | Teams, with the invite highlighted         |
+| `joinRequestRejected`, `teamDeleted`                                                                                                  | Teams                                      |
+| `participationRequested`                                                                                                              | Fulfil Participation for that Entry        |
+| `entryApproved`, `entryRejected`                                                                                                      | Entry                                      |
+| `missionClaimApproved`, `missionClaimRejected`                                                                                        | MissionClaim                               |
+| `adjustmentPosted`                                                                                                                    | My Team, scrolled to the Ledger            |
+| `missionOpened`                                                                                                                       | Mission                                    |
+| `competitionStarted`                                                                                                                  | Home                                       |
+| `competitionEnded`                                                                                                                    | Standings                                  |
+| `roleGranted`, `roleRevoked`                                                                                                          | Inbox (there is no role surface on mobile) |
 
 "Highlighted" and "scrolled to" are search params on the tab route (`/teams?invite=<joinRequestId>`, `/team?focus=ledger`), so the target stays a normal, typed `Href`.
 

@@ -12,7 +12,9 @@ export function entryChanges(
   const changes = {
     ...(draft.tier !== entry.tier && { tier: draft.tier }),
     ...(draft.occurredAt !== entry.occurredAt && { occurredAt: draft.occurredAt }),
-    ...(draft.description.trim() !== (entry.description ?? "") && { description: draft.description }),
+    ...(draft.description.trim() !== (entry.description ?? "") && {
+      description: draft.description,
+    }),
   };
   return Object.keys(changes).length > 0 ? changes : undefined;
 }

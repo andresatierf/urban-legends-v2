@@ -49,10 +49,19 @@ export function EntryActions({ entry, leaving }: { entry: Entry; leaving: RefObj
     <View className="gap-3">
       <EditActions entry={entry} onDelete={() => setConfirming("delete")} />
       {entry.canWithdraw && (
-        <ActionButton label={m["entry.withdraw"]()} variant="outline" onPress={() => setConfirming("withdraw")} />
+        <ActionButton
+          label={m["entry.withdraw"]()}
+          variant="outline"
+          onPress={() => setConfirming("withdraw")}
+        />
       )}
       {confirming === "delete" && (
-        <DeleteSheet entry={entry} leaving={leaving} describeRefusal={describeRefusal} onClose={close} />
+        <DeleteSheet
+          entry={entry}
+          leaving={leaving}
+          describeRefusal={describeRefusal}
+          onClose={close}
+        />
       )}
       {confirming === "withdraw" && (
         <ConfirmSheet

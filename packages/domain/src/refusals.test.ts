@@ -11,7 +11,11 @@ describe("entryRefusalText", () => {
     userId: "u1",
     windowStart: Date.UTC(2026, 2, 12),
   } as const;
-  const options = (name?: string) => ({ timeZone: "Europe/Lisbon", memberName: () => name, locale: "en" as const });
+  const options = (name?: string) => ({
+    timeZone: "Europe/Lisbon",
+    memberName: () => name,
+    locale: "en" as const,
+  });
 
   test("names the member and day of a capReached refusal", () => {
     const error = refused({ code: "capReached", ...breach });
@@ -55,7 +59,9 @@ describe("claimRefusalText", () => {
   test("words invalidTransition as a Mission no longer open when claiming, and a claim that moved on when editing", () => {
     const error = refused({ code: "invalidTransition" });
     expect(claimRefusalText(error, "create", "en")).toBe("This mission isn't open for claims.");
-    expect(claimRefusalText(error, "edit", "en")).toBe("This claim changed in the meantime. Check it and try again.");
+    expect(claimRefusalText(error, "edit", "en")).toBe(
+      "This claim changed in the meantime. Check it and try again.",
+    );
   });
 
   test("reads the claim-blocking refusals as Claim's disabled reasons", () => {
@@ -82,7 +88,9 @@ describe("claimIssue", () => {
   });
 
   test("refuses a long note before counting images", () => {
-    expect(claimIssue("x".repeat(281), 11, { locale: "en" })).toBe("Keep the note to 280 characters.");
+    expect(claimIssue("x".repeat(281), 11, { locale: "en" })).toBe(
+      "Keep the note to 280 characters.",
+    );
   });
 
   test("refuses more images than the allowance", () => {

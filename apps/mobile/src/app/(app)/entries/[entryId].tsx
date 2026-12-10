@@ -46,11 +46,17 @@ export default function Entry() {
       <EntryActions entry={entry} leaving={leaving} />
 
       <View className="gap-3">
-        <Text accessibilityRole="header" className="font-heading text-lg font-semibold text-foreground">
+        <Text
+          accessibilityRole="header"
+          className="font-heading text-lg font-semibold text-foreground"
+        >
           {m["entry.roster"]()}
         </Text>
         {entry.participations.map((participation) => (
-          <View key={participation.participationId} className="rounded-lg border border-border bg-card p-4">
+          <View
+            key={participation.participationId}
+            className="rounded-lg border border-border bg-card p-4"
+          >
             <RosterMark member={participation}>
               <EvidenceStrip evidenceIds={participation.evidenceIds} />
             </RosterMark>
@@ -65,12 +71,19 @@ function EntryHeader({ entry }: { entry: EntryView }) {
   return (
     <View className="gap-1">
       <View className="flex-row items-start justify-between gap-3">
-        <Text accessibilityRole="header" className="flex-1 font-heading text-2xl font-semibold text-foreground">
+        <Text
+          accessibilityRole="header"
+          className="flex-1 font-heading text-2xl font-semibold text-foreground"
+        >
           {entry.tierLabel}
         </Text>
-        <Text className="font-sans font-medium text-foreground">{ENTRY_STATUS_LABEL[entry.status]()}</Text>
+        <Text className="font-sans font-medium text-foreground">
+          {ENTRY_STATUS_LABEL[entry.status]()}
+        </Text>
       </View>
-      <Text className="font-sans text-foreground">{formatInstant(entry.occurredAt, entry.timezone)}</Text>
+      <Text className="font-sans text-foreground">
+        {formatInstant(entry.occurredAt, entry.timezone)}
+      </Text>
       <Text className="font-sans text-sm text-muted-foreground">
         {m["competition.timesIn"]({ timezone: entry.timezone })}
       </Text>
@@ -87,7 +100,9 @@ function EntryHeader({ entry }: { entry: EntryView }) {
 function EntryNotes({ entry }: { entry: EntryView }) {
   return (
     <>
-      {entry.description !== undefined && <Text className="font-sans text-foreground">{entry.description}</Text>}
+      {entry.description !== undefined && (
+        <Text className="font-sans text-foreground">{entry.description}</Text>
+      )}
       {entry.rejectionReason !== undefined && (
         <Text className="font-sans text-destructive">
           {m["entry.rejectionReason"]({ reason: entry.rejectionReason })}

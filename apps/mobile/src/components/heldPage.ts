@@ -15,6 +15,9 @@ export function useHeldPage<Page>(result: Page | undefined, key?: string): Page 
 }
 
 /** The page held from an earlier read, when it was read for the same `key`. */
-export function heldFor<Page>(held: Held<Page> | undefined, key: string | undefined): Page | undefined {
+export function heldFor<Page>(
+  held: Held<Page> | undefined,
+  key: string | undefined,
+): Page | undefined {
   return held !== undefined && held.key === key ? held.page : undefined;
 }

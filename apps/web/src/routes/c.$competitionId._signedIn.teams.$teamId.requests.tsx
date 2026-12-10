@@ -24,7 +24,8 @@ import { refusalCode, toastRefusal } from "~/lib/refusal";
 export const Route = createFileRoute("/c/$competitionId/_signedIn/teams/$teamId/requests")({
   component: RequestsGate,
   // As on the Team page: a deleted Team is refused notFound, inside the shell.
-  errorComponent: (props) => (refusalCode(props.error) === "notFound" ? <NotFound /> : <RouteError {...props} />),
+  errorComponent: (props) =>
+    refusalCode(props.error) === "notFound" ? <NotFound /> : <RouteError {...props} />,
 });
 
 type Pending = FunctionReturnType<typeof api.teams.requests>["requests"][number];
@@ -36,7 +37,11 @@ const sectionHeading = "font-heading text-lg font-semibold";
 function RequestsGate() {
   const { teamId } = Route.useParams();
   const { grants } = useCompetitionScope();
-  return can(grants, "captainTeam", { teamId }) ? <Requests teamId={teamId as Id<"teams">} /> : <Forbidden />;
+  return can(grants, "captainTeam", { teamId }) ? (
+    <Requests teamId={teamId as Id<"teams">} />
+  ) : (
+    <Forbidden />
+  );
 }
 
 // The Team's pending requests and invites. Every list and the head count are
@@ -65,8 +70,12 @@ function Requests({ teamId }: { teamId: Id<"teams"> }) {
           </span>
         </p>
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="font-heading text-3xl font-semibold tracking-tight">{m["teams.requests"]()}</h1>
-          {competition.status === "registration" && <InviteDialog teamId={teamId} name={team.name} />}
+          <h1 className="font-heading text-3xl font-semibold tracking-tight">
+            {m["teams.requests"]()}
+          </h1>
+          {competition.status === "registration" && (
+            <InviteDialog teamId={teamId} name={team.name} />
+          )}
         </div>
       </header>
       <PendingSection
@@ -107,10 +116,15 @@ function PendingSection({
       ) : (
         <ul className="flex flex-col divide-y rounded-lg ring-1 ring-foreground/10">
           {rows.map((row) => (
-            <li key={row.joinRequestId} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+            <li
+              key={row.joinRequestId}
+              className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3"
+            >
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <UserIdentity user={row.user} />
-                {row.message !== undefined && <p className="text-sm text-muted-foreground">{row.message}</p>}
+                {row.message !== undefined && (
+                  <p className="text-sm text-muted-foreground">{row.message}</p>
+                )}
               </div>
               {action(row)}
             </li>
@@ -124,7 +138,12 @@ function PendingSection({
 function InviteDialog({ teamId, name }: { teamId: Id<"teams">; name: string }) {
   const [open, setOpen] = useState(false);
   return (
-    <FormDialog trigger={m["teams.invite"]()} title={m["teams.inviteTitle"]({ name })} open={open} onOpenChange={setOpen}>
+    <FormDialog
+      trigger={m["teams.invite"]()}
+      title={m["teams.inviteTitle"]({ name })}
+      open={open}
+      onOpenChange={setOpen}
+    >
       <InviteForm teamId={teamId} onDone={() => setOpen(false)} />
     </FormDialog>
   );
@@ -140,7 +159,10 @@ function InviteForm({ teamId, onDone }: { teamId: Id<"teams">; onDone: () => voi
   const [message, setMessage] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const found = useQuery(api.teams.searchInvitees, query.trim() === "" ? "skip" : { teamId, query });
+  const found = useQuery(
+    api.teams.searchInvitees,
+    query.trim() === "" ? "skip" : { teamId, query },
+  );
   const searchId = useId();
   const chosen = found?.find((user) => user.userId === picked);
 

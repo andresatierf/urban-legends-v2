@@ -28,12 +28,19 @@ export default function MissionCard() {
     <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-6 p-6">
       <View className="gap-1">
         <View className="flex-row items-start justify-between gap-3">
-          <Text accessibilityRole="header" className="flex-1 font-heading text-2xl font-semibold text-foreground">
+          <Text
+            accessibilityRole="header"
+            className="flex-1 font-heading text-2xl font-semibold text-foreground"
+          >
             {mission.title}
           </Text>
-          <Text className="font-sans font-medium text-foreground">{m["mission.points"]({ count: mission.points })}</Text>
+          <Text className="font-sans font-medium text-foreground">
+            {m["mission.points"]({ count: mission.points })}
+          </Text>
         </View>
-        <Text className="font-sans text-foreground">{missionWindow(mission, mission.timezone)}</Text>
+        <Text className="font-sans text-foreground">
+          {missionWindow(mission, mission.timezone)}
+        </Text>
         <Text className="font-sans text-sm text-muted-foreground">
           {m["competition.timesIn"]({ timezone: mission.timezone })}
         </Text>
@@ -52,7 +59,9 @@ export default function MissionCard() {
 // Why the disabled Claim is disabled. A viewer on no Team sees no Team section at all.
 function ClaimBlocked({ blockedBy }: { blockedBy: ClaimBlock | undefined }) {
   if (blockedBy === undefined || blockedBy === "notOnTeam") return null;
-  return <Text className="font-sans text-sm text-muted-foreground">{claimBlockedText(blockedBy)}</Text>;
+  return (
+    <Text className="font-sans text-sm text-muted-foreground">{claimBlockedText(blockedBy)}</Text>
+  );
 }
 
 function TeamSection({ mission, team }: { mission: Mission; team: Team }) {
@@ -72,27 +81,41 @@ function TeamSection({ mission, team }: { mission: Mission; team: Team }) {
         <ActionButton
           label={m["mission.claim"]()}
           disabled={!mission.canClaim}
-          onPress={() => router.push({ pathname: "/missions/[missionId]/claim", params: { missionId: mission.missionId } })}
+          onPress={() =>
+            router.push({
+              pathname: "/missions/[missionId]/claim",
+              params: { missionId: mission.missionId },
+            })
+          }
         />
         <ClaimBlocked blockedBy={mission.claimBlockedBy} />
       </View>
 
       <View className="gap-3">
-        <Text accessibilityRole="header" className="font-heading text-lg font-semibold text-foreground">
+        <Text
+          accessibilityRole="header"
+          className="font-heading text-lg font-semibold text-foreground"
+        >
           {m["mission.yourClaims"]()}
         </Text>
         {team.claims.length === 0 ? (
           <Text className="font-sans text-muted-foreground">{m["mission.noClaims"]()}</Text>
         ) : (
           team.claims.map((claim) => (
-            <Link key={claim.claimId} href={{ pathname: "/claims/[claimId]", params: { claimId: claim.claimId } }} asChild>
+            <Link
+              key={claim.claimId}
+              href={{ pathname: "/claims/[claimId]", params: { claimId: claim.claimId } }}
+              asChild
+            >
               <Pressable
                 testID={`claim-${claim.claimId}`}
                 accessibilityRole="link"
                 className="flex-row items-center justify-between gap-3 rounded-lg border border-border bg-card p-4"
               >
                 <Text className="flex-1 font-sans text-sm text-muted-foreground">
-                  {m["missionClaim.claimedOn"]({ date: formatInstant(claim.createdAt, mission.timezone) })}
+                  {m["missionClaim.claimedOn"]({
+                    date: formatInstant(claim.createdAt, mission.timezone),
+                  })}
                 </Text>
                 <Text className="font-sans text-sm font-medium text-card-foreground">
                   {CLAIM_STATUS_LABEL[claim.status]()}

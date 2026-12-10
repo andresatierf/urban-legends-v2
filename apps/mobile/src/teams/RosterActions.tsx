@@ -57,21 +57,39 @@ function LeaveTeam({ team, membership }: { team: Team; membership: Membership })
         variant="outline"
         onPress={() => setConfirming(true)}
       />
-      {mustTransferFirst && <Text className="font-sans text-muted-foreground">{m["teams.transferFirst"]()}</Text>}
+      {mustTransferFirst && (
+        <Text className="font-sans text-muted-foreground">{m["teams.transferFirst"]()}</Text>
+      )}
       {confirming && (
-        <LeaveSheet team={team} captain={membership === "captain"} onClose={() => setConfirming(false)} />
+        <LeaveSheet
+          team={team}
+          captain={membership === "captain"}
+          onClose={() => setConfirming(false)}
+        />
       )}
     </>
   );
 }
 
 // A Captain can only confirm a Leave alone on the Team, which disbands it.
-function LeaveSheet({ team, captain, onClose }: { team: Team; captain: boolean; onClose: () => void }) {
+function LeaveSheet({
+  team,
+  captain,
+  onClose,
+}: {
+  team: Team;
+  captain: boolean;
+  onClose: () => void;
+}) {
   const leave = useMutation(api.teams.leave);
 
   return (
     <ConfirmSheet
-      title={captain ? m["teams.disbandTitle"]({ name: team.name }) : m["teams.leaveTitle"]({ name: team.name })}
+      title={
+        captain
+          ? m["teams.disbandTitle"]({ name: team.name })
+          : m["teams.leaveTitle"]({ name: team.name })
+      }
       body={captain ? m["teams.disbandBody"]() : m["teams.leaveBody"]()}
       confirmLabel={captain ? m["teams.disband"]() : m["teams.leave"]()}
       onConfirm={() => leave({ teamId: team.teamId })}
@@ -109,10 +127,18 @@ function CaptainMemberActions({ member, team }: { member: RosterMember; team: Te
   return (
     <View className="flex-row gap-2 pt-2">
       <View className="flex-1">
-        <ActionButton label={m["teams.transfer"]()} variant="outline" onPress={() => setConfirming("transfer")} />
+        <ActionButton
+          label={m["teams.transfer"]()}
+          variant="outline"
+          onPress={() => setConfirming("transfer")}
+        />
       </View>
       <View className="flex-1">
-        <ActionButton label={m["teams.remove"]()} variant="outline" onPress={() => setConfirming("remove")} />
+        <ActionButton
+          label={m["teams.remove"]()}
+          variant="outline"
+          onPress={() => setConfirming("remove")}
+        />
       </View>
       {confirming === "transfer" && (
         <ConfirmSheet

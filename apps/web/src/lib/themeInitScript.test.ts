@@ -10,14 +10,19 @@ function runScript(localStorage: { getItem(key: string): string | null }, osDark
   const document = {
     documentElement: {
       classList: {
-        toggle: (name: string, force: boolean) => (force ? classes.add(name) : classes.delete(name)),
+        toggle: (name: string, force: boolean) =>
+          force ? classes.add(name) : classes.delete(name),
       },
     },
   };
   const matchMedia = (query: string) => ({
     matches: query === "(prefers-color-scheme: dark)" && osDark,
   });
-  new Function("document", "localStorage", "matchMedia", THEME_INIT_SCRIPT)(document, localStorage, matchMedia);
+  new Function("document", "localStorage", "matchMedia", THEME_INIT_SCRIPT)(
+    document,
+    localStorage,
+    matchMedia,
+  );
   return classes.has("dark") ? "dark" : "light";
 }
 

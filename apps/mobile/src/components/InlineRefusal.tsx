@@ -12,19 +12,22 @@ export function useInlineRefusal(describe: (error: unknown) => string = refusalM
   const [message, setMessage] = useState<string | undefined>(undefined);
   const [pending, setPending] = useState(false);
 
-  const run = useCallback(async (write: () => Promise<unknown>) => {
-    setMessage(undefined);
-    setPending(true);
-    try {
-      await write();
-      return true;
-    } catch (error) {
-      setMessage(describe(error));
-      return false;
-    } finally {
-      setPending(false);
-    }
-  }, [describe]);
+  const run = useCallback(
+    async (write: () => Promise<unknown>) => {
+      setMessage(undefined);
+      setPending(true);
+      try {
+        await write();
+        return true;
+      } catch (error) {
+        setMessage(describe(error));
+        return false;
+      } finally {
+        setPending(false);
+      }
+    },
+    [describe],
+  );
 
   return { message, pending, run };
 }

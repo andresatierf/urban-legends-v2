@@ -13,7 +13,10 @@ export const THEME_STORAGE_KEY = "theme";
 
 const DARK_QUERY = "(prefers-color-scheme: dark)";
 
-export function resolveThemeClass(preference: ThemePreference, prefersDark: boolean): "light" | "dark" {
+export function resolveThemeClass(
+  preference: ThemePreference,
+  prefersDark: boolean,
+): "light" | "dark" {
   if (preference === "system") return prefersDark ? "dark" : "light";
   return preference;
 }

@@ -1,6 +1,14 @@
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { type ComponentType, createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
+import {
+  type ComponentType,
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+} from "react";
 import { I18nProvider } from "../i18n/I18nProvider";
 import { holdSplash } from "../splash";
 import { ThemeProvider } from "../theme/ThemeProvider";

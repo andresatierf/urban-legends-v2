@@ -25,13 +25,16 @@ export const Route = createFileRoute("/c/$competitionId/teams/$teamId")({
   // teams.get and standings.forTeam refuse a Team the caller may not see, a
   // deleted one included, and useQuery rethrows it here. Caught at this route, it stays inside the shell
   // rather than replacing the Competition's layout.
-  errorComponent: (props) => (refusalCode(props.error) === "notFound" ? <NotFound /> : <RouteError {...props} />),
+  errorComponent: (props) =>
+    refusalCode(props.error) === "notFound" ? <NotFound /> : <RouteError {...props} />,
 });
 
 type Team = FunctionReturnType<typeof api.teams.get>;
 type RosterMember = Team["roster"][number];
 type TeamPoints = FunctionReturnType<typeof api.standings.forTeam>;
-type Confirming = { kind: "leave" | "disband" | "softDelete" } | { kind: "transfer" | "remove"; member: RosterMember };
+type Confirming =
+  | { kind: "leave" | "disband" | "softDelete" }
+  | { kind: "transfer" | "remove"; member: RosterMember };
 
 const menuItem =
   "flex cursor-default items-center rounded-sm px-2 py-1.5 text-sm outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground";
@@ -56,13 +59,20 @@ function TeamPage() {
   // Ids never cross Competitions: another one's Team is not this one's.
   if (team.competitionId !== competition._id) return <NotFound />;
   const at = (ms: number) => formatInstant(ms, competition.timezone);
-  const actions = teamActions({ status: competition.status, ...scope, ownTeamId: scope.teamId }, team);
+  const actions = teamActions(
+    { status: competition.status, ...scope, ownTeamId: scope.teamId },
+    team,
+  );
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
       <header className="flex flex-col gap-2">
         <TeamHeading team={team} points={points} at={at} />
-        <TeamActionBar actions={actions} onEdit={() => setEditing(true)} onConfirm={setConfirming} />
+        <TeamActionBar
+          actions={actions}
+          onEdit={() => setEditing(true)}
+          onConfirm={setConfirming}
+        />
       </header>
       {actions.needed > 0 && (
         <p className="rounded-lg bg-muted px-4 py-3 text-sm">
@@ -95,7 +105,15 @@ function TeamPage() {
 
 // The name, its deleted flag and the Captain's way to requests, then the
 // Team's size, policy, rank and total.
-function TeamHeading({ team, points, at }: { team: Team; points: TeamPoints; at: (ms: number) => string }) {
+function TeamHeading({
+  team,
+  points,
+  at,
+}: {
+  team: Team;
+  points: TeamPoints;
+  at: (ms: number) => string;
+}) {
   const { competitionId, teamId } = Route.useParams();
   const { grants } = useCompetitionScope();
   const deleted = team.deletedAt !== undefined;
@@ -123,7 +141,9 @@ function TeamHeading({ team, points, at }: { team: Team; points: TeamPoints; at:
         <span>{m["standings.points"]({ count: points.total })}</span>
       </p>
       {team.deletedAt !== undefined && (
-        <p className="text-sm text-muted-foreground">{m["teams.deletedOn"]({ date: at(team.deletedAt) })}</p>
+        <p className="text-sm text-muted-foreground">
+          {m["teams.deletedOn"]({ date: at(team.deletedAt) })}
+        </p>
       )}
     </>
   );
@@ -199,7 +219,9 @@ function Roster({
         {team.roster.map((member) => (
           <li key={member.userId} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
             <UserIdentity user={member.user} />
-            {member.role === "captain" && <Badge variant="secondary">{m["teams.role.captain"]()}</Badge>}
+            {member.role === "captain" && (
+              <Badge variant="secondary">{m["teams.role.captain"]()}</Badge>
+            )}
             <span className="ml-auto text-sm text-muted-foreground">
               {m["teams.joinedOn"]({ date: at(member.joinedAt) })}
             </span>
@@ -227,7 +249,9 @@ function FormerMembers({ formerMembers }: { formerMembers: TeamPoints["formerMem
         {formerMembers.map((former) => (
           <li key={former.userId} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
             <UserIdentity user={former.user} />
-            <span className="ml-auto text-sm tabular-nums">{m["standings.points"]({ count: former.total })}</span>
+            <span className="ml-auto text-sm tabular-nums">
+              {m["standings.points"]({ count: former.total })}
+            </span>
           </li>
         ))}
       </ul>
@@ -237,7 +261,13 @@ function FormerMembers({ formerMembers }: { formerMembers: TeamPoints["formerMem
 
 // Picking an item only records it: the page opens the confirmation, outside
 // the menu, so the two popups never hold focus at once.
-function MemberMenu({ member, onPick }: { member: RosterMember; onPick: (kind: "transfer" | "remove") => void }) {
+function MemberMenu({
+  member,
+  onPick,
+}: {
+  member: RosterMember;
+  onPick: (kind: "transfer" | "remove") => void;
+}) {
   return (
     <Menu.Root>
       <Menu.Trigger
@@ -326,7 +356,15 @@ function TeamConfirm({
   return <ConfirmDialog open={confirming !== null} onClose={onClose} {...props} />;
 }
 
-function EditTeamDialog({ team, open, onClose }: { team: Team; open: boolean; onClose: () => void }) {
+function EditTeamDialog({
+  team,
+  open,
+  onClose,
+}: {
+  team: Team;
+  open: boolean;
+  onClose: () => void;
+}) {
   return (
     <FormDialog open={open} onOpenChange={(next) => !next && onClose()} title={m["teams.edit"]()}>
       <EditTeamForm team={team} onSaved={onClose} />

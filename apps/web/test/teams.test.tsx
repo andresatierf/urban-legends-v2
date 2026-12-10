@@ -9,7 +9,15 @@ import { toast } from "sonner";
 import { afterEach, describe, expect, test } from "vitest";
 import { formatInstant } from "~/lib/datetime";
 import { renderAt } from "./renderAt";
-import { ledgerTotal, seedAdjustment, seedFixtures, seedFormerMember, seedTeam, seedUser, setStatus } from "./seed";
+import {
+  ledgerTotal,
+  seedAdjustment,
+  seedFixtures,
+  seedFormerMember,
+  seedTeam,
+  seedUser,
+  setStatus,
+} from "./seed";
 
 afterEach(() => {
   toast.dismiss();
@@ -51,12 +59,18 @@ function teams(t: TestBackend) {
 
 describe("the Teams list", () => {
   test("lists the live Teams by name, each with its Captain, head count and JoinPolicy", async () => {
-    const { seeded } = await renderAt(({ c2026 }: Seeded) => `/c/${c2026}/teams`, { seed: seeding() });
+    const { seeded } = await renderAt(({ c2026 }: Seeded) => `/c/${c2026}/teams`, {
+      seed: seeding(),
+    });
 
     expect(await mainHeading("Teams")).toBeTruthy();
     await (await mainSoon()).findByRole("link", { name: "Alpha" });
     const rows = main().getAllByRole("listitem");
-    expect(rows.map((row) => within(row).getByRole("link").textContent)).toEqual(["Alpha", "bravo", "Night Owls"]);
+    expect(rows.map((row) => within(row).getByRole("link").textContent)).toEqual([
+      "Alpha",
+      "bravo",
+      "Night Owls",
+    ]);
 
     const [alpha, bravo, owls] = rows.map((row) => within(row));
     expect(alpha!.getByText("Alpha Lead")).toBeTruthy();
@@ -127,7 +141,8 @@ describe("the Teams list", () => {
         await setStatus(t, ids.c2026, "registration");
         await seedUser(t, "user_plain");
         await t.run(async (ctx) => {
-          for (const member of await ctx.db.query("teamMembers").collect()) await ctx.db.delete(member._id);
+          for (const member of await ctx.db.query("teamMembers").collect())
+            await ctx.db.delete(member._id);
           await ctx.db.patch(ids.team2026, { deletedAt: 5000 });
         });
         return ids;
@@ -148,7 +163,8 @@ describe("creating a Team", () => {
     await mainHeading("New team");
     return rendered;
   }
-  const fill = (name: string) => fireEvent.change(main().getByLabelText("Name"), { target: { value: name } });
+  const fill = (name: string) =>
+    fireEvent.change(main().getByLabelText("Name"), { target: { value: name } });
   const submit = () => fireEvent.click(main().getByRole("button", { name: "Create team" }));
 
   test("an open Team lands on its page, with the creator as its Captain", async () => {
@@ -173,7 +189,9 @@ describe("creating a Team", () => {
     });
     expect(captain).toMatchObject({ role: "captain", user: { clerkUserId: "user_plain" } });
 
-    await waitFor(() => expect(router.state.location.pathname).toBe(`/c/${seeded.c2026}/teams/${created!._id}`));
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(`/c/${seeded.c2026}/teams/${created!._id}`),
+    );
     expect(await mainHeading("Early Birds")).toBeTruthy();
     const [row] = await (await mainSoon()).findAllByRole("listitem");
     expect(within(row!).getByText("Sam")).toBeTruthy();
@@ -191,7 +209,9 @@ describe("creating a Team", () => {
       fill(name);
       submit();
 
-      expect((await (await mainSoon()).findByRole("alert")).textContent).toBe("A team name needs 1 to 40 characters.");
+      expect((await (await mainSoon()).findByRole("alert")).textContent).toBe(
+        "A team name needs 1 to 40 characters.",
+      );
       expect(router.state.location.pathname).toBe(`/c/${seeded.c2026}/teams/new`);
       expect(await teams(t)).toEqual(before);
     });
@@ -260,7 +280,10 @@ describe("the Team page", () => {
 
   for (const as of ["user_2026_member", null]) {
     test(`a deleted Team is not-found to ${as ?? "signed out"}, inside the shell`, async () => {
-      await renderAt(({ c2026, ghosts }: Seeded) => `/c/${c2026}/teams/${ghosts}`, { as, seed: seeding() });
+      await renderAt(({ c2026, ghosts }: Seeded) => `/c/${c2026}/teams/${ghosts}`, {
+        as,
+        seed: seeding(),
+      });
 
       expect(await mainHeading("Page not found")).toBeTruthy();
       expect(screen.getAllByRole("navigation", { name: "Sections" }).length).toBeGreaterThan(0);
@@ -281,7 +304,9 @@ describe("the Team page", () => {
   });
 
   test("a Team of another Competition is not-found", async () => {
-    await renderAt(({ c2026, team2025 }: Seeded) => `/c/${c2026}/teams/${team2025}`, { seed: seeding() });
+    await renderAt(({ c2026, team2025 }: Seeded) => `/c/${c2026}/teams/${team2025}`, {
+      seed: seeding(),
+    });
 
     expect(await mainHeading("Page not found")).toBeTruthy();
     expect(main().queryByText("Night Owls")).toBeNull();
@@ -311,12 +336,16 @@ describe("the Team page's points", () => {
       return seeded;
     };
   }
-  const points = (text: string | null | undefined) => Number(/^(-?\d+) points?$/.exec(text ?? "")?.[1]);
+  const points = (text: string | null | undefined) =>
+    Number(/^(-?\d+) points?$/.exec(text ?? "")?.[1]);
 
   test("breaks the total down by member, former member and Team award", async () => {
-    const { t, seeded } = await renderAt(({ c2026, alpha }: Seeded) => `/c/${c2026}/teams/${alpha}`, {
-      seed: breakdown(),
-    });
+    const { t, seeded } = await renderAt(
+      ({ c2026, alpha }: Seeded) => `/c/${c2026}/teams/${alpha}`,
+      {
+        seed: breakdown(),
+      },
+    );
 
     expect(await mainHeading("Alpha")).toBeTruthy();
     expect(await main().findByText("62 points")).toBeTruthy();
@@ -360,16 +389,21 @@ describe("the Team page's points", () => {
   });
 
   test("links to the Team's points history, which opens inside the shell", async () => {
-    const { router, seeded } = await renderAt(({ c2026, alpha }: Seeded) => `/c/${c2026}/teams/${alpha}`, {
-      seed: seeding(),
-    });
+    const { router, seeded } = await renderAt(
+      ({ c2026, alpha }: Seeded) => `/c/${c2026}/teams/${alpha}`,
+      {
+        seed: seeding(),
+      },
+    );
 
     const link = await (await mainSoon()).findByRole("link", { name: "Points history" });
     expect(href(link)).toBe(`/c/${seeded.c2026}/teams/${seeded.alpha}/entries`);
     fireEvent.click(link);
 
     await waitFor(() =>
-      expect(router.state.location.pathname).toBe(`/c/${seeded.c2026}/teams/${seeded.alpha}/entries`),
+      expect(router.state.location.pathname).toBe(
+        `/c/${seeded.c2026}/teams/${seeded.alpha}/entries`,
+      ),
     );
     expect(await mainHeading("Alpha")).toBeTruthy();
     expect(screen.getAllByRole("navigation", { name: "Sections" }).length).toBeGreaterThan(0);
@@ -401,7 +435,10 @@ describe("the Overview's membership card", () => {
     ["user_2026_member", "Member"],
   ] as const) {
     test(`${as} sees their Team as its ${role}`, async () => {
-      const { seeded } = await renderAt(({ c2026 }: Seeded) => `/c/${c2026}`, { as, seed: seeding() });
+      const { seeded } = await renderAt(({ c2026 }: Seeded) => `/c/${c2026}`, {
+        as,
+        seed: seeding(),
+      });
 
       const open = await (await mainSoon()).findByRole("link", { name: "Open team" });
       expect(href(open)).toBe(`/c/${seeded.c2026}/teams/${seeded.team2026}`);
@@ -419,14 +456,18 @@ describe("the Overview's membership card", () => {
 
     const create = await (await mainSoon()).findByRole("link", { name: "Create a Team" });
     expect(href(create)).toBe(`/c/${seeded.c2026}/teams/new`);
-    expect(href(main().getByRole("link", { name: "Browse Teams" }))).toBe(`/c/${seeded.c2026}/teams`);
+    expect(href(main().getByRole("link", { name: "Browse Teams" }))).toBe(
+      `/c/${seeded.c2026}/teams`,
+    );
   });
 
   test("a Spectator in active gets the read-only line and neither card", async () => {
     await renderAt(({ c2026 }: Seeded) => `/c/${c2026}`, { as: "user_plain", seed: seeding() });
 
     expect(
-      await (await mainSoon()).findByText("Registration is closed: you are following this competition."),
+      await (
+        await mainSoon()
+      ).findByText("Registration is closed: you are following this competition."),
     ).toBeTruthy();
     expect(main().queryByRole("link", { name: "Create a Team" })).toBeNull();
     expect(main().queryByRole("link", { name: "Open team" })).toBeNull();
@@ -453,11 +494,14 @@ describe("the Overview's Team card points", () => {
 });
 
 describe("Team page actions", () => {
-  const dialog = (role: "alertdialog" | "dialog", name: string) => screen.findByRole(role, { name });
+  const dialog = (role: "alertdialog" | "dialog", name: string) =>
+    screen.findByRole(role, { name });
   const dialogClosed = (role: "alertdialog" | "dialog" = "alertdialog") =>
     waitFor(() => expect(screen.queryByRole(role)).toBeNull());
   const called = (mutation: { mock: { calls: unknown[][] } }) =>
-    mutation.mock.calls.map(([reference]) => getFunctionName(reference as FunctionReference<"mutation">));
+    mutation.mock.calls.map(([reference]) =>
+      getFunctionName(reference as FunctionReference<"mutation">),
+    );
 
   async function openTeam(
     as: string | null,
@@ -465,10 +509,13 @@ describe("Team page actions", () => {
     status: CompetitionStatus = "active",
     name?: string,
   ) {
-    const rendered = await renderAt((seeded: Seeded) => `/c/${seeded.c2026}/teams/${team(seeded)}`, {
-      as,
-      seed: seeding(status),
-    });
+    const rendered = await renderAt(
+      (seeded: Seeded) => `/c/${seeded.c2026}/teams/${team(seeded)}`,
+      {
+        as,
+        seed: seeding(status),
+      },
+    );
     await mainHeading(name ?? (await teamName(rendered.t, team(rendered.seeded))));
     return rendered;
   }
@@ -516,7 +563,9 @@ describe("Team page actions", () => {
     const { t, seeded, mutation } = await openTeam("user_alpha_member", (s) => s.alpha);
 
     fireEvent.click(main().getByRole("button", { name: "Leave team" }));
-    fireEvent.click(within(await dialog("alertdialog", "Leave Alpha?")).getByRole("button", { name: "Cancel" }));
+    fireEvent.click(
+      within(await dialog("alertdialog", "Leave Alpha?")).getByRole("button", { name: "Cancel" }),
+    );
 
     await dialogClosed();
     expect((await stintOf(t, seeded.alpha, "user_alpha_member")).stint?.leftAt).toBeUndefined();
@@ -637,7 +686,9 @@ describe("Team page actions", () => {
     fireEvent.change(edit.getByLabelText("Name"), { target: { value: "   " } });
     fireEvent.click(edit.getByRole("button", { name: "Save" }));
 
-    expect((await edit.findByRole("alert")).textContent).toBe("A team name needs 1 to 40 characters.");
+    expect((await edit.findByRole("alert")).textContent).toBe(
+      "A team name needs 1 to 40 characters.",
+    );
     expect(called(mutation)).not.toContain("teams:update");
   });
 
@@ -673,7 +724,9 @@ describe("Team page actions", () => {
     expect(alpha?.deletedAt).toBeDefined();
     expect(alpha?.deletedBy).toBe(manager?._id);
     expect(main().getByRole("heading", { level: 1, name: "Alpha" })).toBeTruthy();
-    expect(main().getByText(`Deleted on ${formatInstant(alpha!.deletedAt!, TIMEZONE)}`)).toBeTruthy();
+    expect(
+      main().getByText(`Deleted on ${formatInstant(alpha!.deletedAt!, TIMEZONE)}`),
+    ).toBeTruthy();
     expect(main().queryByRole("button", { name: "Delete team" })).toBeNull();
   });
 
@@ -697,7 +750,9 @@ describe("Team page actions", () => {
       });
       fireEvent.click(confirm.getByRole("button", { name: button }));
 
-      expect(await screen.findByText("This competition has ended and can't be changed.")).toBeTruthy();
+      expect(
+        await screen.findByText("This competition has ended and can't be changed."),
+      ).toBeTruthy();
       await dialogClosed();
       expect((await t.run((ctx) => ctx.db.get(seeded.alpha)))?.deletedAt).toBeUndefined();
       expect((await stintOf(t, seeded.alpha, "user_alpha_member")).stint?.leftAt).toBeUndefined();
@@ -754,7 +809,9 @@ describe("Team page actions", () => {
       expect(router.state.location.pathname).toBe(`/c/${seeded.c2026}/teams/${seeded.alpha}`);
       expect(await mainHeading("Alpha")).toBeTruthy();
       expect(main().queryByText(/Below the minimum/)).toBeNull();
-      await waitFor(() => expect(screen.queryAllByRole("link", { name: "My Team" })).toHaveLength(0));
+      await waitFor(() =>
+        expect(screen.queryAllByRole("link", { name: "My Team" })).toHaveLength(0),
+      );
       expect(screen.queryAllByRole("link", { name: "Entries" })).toHaveLength(0);
     });
 

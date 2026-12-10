@@ -5,7 +5,11 @@ import type { FunctionReturnType } from "convex/server";
 import { useEffect } from "react";
 import { Shell } from "~/components/shell/Shell";
 import { LoadingView, NotFound, RouteError } from "~/components/states";
-import { type CompetitionScope, CompetitionScopeContext, type ScopedCompetition } from "~/lib/competitionScope";
+import {
+  type CompetitionScope,
+  CompetitionScopeContext,
+  type ScopedCompetition,
+} from "~/lib/competitionScope";
 import { writeRememberedCompetition } from "~/lib/rememberedCompetition";
 import { useSession } from "~/lib/session";
 
@@ -70,7 +74,12 @@ function scopeOf(
 ): CompetitionScope | null {
   if (competition == null) return null;
   if (viewer !== undefined && viewer.session === "signedIn" && "membership" in viewer) {
-    return { competition, grants: viewer.grants, membership: viewer.membership, teamId: viewer.teamId };
+    return {
+      competition,
+      grants: viewer.grants,
+      membership: viewer.membership,
+      teamId: viewer.teamId,
+    };
   }
   if (signedIn) return null;
   return { competition, grants: { systemRoles: [] }, membership: "spectator" };

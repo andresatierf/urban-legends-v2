@@ -10,7 +10,11 @@ import { EntryManagement, RosterMemberAction } from "~/components/entries/EntryE
 import { EntryStatusBadge, FulfilledMark } from "~/components/entries/EntryParts";
 import { EvidencePicker, type PickedImage } from "~/components/entries/EvidencePicker";
 import { FormDialog } from "~/components/FormDialog";
-import { EvidenceThumbnail, EvidenceViewer, type Viewing } from "~/components/entries/EvidenceViewer";
+import {
+  EvidenceThumbnail,
+  EvidenceViewer,
+  type Viewing,
+} from "~/components/entries/EvidenceViewer";
 import { ReviewActions } from "~/components/entries/ReviewActions";
 import { LoadingView, NotFound, RouteError } from "~/components/states";
 import { Button } from "~/components/ui/button";
@@ -26,7 +30,8 @@ import { useUploadImage } from "~/lib/uploadImage";
 // else gets not-found.
 export const Route = createFileRoute("/c/$competitionId/_signedIn/entries/$entryId")({
   component: EntryPage,
-  errorComponent: (props) => (refusalCode(props.error) === "notFound" ? <NotFound /> : <RouteError {...props} />),
+  errorComponent: (props) =>
+    refusalCode(props.error) === "notFound" ? <NotFound /> : <RouteError {...props} />,
 });
 
 type Entry = FunctionReturnType<typeof api.entries.get>;
@@ -53,12 +58,16 @@ function EntryPage() {
           {entry.status !== "deleted" && <EntryStatusBadge status={entry.status} />}
         </div>
         <p className="flex flex-wrap gap-x-3 text-sm text-muted-foreground">
-          <time dateTime={new Date(entry.occurredAt).toISOString()}>{formatInstant(entry.occurredAt, entry.timezone)}</time>
+          <time dateTime={new Date(entry.occurredAt).toISOString()}>
+            {formatInstant(entry.occurredAt, entry.timezone)}
+          </time>
           <span>{m["competition.timesIn"]({ timezone: entry.timezone })}</span>
         </p>
         {entry.description !== undefined && <p>{entry.description}</p>}
         {entry.rejectionReason !== undefined && (
-          <p className="text-sm text-destructive">{m["entry.rejectionReason"]({ reason: entry.rejectionReason })}</p>
+          <p className="text-sm text-destructive">
+            {m["entry.rejectionReason"]({ reason: entry.rejectionReason })}
+          </p>
         )}
       </header>
 
@@ -69,7 +78,10 @@ function EntryPage() {
         <h2 id="entry-roster" className="font-heading text-lg font-semibold">
           {m["entry.roster"]()}
         </h2>
-        <ul aria-label={m["entry.roster"]()} className="flex flex-col divide-y divide-border rounded-md border border-border">
+        <ul
+          aria-label={m["entry.roster"]()}
+          className="flex flex-col divide-y divide-border rounded-md border border-border"
+        >
           {entry.participations.map((participation) => (
             <ParticipationRow
               key={participation.participationId}
@@ -77,7 +89,13 @@ function EntryPage() {
               own={participation.userId === viewerId && entry.canFulfil}
               onView={setViewing}
               onFulfil={() => setFulfilling(true)}
-              action={<RosterMemberAction entry={entry} participation={participation} viewerId={viewerId} />}
+              action={
+                <RosterMemberAction
+                  entry={entry}
+                  participation={participation}
+                  viewerId={viewerId}
+                />
+              }
             />
           ))}
         </ul>
@@ -116,7 +134,11 @@ function ParticipationRow({
         <UserIdentity user={participation.user} />
         <FulfilledMark fulfilled={participation.fulfilled} />
         {own && (
-          <Button variant={participation.fulfilled ? "outline" : "default"} className="ml-auto" onClick={onFulfil}>
+          <Button
+            variant={participation.fulfilled ? "outline" : "default"}
+            className="ml-auto"
+            onClick={onFulfil}
+          >
             {participation.fulfilled ? m["entry.replaceEvidence"]() : m["entry.fulfil"]()}
           </Button>
         )}
@@ -159,7 +181,10 @@ function FulfilDialog({
   fulfilled: boolean;
   onClose: () => void;
 }) {
-  const options = useQuery(api.entries.formOptions, open ? { competitionId: entry.competitionId } : "skip");
+  const options = useQuery(
+    api.entries.formOptions,
+    open ? { competitionId: entry.competitionId } : "skip",
+  );
   const fulfil = useMutation(api.entries.fulfil);
   const uploadImage = useUploadImage(entry.competitionId);
   const [images, setImages] = useState<PickedImage[]>([]);

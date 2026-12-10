@@ -29,11 +29,20 @@ export default function Standings() {
   return <StandingsList standings={standings} ownTeamId={teamIdIn(viewer)} />;
 }
 
-function StandingsList({ standings, ownTeamId }: { standings: Standings; ownTeamId: string | undefined }) {
+function StandingsList({
+  standings,
+  ownTeamId,
+}: {
+  standings: Standings;
+  ownTeamId: string | undefined;
+}) {
   return (
     <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-3 p-6">
       {standings.final && (
-        <Text accessibilityRole="header" className="font-heading text-2xl font-semibold text-foreground">
+        <Text
+          accessibilityRole="header"
+          className="font-heading text-2xl font-semibold text-foreground"
+        >
           {m["standings.finalTitle"]()}
         </Text>
       )}
@@ -49,7 +58,15 @@ function StandingsList({ standings, ownTeamId }: { standings: Standings; ownTeam
   );
 }
 
-function StandingRow({ row, rankAbove, own }: { row: Row; rankAbove: number | undefined; own: boolean }) {
+function StandingRow({
+  row,
+  rankAbove,
+  own,
+}: {
+  row: Row;
+  rankAbove: number | undefined;
+  own: boolean;
+}) {
   return (
     <Link href={{ pathname: "/teams/[teamId]", params: { teamId: row.teamId } }} asChild>
       <Pressable
@@ -63,7 +80,11 @@ function StandingRow({ row, rankAbove, own }: { row: Row; rankAbove: number | un
         </Text>
         <View className="flex-1 gap-1">
           <Text className="font-sans font-medium text-card-foreground">{row.name}</Text>
-          {own && <Text className="font-sans text-sm font-medium text-primary">{m["standings.yourTeam"]()}</Text>}
+          {own && (
+            <Text className="font-sans text-sm font-medium text-primary">
+              {m["standings.yourTeam"]()}
+            </Text>
+          )}
         </View>
         <View className="items-end gap-1">
           <Text className="font-sans font-medium text-card-foreground">
@@ -79,5 +100,9 @@ function StandingRow({ row, rankAbove, own }: { row: Row; rankAbove: number | un
 // How far the row trails the one above; nothing for the leader.
 function Gap({ gap, rankAbove }: { gap: number | undefined; rankAbove: number | undefined }) {
   if (gap === undefined || rankAbove === undefined) return null;
-  return <Text className="font-sans text-sm text-muted-foreground">{m["standings.gap"]({ gap, rank: rankAbove })}</Text>;
+  return (
+    <Text className="font-sans text-sm text-muted-foreground">
+      {m["standings.gap"]({ gap, rank: rankAbove })}
+    </Text>
+  );
 }

@@ -9,11 +9,22 @@ import type { PickedImage } from "./uploadImage";
 
 function picked(result: ImagePicker.ImagePickerResult): PickedImage[] {
   if (result.canceled) return [];
-  return result.assets.map(({ uri, width, height, mimeType }) => ({ uri, width, height, mimeType }));
+  return result.assets.map(({ uri, width, height, mimeType }) => ({
+    uri,
+    width,
+    height,
+    mimeType,
+  }));
 }
 
 // The picked images, each with its remove; nothing before the first pick.
-function PickedThumbnails({ images, onChange }: { images: PickedImage[]; onChange: (images: PickedImage[]) => void }) {
+function PickedThumbnails({
+  images,
+  onChange,
+}: {
+  images: PickedImage[];
+  onChange: (images: PickedImage[]) => void;
+}) {
   if (images.length === 0) return null;
 
   return (
@@ -25,7 +36,7 @@ function PickedThumbnails({ images, onChange }: { images: PickedImage[]; onChang
             accessibilityRole="button"
             accessibilityLabel={m["entry.removeImageAt"]({ index: index + 1 })}
             onPress={() => onChange(images.filter((_, i) => i !== index))}
-            className="absolute right-1 top-1 size-6 items-center justify-center rounded-full bg-black/60"
+            className="absolute top-1 right-1 size-6 items-center justify-center rounded-full bg-black/60"
           >
             <Text className="font-sans text-xs text-white">✕</Text>
           </Pressable>
@@ -87,13 +98,21 @@ export function EvidencePicker({
       </View>
       <PickedThumbnails images={images} onChange={onChange} />
       {remaining > 0 && (
-        <ActionButton variant="outline" label={m["entry.addEvidence"]()} onPress={() => setOpen(true)} />
+        <ActionButton
+          variant="outline"
+          label={m["entry.addEvidence"]()}
+          onPress={() => setOpen(true)}
+        />
       )}
       <InlineRefusal message={cameraDenied ? m["entry.cameraDenied"]() : undefined} />
       {open && (
         <Sheet title={m["entry.addEvidence"]()} onClose={() => setOpen(false)}>
           <ActionButton label={m["entry.takePhoto"]()} onPress={() => void takePhoto()} />
-          <ActionButton variant="outline" label={m["entry.chooseFromLibrary"]()} onPress={() => void chooseFromLibrary()} />
+          <ActionButton
+            variant="outline"
+            label={m["entry.chooseFromLibrary"]()}
+            onPress={() => void chooseFromLibrary()}
+          />
         </Sheet>
       )}
     </View>

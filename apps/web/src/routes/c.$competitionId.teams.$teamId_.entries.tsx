@@ -23,7 +23,8 @@ const ENTRY_PAGE = 20;
 export const Route = createFileRoute("/c/$competitionId/teams/$teamId_/entries")({
   component: TeamEntries,
   // A Team the caller may not see is not-found inside the shell, as on the Team page.
-  errorComponent: (props) => (refusalCode(props.error) === "notFound" ? <NotFound /> : <RouteError {...props} />),
+  errorComponent: (props) =>
+    refusalCode(props.error) === "notFound" ? <NotFound /> : <RouteError {...props} />,
 });
 
 function TeamEntries() {
@@ -84,11 +85,16 @@ function ApprovedEntries({ teamId, timeZone }: { teamId: Id<"teams">; timeZone: 
 
   if (page === undefined) return <LoadingView />;
   if (page.rows.length === 0) {
-    return <EmptyState title={m["entry.approvedEmptyTitle"]()} body={m["entry.approvedEmptyBody"]()} />;
+    return (
+      <EmptyState title={m["entry.approvedEmptyTitle"]()} body={m["entry.approvedEmptyBody"]()} />
+    );
   }
   return (
     <>
-      <ul aria-label={m["entry.approvedTitle"]()} className="flex flex-col divide-y rounded-lg ring-1 ring-foreground/10">
+      <ul
+        aria-label={m["entry.approvedTitle"]()}
+        className="flex flex-col divide-y rounded-lg ring-1 ring-foreground/10"
+      >
         {page.rows.map((row) => (
           <ApprovedEntry key={row.entryId} row={row} timeZone={timeZone} />
         ))}
@@ -136,7 +142,11 @@ function SignInPrompt() {
   return (
     <div className="flex flex-col items-start gap-3 rounded-lg bg-muted px-4 py-3">
       <p className="text-sm">{m["ledger.signInPrompt"]()}</p>
-      <Link to="/sign-in" search={{ redirect: href }} className={buttonVariants({ variant: "outline" })}>
+      <Link
+        to="/sign-in"
+        search={{ redirect: href }}
+        className={buttonVariants({ variant: "outline" })}
+      >
         {m["ledger.signIn"]()}
       </Link>
     </div>

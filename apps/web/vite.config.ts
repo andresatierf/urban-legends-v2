@@ -18,7 +18,10 @@ function dropPrerenderServer(): Plugin {
       async handler(builder) {
         const ssr = builder.environments.ssr;
         if (!ssr) return;
-        await rm(resolve(ssr.config.root, ssr.config.build.outDir), { recursive: true, force: true });
+        await rm(resolve(ssr.config.root, ssr.config.build.outDir), {
+          recursive: true,
+          force: true,
+        });
       },
     },
   };
@@ -28,5 +31,10 @@ export default defineConfig({
   resolve: {
     alias: { "~": fileURLToPath(new URL("./src", import.meta.url)) },
   },
-  plugins: [tailwindcss(), tanstackStart({ spa: { enabled: true } }), viteReact(), dropPrerenderServer()],
+  plugins: [
+    tailwindcss(),
+    tanstackStart({ spa: { enabled: true } }),
+    viteReact(),
+    dropPrerenderServer(),
+  ],
 });

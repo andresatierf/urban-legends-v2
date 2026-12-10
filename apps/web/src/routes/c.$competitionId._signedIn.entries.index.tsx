@@ -4,7 +4,12 @@ import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
-import { EntryStatusBadge, FulfilledMark, OccurredAt, PlayerOnly } from "~/components/entries/EntryParts";
+import {
+  EntryStatusBadge,
+  FulfilledMark,
+  OccurredAt,
+  PlayerOnly,
+} from "~/components/entries/EntryParts";
 import { useHeldPage } from "~/lib/heldPage";
 import { EmptyState, LoadingView, ShowMore } from "~/components/states";
 import { Button, buttonVariants } from "~/components/ui/button";
@@ -41,8 +46,12 @@ function EntriesList() {
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <h1 className="font-heading text-3xl font-semibold tracking-tight">{m["section.entries"]()}</h1>
-          <p className="text-sm text-muted-foreground">{m["competition.timesIn"]({ timezone: competition.timezone })}</p>
+          <h1 className="font-heading text-3xl font-semibold tracking-tight">
+            {m["section.entries"]()}
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            {m["competition.timesIn"]({ timezone: competition.timezone })}
+          </p>
         </div>
         {competition.status === "active" && (
           <Link
@@ -82,7 +91,10 @@ function EntriesList() {
         )
       ) : (
         <>
-          <ul aria-label={m["entry.title"]()} className="flex flex-col divide-y divide-border rounded-md border border-border">
+          <ul
+            aria-label={m["entry.title"]()}
+            className="flex flex-col divide-y divide-border rounded-md border border-border"
+          >
             {page.rows.map((row) => (
               <EntryRow key={row.entryId} row={row} timeZone={competition.timezone} />
             ))}
@@ -119,7 +131,9 @@ function EntryRow({ row, timeZone }: { row: Row; timeZone: string }) {
         ))}
       </ul>
       {row.rejectionReason !== undefined && (
-        <p className="text-sm text-destructive">{m["entry.rejectionReason"]({ reason: row.rejectionReason })}</p>
+        <p className="text-sm text-destructive">
+          {m["entry.rejectionReason"]({ reason: row.rejectionReason })}
+        </p>
       )}
     </li>
   );

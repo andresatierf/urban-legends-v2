@@ -1,0 +1,26 @@
+{
+  "$schema": "./node_modules/oxfmt/configuration_schema.json",
+  "ignorePatterns": [
+    ".sandcastle/**",
+    "packages/backend/convex/_generated/**",
+    "packages/backend/testing/modules.jest.ts",
+    "packages/i18n/src/paraglide/**",
+    "apps/web/src/routeTree.gen.ts",
+    "apps/mobile/uniwind-types.d.ts",
+    "bun.lock"
+  ],
+  "overrides": [
+    {
+      "files": ["apps/web/**"],
+      "options": {
+        "sortTailwindcss": { "stylesheet": "./apps/web/src/styles.css", "functions": ["cn", "cva"] }
+      }
+    },
+    {
+      "files": ["apps/mobile/**"],
+      "options": {
+        "sortTailwindcss": { "stylesheet": "./apps/mobile/global.css", "functions": ["cn", "cva"] }
+      }
+    }
+  ]
+}

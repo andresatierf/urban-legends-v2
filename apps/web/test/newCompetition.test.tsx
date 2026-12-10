@@ -20,7 +20,8 @@ function seeding(extra?: (t: TestBackend) => Promise<unknown>) {
   };
 }
 
-const newLink = (home: HTMLElement) => within(home).queryByRole("link", { name: "New competition" });
+const newLink = (home: HTMLElement) =>
+  within(home).queryByRole("link", { name: "New competition" });
 
 describe("the New competition link on the home", () => {
   for (const [as, extra] of [
@@ -73,7 +74,9 @@ async function openForm(extra?: (t: TestBackend) => Promise<unknown>) {
 
 function fill(name: string, dates: Record<string, string> = DATES) {
   fireEvent.change(screen.getByLabelText("Name"), { target: { value: name } });
-  fireEvent.change(screen.getByLabelText("Description"), { target: { value: "A night-time run." } });
+  fireEvent.change(screen.getByLabelText("Description"), {
+    target: { value: "A night-time run." },
+  });
   // jsdom keeps a datetime-local value only in the 'YYYY-MM-DDTHH:mm' shape.
   for (const [label, value] of Object.entries(dates)) {
     fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -141,7 +144,9 @@ describe("creating a Competition", () => {
     submit();
 
     const row = await created(t, seeded);
-    await waitFor(() => expect(router.state.location.pathname).toBe(`/c/${row._id}/manage/configuration`));
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(`/c/${row._id}/manage/configuration`),
+    );
     const main = screen.getByRole("main");
     expect(await within(main).findByRole("heading", { name: "Configuration" })).toBeTruthy();
     expect(row).not.toHaveProperty("presetKey");
@@ -161,7 +166,10 @@ describe("creating a Competition", () => {
   });
 
   for (const [what, dates] of [
-    ["registration closing before it opens", { ...DATES, "Registration closes": "2026-09-30T09:00" }],
+    [
+      "registration closing before it opens",
+      { ...DATES, "Registration closes": "2026-09-30T09:00" },
+    ],
     ["scoring ending before it starts", { ...DATES, "Scoring ends": "2026-10-15T23:00" }],
     ["a date left empty", { ...DATES, "Scoring starts": "" }],
   ] as const) {

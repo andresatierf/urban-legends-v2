@@ -109,14 +109,24 @@ export function RequestSheet({
   return (
     <Sheet title={m["teams.requestSheetTitle"]({ team: teamName })} onClose={onClose}>
       <MessageInput value={message} onChangeText={setMessage} />
-      <ActionButton label={m["teams.sendRequest"]()} pending={refusal.pending} onPress={() => void send()} />
+      <ActionButton
+        label={m["teams.sendRequest"]()}
+        pending={refusal.pending}
+        onPress={() => void send()}
+      />
       <InlineRefusal message={refusal.message} />
     </Sheet>
   );
 }
 
 /** The optional message a request or invite carries, capped where the server caps it. */
-export function MessageInput({ value, onChangeText }: { value: string; onChangeText: (text: string) => void }) {
+export function MessageInput({
+  value,
+  onChangeText,
+}: {
+  value: string;
+  onChangeText: (text: string) => void;
+}) {
   return (
     <View className="gap-2">
       <Text className="font-sans font-medium text-foreground">{m["teams.messageLabel"]()}</Text>

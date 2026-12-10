@@ -34,18 +34,36 @@ export async function seedSeason(
 type UserFields = { firstName?: string; email?: string; locale?: "en" | "pt"; timezone?: string };
 
 /** A signed-in User with no grants: a Spectator everywhere. */
-export function seedUser(t: TestBackend, clerkUserId: string, fields: UserFields = {}): Promise<Id<"users">> {
-  return t.run((ctx) => ctx.db.insert("users", { clerkUserId, clerkUpdatedAt: 1, updatedAt: 1, ...fields }));
+export function seedUser(
+  t: TestBackend,
+  clerkUserId: string,
+  fields: UserFields = {},
+): Promise<Id<"users">> {
+  return t.run((ctx) =>
+    ctx.db.insert("users", { clerkUserId, clerkUpdatedAt: 1, updatedAt: 1, ...fields }),
+  );
 }
 
-export function grantReviewer(t: TestBackend, userId: Id<"users">, competitionId: Id<"competitions">) {
+export function grantReviewer(
+  t: TestBackend,
+  userId: Id<"users">,
+  competitionId: Id<"competitions">,
+) {
   return t.run((ctx) =>
-    ctx.db.insert("competitionRoles", { userId, competitionId, role: "reviewer", createdBy: userId, updatedAt: 1 }),
+    ctx.db.insert("competitionRoles", {
+      userId,
+      competitionId,
+      role: "reviewer",
+      createdBy: userId,
+      updatedAt: 1,
+    }),
   );
 }
 
 export function grantAdmin(t: TestBackend, userId: Id<"users">) {
-  return t.run((ctx) => ctx.db.insert("systemRoles", { userId, role: "admin", createdBy: userId, updatedAt: 1 }));
+  return t.run((ctx) =>
+    ctx.db.insert("systemRoles", { userId, role: "admin", createdBy: userId, updatedAt: 1 }),
+  );
 }
 
 /** Puts `competitionId` where the app remembers the last selected Competition. */
@@ -65,7 +83,11 @@ export async function userIdOf(t: TestBackend, clerkUserId: string): Promise<Id<
   return user._id;
 }
 
-type NotificationRow = { competitionId?: Id<"competitions">; event: Doc<"notifications">["event"]; readAt?: number };
+type NotificationRow = {
+  competitionId?: Id<"competitions">;
+  event: Doc<"notifications">["event"];
+  readAt?: number;
+};
 
 /**
  * Writes `rows` to `userId`'s inbox straight into the table, in order, so the
@@ -78,7 +100,8 @@ export function seedNotifications(
 ): Promise<Id<"notifications">[]> {
   return t.run(async (ctx) => {
     const ids: Id<"notifications">[] = [];
-    for (const row of rows) ids.push(await ctx.db.insert("notifications", { userId, updatedAt: 1, ...row }));
+    for (const row of rows)
+      ids.push(await ctx.db.insert("notifications", { userId, updatedAt: 1, ...row }));
     return ids;
   });
 }
@@ -97,7 +120,13 @@ export function seedTeam(
   { name, joinPolicy, captainId, memberIds = [] }: SeededTeam,
 ): Promise<Id<"teams">> {
   return t.run(async (ctx) => {
-    const teamId = await ctx.db.insert("teams", { competitionId, name, joinPolicy, createdBy: captainId, updatedAt: 1 });
+    const teamId = await ctx.db.insert("teams", {
+      competitionId,
+      name,
+      joinPolicy,
+      createdBy: captainId,
+      updatedAt: 1,
+    });
     for (const [index, userId] of [captainId, ...memberIds].entries()) {
       await ctx.db.insert("teamMembers", {
         teamId,
@@ -140,12 +169,20 @@ export function inviteUser(
   userId: Id<"users">,
   message?: string,
 ): Promise<Id<"joinRequests">> {
-  return t.withIdentity({ subject: captainSubject }).mutation(api.joinRequests.invite, { teamId, userId, message });
+  return t
+    .withIdentity({ subject: captainSubject })
+    .mutation(api.joinRequests.invite, { teamId, userId, message });
 }
 
 /** Rejects a pending request, as the Team's Captain signed in as `captainSubject`. */
-export function rejectRequest(t: TestBackend, captainSubject: string, joinRequestId: Id<"joinRequests">) {
-  return t.withIdentity({ subject: captainSubject }).mutation(api.joinRequests.reject, { joinRequestId });
+export function rejectRequest(
+  t: TestBackend,
+  captainSubject: string,
+  joinRequestId: Id<"joinRequests">,
+) {
+  return t
+    .withIdentity({ subject: captainSubject })
+    .mutation(api.joinRequests.reject, { joinRequestId });
 }
 
 type SeededParticipation = {
@@ -172,7 +209,15 @@ type SeededEntry = {
  */
 export function seedEntry(
   t: TestBackend,
-  { teamId, tier = "regular", occurredAt, status, description, rejectionReason, roster }: SeededEntry,
+  {
+    teamId,
+    tier = "regular",
+    occurredAt,
+    status,
+    description,
+    rejectionReason,
+    roster,
+  }: SeededEntry,
 ): Promise<Id<"entries">> {
   return t.run(async (ctx) => {
     const team = (await ctx.db.get(teamId))!;
@@ -214,7 +259,12 @@ export function seedEntry(
 }
 
 /** A new User who was a Member of `teamId` and has left it: one ended stint. */
-export async function seedFormerMember(t: TestBackend, teamId: Id<"teams">, clerkUserId: string, firstName: string) {
+export async function seedFormerMember(
+  t: TestBackend,
+  teamId: Id<"teams">,
+  clerkUserId: string,
+  firstName: string,
+) {
   const userId = await seedUser(t, clerkUserId, { firstName });
   await seedEndedStint(t, teamId, userId);
   return userId;
@@ -269,7 +319,16 @@ type SeededClaim = {
  */
 export function seedClaim(
   t: TestBackend,
-  { missionId, teamId, createdBy, status, note, rejectionReason, linkedEntryIds = [], evidence = 0 }: SeededClaim,
+  {
+    missionId,
+    teamId,
+    createdBy,
+    status,
+    note,
+    rejectionReason,
+    linkedEntryIds = [],
+    evidence = 0,
+  }: SeededClaim,
 ): Promise<Id<"missionClaims">> {
   return t.run(async (ctx) => {
     const mission = (await ctx.db.get(missionId))!;

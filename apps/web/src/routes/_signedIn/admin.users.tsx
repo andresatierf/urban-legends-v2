@@ -19,7 +19,9 @@ export const Route = createFileRoute("/_signedIn/admin/users")({
 function AdminUsers() {
   const session = useSession();
   const allowed = session.state === "signedIn" && can(session.viewer.grants, "grantSystemRole");
-  return <Shell>{allowed ? <UsersAdmin viewerId={session.viewer.user._id} /> : <Forbidden />}</Shell>;
+  return (
+    <Shell>{allowed ? <UsersAdmin viewerId={session.viewer.user._id} /> : <Forbidden />}</Shell>
+  );
 }
 
 type SystemRole = Doc<"systemRoles">["role"];
@@ -48,18 +50,28 @@ function UsersAdmin({ viewerId }: { viewerId: Id<"users"> }) {
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
-      <h1 className="font-heading text-3xl font-semibold tracking-tight">{m["page.adminUsers"]()}</h1>
+      <h1 className="font-heading text-3xl font-semibold tracking-tight">
+        {m["page.adminUsers"]()}
+      </h1>
       <div className="flex flex-col gap-2">
         <label htmlFor={searchId} className="text-sm font-medium">
           {m["users.search"]()}
         </label>
-        <input id={searchId} type="search" value={query} onChange={(event) => setQuery(event.target.value)} className={input} />
+        <input
+          id={searchId}
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          className={input}
+        />
       </div>
       {users === undefined ? (
         <LoadingView />
       ) : (
         <>
-          {users.length === 0 && <p className="text-sm text-muted-foreground">{m["users.noMatches"]()}</p>}
+          {users.length === 0 && (
+            <p className="text-sm text-muted-foreground">{m["users.noMatches"]()}</p>
+          )}
           <ul aria-label={m["adminUsers.list"]()} className="flex flex-col gap-2">
             {users.map((user) => (
               <li
@@ -70,7 +82,9 @@ function UsersAdmin({ viewerId }: { viewerId: Id<"users"> }) {
               >
                 <div className="flex min-w-0 flex-col gap-1">
                   <UserIdentity user={user} />
-                  {user.email !== undefined && <p className="truncate text-sm text-muted-foreground">{user.email}</p>}
+                  {user.email !== undefined && (
+                    <p className="truncate text-sm text-muted-foreground">{user.email}</p>
+                  )}
                 </div>
                 <div className="flex gap-4">
                   {ROLES.map(({ role, label }) => {

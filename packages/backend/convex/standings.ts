@@ -96,12 +96,17 @@ export const forTeam = query({
     });
 
     const members = await Promise.all(
-      live.map(async (stint, index) => ({ ...(await person(stint.userId, index)), role: stint.role })),
+      live.map(async (stint, index) => ({
+        ...(await person(stint.userId, index)),
+        role: stint.role,
+      })),
     );
     const formerMembers = (
       await Promise.all(formerIds.map((userId, index) => person(userId, live.length + index)))
     ).filter((former) => former.total !== 0);
-    const rank = (await rankedTeams(ctx, competition._id)).find((row) => row.teamId === teamId)?.rank;
+    const rank = (await rankedTeams(ctx, competition._id)).find(
+      (row) => row.teamId === teamId,
+    )?.rank;
 
     return {
       total: total!,

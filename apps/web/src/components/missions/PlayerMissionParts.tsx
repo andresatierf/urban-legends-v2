@@ -21,8 +21,21 @@ export function ClaimStatusBadge({ status }: { status: ClaimStatus }) {
 }
 
 /** A Mission's window, both ends in the Competition's zone, which the caller names nearby. */
-export function MissionWindow({ startsAt, endsAt, timeZone }: { startsAt: number; endsAt: number; timeZone: string }) {
+export function MissionWindow({
+  startsAt,
+  endsAt,
+  timeZone,
+}: {
+  startsAt: number;
+  endsAt: number;
+  timeZone: string;
+}) {
   return (
-    <span>{m["mission.window"]({ start: formatInstant(startsAt, timeZone), end: formatInstant(endsAt, timeZone) })}</span>
+    <span>
+      {m["mission.window"]({
+        start: formatInstant(startsAt, timeZone),
+        end: formatInstant(endsAt, timeZone),
+      })}
+    </span>
   );
 }

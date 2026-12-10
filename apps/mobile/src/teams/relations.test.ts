@@ -2,8 +2,20 @@
 import { describe, expect, test } from "bun:test";
 import { isInvite, joinOption, pendingRelations, type TeamRow } from "./relations";
 
-const team = (teamId: string, relation?: Record<string, unknown>, rest: Record<string, unknown> = {}) =>
-  ({ teamId, name: teamId, memberCount: 2, max: 4, joinPolicy: "open", relation, ...rest }) as unknown as TeamRow;
+const team = (
+  teamId: string,
+  relation?: Record<string, unknown>,
+  rest: Record<string, unknown> = {},
+) =>
+  ({
+    teamId,
+    name: teamId,
+    memberCount: 2,
+    max: 4,
+    joinPolicy: "open",
+    relation,
+    ...rest,
+  }) as unknown as TeamRow;
 
 describe("pendingRelations", () => {
   test("splits the viewer's invites from their requests, in list order", () => {
@@ -16,7 +28,10 @@ describe("pendingRelations", () => {
       team("f", { kind: "invited", joinRequestId: "j3" }),
     ];
     const { invites, requests } = pendingRelations(rows);
-    expect(invites.map((row) => `${row.teamId}:${row.relation.joinRequestId}`)).toEqual(["a:j1", "f:j3"]);
+    expect(invites.map((row) => `${row.teamId}:${row.relation.joinRequestId}`)).toEqual([
+      "a:j1",
+      "f:j3",
+    ]);
     expect(invites[0]?.relation.message).toBe("Join us");
     expect(requests.map((row) => `${row.teamId}:${row.relation.joinRequestId}`)).toEqual(["b:j2"]);
   });

@@ -31,7 +31,9 @@ function ManageMissions() {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="font-heading text-3xl font-semibold tracking-tight">{m["section.manageMissions"]()}</h1>
+        <h1 className="font-heading text-3xl font-semibold tracking-tight">
+          {m["section.manageMissions"]()}
+        </h1>
         {!ended && (
           <Link
             to="/c/$competitionId/manage/missions/new"
@@ -48,7 +50,11 @@ function ManageMissions() {
         <EmptyState title={m["mission.emptyTitle"]()} body={m["mission.manage.emptyBody"]()} />
       ) : (
         GROUPS.filter((status) => groups[status].length > 0).map((status) => (
-          <section key={status} aria-labelledby={`missions-${status}`} className="flex flex-col gap-2">
+          <section
+            key={status}
+            aria-labelledby={`missions-${status}`}
+            className="flex flex-col gap-2"
+          >
             <h2 id={`missions-${status}`} className="font-heading text-lg font-semibold">
               {m[`mission.status.${status}`]()}
             </h2>
@@ -75,7 +81,11 @@ function MissionRow({ row, timeZone }: { row: Row; timeZone: string }) {
       >
         <span className="font-medium">{row.title}</span>
         <MissionFacts mission={row} timeZone={timeZone} />
-        <span className={row.pendingClaims > 0 ? "text-sm font-medium" : "text-sm text-muted-foreground"}>
+        <span
+          className={
+            row.pendingClaims > 0 ? "text-sm font-medium" : "text-sm text-muted-foreground"
+          }
+        >
           {pendingText(row.pendingClaims)}
         </span>
       </Link>

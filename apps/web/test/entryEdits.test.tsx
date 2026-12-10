@@ -39,7 +39,9 @@ type World = Awaited<ReturnType<typeof seedFixtures>> & {
 };
 
 async function upload(t: TestBackend, clerkUserId: string) {
-  const storageId = await t.run((ctx) => ctx.storage.store(new Blob([new Uint8Array(16)], { type: "image/jpeg" })));
+  const storageId = await t.run((ctx) =>
+    ctx.storage.store(new Blob([new Uint8Array(16)], { type: "image/jpeg" })),
+  );
   await t.withIdentity({ subject: clerkUserId }).action(api.evidence.registerUpload, { storageId });
   return storageId;
 }
@@ -67,7 +69,11 @@ function record(
 async function seedWorld(t: TestBackend): Promise<World> {
   const ids = await seedFixtures(t);
   await t.run((ctx) =>
-    ctx.db.patch(ids.c2026, { startsAt: Date.UTC(2026, 0, 1), endsAt: Date.UTC(2099, 0, 1), status: "active" }),
+    ctx.db.patch(ids.c2026, {
+      startsAt: Date.UTC(2026, 0, 1),
+      endsAt: Date.UTC(2099, 0, 1),
+      status: "active",
+    }),
   );
   const alpha = await seedTeam(t, ids.c2026, "Alpha", { memberClerkIds: [MEMBER] });
   const kimId = await seedUser(t, KIM, { firstName: "Kim" });
@@ -90,15 +96,34 @@ async function seedWorld(t: TestBackend): Promise<World> {
 
   await record(t, KIM, ids.c2026, { occurredAt: MARCH_10 });
   const solo = await record(t, CAPTAIN, ids.c2026, { occurredAt: MARCH_10, tier: "urbanSports" });
-  const withSam = await record(t, CAPTAIN, ids.c2026, { occurredAt: MARCH_12, roster: [memberId!] });
+  const withSam = await record(t, CAPTAIN, ids.c2026, {
+    occurredAt: MARCH_12,
+    roster: [memberId!],
+  });
   const samsOwn = await record(t, MEMBER, ids.c2026, { occurredAt: MARCH_14 });
-  return { ...ids, alpha, captainId: captainId!, memberId: memberId!, kimId, solo, withSam, samsOwn };
+  return {
+    ...ids,
+    alpha,
+    captainId: captainId!,
+    memberId: memberId!,
+    kimId,
+    solo,
+    withSam,
+    samsOwn,
+  };
 }
 
 type Which = "solo" | "withSam" | "samsOwn";
 
-async function openEntry(which: Which, as: string, seed: (t: TestBackend) => Promise<World> = seedWorld) {
-  const rendered = await renderAt((world: World) => `/c/${world.c2026}/entries/${world[which]}`, { as, seed });
+async function openEntry(
+  which: Which,
+  as: string,
+  seed: (t: TestBackend) => Promise<World> = seedWorld,
+) {
+  const rendered = await renderAt((world: World) => `/c/${world.c2026}/entries/${world[which]}`, {
+    as,
+    seed,
+  });
   await screen.findByRole("heading", { level: 1 });
   // The roster renders with the Entry.
   await screen.findByRole("list", { name: "Roster" });
@@ -118,7 +143,9 @@ async function dialogsClosed() {
 /** Saves the inline edit form and confirms it. */
 async function saveEdit(form: ReturnType<typeof within>) {
   fireEvent.click(form.getByRole("button", { name: "Save changes" }));
-  const confirm = within(await screen.findByRole("alertdialog", { name: "Save changes to this entry?" }));
+  const confirm = within(
+    await screen.findByRole("alertdialog", { name: "Save changes to this entry?" }),
+  );
   fireEvent.click(confirm.getByRole("button", { name: "Save changes" }));
   await dialogsClosed();
 }
@@ -150,11 +177,17 @@ describe("inline edit", () => {
     fireEvent.click(main().getByRole("button", { name: "Edit" }));
     const form = within(await main().findByRole("form", { name: "Edit entry" }));
     // The form starts from the Entry as it stands, in the Competition's zone.
-    expect((form.getByLabelText("When it happened") as HTMLInputElement).value).toBe("2026-03-12T10:00");
+    expect((form.getByLabelText("When it happened") as HTMLInputElement).value).toBe(
+      "2026-03-12T10:00",
+    );
 
     fireEvent.change(form.getByLabelText("Tier"), { target: { value: "urbanSports" } });
-    fireEvent.change(form.getByLabelText("When it happened"), { target: { value: "2026-03-13T08:15" } });
-    fireEvent.change(form.getByLabelText("Description (optional)"), { target: { value: "Stairs at dawn" } });
+    fireEvent.change(form.getByLabelText("When it happened"), {
+      target: { value: "2026-03-13T08:15" },
+    });
+    fireEvent.change(form.getByLabelText("Description (optional)"), {
+      target: { value: "Stairs at dawn" },
+    });
     await saveEdit(form);
 
     await waitFor(() => expect(main().queryByRole("form", { name: "Edit entry" })).toBeNull());
@@ -172,10 +205,16 @@ describe("inline edit", () => {
     const { t, seeded } = await openEntry("withSam", CAPTAIN);
     fireEvent.click(main().getByRole("button", { name: "Edit" }));
     const form = within(await main().findByRole("form", { name: "Edit entry" }));
-    fireEvent.change(form.getByLabelText("When it happened"), { target: { value: "2026-03-10T18:00" } });
+    fireEvent.change(form.getByLabelText("When it happened"), {
+      target: { value: "2026-03-10T18:00" },
+    });
     await saveEdit(form);
 
-    expect(await form.findByText("Alpha Lead already has 1 entry on Mar 10 (limit: 1 per person per day).")).toBeTruthy();
+    expect(
+      await form.findByText(
+        "Alpha Lead already has 1 entry on Mar 10 (limit: 1 per person per day).",
+      ),
+    ).toBeTruthy();
     expect((await entry(t, seeded.withSam))!.occurredAt).toBe(MARCH_12);
   });
 
@@ -183,30 +222,40 @@ describe("inline edit", () => {
     await openEntry("withSam", CAPTAIN);
     fireEvent.click(main().getByRole("button", { name: "Edit" }));
     const form = within(await main().findByRole("form", { name: "Edit entry" }));
-    fireEvent.change(form.getByLabelText("When it happened"), { target: { value: "2025-12-20T10:00" } });
+    fireEvent.change(form.getByLabelText("When it happened"), {
+      target: { value: "2025-12-20T10:00" },
+    });
     await saveEdit(form);
 
-    expect(await form.findByText("That time is outside the scoring window, or still in the future.")).toBeTruthy();
+    expect(
+      await form.findByText("That time is outside the scoring window, or still in the future."),
+    ).toBeTruthy();
   });
 
   test("an Entry someone else moved on meanwhile is refused with that reason", async () => {
     const { mutation } = await openEntry("withSam", CAPTAIN);
     fireEvent.click(main().getByRole("button", { name: "Edit" }));
     const form = within(await main().findByRole("form", { name: "Edit entry" }));
-    fireEvent.change(form.getByLabelText("Description (optional)"), { target: { value: "Too late" } });
+    fireEvent.change(form.getByLabelText("Description (optional)"), {
+      target: { value: "Too late" },
+    });
     mutation.mockImplementationOnce(async () => {
       throw new ConvexError({ code: "invalidTransition" });
     });
     await saveEdit(form);
 
-    expect(await form.findByText("This entry changed in the meantime. Check it and try again.")).toBeTruthy();
+    expect(
+      await form.findByText("This entry changed in the meantime. Check it and try again."),
+    ).toBeTruthy();
   });
 
   test("Cancel leaves the Entry as it was", async () => {
     const { t, seeded } = await openEntry("withSam", CAPTAIN);
     fireEvent.click(main().getByRole("button", { name: "Edit" }));
     const form = within(await main().findByRole("form", { name: "Edit entry" }));
-    fireEvent.change(form.getByLabelText("Description (optional)"), { target: { value: "Never saved" } });
+    fireEvent.change(form.getByLabelText("Description (optional)"), {
+      target: { value: "Never saved" },
+    });
     fireEvent.click(form.getByRole("button", { name: "Cancel" }));
 
     await waitFor(() => expect(main().queryByRole("form", { name: "Edit entry" })).toBeNull());
@@ -217,14 +266,20 @@ describe("inline edit", () => {
     const { t, seeded } = await openEntry("withSam", CAPTAIN);
     fireEvent.click(main().getByRole("button", { name: "Edit" }));
     const form = within(await main().findByRole("form", { name: "Edit entry" }));
-    fireEvent.change(form.getByLabelText("Description (optional)"), { target: { value: "Not yet" } });
+    fireEvent.change(form.getByLabelText("Description (optional)"), {
+      target: { value: "Not yet" },
+    });
     fireEvent.click(form.getByRole("button", { name: "Save changes" }));
 
-    const confirm = within(await screen.findByRole("alertdialog", { name: "Save changes to this entry?" }));
+    const confirm = within(
+      await screen.findByRole("alertdialog", { name: "Save changes to this entry?" }),
+    );
     fireEvent.click(confirm.getByRole("button", { name: "Cancel" }));
 
     await dialogsClosed();
-    expect((main().getByLabelText("Description (optional)") as HTMLTextAreaElement).value).toBe("Not yet");
+    expect((main().getByLabelText("Description (optional)") as HTMLTextAreaElement).value).toBe(
+      "Not yet",
+    );
     expect((await entry(t, seeded.withSam))!.description).toBeUndefined();
   });
 
@@ -238,7 +293,9 @@ describe("inline edit", () => {
     const { t, seeded, mutation } = await openEntry("withSam", CAPTAIN, seed);
     fireEvent.click(main().getByRole("button", { name: "Edit" }));
     const form = within(await main().findByRole("form", { name: "Edit entry" }));
-    fireEvent.change(form.getByLabelText("Description (optional)"), { target: { value: "Stairs at dawn" } });
+    fireEvent.change(form.getByLabelText("Description (optional)"), {
+      target: { value: "Stairs at dawn" },
+    });
     await saveEdit(form);
 
     expect(await main().findByText("Stairs at dawn")).toBeTruthy();
@@ -261,7 +318,9 @@ describe("inline edit", () => {
 
     await waitFor(() => expect(main().queryByRole("form", { name: "Edit entry" })).toBeNull());
     expect(screen.queryByRole("alertdialog")).toBeNull();
-    const called = mutation.mock.calls.map(([reference]) => getFunctionName(reference as FunctionReference<"mutation">));
+    const called = mutation.mock.calls.map(([reference]) =>
+      getFunctionName(reference as FunctionReference<"mutation">),
+    );
     expect(called).not.toContain("entries:update");
   });
 
@@ -269,7 +328,9 @@ describe("inline edit", () => {
     const { t, seeded } = await openEntry("samsOwn", CAPTAIN);
     fireEvent.click(main().getByRole("button", { name: "Edit" }));
     const form = within(await main().findByRole("form", { name: "Edit entry" }));
-    fireEvent.change(form.getByLabelText("Description (optional)"), { target: { value: "Checked by the Captain" } });
+    fireEvent.change(form.getByLabelText("Description (optional)"), {
+      target: { value: "Checked by the Captain" },
+    });
     await saveEdit(form);
 
     expect(await main().findByText("Checked by the Captain")).toBeTruthy();
@@ -283,8 +344,11 @@ describe("adding members", () => {
       const world = await seedWorld(t);
       // Kim's own 10 March Entry would breach the daily Cap; move it away.
       await t.run(async (ctx) => {
-        const kims = (await ctx.db.query("entries").collect()).filter((row) => row.createdBy === world.kimId);
-        for (const row of kims) await ctx.db.patch("entries", row._id, { occurredAt: Date.UTC(2026, 1, 2, 12) });
+        const kims = (await ctx.db.query("entries").collect()).filter(
+          (row) => row.createdBy === world.kimId,
+        );
+        for (const row of kims)
+          await ctx.db.patch("entries", row._id, { occurredAt: Date.UTC(2026, 1, 2, 12) });
       });
       return world;
     });
@@ -311,7 +375,9 @@ describe("adding members", () => {
     fireEvent.click(dialog.getByRole("checkbox", { name: "Kim" }));
     fireEvent.click(dialog.getByRole("button", { name: "Add" }));
 
-    expect(await dialog.findByText("Kim already has 1 entry on Mar 10 (limit: 1 per person per day).")).toBeTruthy();
+    expect(
+      await dialog.findByText("Kim already has 1 entry on Mar 10 (limit: 1 per person per day)."),
+    ).toBeTruthy();
     expect(await rosterOf(t, seeded.solo)).toEqual([seeded.captainId]);
   });
 
@@ -353,7 +419,9 @@ describe("removing a member", () => {
     expect(main().queryByRole("button", { name: "Remove Alpha Lead" })).toBeNull();
 
     fireEvent.click(main().getByRole("button", { name: "Remove Sam" }));
-    const confirm = within(await screen.findByRole("alertdialog", { name: "Remove Sam from this entry?" }));
+    const confirm = within(
+      await screen.findByRole("alertdialog", { name: "Remove Sam from this entry?" }),
+    );
     fireEvent.click(confirm.getByRole("button", { name: "Remove" }));
 
     await dialogsClosed();
@@ -366,7 +434,9 @@ describe("removing a member", () => {
   test("cancelling the confirm keeps the member", async () => {
     const { t, seeded } = await openEntry("withSam", CAPTAIN);
     fireEvent.click(main().getByRole("button", { name: "Remove Sam" }));
-    const confirm = within(await screen.findByRole("alertdialog", { name: "Remove Sam from this entry?" }));
+    const confirm = within(
+      await screen.findByRole("alertdialog", { name: "Remove Sam from this entry?" }),
+    );
     fireEvent.click(confirm.getByRole("button", { name: "Cancel" }));
 
     await dialogsClosed();
@@ -386,7 +456,9 @@ describe("removing a member", () => {
     expect(main().queryByRole("button", { name: "Remove Sam" })).toBeNull();
 
     fireEvent.click(main().getByRole("button", { name: "Remove Kim" }));
-    const confirm = within(await screen.findByRole("alertdialog", { name: "Remove Kim from this entry?" }));
+    const confirm = within(
+      await screen.findByRole("alertdialog", { name: "Remove Kim from this entry?" }),
+    );
     fireEvent.click(confirm.getByRole("button", { name: "Remove" }));
 
     await dialogsClosed();
@@ -425,7 +497,9 @@ describe("deleting", () => {
     });
     fireEvent.click(confirm.getByRole("button", { name: "Delete entry" }));
 
-    expect(await screen.findByText("This entry changed in the meantime. Check it and try again.")).toBeTruthy();
+    expect(
+      await screen.findByText("This entry changed in the meantime. Check it and try again."),
+    ).toBeTruthy();
     await dialogsClosed();
     expect(router.state.location.pathname).toBe(`/c/${seeded.c2026}/entries/${seeded.withSam}`);
     expect((await entry(t, seeded.withSam))!.status).toBe("incomplete");
@@ -447,7 +521,9 @@ describe("a plain member", () => {
   test("withdraws their unfulfilled Participation behind a confirm", async () => {
     const { t, seeded } = await openEntry("withSam", MEMBER);
     fireEvent.click(main().getByRole("button", { name: "Withdraw" }));
-    const confirm = within(await screen.findByRole("alertdialog", { name: "Withdraw from this entry?" }));
+    const confirm = within(
+      await screen.findByRole("alertdialog", { name: "Withdraw from this entry?" }),
+    );
     fireEvent.click(confirm.getByRole("button", { name: "Withdraw" }));
 
     await dialogsClosed();

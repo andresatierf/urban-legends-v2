@@ -42,7 +42,9 @@ const AUTO: Configuration = { ...MANUAL, review: { entries: "manual", missionCla
 // Seed helpers stay in this file: a non-test module under convex/ would be
 // bundled by Convex.
 function seedUser(t: TestBackend, clerkUserId: string) {
-  return t.run((ctx) => ctx.db.insert("users", { clerkUserId, clerkUpdatedAt: 1000, updatedAt: 1000 }));
+  return t.run((ctx) =>
+    ctx.db.insert("users", { clerkUserId, clerkUpdatedAt: 1000, updatedAt: 1000 }),
+  );
 }
 
 function seedCompetition(
@@ -68,8 +70,15 @@ function seedCompetition(
   );
 }
 
-function seedTeam(t: TestBackend, competitionId: Id<"competitions">, createdBy: Id<"users">, name: string) {
-  return t.run((ctx) => ctx.db.insert("teams", { competitionId, name, joinPolicy: "open", createdBy, updatedAt: 1000 }));
+function seedTeam(
+  t: TestBackend,
+  competitionId: Id<"competitions">,
+  createdBy: Id<"users">,
+  name: string,
+) {
+  return t.run((ctx) =>
+    ctx.db.insert("teams", { competitionId, name, joinPolicy: "open", createdBy, updatedAt: 1000 }),
+  );
 }
 
 function seedTeamMember(
@@ -100,7 +109,13 @@ function seedCompetitionRole(
   role: Doc<"competitionRoles">["role"],
 ) {
   return t.run((ctx) =>
-    ctx.db.insert("competitionRoles", { userId, competitionId, role, createdBy: userId, updatedAt: 1000 }),
+    ctx.db.insert("competitionRoles", {
+      userId,
+      competitionId,
+      role,
+      createdBy: userId,
+      updatedAt: 1000,
+    }),
   );
 }
 
@@ -188,7 +203,9 @@ async function refusalOf(promise: Promise<unknown>) {
 async function upload(t: TestBackend, clerkUserId: string, count = 1) {
   const ids: Id<"_storage">[] = [];
   for (let i = 0; i < count; i++) {
-    const storageId = await t.run((ctx) => ctx.storage.store(new Blob([new Uint8Array(16)], { type: "image/jpeg" })));
+    const storageId = await t.run((ctx) =>
+      ctx.storage.store(new Blob([new Uint8Array(16)], { type: "image/jpeg" })),
+    );
     await as(t, clerkUserId).action(api.evidence.registerUpload, { storageId });
     ids.push(storageId);
   }
@@ -199,10 +216,9 @@ function objectExists(t: TestBackend, storageId: Id<"_storage">) {
   return t.run(async (ctx) => (await ctx.db.system.get("_storage", storageId)) !== null);
 }
 
-function rowsOf<Table extends "missionClaims" | "evidence" | "notifications" | "ledger" | "pendingUploads">(
-  t: TestBackend,
-  table: Table,
-) {
+function rowsOf<
+  Table extends "missionClaims" | "evidence" | "notifications" | "ledger" | "pendingUploads",
+>(t: TestBackend, table: Table) {
   return t.run((ctx) => ctx.db.query(table).collect());
 }
 
@@ -211,7 +227,10 @@ function rowsOf<Table extends "missionClaims" | "evidence" | "notifications" | "
 // nothing in it. One open Mission worth 50 points, one completion per Team.
 async function seedWorld(
   t: TestBackend,
-  { status = "active", config = MANUAL }: { status?: Doc<"competitions">["status"]; config?: Configuration } = {},
+  {
+    status = "active",
+    config = MANUAL,
+  }: { status?: Doc<"competitions">["status"]; config?: Configuration } = {},
 ) {
   const ownerId = await seedUser(t, "user_owner");
   const competitionId = await seedCompetition(t, ownerId, status, config);
@@ -231,12 +250,34 @@ async function seedWorld(
   await seedTeamMember(t, danId, otherTeamId);
   const evaId = await seedUser(t, "user_eva");
   const missionId = await seedMission(t, competitionId, miaId);
-  return { ownerId, competitionId, miaId, rexId, teamId, otherTeamId, anaId, biaId, leaId, danId, evaId, missionId };
+  return {
+    ownerId,
+    competitionId,
+    miaId,
+    rexId,
+    teamId,
+    otherTeamId,
+    anaId,
+    biaId,
+    leaId,
+    danId,
+    evaId,
+    missionId,
+  };
 }
 
-type ClaimFields = { note?: string; linkedEntryIds?: Id<"entries">[]; storageIds?: Id<"_storage">[] };
+type ClaimFields = {
+  note?: string;
+  linkedEntryIds?: Id<"entries">[];
+  storageIds?: Id<"_storage">[];
+};
 
-function claim(t: TestBackend, clerkUserId: string, missionId: Id<"missions">, fields: ClaimFields = {}) {
+function claim(
+  t: TestBackend,
+  clerkUserId: string,
+  missionId: Id<"missions">,
+  fields: ClaimFields = {},
+) {
   return as(t, clerkUserId).mutation(api.missionClaims.create, {
     missionId,
     linkedEntryIds: [],
@@ -275,7 +316,11 @@ describe("missionClaims.create", () => {
     const evidence = await rowsOf(t, "evidence");
     expect(evidence.map((row) => row.storageId)).toEqual(storageIds);
     for (const row of evidence) {
-      expect(row).toMatchObject({ owner: { kind: "missionClaim", missionClaimId: claimId }, competitionId, createdBy: biaId });
+      expect(row).toMatchObject({
+        owner: { kind: "missionClaim", missionClaimId: claimId },
+        competitionId,
+        createdBy: biaId,
+      });
     }
     expect(await rowsOf(t, "pendingUploads")).toEqual([]);
     expect(await rowsOf(t, "ledger")).toEqual([]);
@@ -310,7 +355,10 @@ describe("missionClaims.create", () => {
   test("a Mission whose window has passed but is still open is claimable", async () => {
     const t = testConvex(modules);
     const { competitionId, miaId } = await seedWorld(t);
-    const missionId = await seedMission(t, competitionId, miaId, { startsAt: NOW - 3 * HOUR, endsAt: NOW - HOUR });
+    const missionId = await seedMission(t, competitionId, miaId, {
+      startsAt: NOW - 3 * HOUR,
+      endsAt: NOW - HOUR,
+    });
 
     const claimId = await claim(t, "user_ana", missionId);
 
@@ -363,7 +411,9 @@ describe("missionClaims.create", () => {
       const { competitionId, miaId } = await seedWorld(t, { status: "ended" });
       const missionId = await seedMission(t, competitionId, miaId, { status: "closed" });
 
-      expect(await refusalOf(claim(t, "user_ana", missionId))).toEqual({ code: "competitionEnded" });
+      expect(await refusalOf(claim(t, "user_ana", missionId))).toEqual({
+        code: "competitionEnded",
+      });
     });
 
     test("a Competition that is not active is competitionNotActive, before the Mission status", async () => {
@@ -371,7 +421,9 @@ describe("missionClaims.create", () => {
       const { competitionId, miaId } = await seedWorld(t, { status: "registration" });
       const missionId = await seedMission(t, competitionId, miaId, { status: "draft" });
 
-      expect(await refusalOf(claim(t, "user_ana", missionId))).toEqual({ code: "competitionNotActive" });
+      expect(await refusalOf(claim(t, "user_ana", missionId))).toEqual({
+        code: "competitionNotActive",
+      });
     });
 
     test("a draft or closed Mission is invalidTransition, before a pending claim", async () => {
@@ -381,7 +433,9 @@ describe("missionClaims.create", () => {
       for (const status of ["draft", "closed"] as const) {
         const missionId = await seedMission(t, competitionId, miaId, { status });
         await seedClaim(t, missionId, teamId, anaId, "pending");
-        expect(await refusalOf(claim(t, "user_ana", missionId))).toEqual({ code: "invalidTransition" });
+        expect(await refusalOf(claim(t, "user_ana", missionId))).toEqual({
+          code: "invalidTransition",
+        });
       }
     });
 
@@ -409,7 +463,9 @@ describe("missionClaims.create", () => {
       await seedClaim(t, missionId, teamId, anaId, "approved");
       const foreign = await seedEntry(t, otherTeamId, danId, "pending");
 
-      expect(await refusalOf(claim(t, "user_ana", missionId, { linkedEntryIds: [foreign] }))).toEqual({
+      expect(
+        await refusalOf(claim(t, "user_ana", missionId, { linkedEntryIds: [foreign] })),
+      ).toEqual({
         code: "completionLimitReached",
       });
     });
@@ -425,7 +481,9 @@ describe("missionClaims.create", () => {
 
       for (const entryId of bad) {
         expect(
-          await refusalOf(claim(t, "user_ana", missionId, { linkedEntryIds: [entryId], note: "x".repeat(281) })),
+          await refusalOf(
+            claim(t, "user_ana", missionId, { linkedEntryIds: [entryId], note: "x".repeat(281) }),
+          ),
         ).toEqual({ code: "invalidLinkedEntry" });
       }
     });
@@ -435,10 +493,14 @@ describe("missionClaims.create", () => {
       const { missionId } = await seedWorld(t);
       const storageIds = await upload(t, "user_ana", 11);
 
-      expect(await refusalOf(claim(t, "user_ana", missionId, { note: "x".repeat(281), storageIds }))).toEqual({
+      expect(
+        await refusalOf(claim(t, "user_ana", missionId, { note: "x".repeat(281), storageIds })),
+      ).toEqual({
         code: "invalidDescription",
       });
-      expect(await claimOf(t, await claim(t, "user_ana", missionId, { note: "x".repeat(280) }))).toMatchObject({
+      expect(
+        await claimOf(t, await claim(t, "user_ana", missionId, { note: "x".repeat(280) })),
+      ).toMatchObject({
         note: "x".repeat(280),
       });
     });
@@ -453,8 +515,12 @@ describe("missionClaims.create", () => {
         min: 0,
         max: 10,
       });
-      const claimId = await claim(t, "user_ana", missionId, { storageIds: storageIds.slice(0, 10) });
-      expect((await rowsOf(t, "evidence")).filter((row) => row.owner.kind === "missionClaim")).toHaveLength(10);
+      const claimId = await claim(t, "user_ana", missionId, {
+        storageIds: storageIds.slice(0, 10),
+      });
+      expect(
+        (await rowsOf(t, "evidence")).filter((row) => row.owner.kind === "missionClaim"),
+      ).toHaveLength(10);
       expect((await claimOf(t, claimId))?.status).toBe("pending");
     });
 
@@ -463,7 +529,9 @@ describe("missionClaims.create", () => {
       const { missionId } = await seedWorld(t);
       const [biasUpload] = await upload(t, "user_bia");
 
-      expect(await refusalOf(claim(t, "user_ana", missionId, { storageIds: [biasUpload!] }))).toEqual({
+      expect(
+        await refusalOf(claim(t, "user_ana", missionId, { storageIds: [biasUpload!] })),
+      ).toEqual({
         code: "invalidUpload",
       });
       expect(await rowsOf(t, "missionClaims")).toEqual([]);
@@ -475,7 +543,9 @@ describe("auto approval", () => {
   test("a Team claim is approved in the same mutation: one Team-level Award and missionClaimApproved to the live roster", async () => {
     const t = testConvex(modules);
     const { competitionId, teamId, anaId, biaId, missionId } = await seedWorld(t, { config: AUTO });
-    await t.run((ctx) => pushNotifications.recordToken(ctx, { userId: anaId, pushToken: "ExponentPushToken[ana]" }));
+    await t.run((ctx) =>
+      pushNotifications.recordToken(ctx, { userId: anaId, pushToken: "ExponentPushToken[ana]" }),
+    );
 
     const claimId = await claim(t, "user_bia", missionId);
 
@@ -498,11 +568,19 @@ describe("auto approval", () => {
     for (const notification of notifications) {
       expect(notification).toMatchObject({
         competitionId,
-        event: { kind: "missionClaimApproved", missionClaimId: claimId, missionId, teamId, amount: 50 },
+        event: {
+          kind: "missionClaimApproved",
+          missionClaimId: claimId,
+          missionId,
+          teamId,
+          amount: 50,
+        },
       });
       expect(notification).not.toHaveProperty("actorId");
     }
-    const pushes = await t.run((ctx) => pushNotifications.getNotificationsForUser(ctx, { userId: anaId }));
+    const pushes = await t.run((ctx) =>
+      pushNotifications.getNotificationsForUser(ctx, { userId: anaId }),
+    );
     expect(pushes).toHaveLength(1);
   });
 
@@ -517,9 +595,18 @@ describe("auto approval", () => {
   });
 });
 
-type EditFields = { note?: string; linkedEntryIds?: Id<"entries">[]; storageIds?: Id<"_storage">[] };
+type EditFields = {
+  note?: string;
+  linkedEntryIds?: Id<"entries">[];
+  storageIds?: Id<"_storage">[];
+};
 
-function edit(t: TestBackend, clerkUserId: string, claimId: Id<"missionClaims">, fields: EditFields = {}) {
+function edit(
+  t: TestBackend,
+  clerkUserId: string,
+  claimId: Id<"missionClaims">,
+  fields: EditFields = {},
+) {
   return as(t, clerkUserId).mutation(api.missionClaims.update, { claimId, ...fields });
 }
 
@@ -561,7 +648,9 @@ describe("missionClaims.update", () => {
       note: "Second try",
       linkedEntryIds: [second],
     });
-    expect((await claimEvidence(t, claimId)).map((row) => row.storageId).sort()).toEqual([kept!, added!].sort());
+    expect((await claimEvidence(t, claimId)).map((row) => row.storageId).sort()).toEqual(
+      [kept!, added!].sort(),
+    );
     expect(await objectExists(t, dropped!)).toBe(false);
     expect(await objectExists(t, kept!)).toBe(true);
     expect(await rowsOf(t, "pendingUploads")).toEqual([]);
@@ -572,7 +661,11 @@ describe("missionClaims.update", () => {
     const { teamId, biaId, missionId } = await seedWorld(t);
     const entryId = await seedEntry(t, teamId, biaId, "pending");
     const storageIds = await upload(t, "user_bia");
-    const claimId = await claim(t, "user_bia", missionId, { note: "Keep me", linkedEntryIds: [entryId], storageIds });
+    const claimId = await claim(t, "user_bia", missionId, {
+      note: "Keep me",
+      linkedEntryIds: [entryId],
+      storageIds,
+    });
 
     await edit(t, "user_bia", claimId, {});
     expect(await claimOf(t, claimId)).toMatchObject({ note: "Keep me", linkedEntryIds: [entryId] });
@@ -635,10 +728,14 @@ describe("missionClaims.update", () => {
       const claimId = await claim(t, "user_bia", missionId);
 
       for (const user of ["user_dan", "user_eva"]) {
-        expect(await refusalOf(edit(t, user, claimId, { note: "x" }))).toEqual({ code: "notFound" });
+        expect(await refusalOf(edit(t, user, claimId, { note: "x" }))).toEqual({
+          code: "notFound",
+        });
       }
       await t.run((ctx) => ctx.db.delete("missionClaims", claimId));
-      expect(await refusalOf(edit(t, "user_bia", claimId, { note: "x" }))).toEqual({ code: "notFound" });
+      expect(await refusalOf(edit(t, "user_bia", claimId, { note: "x" }))).toEqual({
+        code: "notFound",
+      });
     });
 
     test("a member who neither made the claim nor captains the Team is forbidden, before the status", async () => {
@@ -646,7 +743,9 @@ describe("missionClaims.update", () => {
       const { teamId, anaId, missionId } = await seedWorld(t);
       const claimId = await seedClaim(t, missionId, teamId, anaId, "approved");
 
-      expect(await refusalOf(edit(t, "user_bia", claimId, { note: "x" }))).toEqual({ code: "forbidden" });
+      expect(await refusalOf(edit(t, "user_bia", claimId, { note: "x" }))).toEqual({
+        code: "forbidden",
+      });
     });
 
     test("an ended Competition is competitionEnded, and one not active is competitionNotActive", async () => {
@@ -655,9 +754,13 @@ describe("missionClaims.update", () => {
       const claimId = await seedClaim(t, missionId, teamId, biaId, "pending");
 
       await t.run((ctx) => ctx.db.patch("competitions", competitionId, { status: "registration" }));
-      expect(await refusalOf(edit(t, "user_bia", claimId, { note: "x" }))).toEqual({ code: "competitionNotActive" });
+      expect(await refusalOf(edit(t, "user_bia", claimId, { note: "x" }))).toEqual({
+        code: "competitionNotActive",
+      });
       await t.run((ctx) => ctx.db.patch("competitions", competitionId, { status: "ended" }));
-      expect(await refusalOf(edit(t, "user_bia", claimId, { note: "x" }))).toEqual({ code: "competitionEnded" });
+      expect(await refusalOf(edit(t, "user_bia", claimId, { note: "x" }))).toEqual({
+        code: "competitionEnded",
+      });
     });
 
     test("a claim that is not pending is invalidTransition", async () => {
@@ -666,7 +769,9 @@ describe("missionClaims.update", () => {
 
       for (const status of ["approved", "rejected", "withdrawn"] as const) {
         const claimId = await seedClaim(t, missionId, teamId, biaId, status);
-        expect(await refusalOf(edit(t, "user_bia", claimId, { note: "x" }))).toEqual({ code: "invalidTransition" });
+        expect(await refusalOf(edit(t, "user_bia", claimId, { note: "x" }))).toEqual({
+          code: "invalidTransition",
+        });
       }
     });
   });
@@ -706,9 +811,13 @@ describe("missionClaims.withdraw", () => {
 
     expect(await refusalOf(withdraw(t, "user_dan", anasClaim))).toEqual({ code: "notFound" });
     expect(await refusalOf(withdraw(t, "user_bia", anasClaim))).toEqual({ code: "forbidden" });
-    expect(await refusalOf(withdraw(t, "user_bia", approved))).toEqual({ code: "invalidTransition" });
+    expect(await refusalOf(withdraw(t, "user_bia", approved))).toEqual({
+      code: "invalidTransition",
+    });
     await t.run((ctx) => ctx.db.patch("competitions", competitionId, { status: "ended" }));
-    expect(await refusalOf(withdraw(t, "user_ana", anasClaim))).toEqual({ code: "competitionEnded" });
+    expect(await refusalOf(withdraw(t, "user_ana", anasClaim))).toEqual({
+      code: "competitionEnded",
+    });
   });
 });
 
@@ -772,7 +881,11 @@ describe("missionClaims.get", () => {
 
     expect(await get(t, "user_bia", claimId)).toMatchObject({ canEdit: false, canWithdraw: false });
     expect(await get(t, "user_ana", claimId)).toMatchObject({ canEdit: true, canWithdraw: true });
-    expect(await get(t, "user_ana", bias)).toMatchObject({ status: "rejected", canEdit: false, canWithdraw: false });
+    expect(await get(t, "user_ana", bias)).toMatchObject({
+      status: "rejected",
+      canEdit: false,
+      canWithdraw: false,
+    });
   });
 
   test("a Reviewer reads a pending claim with its Evidence, may review it, and sees the points approval awards", async () => {
@@ -804,11 +917,18 @@ describe("missionClaims.get", () => {
 
     for (const user of ["user_dan", "user_eva"]) {
       const view = await get(t, user, claimId);
-      expect(view).toMatchObject({ status: "approved", canEdit: false, canWithdraw: false, canReview: false });
+      expect(view).toMatchObject({
+        status: "approved",
+        canEdit: false,
+        canWithdraw: false,
+        canReview: false,
+      });
       expect(view).not.toHaveProperty("evidence");
     }
     expect(await get(t, "user_ana", claimId)).toMatchObject({ evidence });
-    expect(await refusalOf(t.query(api.missionClaims.get, { claimId }))).toEqual({ code: "unauthenticated" });
+    expect(await refusalOf(t.query(api.missionClaims.get, { claimId }))).toEqual({
+      code: "unauthenticated",
+    });
   });
 
   test("a claim's Evidence opens for the Team and Reviewers only", async () => {
@@ -820,7 +940,9 @@ describe("missionClaims.get", () => {
       expect(await as(t, user).query(api.evidence.url, { evidenceId })).toEqual(expect.any(String));
     }
     for (const user of ["user_dan", "user_eva"]) {
-      expect(await refusalOf(as(t, user).query(api.evidence.url, { evidenceId }))).toEqual({ code: "forbidden" });
+      expect(await refusalOf(as(t, user).query(api.evidence.url, { evidenceId }))).toEqual({
+        code: "forbidden",
+      });
     }
   });
 
@@ -838,7 +960,10 @@ describe("missionClaims.get", () => {
     const { claimId } = await seedPendingClaim(t);
     await withdraw(t, "user_bia", claimId);
 
-    expect(await get(t, "user_rex", claimId)).toMatchObject({ status: "withdrawn", canReview: false });
+    expect(await get(t, "user_rex", claimId)).toMatchObject({
+      status: "withdrawn",
+      canReview: false,
+    });
     expect(await get(t, "user_bia", claimId)).not.toHaveProperty("evidence.0");
   });
 });
@@ -850,7 +975,11 @@ describe("missionClaims.linkableEntries", () => {
     competitionId: Id<"competitions">,
     extra: { teamId?: Id<"teams">; limit?: number } = {},
   ) {
-    return as(t, clerkUserId).query(api.missionClaims.linkableEntries, { competitionId, limit: 20, ...extra });
+    return as(t, clerkUserId).query(api.missionClaims.linkableEntries, {
+      competitionId,
+      limit: 20,
+      ...extra,
+    });
   }
 
   test("returns the caller's Team's incomplete, pending and approved Entries, newest first", async () => {
@@ -867,8 +996,18 @@ describe("missionClaims.linkableEntries", () => {
 
     expect(rows).toEqual([
       { entryId: newest, tierLabel: expect.any(String), occurredAt: NOW - HOUR, status: "pending" },
-      { entryId: middle, tierLabel: expect.any(String), occurredAt: NOW - 2 * HOUR, status: "incomplete" },
-      { entryId: oldest, tierLabel: expect.any(String), occurredAt: NOW - 3 * HOUR, status: "approved" },
+      {
+        entryId: middle,
+        tierLabel: expect.any(String),
+        occurredAt: NOW - 2 * HOUR,
+        status: "incomplete",
+      },
+      {
+        entryId: oldest,
+        tierLabel: expect.any(String),
+        occurredAt: NOW - 3 * HOUR,
+        status: "approved",
+      },
     ]);
     expect(hasMore).toBe(false);
   });
@@ -890,9 +1029,15 @@ describe("missionClaims.linkableEntries", () => {
     const { competitionId, teamId, otherTeamId, anaId } = await seedWorld(t);
     const entryId = await seedEntry(t, teamId, anaId, "approved");
 
-    expect((await linkable(t, "user_rex", competitionId, { teamId })).rows.map((row) => row.entryId)).toEqual([entryId]);
-    expect(await refusalOf(linkable(t, "user_dan", competitionId, { teamId }))).toEqual({ code: "forbidden" });
-    expect(await refusalOf(linkable(t, "user_ana", competitionId, { teamId: otherTeamId }))).toEqual({
+    expect(
+      (await linkable(t, "user_rex", competitionId, { teamId })).rows.map((row) => row.entryId),
+    ).toEqual([entryId]);
+    expect(await refusalOf(linkable(t, "user_dan", competitionId, { teamId }))).toEqual({
+      code: "forbidden",
+    });
+    expect(
+      await refusalOf(linkable(t, "user_ana", competitionId, { teamId: otherTeamId })),
+    ).toEqual({
       code: "forbidden",
     });
     expect(await refusalOf(linkable(t, "user_eva", competitionId))).toEqual({ code: "forbidden" });
@@ -942,7 +1087,9 @@ describe("Team departures and deletion", () => {
 // ── Review ───────────────────────────────────────────────────────────────────
 
 function seedSystemRole(t: TestBackend, userId: Id<"users">, role: Doc<"systemRoles">["role"]) {
-  return t.run((ctx) => ctx.db.insert("systemRoles", { userId, role, createdBy: userId, updatedAt: 1000 }));
+  return t.run((ctx) =>
+    ctx.db.insert("systemRoles", { userId, role, createdBy: userId, updatedAt: 1000 }),
+  );
 }
 
 function approve(
@@ -973,12 +1120,18 @@ describe("missionClaims.approve", () => {
   test("approving a pending claim writes one Team-level Award and tells the live roster, with the push queued", async () => {
     const t = testConvex(modules);
     const { competitionId, teamId, anaId, biaId, rexId, missionId } = await seedWorld(t);
-    await t.run((ctx) => pushNotifications.recordToken(ctx, { userId: anaId, pushToken: "ExponentPushToken[ana]" }));
+    await t.run((ctx) =>
+      pushNotifications.recordToken(ctx, { userId: anaId, pushToken: "ExponentPushToken[ana]" }),
+    );
     const claimId = await claim(t, "user_bia", missionId);
 
     await approve(t, "user_rex", claimId);
 
-    expect(await claimOf(t, claimId)).toMatchObject({ status: "approved", reviewedAt: NOW, reviewedBy: rexId });
+    expect(await claimOf(t, claimId)).toMatchObject({
+      status: "approved",
+      reviewedAt: NOW,
+      reviewedBy: rexId,
+    });
     const ledger = await rowsOf(t, "ledger");
     expect(ledger).toHaveLength(1);
     expect(ledger[0]).toMatchObject({
@@ -995,10 +1148,18 @@ describe("missionClaims.approve", () => {
     for (const notification of notifications) {
       expect(notification).toMatchObject({
         actorId: rexId,
-        event: { kind: "missionClaimApproved", missionClaimId: claimId, missionId, teamId, amount: 50 },
+        event: {
+          kind: "missionClaimApproved",
+          missionClaimId: claimId,
+          missionId,
+          teamId,
+          amount: 50,
+        },
       });
     }
-    const pushes = await t.run((ctx) => pushNotifications.getNotificationsForUser(ctx, { userId: anaId }));
+    const pushes = await t.run((ctx) =>
+      pushNotifications.getNotificationsForUser(ctx, { userId: anaId }),
+    );
     expect(pushes).toHaveLength(1);
   });
 });
@@ -1007,7 +1168,9 @@ describe("missionClaims.reject", () => {
   test("rejecting a pending claim stores the trimmed reason and tells the live roster nothing was reversed", async () => {
     const t = testConvex(modules);
     const { competitionId, teamId, anaId, biaId, rexId, missionId } = await seedWorld(t);
-    await t.run((ctx) => pushNotifications.recordToken(ctx, { userId: anaId, pushToken: "ExponentPushToken[ana]" }));
+    await t.run((ctx) =>
+      pushNotifications.recordToken(ctx, { userId: anaId, pushToken: "ExponentPushToken[ana]" }),
+    );
     const claimId = await claim(t, "user_bia", missionId);
 
     await reject(t, "user_rex", claimId, "pending", "  Too dark  ");
@@ -1025,10 +1188,19 @@ describe("missionClaims.reject", () => {
     for (const notification of notifications) {
       expect(notification).toMatchObject({
         actorId: rexId,
-        event: { kind: "missionClaimRejected", missionClaimId: claimId, missionId, teamId, reason: "Too dark", reversed: false },
+        event: {
+          kind: "missionClaimRejected",
+          missionClaimId: claimId,
+          missionId,
+          teamId,
+          reason: "Too dark",
+          reversed: false,
+        },
       });
     }
-    const pushes = await t.run((ctx) => pushNotifications.getNotificationsForUser(ctx, { userId: anaId }));
+    const pushes = await t.run((ctx) =>
+      pushNotifications.getNotificationsForUser(ctx, { userId: anaId }),
+    );
     expect(pushes).toHaveLength(1);
   });
 
@@ -1051,9 +1223,12 @@ describe("missionClaims.reject", () => {
       createdBy: rexId,
     });
     expect(await totalOf(t, competitionId, teamId)).toBe(0);
-    const rejected = (await rowsOf(t, "notifications")).filter((n) => n.event.kind === "missionClaimRejected");
+    const rejected = (await rowsOf(t, "notifications")).filter(
+      (n) => n.event.kind === "missionClaimRejected",
+    );
     expect(rejected).toHaveLength(2);
-    for (const notification of rejected) expect(notification.event).toMatchObject({ reversed: true });
+    for (const notification of rejected)
+      expect(notification.event).toMatchObject({ reversed: true });
   });
 
   test("a blank or overlong reason is invalidReason", async () => {
@@ -1061,7 +1236,9 @@ describe("missionClaims.reject", () => {
     const { missionId } = await seedWorld(t);
     const claimId = await claim(t, "user_bia", missionId);
 
-    expect(await refusalOf(reject(t, "user_rex", claimId, "pending", "   "))).toEqual({ code: "invalidReason" });
+    expect(await refusalOf(reject(t, "user_rex", claimId, "pending", "   "))).toEqual({
+      code: "invalidReason",
+    });
     expect(await refusalOf(reject(t, "user_rex", claimId, "pending", "x".repeat(281)))).toEqual({
       code: "invalidReason",
     });
@@ -1085,7 +1262,9 @@ describe("re-approval", () => {
     expect(row).not.toHaveProperty("rejectionReason");
     expect((await rowsOf(t, "ledger")).map((r) => r.amount)).toEqual([50, -50, 80]);
     expect(await totalOf(t, competitionId, teamId)).toBe(80);
-    const approved = (await rowsOf(t, "notifications")).filter((n) => n.event.kind === "missionClaimApproved");
+    const approved = (await rowsOf(t, "notifications")).filter(
+      (n) => n.event.kind === "missionClaimApproved",
+    );
     expect(approved.slice(-2).map((n) => n.event)).toEqual([
       expect.objectContaining({ amount: 80 }),
       expect.objectContaining({ amount: 80 }),
@@ -1099,7 +1278,9 @@ describe("re-approval", () => {
     const claimId = await claim(t, "user_bia", missionId);
     await approve(t, "user_rex", claimId);
 
-    expect(await refusalOf(approve(t, "user_rex", rejectedId, "rejected"))).toEqual({ code: "completionLimitReached" });
+    expect(await refusalOf(approve(t, "user_rex", rejectedId, "rejected"))).toEqual({
+      code: "completionLimitReached",
+    });
     expect((await claimOf(t, rejectedId))?.status).toBe("rejected");
 
     await t.run((ctx) => ctx.db.patch("missions", missionId, { maxCompletionsPerTeam: null }));
@@ -1114,13 +1295,23 @@ describe("review refusals", () => {
     const { missionId } = await seedWorld(t);
     const claimId = await claim(t, "user_bia", missionId);
 
-    expect(await refusalOf(approve(t, "user_rex", claimId, "rejected"))).toEqual({ code: "invalidTransition" });
-    expect(await refusalOf(reject(t, "user_rex", claimId, "approved"))).toEqual({ code: "invalidTransition" });
+    expect(await refusalOf(approve(t, "user_rex", claimId, "rejected"))).toEqual({
+      code: "invalidTransition",
+    });
+    expect(await refusalOf(reject(t, "user_rex", claimId, "approved"))).toEqual({
+      code: "invalidTransition",
+    });
     await approve(t, "user_rex", claimId);
-    expect(await refusalOf(approve(t, "user_rex", claimId, "pending"))).toEqual({ code: "invalidTransition" });
-    expect(await refusalOf(reject(t, "user_rex", claimId, "pending"))).toEqual({ code: "invalidTransition" });
+    expect(await refusalOf(approve(t, "user_rex", claimId, "pending"))).toEqual({
+      code: "invalidTransition",
+    });
+    expect(await refusalOf(reject(t, "user_rex", claimId, "pending"))).toEqual({
+      code: "invalidTransition",
+    });
     await reject(t, "user_rex", claimId, "approved");
-    expect(await refusalOf(reject(t, "user_rex", claimId, "approved"))).toEqual({ code: "invalidTransition" });
+    expect(await refusalOf(reject(t, "user_rex", claimId, "approved"))).toEqual({
+      code: "invalidTransition",
+    });
   });
 
   test("a withdrawn claim is invalidTransition", async () => {
@@ -1153,7 +1344,9 @@ describe("review refusals", () => {
     expect(await refusalOf(approve(t, "user_rex", claimId))).toEqual({ code: "competitionEnded" });
     expect(await refusalOf(reject(t, "user_rex", claimId))).toEqual({ code: "competitionEnded" });
     await t.run((ctx) => ctx.db.patch("competitions", competitionId, { status: "registration" }));
-    expect(await refusalOf(approve(t, "user_rex", claimId))).toEqual({ code: "competitionNotActive" });
+    expect(await refusalOf(approve(t, "user_rex", claimId))).toEqual({
+      code: "competitionNotActive",
+    });
   });
 
   test("Team members and managers on the claim's Team are forbidden; an Admin on it may review", async () => {
@@ -1199,7 +1392,9 @@ describe("missionClaims.record", () => {
   test("a Reviewer records an approved claim for a Team: one Award, and missionClaimApproved to its live roster", async () => {
     const t = testConvex(modules);
     const { competitionId, teamId, anaId, biaId, rexId, missionId } = await seedWorld(t);
-    await t.run((ctx) => pushNotifications.recordToken(ctx, { userId: anaId, pushToken: "ExponentPushToken[ana]" }));
+    await t.run((ctx) =>
+      pushNotifications.recordToken(ctx, { userId: anaId, pushToken: "ExponentPushToken[ana]" }),
+    );
     const entryId = await seedEntry(t, teamId, biaId, "approved");
 
     const claimId = await record(t, "user_rex", missionId, teamId, {
@@ -1221,7 +1416,11 @@ describe("missionClaims.record", () => {
     });
     const ledger = await rowsOf(t, "ledger");
     expect(ledger).toHaveLength(1);
-    expect(ledger[0]).toMatchObject({ amount: 50, source: { kind: "missionClaim", missionClaimId: claimId }, createdBy: rexId });
+    expect(ledger[0]).toMatchObject({
+      amount: 50,
+      source: { kind: "missionClaim", missionClaimId: claimId },
+      createdBy: rexId,
+    });
     expect(await totalOf(t, competitionId, teamId)).toBe(50);
     const notifications = await rowsOf(t, "notifications");
     expect(notifications.map((n) => n.userId).sort()).toEqual([anaId, biaId].sort());
@@ -1231,7 +1430,9 @@ describe("missionClaims.record", () => {
         event: { kind: "missionClaimApproved", missionClaimId: claimId, teamId, amount: 50 },
       });
     }
-    const pushes = await t.run((ctx) => pushNotifications.getNotificationsForUser(ctx, { userId: anaId }));
+    const pushes = await t.run((ctx) =>
+      pushNotifications.getNotificationsForUser(ctx, { userId: anaId }),
+    );
     expect(pushes).toHaveLength(1);
     expect(await rowsOf(t, "evidence")).toEqual([]);
   });
@@ -1252,7 +1453,9 @@ describe("missionClaims.record", () => {
       const { teamId, missionId } = await seedWorld(t);
       await t.run((ctx) => ctx.db.delete("missions", missionId));
 
-      expect(await refusalOf(record(t, "user_rex", missionId, teamId))).toEqual({ code: "notFound" });
+      expect(await refusalOf(record(t, "user_rex", missionId, teamId))).toEqual({
+        code: "notFound",
+      });
     });
 
     test("without review on the Team is forbidden: a Player, a Reviewer on that Team; an Admin on it may", async () => {
@@ -1264,7 +1467,9 @@ describe("missionClaims.record", () => {
       await seedTeamMember(t, adminId, teamId);
 
       for (const caller of ["user_rex", "user_ana", "user_dan", "user_eva"]) {
-        expect(await refusalOf(record(t, caller, missionId, teamId))).toEqual({ code: "forbidden" });
+        expect(await refusalOf(record(t, caller, missionId, teamId))).toEqual({
+          code: "forbidden",
+        });
       }
       await record(t, "user_admin", missionId, teamId);
       expect(await totalOf(t, competitionId, teamId)).toBe(50);
@@ -1279,8 +1484,12 @@ describe("missionClaims.record", () => {
       const adminId = await seedUser(t, "user_admin");
       await seedSystemRole(t, adminId, "admin");
 
-      expect(await refusalOf(record(t, "user_rex", missionId, otherTeamId))).toEqual({ code: "notFound" });
-      expect(await refusalOf(record(t, "user_admin", missionId, foreignTeamId))).toEqual({ code: "notFound" });
+      expect(await refusalOf(record(t, "user_rex", missionId, otherTeamId))).toEqual({
+        code: "notFound",
+      });
+      expect(await refusalOf(record(t, "user_admin", missionId, foreignTeamId))).toEqual({
+        code: "notFound",
+      });
     });
 
     test("an ended Competition is competitionEnded, and one not active competitionNotActive", async () => {
@@ -1288,9 +1497,13 @@ describe("missionClaims.record", () => {
       const { competitionId, teamId, missionId } = await seedWorld(t);
 
       await t.run((ctx) => ctx.db.patch("competitions", competitionId, { status: "ended" }));
-      expect(await refusalOf(record(t, "user_rex", missionId, teamId))).toEqual({ code: "competitionEnded" });
+      expect(await refusalOf(record(t, "user_rex", missionId, teamId))).toEqual({
+        code: "competitionEnded",
+      });
       await t.run((ctx) => ctx.db.patch("competitions", competitionId, { status: "registration" }));
-      expect(await refusalOf(record(t, "user_rex", missionId, teamId))).toEqual({ code: "competitionNotActive" });
+      expect(await refusalOf(record(t, "user_rex", missionId, teamId))).toEqual({
+        code: "competitionNotActive",
+      });
     });
 
     test("a draft Mission is invalidTransition, before the note", async () => {
@@ -1308,8 +1521,12 @@ describe("missionClaims.record", () => {
       const { teamId, anaId, missionId } = await seedWorld(t);
       await seedClaim(t, missionId, teamId, anaId, "approved");
 
-      expect(await refusalOf(record(t, "user_rex", missionId, teamId, { note: "  " }))).toEqual({ code: "invalidReason" });
-      expect(await refusalOf(record(t, "user_rex", missionId, teamId, { note: "x".repeat(201) }))).toEqual({
+      expect(await refusalOf(record(t, "user_rex", missionId, teamId, { note: "  " }))).toEqual({
+        code: "invalidReason",
+      });
+      expect(
+        await refusalOf(record(t, "user_rex", missionId, teamId, { note: "x".repeat(201) })),
+      ).toEqual({
         code: "invalidReason",
       });
     });
@@ -1320,7 +1537,9 @@ describe("missionClaims.record", () => {
       await seedClaim(t, missionId, teamId, anaId, "approved");
       const foreign = await seedEntry(t, otherTeamId, danId, "approved");
 
-      expect(await refusalOf(record(t, "user_rex", missionId, teamId, { linkedEntryIds: [foreign] }))).toEqual({
+      expect(
+        await refusalOf(record(t, "user_rex", missionId, teamId, { linkedEntryIds: [foreign] })),
+      ).toEqual({
         code: "completionLimitReached",
       });
     });
@@ -1332,7 +1551,9 @@ describe("missionClaims.record", () => {
       const rejected = await seedEntry(t, teamId, anaId, "rejected");
 
       for (const entryId of [foreign, rejected]) {
-        expect(await refusalOf(record(t, "user_rex", missionId, teamId, { linkedEntryIds: [entryId] }))).toEqual({
+        expect(
+          await refusalOf(record(t, "user_rex", missionId, teamId, { linkedEntryIds: [entryId] })),
+        ).toEqual({
           code: "invalidLinkedEntry",
         });
       }
@@ -1342,7 +1563,12 @@ describe("missionClaims.record", () => {
 });
 
 describe("missionClaims.reviewQueue", () => {
-  function queue(t: TestBackend, clerkUserId: string, competitionId: Id<"competitions">, limit = 20) {
+  function queue(
+    t: TestBackend,
+    clerkUserId: string,
+    competitionId: Id<"competitions">,
+    limit = 20,
+  ) {
     return as(t, clerkUserId).query(api.missionClaims.reviewQueue, { competitionId, limit });
   }
 
@@ -1355,7 +1581,10 @@ describe("missionClaims.reviewQueue", () => {
     const moonriseId = await seedMission(t, competitionId, miaId, { title: "Moonrise" });
     const danEntry = await seedEntry(t, otherTeamId, danId, "pending");
     const birdsClaim = await claim(t, "user_dan", missionId, { linkedEntryIds: [danEntry] });
-    const owlEntries = [await seedEntry(t, teamId, anaId, "pending"), await seedEntry(t, teamId, biaId, "approved")];
+    const owlEntries = [
+      await seedEntry(t, teamId, anaId, "pending"),
+      await seedEntry(t, teamId, biaId, "approved"),
+    ];
     const owlsClaim = await claim(t, "user_bia", moonriseId, {
       linkedEntryIds: owlEntries,
       storageIds: await upload(t, "user_bia", 3),
@@ -1372,7 +1601,8 @@ describe("missionClaims.reviewQueue", () => {
 
   test("a Reviewer sees the Competition's pending claims oldest first, each with its Team, Mission and counts", async () => {
     const t = testConvex(modules);
-    const { competitionId, teamId, otherTeamId, missionId, moonriseId, birdsClaim, owlsClaim } = await seedQueue(t);
+    const { competitionId, teamId, otherTeamId, missionId, moonriseId, birdsClaim, owlsClaim } =
+      await seedQueue(t);
 
     expect(await queue(t, "user_rex", competitionId)).toEqual({
       rows: [
@@ -1417,7 +1647,9 @@ describe("missionClaims.reviewQueue", () => {
     await seedSystemRole(t, adminId, "admin");
     await seedTeamMember(t, adminId, teamId);
 
-    expect((await queue(t, "user_rex", competitionId)).rows.map((row) => row.claimId)).toEqual([birdsClaim]);
+    expect((await queue(t, "user_rex", competitionId)).rows.map((row) => row.claimId)).toEqual([
+      birdsClaim,
+    ]);
     expect((await queue(t, "user_admin", competitionId)).rows.map((row) => row.claimId)).toEqual([
       birdsClaim,
       owlsClaim,
@@ -1445,7 +1677,10 @@ describe("Ledger rows of a MissionClaim", () => {
     await t.run((ctx) => ctx.db.patch("missions", missionId, { title: "Sunrise, rooftop" }));
 
     const team = await as(t, "user_eva").query(api.ledger.listForTeam, { teamId, limit: 10 });
-    const competition = await as(t, "user_mia").query(api.ledger.listForCompetition, { competitionId, limit: 10 });
+    const competition = await as(t, "user_mia").query(api.ledger.listForCompetition, {
+      competitionId,
+      limit: 10,
+    });
 
     for (const rows of [team.rows, competition.rows]) {
       expect(rows).toHaveLength(2);

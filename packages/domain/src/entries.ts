@@ -60,7 +60,11 @@ const RATIO_EPSILON = 1e-9;
  */
 export function scoreEntry(
   config: Configuration,
-  { tierKey, fulfilledCount, teamSize }: { tierKey: string; fulfilledCount: number; teamSize: number },
+  {
+    tierKey,
+    fulfilledCount,
+    teamSize,
+  }: { tierKey: string; fulfilledCount: number; teamSize: number },
 ): EntryScore {
   const tier = findTier(config, tierKey);
   if (tier === undefined) throw new Error(`scoreEntry: no Tier "${tierKey}"`);
@@ -93,23 +97,26 @@ export type CapEntry = {
 // travel in a `ConvexError` as the `capReached` Refusal.
 export type CapBreach = { cap: Cap; userId?: string; windowStart: number };
 
+// Reads `instant`'s clock fields in `timeZone` by name, as numbers.
+function zonedParts(
+  instant: number,
+  timeZone: string,
+  fields: Intl.DateTimeFormatOptions,
+): (type: Intl.DateTimeFormatPartTypes) => number {
+  const parts = new Intl.DateTimeFormat("en-US", { timeZone, ...fields }).formatToParts(instant);
+  return (type) => Number(parts.find((p) => p.type === type)?.value);
+}
+
 // The local calendar date `instant` falls on in `timeZone`, as a UTC midnight.
 function localDate(instant: number, timeZone: string): number {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).formatToParts(instant);
-  const part = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((p) => p.type === type)?.value);
+  const part = zonedParts(instant, timeZone, { year: "numeric", month: "2-digit", day: "2-digit" });
   return Date.UTC(part("year"), part("month") - 1, part("day"));
 }
 
 // How far `timeZone`'s clock runs ahead of UTC at `instant`, in ms.
 function zoneOffset(instant: number, timeZone: string): number {
   const whole = Math.floor(instant / 1000) * 1000;
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone,
+  const part = zonedParts(whole, timeZone, {
     hourCycle: "h23",
     year: "numeric",
     month: "2-digit",
@@ -117,10 +124,16 @@ function zoneOffset(instant: number, timeZone: string): number {
     hour: "2-digit",
     minute: "2-digit",
     second: "2-digit",
-  }).formatToParts(whole);
-  const part = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((p) => p.type === type)?.value);
+  });
   return (
-    Date.UTC(part("year"), part("month") - 1, part("day"), part("hour"), part("minute"), part("second")) - whole
+    Date.UTC(
+      part("year"),
+      part("month") - 1,
+      part("day"),
+      part("hour"),
+      part("minute"),
+      part("second"),
+    ) - whole
   );
 }
 
@@ -139,12 +152,19 @@ const DAY_MS = 24 * 60 * 60 * 1000;
  * Competition's `timeZone`: `[start, end)`. A DST day is 23 or 25 hours long.
  * The backend reads the Entries a Cap counts within it.
  */
-export function capWindow(window: CapWindow, instant: number, timeZone: string): { start: number; end: number } {
+export function capWindow(
+  window: CapWindow,
+  instant: number,
+  timeZone: string,
+): { start: number; end: number } {
   const date = localDate(instant, timeZone);
   // getUTCDay: Sunday 0 … Saturday 6; ISO weeks start on Monday.
   const first = window === "day" ? date : date - ((new Date(date).getUTCDay() + 6) % 7) * DAY_MS;
   const days = window === "day" ? 1 : 7;
-  return { start: localMidnight(first, timeZone), end: localMidnight(first + days * DAY_MS, timeZone) };
+  return {
+    start: localMidnight(first, timeZone),
+    end: localMidnight(first + days * DAY_MS, timeZone),
+  };
 }
 
 /**
@@ -171,7 +191,8 @@ export function capBreach({
 
     const { start, end } = capWindow(cap.window, candidate.occurredAt, timeZone);
     const inBucket = counted.filter(
-      (e) => e.occurredAt >= start && e.occurredAt < end && (cap.counts === "all" || e.groupQualified),
+      (e) =>
+        e.occurredAt >= start && e.occurredAt < end && (cap.counts === "all" || e.groupQualified),
     );
 
     if (cap.scope === "team") {
@@ -204,20 +225,23 @@ export function capReachedText(
   { member, timeZone, locale }: { member?: string | DeletedUser; timeZone: string; locale: Locale },
 ): string {
   const count = cap.max;
-  const entries = (cap.counts === "group" ? m["error.capReached.groupEntries"] : m["error.capReached.entries"])(
-    { count },
-    { locale },
-  );
+  const entries = (
+    cap.counts === "group" ? m["error.capReached.groupEntries"] : m["error.capReached.entries"]
+  )({ count }, { locale });
   // ADR-0009: code guards Intl. The fallback ISO date reads midday, which lands
   // on the window's local date in any zone within 12 hours of UTC.
   const date =
     typeof Intl === "undefined"
       ? new Date(windowStart + DAY_MS / 2).toISOString().slice(0, 10)
-      : new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone }).format(windowStart);
+      : new Intl.DateTimeFormat(locale, { day: "numeric", month: "short", timeZone }).format(
+          windowStart,
+        );
 
-  if (cap.scope === "team") return CAP_SENTENCE.team[cap.window]({ count, entries, date }, { locale });
+  if (cap.scope === "team")
+    return CAP_SENTENCE.team[cap.window]({ count, entries, date }, { locale });
 
-  if (member === undefined) throw new Error("capReachedText: a user-scope Cap needs the member's name");
+  if (member === undefined)
+    throw new Error("capReachedText: a user-scope Cap needs the member's name");
   const name = typeof member === "string" ? member : m["user.deleted"]({}, { locale });
   return CAP_SENTENCE.user[cap.window]({ member: name, count, entries, date }, { locale });
 }
