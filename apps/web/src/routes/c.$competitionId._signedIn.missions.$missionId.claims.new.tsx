@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { api } from "@urban-legends/backend/api";
 import {
   CLAIM_EVIDENCE_MAX,
@@ -18,6 +18,7 @@ import { Button } from "~/components/ui/button";
 import { InlineAlert } from "~/components/ui/inline-alert";
 import { useScopedMission } from "~/lib/scopedMission";
 import { useUploadImage } from "~/lib/uploadImage";
+import { TextLink } from "~/components/ui/text-link";
 
 // Claim Mission, for a Player while their Team may claim it. Whether they may
 // is `missions.get`'s `canClaim`: anyone else gets the reason instead of the form.
@@ -40,13 +41,13 @@ function ClaimMissionPage() {
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
       <header className="flex flex-col gap-1">
         <h1 className="text-heading font-semibold tracking-tight">{m["mission.claim"]()}</h1>
-        <Link
+        <TextLink
           to="/c/$competitionId/missions/$missionId"
           params={{ competitionId: mission.competitionId, missionId: mission.missionId }}
-          className="text-primary underline-offset-4 hover:underline"
+          className="w-fit"
         >
           {mission.title}
-        </Link>
+        </TextLink>
       </header>
       {mission.canClaim ? (
         <ClaimForm mission={mission} />
@@ -119,7 +120,7 @@ function ClaimForm({ mission }: { mission: Mission }) {
 
       {error !== null && <InlineAlert focus>{error}</InlineAlert>}
       <div>
-        <Button type="submit" size="lg" disabled={pending}>
+        <Button type="submit" pending={pending}>
           {m["mission.claim"]()}
         </Button>
       </div>

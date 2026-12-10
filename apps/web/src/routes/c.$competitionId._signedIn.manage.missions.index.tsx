@@ -38,7 +38,7 @@ function ManageMissions() {
           <Link
             to="/c/$competitionId/manage/missions/new"
             params={{ competitionId: competition._id }}
-            className={buttonVariants({ size: "lg" })}
+            className={buttonVariants()}
           >
             {m["mission.manage.new"]()}
           </Link>

@@ -77,7 +77,7 @@ function NewTeamForm({ competition }: { competition: ScopedCompetition }) {
 
       <InlineAlert focus={serverRefused}>{serverRefused?.text}</InlineAlert>
       <div>
-        <Button type="submit" size="lg" disabled={pending}>
+        <Button type="submit" pending={pending}>
           {m["teams.submit"]()}
         </Button>
       </div>

@@ -178,7 +178,7 @@ function RecordEntryForm({
 
       {error !== null && <InlineAlert focus>{error}</InlineAlert>}
       <div>
-        <Button type="submit" size="lg" disabled={pending}>
+        <Button type="submit" pending={pending}>
           {m["entry.record"]()}
         </Button>
       </div>

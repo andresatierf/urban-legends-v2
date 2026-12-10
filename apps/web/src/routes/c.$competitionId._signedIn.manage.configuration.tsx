@@ -213,7 +213,7 @@ function Editor({
       <InlineAlert focus={refused}>{refused?.text}</InlineAlert>
       {!ended && (
         <div>
-          <Button size="lg" disabled={pending || conflict} onClick={save}>
+          <Button disabled={pending || conflict} onClick={save}>
             {m["configuration.save"]()}
           </Button>
         </div>
@@ -254,13 +254,11 @@ function Snapshot({
         readOnly
       />
       <div className="flex gap-2">
-        <Button variant="outline" size="lg" onClick={onBack}>
+        <Button variant="outline" onClick={onBack}>
           {m["configuration.back"]()}
         </Button>
         {onRestore !== undefined && (
-          <Button size="lg" onClick={() => onRestore(snapshot.config)}>
-            {m["configuration.restore"]()}
-          </Button>
+          <Button onClick={() => onRestore(snapshot.config)}>{m["configuration.restore"]()}</Button>
         )}
       </div>
     </>

@@ -50,7 +50,10 @@ export function ClaimReviewActions({ claim }: { claim: Claim }) {
         </Button>
       )}
       {status !== "rejected" && (
-        <Button variant="destructive" onClick={() => setOpened({ kind: "reject", from: status })}>
+        <Button
+          variant="destructive-outline"
+          onClick={() => setOpened({ kind: "reject", from: status })}
+        >
           {m["review.reject"]()}
         </Button>
       )}

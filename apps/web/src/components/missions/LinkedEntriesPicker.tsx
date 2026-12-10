@@ -4,11 +4,12 @@ import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useRef, useState } from "react";
-import { EntryStatusBadge } from "~/components/entries/EntryParts";
 import { Button } from "~/components/ui/button";
 import { Checkbox, CheckboxGroup } from "~/components/ui/checkbox";
 import { Field } from "~/components/ui/field";
 import { formatInstant } from "~/lib/datetime";
+import { Badge } from "~/components/ui/badge";
+import { statusBadge } from "~/lib/statusBadge";
 
 const PAGE = 20;
 
@@ -67,7 +68,7 @@ export function LinkedEntriesPicker({
                 <span className="text-muted-foreground">
                   {formatInstant(entry.occurredAt, timeZone)}
                 </span>
-                <EntryStatusBadge status={entry.status} />
+                <Badge {...statusBadge("entry", entry.status)} />
               </span>
             </Checkbox>
           ))}

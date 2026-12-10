@@ -198,7 +198,7 @@ export function MissionForm({
       <InlineAlert focus={refused}>{refused?.text}</InlineAlert>
       {!readOnly && (
         <div>
-          <Button type="submit" size="lg" disabled={pending}>
+          <Button type="submit" pending={pending}>
             {submitLabel}
           </Button>
         </div>
