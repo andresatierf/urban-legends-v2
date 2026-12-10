@@ -136,7 +136,7 @@ export function MissionForm({ initial, timeZone, submitLabel, onSubmit, readOnly
       </FieldWithError>
 
       <div className="flex flex-col gap-3">
-        <p className="text-sm text-muted-foreground">
+        <p className="text-body text-muted-foreground">
           {m["competition.timesIn"]({ timezone: timeZone })}
         </p>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -187,7 +187,7 @@ export function MissionForm({ initial, timeZone, submitLabel, onSubmit, readOnly
             {...described("maxCompletionsPerTeam")}
           />
         </Field>
-        <label className="flex items-center gap-2 text-sm">
+        <label className="flex items-center gap-2 text-body">
           <input
             type="checkbox"
             checked={values.unlimited}

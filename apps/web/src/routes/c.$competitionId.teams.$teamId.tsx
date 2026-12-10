@@ -37,7 +37,7 @@ type Confirming =
   | { kind: "transfer" | "remove"; member: RosterMember };
 
 const menuItem =
-  "flex cursor-default items-center rounded-sm px-2 py-1.5 text-sm outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground";
+  "flex cursor-default items-center rounded-sm px-2 py-1.5 text-body outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground";
 
 // One Team and its live roster, Captain first, with its rank and total from the
 // Standings aggregate: each member's points, the Users who left with points
@@ -75,7 +75,7 @@ function TeamPage() {
         />
       </header>
       {actions.needed > 0 && (
-        <p className="rounded-lg bg-muted px-4 py-3 text-sm">
+        <p className="rounded-lg bg-muted px-4 py-3 text-body">
           {m["teams.belowMinimum"]({ min: team.teamSize.min, needed: actions.needed })}
         </p>
       )}
@@ -86,14 +86,14 @@ function TeamPage() {
         onPick={actions.edit ? (kind, member) => setConfirming({ kind, member }) : undefined}
       />
       <FormerMembers formerMembers={points.formerMembers} />
-      <p className="flex gap-4 text-sm">
+      <p className="flex gap-4 text-body">
         <span className="text-muted-foreground">{m["teams.teamAwards"]()}</span>
         <span className="tabular-nums">{m["standings.points"]({ count: points.teamAwards })}</span>
       </p>
       <Link
         to="/c/$competitionId/teams/$teamId/entries"
         params={{ competitionId, teamId }}
-        className="self-start text-sm font-medium text-primary underline-offset-4 hover:underline"
+        className="self-start text-body font-semibold text-primary underline-offset-4 hover:underline"
       >
         {m["teams.ledgerLink"]()}
       </Link>
@@ -120,7 +120,7 @@ function TeamHeading({
   return (
     <>
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="font-heading text-3xl font-semibold tracking-tight">{team.name}</h1>
+        <h1 className="text-heading font-semibold tracking-tight">{team.name}</h1>
         {deleted && <Badge variant="destructive">{m["teams.deletedGroup"]()}</Badge>}
         {!deleted && can(grants, "captainTeam", { teamId }) && (
           <Link
@@ -132,16 +132,16 @@ function TeamHeading({
           </Link>
         )}
       </div>
-      <p className="flex gap-4 text-sm text-muted-foreground">
+      <p className="flex gap-4 text-body text-muted-foreground">
         <span>{m["teams.memberCount"]({ count: team.memberCount, max: team.teamSize.max })}</span>
         <span>{m[`teams.joinPolicy.${team.joinPolicy}`]()}</span>
       </p>
-      <p className="flex gap-4 text-sm font-medium">
+      <p className="flex gap-4 text-body font-semibold">
         {points.rank !== undefined && <span>{m["standings.rank"]({ rank: points.rank })}</span>}
         <span>{m["standings.points"]({ count: points.total })}</span>
       </p>
       {team.deletedAt !== undefined && (
-        <p className="text-sm text-muted-foreground">
+        <p className="text-body text-muted-foreground">
           {m["teams.deletedOn"]({ date: at(team.deletedAt) })}
         </p>
       )}
@@ -173,7 +173,7 @@ function TeamActionBar({
           <Button variant="outline" disabled aria-describedby={hintId}>
             {m["teams.leave"]()}
           </Button>
-          <span id={hintId} className="text-sm text-muted-foreground">
+          <span id={hintId} className="text-body text-muted-foreground">
             {m["teams.transferFirst"]()}
           </span>
         </>
@@ -212,7 +212,7 @@ function Roster({
   const memberPoints = new Map(points.members.map((member) => [member.userId, member.total]));
   return (
     <section aria-labelledby="team-roster" className="flex flex-col gap-2">
-      <h2 id="team-roster" className="font-heading text-lg font-semibold">
+      <h2 id="team-roster" className="text-title font-semibold">
         {m["teams.roster"]()}
       </h2>
       <ul className="flex flex-col divide-y rounded-lg ring-1 ring-foreground/10">
@@ -222,10 +222,10 @@ function Roster({
             {member.role === "captain" && (
               <Badge variant="secondary">{m["teams.role.captain"]()}</Badge>
             )}
-            <span className="ml-auto text-sm text-muted-foreground">
+            <span className="ml-auto text-body text-muted-foreground">
               {m["teams.joinedOn"]({ date: at(member.joinedAt) })}
             </span>
-            <span className="text-sm tabular-nums">
+            <span className="text-body tabular-nums">
               {m["standings.points"]({ count: memberPoints.get(member.userId) ?? 0 })}
             </span>
             {onPick !== undefined && member.role !== "captain" && (
@@ -242,14 +242,14 @@ function FormerMembers({ formerMembers }: { formerMembers: TeamPoints["formerMem
   if (formerMembers.length === 0) return null;
   return (
     <section aria-labelledby="team-former" className="flex flex-col gap-2">
-      <h2 id="team-former" className="font-heading text-lg font-semibold">
+      <h2 id="team-former" className="text-title font-semibold">
         {m["teams.formerMembers"]()}
       </h2>
       <ul className="flex flex-col divide-y rounded-lg ring-1 ring-foreground/10">
         {formerMembers.map((former) => (
           <li key={former.userId} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
             <UserIdentity user={former.user} />
-            <span className="ml-auto text-sm tabular-nums">
+            <span className="ml-auto text-body tabular-nums">
               {m["standings.points"]({ count: former.total })}
             </span>
           </li>
@@ -278,7 +278,7 @@ function MemberMenu({
       </Menu.Trigger>
       <Menu.Portal>
         <Menu.Positioner sideOffset={4} align="end" className="z-50">
-          <Menu.Popup className="min-w-44 rounded-md bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10">
+          <Menu.Popup className="min-w-44 rounded-sm bg-popover p-1 text-popover-foreground shadow-elevation ring-1 ring-foreground/10">
             <Menu.Item className={menuItem} onClick={() => onPick("transfer")}>
               {m["teams.transfer"]()}
             </Menu.Item>
@@ -406,7 +406,7 @@ function EditTeamForm({ team, onSaved }: { team: Team; onSaved: () => void }) {
         onJoinPolicyChange={setJoinPolicy}
       />
       {error !== null && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-body text-destructive">
           {error}
         </p>
       )}

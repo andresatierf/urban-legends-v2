@@ -59,9 +59,7 @@ function NewTeamForm({ competition }: { competition: ScopedCompetition }) {
 
   return (
     <form noValidate onSubmit={submit} className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
-      <h1 className="font-heading text-3xl font-semibold tracking-tight">
-        {m["teams.newTitle"]()}
-      </h1>
+      <h1 className="text-heading font-semibold tracking-tight">{m["teams.newTitle"]()}</h1>
 
       <TeamFields
         id={id}
@@ -72,7 +70,7 @@ function NewTeamForm({ competition }: { competition: ScopedCompetition }) {
       />
 
       {error !== null && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-body text-destructive">
           {error}
         </p>
       )}

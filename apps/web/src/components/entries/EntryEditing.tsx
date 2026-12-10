@@ -165,7 +165,7 @@ function EditEntryForm({
       aria-label={m["entry.editTitle"]()}
       noValidate
       onSubmit={(event) => void submit(event)}
-      className="flex flex-col gap-4 rounded-md border border-border p-4"
+      className="flex flex-col gap-4 rounded-sm border border-border p-4"
     >
       <TierSelect
         id={`${id}-tier`}
@@ -189,7 +189,7 @@ function EditEntryForm({
       />
 
       {error !== null && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-body text-destructive">
           {error}
         </p>
       )}
@@ -265,9 +265,9 @@ function AddMembersDialog({
       submitDisabled={pending}
     >
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 text-sm font-medium">{m["entry.whoTookPart"]()}</legend>
+        <legend className="mb-2 text-body font-semibold">{m["entry.whoTookPart"]()}</legend>
         {candidates.map((member) => (
-          <label key={member.userId} className="inline-flex items-center gap-2 text-sm">
+          <label key={member.userId} className="inline-flex items-center gap-2 text-body">
             <input
               type="checkbox"
               checked={picked.includes(member.userId)}

@@ -13,7 +13,7 @@ import { buttonVariants } from "~/components/ui/button";
 export type Viewing = { evidenceId: Id<"evidence">; title: string; alt: string };
 
 const popup =
-  "fixed top-1/2 left-1/2 z-50 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-lg bg-background p-6 shadow-lg ring-1 ring-foreground/10 outline-none";
+  "fixed top-1/2 left-1/2 z-50 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-lg bg-background p-6 shadow-elevation ring-1 ring-foreground/10 outline-none";
 
 export function EvidenceThumbnail({
   evidenceId,
@@ -30,7 +30,7 @@ export function EvidenceThumbnail({
       type="button"
       aria-label={label}
       onClick={onOpen}
-      className="block size-20 overflow-hidden rounded-md bg-muted ring-1 ring-foreground/10"
+      className="block size-20 overflow-hidden rounded-sm bg-muted ring-1 ring-foreground/10"
     >
       {typeof url === "string" && <img src={url} alt="" className="size-full object-cover" />}
     </button>
@@ -48,13 +48,11 @@ export function EvidenceViewer({
   return (
     <Dialog.Root open={viewing !== null} onOpenChange={(next) => !next && onClose()}>
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/60" />
+        <Dialog.Backdrop className="fixed inset-0 z-40 bg-scrim" />
         <Dialog.Popup className={`${popup} w-3xl`}>
           {viewing !== null && (
             <>
-              <Dialog.Title className="font-heading text-lg font-semibold">
-                {viewing.title}
-              </Dialog.Title>
+              <Dialog.Title className="text-title font-semibold">{viewing.title}</Dialog.Title>
               <FullImage evidenceId={viewing.evidenceId} alt={viewing.alt} />
               <div className="flex justify-end">
                 <Dialog.Close className={buttonVariants({ variant: "outline" })}>
@@ -76,7 +74,7 @@ function FullImage({ evidenceId, alt }: { evidenceId: Id<"evidence">; alt: strin
     <img
       src={url ?? undefined}
       alt={alt}
-      className="max-h-[70vh] w-full rounded-md object-contain"
+      className="max-h-[70vh] w-full rounded-sm object-contain"
     />
   );
 }

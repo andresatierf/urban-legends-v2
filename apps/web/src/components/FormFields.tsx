@@ -37,7 +37,7 @@ export function SelectField({
 export function FieldError({ id, error }: { id: string; error: string | null }) {
   if (error === null) return null;
   return (
-    <p id={id} className="text-sm text-destructive">
+    <p id={id} className="text-body text-destructive">
       {error}
     </p>
   );

@@ -32,10 +32,10 @@ function ReviewQueue() {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
       <header className="flex flex-col gap-1">
-        <h1 className="font-heading text-3xl font-semibold tracking-tight">
+        <h1 className="text-heading font-semibold tracking-tight">
           {m["section.reviewEntries"]()}
         </h1>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-body text-muted-foreground">
           {m["competition.timesIn"]({ timezone: competition.timezone })}
         </p>
       </header>
@@ -48,7 +48,7 @@ function ReviewQueue() {
         <>
           <ul
             aria-label={m["review.queueLabel"]()}
-            className="flex flex-col divide-y divide-border rounded-md border border-border"
+            className="flex flex-col divide-y divide-border rounded-sm border border-border"
           >
             {page.rows.map((row) => (
               <QueueRow key={row.entryId} row={row} timeZone={competition.timezone} />
@@ -69,19 +69,19 @@ function QueueRow({ row, timeZone }: { row: Row; timeZone: string }) {
         <Link
           to="/c/$competitionId/entries/$entryId"
           params={{ competitionId, entryId: row.entryId }}
-          className="font-medium underline-offset-4 hover:underline"
+          className="font-semibold underline-offset-4 hover:underline"
         >
           {row.tierLabel}
         </Link>
-        <span className="text-sm">{row.team.name}</span>
+        <span className="text-body">{row.team.name}</span>
         <time
           dateTime={new Date(row.occurredAt).toISOString()}
-          className="ml-auto text-sm text-muted-foreground"
+          className="ml-auto text-body text-muted-foreground"
         >
           {formatInstant(row.occurredAt, timeZone)}
         </time>
       </div>
-      <p className="flex flex-wrap gap-x-4 text-sm text-muted-foreground">
+      <p className="flex flex-wrap gap-x-4 text-body text-muted-foreground">
         <span>{m["review.rosterSize"]({ count: row.rosterSize })}</span>
         <span>{m["review.evidenceCount"]({ count: row.evidenceCount })}</span>
       </p>

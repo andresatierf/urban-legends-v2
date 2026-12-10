@@ -50,12 +50,12 @@ export function detailsError(name: string, at: Record<DateKey, number>): string 
 }
 
 export const input =
-  "w-full max-w-sm rounded-md border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-60";
+  "w-full max-w-sm rounded-sm border border-input bg-transparent px-3 text-body outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-60";
 
 export function Field({ id, label, children }: { id: string; label: string; children: ReactNode }) {
   return (
     <div className="flex flex-col gap-2">
-      <label htmlFor={id} className="text-sm font-medium">
+      <label htmlFor={id} className="text-body font-semibold">
         {label}
       </label>
       {children}
@@ -124,7 +124,7 @@ export function CompetitionDetailsFields({
       </Field>
 
       <div className="flex flex-col gap-3">
-        <p className="text-sm text-muted-foreground">{m["competition.timesIn"]({ timezone })}</p>
+        <p className="text-body text-muted-foreground">{m["competition.timesIn"]({ timezone })}</p>
         <div className="grid gap-4 sm:grid-cols-2">
           {DATE_FIELDS.map(({ key, label }) => (
             <Field key={key} id={`${id}-${key}`} label={label()}>

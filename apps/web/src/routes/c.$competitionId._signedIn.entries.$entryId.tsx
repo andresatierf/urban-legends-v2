@@ -54,10 +54,10 @@ function EntryPage() {
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
       <header className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="font-heading text-3xl font-semibold tracking-tight">{entry.tierLabel}</h1>
+          <h1 className="text-heading font-semibold tracking-tight">{entry.tierLabel}</h1>
           {entry.status !== "deleted" && <EntryStatusBadge status={entry.status} />}
         </div>
-        <p className="flex flex-wrap gap-x-3 text-sm text-muted-foreground">
+        <p className="flex flex-wrap gap-x-3 text-body text-muted-foreground">
           <time dateTime={new Date(entry.occurredAt).toISOString()}>
             {formatInstant(entry.occurredAt, entry.timezone)}
           </time>
@@ -65,7 +65,7 @@ function EntryPage() {
         </p>
         {entry.description !== undefined && <p>{entry.description}</p>}
         {entry.rejectionReason !== undefined && (
-          <p className="text-sm text-destructive">
+          <p className="text-body text-destructive">
             {m["entry.rejectionReason"]({ reason: entry.rejectionReason })}
           </p>
         )}
@@ -75,12 +75,12 @@ function EntryPage() {
       <ReviewActions entry={entry} />
 
       <section aria-labelledby="entry-roster" className="flex flex-col gap-2">
-        <h2 id="entry-roster" className="font-heading text-lg font-semibold">
+        <h2 id="entry-roster" className="text-title font-semibold">
           {m["entry.roster"]()}
         </h2>
         <ul
           aria-label={m["entry.roster"]()}
-          className="flex flex-col divide-y divide-border rounded-md border border-border"
+          className="flex flex-col divide-y divide-border rounded-sm border border-border"
         >
           {entry.participations.map((participation) => (
             <ParticipationRow

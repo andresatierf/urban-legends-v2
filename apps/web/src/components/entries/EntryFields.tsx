@@ -55,7 +55,7 @@ export function OccurredAtField({
           className={`${input} h-9`}
         />
       </Field>
-      <p className="text-sm text-muted-foreground">
+      <p className="text-body text-muted-foreground">
         {m["competition.timesIn"]({ timezone: timeZone })}
       </p>
     </div>

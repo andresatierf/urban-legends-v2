@@ -39,9 +39,7 @@ function Inbox() {
     <Shell>
       <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 p-6">
         <div className="flex items-center justify-between gap-4">
-          <h1 className="font-heading text-3xl font-semibold tracking-tight">
-            {m["shell.inbox"]()}
-          </h1>
+          <h1 className="text-heading font-semibold tracking-tight">{m["shell.inbox"]()}</h1>
           {page !== undefined && page.items.length > 0 && (
             <Button variant="outline" onClick={() => void markAllRead().catch(toastRefusal)}>
               {m["inbox.markAllRead"]()}
@@ -54,7 +52,7 @@ function Inbox() {
           <EmptyState title={m["inbox.emptyTitle"]()} body={m["inbox.emptyBody"]()} />
         ) : (
           <>
-            <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
+            <ul className="flex flex-col divide-y divide-border rounded-sm border border-border">
               {page.items.map((item) => (
                 <InboxItem key={item._id} item={item} timeZone={timezone} />
               ))}
@@ -97,9 +95,9 @@ function InboxItem({ item, timeZone }: { item: Item; timeZone: string | undefine
         className="flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-accent"
       >
         <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className={unread ? "font-semibold" : "font-medium"}>{title}</span>
-          <span className="text-sm text-muted-foreground">{body}</span>
-          <span className="flex gap-2 text-xs text-muted-foreground">
+          <span className={unread ? "font-semibold" : "font-semibold"}>{title}</span>
+          <span className="text-body text-muted-foreground">{body}</span>
+          <span className="flex gap-2 text-caption text-muted-foreground">
             {item.competitionId !== undefined && item.names.competition !== undefined && (
               <span>{item.names.competition}</span>
             )}

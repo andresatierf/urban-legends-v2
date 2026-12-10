@@ -31,7 +31,7 @@ function ManageMissions() {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="font-heading text-3xl font-semibold tracking-tight">
+        <h1 className="text-heading font-semibold tracking-tight">
           {m["section.manageMissions"]()}
         </h1>
         {!ended && (
@@ -55,10 +55,10 @@ function ManageMissions() {
             aria-labelledby={`missions-${status}`}
             className="flex flex-col gap-2"
           >
-            <h2 id={`missions-${status}`} className="font-heading text-lg font-semibold">
+            <h2 id={`missions-${status}`} className="text-title font-semibold">
               {m[`mission.status.${status}`]()}
             </h2>
-            <ul className="flex flex-col divide-y divide-border rounded-md border border-border">
+            <ul className="flex flex-col divide-y divide-border rounded-sm border border-border">
               {groups[status].map((row) => (
                 <MissionRow key={row.missionId} row={row} timeZone={competition.timezone} />
               ))}
@@ -79,11 +79,11 @@ function MissionRow({ row, timeZone }: { row: Row; timeZone: string }) {
         params={{ competitionId, missionId: row.missionId }}
         className="flex flex-col gap-1 px-4 py-3 hover:bg-muted/50"
       >
-        <span className="font-medium">{row.title}</span>
+        <span className="font-semibold">{row.title}</span>
         <MissionFacts mission={row} timeZone={timeZone} />
         <span
           className={
-            row.pendingClaims > 0 ? "text-sm font-medium" : "text-sm text-muted-foreground"
+            row.pendingClaims > 0 ? "text-body font-semibold" : "text-body text-muted-foreground"
           }
         >
           {pendingText(row.pendingClaims)}

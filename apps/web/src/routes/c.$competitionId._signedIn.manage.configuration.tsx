@@ -22,7 +22,7 @@ export const Route = createFileRoute("/c/$competitionId/_signedIn/manage/configu
 
 type Base = { version: number; config: Configuration };
 
-const heading = "font-heading text-3xl font-semibold tracking-tight";
+const heading = "text-heading font-semibold tracking-tight";
 
 // The draft is seeded once from the latest snapshot, which always equals the
 // stored Configuration, and no live query touches it after: another client's
@@ -176,11 +176,11 @@ function Editor({
   const issues = configurationIssues(draft);
   return (
     <>
-      {ended && <p className="text-sm text-muted-foreground">{m["configuration.ended"]()}</p>}
+      {ended && <p className="text-body text-muted-foreground">{m["configuration.ended"]()}</p>}
       {conflict && (
         <div
           role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-destructive/10 p-4 text-sm text-destructive"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-destructive/10 p-4 text-body text-destructive"
         >
           <p>{m["configuration.conflict"]()}</p>
           <Button variant="outline" onClick={onReload}>
@@ -228,10 +228,8 @@ function Snapshot({
   return (
     <>
       <div className="flex flex-col gap-1">
-        <h2 className="font-heading text-xl font-semibold">
-          {m["configuration.version"]({ version })}
-        </h2>
-        <p className="text-sm text-muted-foreground">{m["configuration.snapshot"]()}</p>
+        <h2 className="text-title font-semibold">{m["configuration.version"]({ version })}</h2>
+        <p className="text-body text-muted-foreground">{m["configuration.snapshot"]()}</p>
       </div>
       <ConfigurationForm
         value={snapshot.config}
@@ -267,18 +265,18 @@ function Versions({
   const headingId = useId();
   return (
     <aside aria-labelledby={headingId} className="flex flex-col gap-3 lg:w-80">
-      <h2 id={headingId} className="font-heading text-lg font-semibold">
+      <h2 id={headingId} className="text-title font-semibold">
         {m["configuration.versions"]()}
       </h2>
-      <p className="text-sm text-muted-foreground">{m["competition.timesIn"]({ timezone })}</p>
+      <p className="text-body text-muted-foreground">{m["competition.timesIn"]({ timezone })}</p>
       <ul className="flex flex-col gap-2">
         {versions.map(({ version, author, createdAt }) => (
           <li
             key={version}
             className="flex items-center justify-between gap-3 rounded-lg px-3 py-2 ring-1 ring-foreground/10"
           >
-            <div className="flex min-w-0 flex-col gap-1 text-sm">
-              <span className="font-medium">{m["configuration.version"]({ version })}</span>
+            <div className="flex min-w-0 flex-col gap-1 text-body">
+              <span className="font-semibold">{m["configuration.version"]({ version })}</span>
               <UserIdentity user={author} />
               <span className="text-muted-foreground">{formatInstant(createdAt, timezone)}</span>
             </div>

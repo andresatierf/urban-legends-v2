@@ -39,7 +39,7 @@ export function EvidencePicker({
 
   return (
     <div className="flex flex-col gap-2">
-      <label htmlFor={id} className="text-sm font-medium">
+      <label htmlFor={id} className="text-body font-semibold">
         {m["entry.yourEvidence"]()}
       </label>
       <input
@@ -53,13 +53,13 @@ export function EvidencePicker({
           // So picking the same file again still fires a change.
           event.target.value = "";
         }}
-        className="text-sm file:mr-3 file:rounded-md file:border file:border-input file:bg-transparent file:px-3 file:py-1.5 file:text-sm"
+        className="text-body file:mr-3 file:rounded-sm file:border file:border-input file:bg-transparent file:px-3 file:py-1.5 file:text-body"
       />
-      <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+      <p id={`${id}-hint`} className="text-caption text-muted-foreground">
         {m["entry.evidenceHint"]()}
       </p>
       {refused.map((name) => (
-        <p key={name} role="alert" className="text-sm text-destructive">
+        <p key={name} role="alert" className="text-body text-destructive">
           {m["entry.evidenceRefused"]({ name })}
         </p>
       ))}
@@ -97,7 +97,7 @@ function Thumbnail({ file }: { file: File }) {
     <img
       src={src}
       alt={file.name}
-      className="size-20 rounded-md object-cover ring-1 ring-foreground/10"
+      className="size-20 rounded-sm object-cover ring-1 ring-foreground/10"
     />
   );
 }

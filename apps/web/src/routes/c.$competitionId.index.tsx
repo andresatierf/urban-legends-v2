@@ -36,12 +36,12 @@ function Overview() {
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 p-6">
       <header className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="font-heading text-3xl font-semibold tracking-tight">{competition.name}</h1>
+          <h1 className="text-heading font-semibold tracking-tight">{competition.name}</h1>
           <StatusBadge status={competition.status} />
         </div>
         <p className="text-muted-foreground">{competition.description}</p>
       </header>
-      <dl className="flex flex-col gap-1 text-sm">
+      <dl className="flex flex-col gap-1 text-body">
         <dd>
           {m["overview.registrationDates"]({
             from: at(competition.registrationOpensAt),
@@ -94,7 +94,7 @@ function MembershipCard({
   if (competition.status === "registration")
     return <CreateOrJoinCard competitionId={competitionId} />;
   if (competition.status === "draft") return null;
-  return <p className="text-sm text-muted-foreground">{m["overview.spectatorReadOnly"]()}</p>;
+  return <p className="text-body text-muted-foreground">{m["overview.spectatorReadOnly"]()}</p>;
 }
 
 // The way into a Team, with what is already on its way: the invites waiting on
@@ -112,7 +112,7 @@ function CreateOrJoinCard({ competitionId }: { competitionId: Id<"competitions">
     <Link
       to="/c/$competitionId/teams/$teamId"
       params={{ competitionId, teamId: team.teamId }}
-      className="truncate font-medium text-primary underline-offset-4 hover:underline"
+      className="truncate font-semibold text-primary underline-offset-4 hover:underline"
     >
       {team.name}
     </Link>
@@ -131,7 +131,7 @@ function CreateOrJoinCard({ competitionId }: { competitionId: Id<"competitions">
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 {teamLink(team)}
                 {team.relation.message !== undefined && (
-                  <p className="text-sm text-muted-foreground">{team.relation.message}</p>
+                  <p className="text-body text-muted-foreground">{team.relation.message}</p>
                 )}
               </div>
               <InviteAnswer joinRequestId={team.relation.joinRequestId} />
@@ -177,7 +177,7 @@ function PendingList({ title, children }: { title: string; children: ReactNode }
   return (
     <CardContent>
       <section aria-labelledby={headingId} className="flex flex-col gap-2">
-        <h3 id={headingId} className="text-sm font-medium">
+        <h3 id={headingId} className="text-body font-semibold">
           {title}
         </h3>
         <ul className="flex flex-col gap-3">{children}</ul>
@@ -201,7 +201,7 @@ function TeamCard({
     <Card>
       {team === undefined || points === undefined ? (
         <CardHeader>
-          <p role="status" className="text-sm text-muted-foreground">
+          <p role="status" className="text-body text-muted-foreground">
             {m["common.loading"]()}
           </p>
         </CardHeader>

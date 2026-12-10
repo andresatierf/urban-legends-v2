@@ -58,18 +58,18 @@ export function Shell({ competition, grants, children }: Props) {
     <div className="flex h-svh overflow-hidden bg-background text-foreground">
       <aside
         aria-label={m["shell.sidebar"]()}
-        className="hidden w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground lg:flex"
+        className="hidden w-60 shrink-0 flex-col border-r border-border bg-background text-foreground lg:flex"
       >
         <RailContent {...rail} />
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center gap-1 border-b border-sidebar-border bg-sidebar px-2 py-1.5 text-sidebar-foreground lg:hidden">
+        <header className="flex items-center gap-1 border-b border-border bg-background px-2 py-1.5 text-foreground lg:hidden">
           <button
             type="button"
             aria-label={m["shell.menu"]()}
             onClick={openDrawer}
-            className="rounded-md p-1.5 hover:bg-sidebar-accent"
+            className="rounded-sm p-1.5 hover:bg-accent"
           >
             <Menu aria-hidden="true" className="size-5" />
           </button>
@@ -83,7 +83,7 @@ export function Shell({ competition, grants, children }: Props) {
             ) : (
               <>
                 <InboxBell />
-                <Link to="/profile" className="rounded-md p-1 hover:bg-sidebar-accent">
+                <Link to="/profile" className="rounded-sm p-1 hover:bg-accent">
                   <UserIdentity user={user} showName={false} />
                 </Link>
               </>
@@ -100,8 +100,8 @@ export function Shell({ competition, grants, children }: Props) {
 
       <Dialog.Root open={drawerOpen} onOpenChange={setDrawerOpen}>
         <Dialog.Portal>
-          <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/40 lg:hidden" />
-          <Dialog.Popup className="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] bg-sidebar text-sidebar-foreground shadow-lg outline-none lg:hidden">
+          <Dialog.Backdrop className="fixed inset-0 z-40 bg-scrim lg:hidden" />
+          <Dialog.Popup className="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] bg-background text-foreground shadow-elevation outline-none lg:hidden">
             <Dialog.Title className="sr-only">{m["shell.sidebar"]()}</Dialog.Title>
             <RailContent {...rail} />
           </Dialog.Popup>
@@ -150,12 +150,12 @@ function BottomTabs({
         ];
 
   const cell =
-    "flex flex-col items-center justify-center px-1 py-2 text-xs text-muted-foreground data-[status=active]:font-medium data-[status=active]:text-foreground";
+    "flex flex-col items-center justify-center px-1 py-2 text-caption text-muted-foreground data-[status=active]:font-semibold data-[status=active]:text-foreground";
 
   return (
     <nav
       aria-label={m["shell.tabs"]()}
-      className="grid grid-cols-5 border-t border-sidebar-border bg-sidebar lg:hidden"
+      className="grid grid-cols-5 border-t border-border bg-background lg:hidden"
     >
       {tabs.map(({ to, label, exact }) => (
         <Link key={to} to={to} activeOptions={{ exact }} className={cell}>

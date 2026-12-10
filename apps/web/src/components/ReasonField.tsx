@@ -18,7 +18,7 @@ export function ReasonField({
 }) {
   return (
     <div className="flex flex-col gap-2">
-      <label htmlFor={id} className="text-sm font-medium">
+      <label htmlFor={id} className="text-body font-semibold">
         {m["review.reason"]()}
       </label>
       <textarea
@@ -32,7 +32,7 @@ export function ReasonField({
         className={`${input} max-w-none py-2`}
       />
       {error !== null && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-body text-destructive">
           {error}
         </p>
       )}

@@ -7,11 +7,11 @@ import { Button, buttonVariants } from "~/components/ui/button";
 // Base UI's AlertDialog, so it takes the class names; every other dialog is a
 // FormDialog.
 
-export const dialogBackdrop = "fixed inset-0 z-40 bg-black/40";
+export const dialogBackdrop = "fixed inset-0 z-40 bg-scrim";
 export const dialogPopup =
-  "fixed top-1/2 left-1/2 z-50 flex w-md max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-lg bg-background p-6 shadow-lg ring-1 ring-foreground/10 outline-none";
-export const dialogTitle = "font-heading text-lg font-semibold";
-export const dialogDescription = "text-sm text-muted-foreground";
+  "fixed top-1/2 left-1/2 z-50 flex w-md max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-lg bg-background p-6 shadow-elevation ring-1 ring-foreground/10 outline-none";
+export const dialogTitle = "text-title font-semibold";
+export const dialogDescription = "text-body text-muted-foreground";
 
 /**
  * A titled dialog around a form. `trigger` adds the button that opens it;

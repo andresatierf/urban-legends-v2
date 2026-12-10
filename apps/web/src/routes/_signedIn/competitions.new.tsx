@@ -91,12 +91,12 @@ function NewCompetitionForm({ userTimezone }: { userTimezone: string | undefined
 
   return (
     <form noValidate onSubmit={submit} className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
-      <h1 className="font-heading text-3xl font-semibold tracking-tight">
-        {m["page.newCompetition"]()}
-      </h1>
+      <h1 className="text-heading font-semibold tracking-tight">{m["page.newCompetition"]()}</h1>
 
       <fieldset className="flex flex-col gap-3">
-        <legend className="mb-2 text-sm font-medium">{m["newCompetition.startingPoint"]()}</legend>
+        <legend className="mb-2 text-body font-semibold">
+          {m["newCompetition.startingPoint"]()}
+        </legend>
         {PRESET_KEYS.map((key) => (
           <RadioOption
             key={key}
@@ -121,7 +121,7 @@ function NewCompetitionForm({ userTimezone }: { userTimezone: string | undefined
       <CompetitionDetailsFields value={details} onChange={setDetails} timezone={timezone} />
 
       {error !== null && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-body text-destructive">
           {error}
         </p>
       )}

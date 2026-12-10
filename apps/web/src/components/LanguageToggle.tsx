@@ -16,7 +16,7 @@ export function LanguageToggle() {
     <div
       role="group"
       aria-label={m["language.label"]()}
-      className="flex items-center rounded-md text-xs font-medium"
+      className="flex items-center rounded-sm text-caption font-semibold"
     >
       {locales.map((locale: Locale) => (
         <button
@@ -26,7 +26,7 @@ export function LanguageToggle() {
           aria-pressed={locale === current}
           onClick={() => setLocale(locale)}
           className={cn(
-            "rounded-md px-1.5 py-1 text-muted-foreground hover:bg-sidebar-accent",
+            "rounded-sm px-1.5 py-1 text-muted-foreground hover:bg-accent",
             locale === current && "text-foreground",
           )}
         >
