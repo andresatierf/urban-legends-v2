@@ -30,26 +30,26 @@ export default function MissionCard() {
         <View className="flex-row items-start justify-between gap-3">
           <Text
             accessibilityRole="header"
-            className="flex-1 font-heading text-2xl font-semibold text-foreground"
+            className="flex-1 font-sans text-heading font-semibold text-foreground"
           >
             {mission.title}
           </Text>
-          <Text className="font-sans font-medium text-foreground">
+          <Text className="font-sans font-semibold text-foreground">
             {m["mission.points"]({ count: mission.points })}
           </Text>
         </View>
-        <Text className="font-sans text-foreground">
+        <Text className="font-sans font-regular text-foreground">
           {missionWindow(mission, mission.timezone)}
         </Text>
-        <Text className="font-sans text-sm text-muted-foreground">
+        <Text className="font-sans text-body font-regular text-muted-foreground">
           {m["competition.timesIn"]({ timezone: mission.timezone })}
         </Text>
-        <Text className="font-sans text-sm text-muted-foreground">
+        <Text className="font-sans text-body font-regular text-muted-foreground">
           {m["mission.teamsCompleted"]({ count: mission.teamsCompleted })}
         </Text>
       </View>
 
-      <Text className="font-sans text-foreground">{mission.description}</Text>
+      <Text className="font-sans font-regular text-foreground">{mission.description}</Text>
 
       {mission.team !== undefined && <TeamSection mission={mission} team={mission.team} />}
     </ScrollView>
@@ -60,7 +60,9 @@ export default function MissionCard() {
 function ClaimBlocked({ blockedBy }: { blockedBy: ClaimBlock | undefined }) {
   if (blockedBy === undefined || blockedBy === "notOnTeam") return null;
   return (
-    <Text className="font-sans text-sm text-muted-foreground">{claimBlockedText(blockedBy)}</Text>
+    <Text className="font-sans text-body font-regular text-muted-foreground">
+      {claimBlockedText(blockedBy)}
+    </Text>
   );
 }
 
@@ -71,7 +73,7 @@ function TeamSection({ mission, team }: { mission: Mission; team: Team }) {
 
   return (
     <View className="gap-4">
-      <Text className="font-sans font-medium text-foreground">
+      <Text className="font-sans font-semibold text-foreground">
         {limit === null
           ? m["mission.unlimited"]()
           : m["mission.completionsLeft"]({ left: Math.max(limit - approved, 0), limit })}
@@ -94,12 +96,14 @@ function TeamSection({ mission, team }: { mission: Mission; team: Team }) {
       <View className="gap-3">
         <Text
           accessibilityRole="header"
-          className="font-heading text-lg font-semibold text-foreground"
+          className="font-sans text-title font-semibold text-foreground"
         >
           {m["mission.yourClaims"]()}
         </Text>
         {team.claims.length === 0 ? (
-          <Text className="font-sans text-muted-foreground">{m["mission.noClaims"]()}</Text>
+          <Text className="font-sans font-regular text-muted-foreground">
+            {m["mission.noClaims"]()}
+          </Text>
         ) : (
           team.claims.map((claim) => (
             <Link
@@ -112,12 +116,12 @@ function TeamSection({ mission, team }: { mission: Mission; team: Team }) {
                 accessibilityRole="link"
                 className="flex-row items-center justify-between gap-3 rounded-lg border border-border bg-card p-4"
               >
-                <Text className="flex-1 font-sans text-sm text-muted-foreground">
+                <Text className="flex-1 font-sans text-body font-regular text-muted-foreground">
                   {m["missionClaim.claimedOn"]({
                     date: formatInstant(claim.createdAt, mission.timezone),
                   })}
                 </Text>
-                <Text className="font-sans text-sm font-medium text-card-foreground">
+                <Text className="font-sans text-body font-semibold text-card-foreground">
                   {CLAIM_STATUS_LABEL[claim.status]()}
                 </Text>
               </Pressable>

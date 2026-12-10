@@ -38,15 +38,20 @@ export default function SignedInGate() {
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   return (
     <View className="flex-1 items-center justify-center gap-4 bg-background p-6">
-      <Text accessibilityLiveRegion="polite" className="text-center font-sans text-foreground">
+      <Text
+        accessibilityLiveRegion="polite"
+        className="text-center font-sans font-regular text-foreground"
+      >
         {refusalMessage(error)}
       </Text>
       <Pressable
         accessibilityRole="button"
         onPress={() => void retry()}
-        className="rounded-md bg-primary px-4 py-3"
+        className="rounded-lg bg-primary px-4 py-3"
       >
-        <Text className="font-sans font-medium text-primary-foreground">{m["common.retry"]()}</Text>
+        <Text className="font-sans font-semibold text-primary-foreground">
+          {m["common.retry"]()}
+        </Text>
       </Pressable>
     </View>
   );
@@ -129,8 +134,8 @@ function ShellNavigator() {
   const colors = useThemeColors();
   const pushed = {
     headerShown: true,
-    headerStyle: { backgroundColor: colors.card },
-    headerTintColor: colors.foreground,
+    headerStyle: { backgroundColor: colors["--background"] },
+    headerTintColor: colors["--foreground"],
   };
 
   return (

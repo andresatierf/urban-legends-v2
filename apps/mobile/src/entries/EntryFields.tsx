@@ -14,7 +14,7 @@ export function entryDescriptionValid(description: string) {
   return description.trim().length <= ENTRY_DESCRIPTION_MAX;
 }
 
-const fieldLabel = "font-sans font-medium text-foreground";
+const fieldLabel = "font-sans font-semibold text-foreground";
 
 /**
  * An Entry's Tier, when it happened and its description, shared by Record Entry
@@ -50,10 +50,10 @@ export function EntryFields({
         accessibilityRole="button"
         accessibilityLabel={`${label}, ${shown[mode]}`}
         onPress={() => setPicking(picking === mode ? null : mode)}
-        className={`flex-1 gap-1 rounded-md border bg-card px-4 py-3 ${picking === mode ? "border-primary" : "border-border"}`}
+        className={`flex-1 gap-1 rounded-lg border bg-card px-4 py-3 ${picking === mode ? "border-primary" : "border-border"}`}
       >
-        <Text className="font-sans text-sm text-muted-foreground">{label}</Text>
-        <Text className="font-sans text-card-foreground">{shown[mode]}</Text>
+        <Text className="font-sans text-body font-regular text-muted-foreground">{label}</Text>
+        <Text className="font-sans font-regular text-card-foreground">{shown[mode]}</Text>
       </Pressable>
     );
   };
@@ -70,9 +70,9 @@ export function EntryFields({
               accessibilityRole="radio"
               accessibilityState={{ checked }}
               onPress={() => set({ tier: tier.key })}
-              className={`rounded-md border bg-card px-4 py-3 ${checked ? "border-primary" : "border-border"}`}
+              className={`rounded-lg border bg-card px-4 py-3 ${checked ? "border-primary" : "border-border"}`}
             >
-              <Text className="font-sans font-medium text-card-foreground">{tier.label}</Text>
+              <Text className="font-sans font-semibold text-card-foreground">{tier.label}</Text>
             </Pressable>
           );
         })}
@@ -93,7 +93,7 @@ export function EntryFields({
             onClose={() => setPicking(null)}
           />
         )}
-        <Text className="font-sans text-sm text-muted-foreground">
+        <Text className="font-sans text-body font-regular text-muted-foreground">
           {m["competition.timesIn"]({ timezone: timeZone })}
         </Text>
       </View>
@@ -105,7 +105,7 @@ export function EntryFields({
           value={value.description}
           onChangeText={(description) => set({ description })}
           multiline
-          className="min-h-20 rounded-md border border-input bg-background px-3 py-2 font-sans text-foreground"
+          className="min-h-20 rounded-lg border border-input bg-background px-3 py-2 font-sans font-regular text-foreground"
         />
       </View>
     </>
@@ -147,9 +147,9 @@ function WhenPicker({
         <Pressable
           accessibilityRole="button"
           onPress={onClose}
-          className="items-center rounded-md border border-border bg-card px-4 py-3"
+          className="items-center rounded-lg border border-border bg-card px-4 py-3"
         >
-          <Text className="font-sans font-medium text-card-foreground">{m["entry.done"]()}</Text>
+          <Text className="font-sans font-semibold text-card-foreground">{m["entry.done"]()}</Text>
         </Pressable>
       )}
     </View>
@@ -193,11 +193,11 @@ export function RosterPicker({
       onPress={() =>
         onChange(checked ? value.filter((id) => id !== member.userId) : [...value, member.userId])
       }
-      className={`flex-row items-center justify-between rounded-md border bg-card px-4 py-3 ${checked ? "border-primary" : "border-border"}`}
+      className={`flex-row items-center justify-between rounded-lg border bg-card px-4 py-3 ${checked ? "border-primary" : "border-border"}`}
     >
       <UserIdentity user={member.user} variant="avatar" />
-      <Text className="flex-1 px-3 font-sans text-card-foreground">{name}</Text>
-      <Text className="font-sans text-primary">{checked ? "✓" : ""}</Text>
+      <Text className="flex-1 px-3 font-sans font-regular text-card-foreground">{name}</Text>
+      <Text className="font-sans font-regular text-primary">{checked ? "✓" : ""}</Text>
     </Pressable>
   );
 

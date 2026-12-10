@@ -7,9 +7,9 @@ export function LinkButton({ href, label }: { href: Href; label: string }) {
     <Link href={href} asChild>
       <Pressable
         accessibilityRole="link"
-        className="items-center rounded-md border border-border bg-card px-4 py-3"
+        className="items-center rounded-lg border border-border bg-card px-4 py-3"
       >
-        <Text className="font-sans font-medium text-card-foreground">{label}</Text>
+        <Text className="font-sans font-semibold text-card-foreground">{label}</Text>
       </Pressable>
     </Link>
   );

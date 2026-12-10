@@ -53,18 +53,18 @@ function ClaimHeader({ claim }: { claim: Claim }) {
           >
             <Text
               accessibilityRole="header"
-              className="font-heading text-2xl font-semibold text-foreground"
+              className="font-sans text-heading font-semibold text-foreground"
             >
               {claim.missionTitle}
             </Text>
           </Pressable>
         </Link>
-        <Text className="font-sans font-medium text-foreground">
+        <Text className="font-sans font-semibold text-foreground">
           {CLAIM_STATUS_LABEL[claim.status]()}
         </Text>
       </View>
       {claim.initiator === "reviewer" && (
-        <Text className="font-sans text-sm text-muted-foreground">
+        <Text className="font-sans text-body font-regular text-muted-foreground">
           {m["missionClaim.recordedByReviewer"]()}
         </Text>
       )}
@@ -77,11 +77,13 @@ function ClaimNotes({ claim }: { claim: Claim }) {
   return (
     <>
       {claim.rejectionReason !== undefined && (
-        <Text className="font-sans text-destructive">
+        <Text className="font-sans font-regular text-destructive">
           {m["entry.rejectionReason"]({ reason: claim.rejectionReason })}
         </Text>
       )}
-      {claim.note !== undefined && <Text className="font-sans text-foreground">{claim.note}</Text>}
+      {claim.note !== undefined && (
+        <Text className="font-sans font-regular text-foreground">{claim.note}</Text>
+      )}
     </>
   );
 }
@@ -93,7 +95,7 @@ function LinkedEntries({ entries }: { entries: Claim["linkedEntries"] }) {
     <View className="gap-3">
       <Text
         accessibilityRole="header"
-        className="font-heading text-lg font-semibold text-foreground"
+        className="font-sans text-title font-semibold text-foreground"
       >
         {m["missionClaim.linkedEntries"]()}
       </Text>
@@ -108,10 +110,10 @@ function LinkedEntries({ entries }: { entries: Claim["linkedEntries"] }) {
             accessibilityRole="link"
             className="flex-row items-center justify-between gap-3 rounded-lg border border-border bg-card p-4"
           >
-            <Text className="flex-1 font-sans font-medium text-card-foreground">
+            <Text className="flex-1 font-sans font-semibold text-card-foreground">
               {entry.tierLabel}
             </Text>
-            <Text className="font-sans text-sm text-card-foreground">
+            <Text className="font-sans text-body font-regular text-card-foreground">
               {ENTRY_STATUS_LABEL[entry.status]()}
             </Text>
           </Pressable>
@@ -128,7 +130,7 @@ function ClaimEvidence({ evidence }: { evidence: Claim["evidence"] }) {
     <View className="gap-3">
       <Text
         accessibilityRole="header"
-        className="font-heading text-lg font-semibold text-foreground"
+        className="font-sans text-title font-semibold text-foreground"
       >
         {m["entry.evidence"]()}
       </Text>

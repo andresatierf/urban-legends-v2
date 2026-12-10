@@ -101,11 +101,11 @@ function FulfilForm({
       <View className="gap-1">
         <Text
           accessibilityRole="header"
-          className="font-heading text-2xl font-semibold text-foreground"
+          className="font-sans text-heading font-semibold text-foreground"
         >
           {title}
         </Text>
-        <Text className="font-sans text-muted-foreground">
+        <Text className="font-sans font-regular text-muted-foreground">
           {entry.tierLabel} · {formatInstant(entry.occurredAt, entry.timezone)}
         </Text>
       </View>

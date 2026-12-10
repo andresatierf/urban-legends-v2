@@ -55,12 +55,12 @@ function Section({
     <View className="gap-3">
       <Text
         accessibilityRole="header"
-        className="font-heading text-lg font-semibold text-foreground"
+        className="font-sans text-title font-semibold text-foreground"
       >
         {title}
       </Text>
       {children.length === 0 ? (
-        <Text className="font-sans text-muted-foreground">{empty}</Text>
+        <Text className="font-sans font-regular text-muted-foreground">{empty}</Text>
       ) : (
         children
       )}
@@ -81,7 +81,7 @@ function RequestRow({ request }: { request: Pending }) {
     >
       <UserIdentity user={request.user} />
       {request.message !== undefined && (
-        <Text className="font-sans text-card-foreground">{request.message}</Text>
+        <Text className="font-sans font-regular text-card-foreground">{request.message}</Text>
       )}
       <DecisionButtons
         rejectLabel={m["teams.reject"]()}
@@ -130,7 +130,11 @@ function Invitees({
 }) {
   if (results === undefined) return null;
   if (results.length === 0)
-    return <Text className="font-sans text-muted-foreground">{m["teams.noInvitees"]()}</Text>;
+    return (
+      <Text className="font-sans font-regular text-muted-foreground">
+        {m["teams.noInvitees"]()}
+      </Text>
+    );
 
   return (
     <View accessibilityRole="radiogroup" className="gap-2">
@@ -143,9 +147,9 @@ function Invitees({
             accessibilityLabel={displayName}
             accessibilityState={{ checked }}
             onPress={() => onPick(userId)}
-            className={`rounded-md border bg-card px-4 py-3 ${checked ? "border-primary" : "border-border"}`}
+            className={`rounded-lg border bg-card px-4 py-3 ${checked ? "border-primary" : "border-border"}`}
           >
-            <Text className="font-sans font-medium text-card-foreground">{displayName}</Text>
+            <Text className="font-sans font-semibold text-card-foreground">{displayName}</Text>
           </Pressable>
         );
       })}
@@ -184,7 +188,7 @@ function InviteSheet({ teamId, onClose }: { teamId: Id<"teams">; onClose: () => 
         onChangeText={setQuery}
         autoCapitalize="none"
         autoCorrect={false}
-        className="rounded-md border border-input bg-background px-3 py-2 font-sans text-foreground"
+        className="rounded-lg border border-input bg-background px-3 py-2 font-sans font-regular text-foreground"
       />
       <Invitees results={results} invitee={invitee} onPick={setPicked} />
       <MessageInput value={message} onChangeText={setMessage} />

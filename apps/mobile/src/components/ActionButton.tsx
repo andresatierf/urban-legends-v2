@@ -26,9 +26,9 @@ export function ActionButton({
       accessibilityState={{ disabled: off }}
       disabled={off}
       onPress={onPress}
-      className={`items-center rounded-md px-4 py-3 ${LOOK[variant].box} ${off ? "opacity-50" : ""}`}
+      className={`items-center rounded-lg px-4 py-3 ${LOOK[variant].box} ${off ? "opacity-50" : ""}`}
     >
-      <Text className={`font-sans font-medium ${LOOK[variant].label}`}>{label}</Text>
+      <Text className={`font-sans font-semibold ${LOOK[variant].label}`}>{label}</Text>
     </Pressable>
   );
 }

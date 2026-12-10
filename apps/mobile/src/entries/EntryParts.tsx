@@ -29,7 +29,7 @@ export function RosterMark({
       <View className="flex-row items-center justify-between gap-3">
         <UserIdentity user={member.user} />
         <Text
-          className={`font-sans text-sm ${member.fulfilled ? "text-primary" : "text-muted-foreground"}`}
+          className={`font-sans text-body font-regular ${member.fulfilled ? "text-primary" : "text-muted-foreground"}`}
         >
           {member.fulfilled ? m["entry.fulfilled"]() : m["entry.waiting"]()}
         </Text>

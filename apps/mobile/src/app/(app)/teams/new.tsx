@@ -49,9 +49,9 @@ export default function NewTeam() {
           accessibilityState={{ disabled: pending }}
           disabled={pending}
           onPress={() => void submit()}
-          className="items-center rounded-md bg-primary px-4 py-3"
+          className="items-center rounded-lg bg-primary px-4 py-3"
         >
-          <Text className="font-sans font-medium text-primary-foreground">
+          <Text className="font-sans font-semibold text-primary-foreground">
             {m["teams.submit"]()}
           </Text>
         </Pressable>

@@ -20,10 +20,10 @@ export function Sheet({
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <View className="flex-1 justify-end">
         <Pressable accessible={false} onPress={onClose} className="absolute inset-0 bg-black/40" />
-        <View className="gap-4 rounded-t-2xl bg-background p-6">
+        <View className="gap-4 rounded-t-lg bg-background p-6">
           <Text
             accessibilityRole="header"
-            className="font-heading text-lg font-semibold text-foreground"
+            className="font-sans text-title font-semibold text-foreground"
           >
             {title}
           </Text>
@@ -31,9 +31,9 @@ export function Sheet({
           <Pressable
             accessibilityRole="button"
             onPress={onClose}
-            className="items-center rounded-md border border-border bg-card px-4 py-3"
+            className="items-center rounded-lg border border-border bg-card px-4 py-3"
           >
-            <Text className="font-sans font-medium text-card-foreground">
+            <Text className="font-sans font-semibold text-card-foreground">
               {m["common.cancel"]()}
             </Text>
           </Pressable>

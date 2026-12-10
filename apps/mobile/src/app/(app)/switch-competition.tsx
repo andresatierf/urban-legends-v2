@@ -29,8 +29,10 @@ export default function SwitchCompetition() {
         onPress={() => select(row._id)}
         className={`gap-1 rounded-lg border p-4 ${selected ? "border-primary bg-card" : "border-border bg-card"}`}
       >
-        <Text className="font-sans font-medium text-card-foreground">{row.name}</Text>
-        <Text className="font-sans text-muted-foreground">{STATUS_LABEL[row.status]()}</Text>
+        <Text className="font-sans font-semibold text-card-foreground">{row.name}</Text>
+        <Text className="font-sans font-regular text-muted-foreground">
+          {STATUS_LABEL[row.status]()}
+        </Text>
       </Pressable>
     );
   };
@@ -38,14 +40,16 @@ export default function SwitchCompetition() {
   return (
     <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-3 p-6">
       {open.length === 0 && past.length === 0 && (
-        <Text className="font-sans text-muted-foreground">{m["competition.switchEmpty"]()}</Text>
+        <Text className="font-sans font-regular text-muted-foreground">
+          {m["competition.switchEmpty"]()}
+        </Text>
       )}
       {open.map(item)}
       {past.length > 0 && (
         <View className="gap-3 pt-3">
           <Text
             accessibilityRole="header"
-            className="font-heading text-lg font-semibold text-foreground"
+            className="font-sans text-title font-semibold text-foreground"
           >
             {m["competition.past"]()}
           </Text>

@@ -17,7 +17,7 @@ export function TeamPoints({
   onCard?: boolean;
   testID?: string;
 }) {
-  const text = `font-sans font-medium ${onCard ? "text-card-foreground" : "text-foreground"}`;
+  const text = `font-sans font-semibold ${onCard ? "text-card-foreground" : "text-foreground"}`;
   return (
     <View testID={testID} className="flex-row gap-4">
       {rank !== undefined && <Text className={text}>{m["standings.rank"]({ rank })}</Text>}

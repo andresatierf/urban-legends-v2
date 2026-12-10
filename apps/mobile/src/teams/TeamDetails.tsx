@@ -73,15 +73,15 @@ function LoadedTeamDetails({
       <View className="gap-1">
         <Text
           accessibilityRole="header"
-          className="font-heading text-2xl font-semibold text-foreground"
+          className="font-sans text-heading font-semibold text-foreground"
         >
           {team.name}
         </Text>
         <View className="flex-row gap-4">
-          <Text className="font-sans text-muted-foreground">
+          <Text className="font-sans font-regular text-muted-foreground">
             {m["teams.memberCount"]({ count: team.memberCount, max: team.teamSize.max })}
           </Text>
-          <Text className="font-sans text-muted-foreground">
+          <Text className="font-sans font-regular text-muted-foreground">
             {m[`teams.joinPolicy.${team.joinPolicy}`]()}
           </Text>
         </View>
@@ -90,7 +90,7 @@ function LoadedTeamDetails({
       <View className="gap-3">
         <Text
           accessibilityRole="header"
-          className="font-heading text-lg font-semibold text-foreground"
+          className="font-sans text-title font-semibold text-foreground"
         >
           {m["teams.roster"]()}
         </Text>
@@ -103,15 +103,15 @@ function LoadedTeamDetails({
             <View className="flex-row items-center gap-3">
               <UserIdentity user={member.user} />
               {member.role === "captain" && (
-                <Text className="font-sans text-sm font-medium text-primary">
+                <Text className="font-sans text-body font-semibold text-primary">
                   {m["teams.role.captain"]()}
                 </Text>
               )}
-              <Text className="ml-auto font-sans text-sm text-card-foreground">
+              <Text className="ml-auto font-sans text-body font-regular text-card-foreground">
                 {m["standings.points"]({ count: memberPoints.get(member.userId) ?? 0 })}
               </Text>
             </View>
-            <Text className="font-sans text-sm text-muted-foreground">
+            <Text className="font-sans text-body font-regular text-muted-foreground">
               {m["teams.joinedOn"]({ date: formatInstant(member.joinedAt, competition.timezone) })}
             </Text>
             {memberActions?.(member, team)}
@@ -122,7 +122,7 @@ function LoadedTeamDetails({
         <View className="gap-3">
           <Text
             accessibilityRole="header"
-            className="font-heading text-lg font-semibold text-foreground"
+            className="font-sans text-title font-semibold text-foreground"
           >
             {m["teams.formerMembers"]()}
           </Text>
@@ -133,7 +133,7 @@ function LoadedTeamDetails({
               className="flex-row items-center gap-3 rounded-lg border border-border bg-card p-4"
             >
               <UserIdentity user={former.user} />
-              <Text className="ml-auto font-sans text-sm text-card-foreground">
+              <Text className="ml-auto font-sans text-body font-regular text-card-foreground">
                 {m["standings.points"]({ count: former.total })}
               </Text>
             </View>
@@ -141,8 +141,10 @@ function LoadedTeamDetails({
         </View>
       )}
       <View testID="team-awards" className="flex-row items-center gap-3">
-        <Text className="font-sans text-muted-foreground">{m["teams.teamAwards"]()}</Text>
-        <Text className="ml-auto font-sans text-sm text-foreground">
+        <Text className="font-sans font-regular text-muted-foreground">
+          {m["teams.teamAwards"]()}
+        </Text>
+        <Text className="ml-auto font-sans text-body font-regular text-foreground">
           {m["standings.points"]({ count: points.teamAwards })}
         </Text>
       </View>

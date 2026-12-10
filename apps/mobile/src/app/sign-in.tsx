@@ -79,7 +79,7 @@ export default function SignIn() {
     <View className="flex-1 justify-center gap-4 bg-background p-6">
       <Text
         accessibilityRole="header"
-        className="font-heading text-2xl font-semibold text-foreground"
+        className="font-sans text-heading font-semibold text-foreground"
       >
         {m["session.signInTitle"]()}
       </Text>
@@ -103,7 +103,7 @@ export default function SignIn() {
       )}
 
       {failed && (
-        <Text accessibilityLiveRegion="polite" className="font-sans text-destructive">
+        <Text accessibilityLiveRegion="polite" className="font-sans font-regular text-destructive">
           {m["session.signInFailed"]()}
         </Text>
       )}
@@ -136,7 +136,7 @@ function EmailStep({
           keyboardType="email-address"
           textContentType="emailAddress"
           editable={!busy}
-          className="rounded-md border border-input bg-background px-3 py-2 font-sans text-foreground"
+          className="rounded-lg border border-input bg-background px-3 py-2 font-sans font-regular text-foreground"
         />
       </Field>
       <Button
@@ -165,7 +165,7 @@ function CodeStep({
 }) {
   return (
     <>
-      <Text className="font-sans text-muted-foreground">
+      <Text className="font-sans font-regular text-muted-foreground">
         {m["session.codeSentTo"]({ email: emailAddress })}
       </Text>
       <Field label={m["session.codeLabel"]()}>
@@ -180,7 +180,7 @@ function CodeStep({
           keyboardType="number-pad"
           textContentType="oneTimeCode"
           editable={!busy}
-          className="rounded-md border border-input bg-background px-3 py-2 font-sans text-foreground"
+          className="rounded-lg border border-input bg-background px-3 py-2 font-sans font-regular text-foreground"
         />
       </Field>
       <Button
@@ -194,7 +194,9 @@ function CodeStep({
         disabled={busy}
         className="items-center py-2"
       >
-        <Text className="font-sans text-primary">{m["session.useAnotherEmail"]()}</Text>
+        <Text className="font-sans font-regular text-primary">
+          {m["session.useAnotherEmail"]()}
+        </Text>
       </Pressable>
     </>
   );
@@ -203,7 +205,7 @@ function CodeStep({
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <View className="gap-1">
-      <Text className="font-sans font-medium text-foreground">{label}</Text>
+      <Text className="font-sans font-semibold text-foreground">{label}</Text>
       {children}
     </View>
   );
@@ -224,9 +226,9 @@ function Button({
       accessibilityState={{ disabled }}
       onPress={onPress}
       disabled={disabled}
-      className={`items-center rounded-md bg-primary px-4 py-3 ${disabled ? "opacity-50" : ""}`}
+      className={`items-center rounded-lg bg-primary px-4 py-3 ${disabled ? "opacity-50" : ""}`}
     >
-      <Text className="font-sans font-medium text-primary-foreground">{label}</Text>
+      <Text className="font-sans font-semibold text-primary-foreground">{label}</Text>
     </Pressable>
   );
 }

@@ -31,7 +31,7 @@ export function ConfirmSheet({
 
   return (
     <Sheet title={title} onClose={onClose}>
-      <Text className="font-sans text-foreground">{body}</Text>
+      <Text className="font-sans font-regular text-foreground">{body}</Text>
       <ActionButton label={confirmLabel} pending={pending} onPress={() => void confirm()} />
       <InlineRefusal message={message} />
     </Sheet>
