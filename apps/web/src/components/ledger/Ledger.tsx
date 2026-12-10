@@ -3,14 +3,14 @@ import type { api } from "@urban-legends/backend/api";
 import { getLocale, m } from "@urban-legends/i18n";
 import type { FunctionReturnType } from "convex/server";
 import type { ReactNode } from "react";
+import { RowList, rowTitleLink } from "~/components/ListRow";
+import { ShowMore } from "~/components/ShowMore";
 import { EmptyState } from "~/components/states";
-import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
-import { UserIdentity } from "~/components/UserIdentity";
+import { UserIdentity, userName } from "~/components/UserIdentity";
 import { useCompetitionScope } from "~/lib/competitionScope";
 import { formatInstant } from "~/lib/datetime";
 import { ledgerTarget } from "~/lib/ledgerTarget";
-import { cn } from "~/lib/utils";
 
 type LedgerRowView = FunctionReturnType<typeof api.ledger.listForTeam>["rows"][number];
 type LedgerPage<Row> = { rows: Row[]; hasMore: boolean };
@@ -34,62 +34,89 @@ function signedAmount(amount: number): string {
 }
 
 /**
- * One Ledger row, shared by every Ledger list: when it happened in the
- * Competition's zone, the User or the Team as a whole, its source (or the label
- * an Entry or Mission row names itself by), the signed amount (muted on a
- * Reversal), the authored reason, and a Reversed marker. `team` names the
- * row's Team in a list that mixes them; `children` is the row's own actions.
+ * docs/design/components.md#domain-components: one Ledger row, shared by every
+ * Ledger list. The signed points (`tabular-nums`), its source link (or the
+ * label an Entry or Mission row names itself by), the Team in a list that
+ * mixes them, the User or the Team as a whole, when it happened in the
+ * Competition's zone, and the authored reason. A Reversal reads "Reversal of
+ * {source}" and is never reversible; the row it undid says "Reversed" as muted
+ * text, linking to it. `onReverse` offers Reverse, named by the row's subject.
  */
 export function LedgerRow({
   row,
   timeZone,
   team,
-  children,
+  onReverse,
 }: {
   row: LedgerRowView;
   timeZone: string;
   team?: string;
-  children?: ReactNode;
+  onReverse?: (() => void) | undefined;
 }) {
   const source = row.label ?? SOURCE_NAME[row.sourceKind]();
   const { competition } = useCompetitionScope();
   const target = ledgerTarget(competition._id, row.href);
+  const name = row.reversal ? m["ledger.reversalOf"]({ source }) : source;
+  const subject = row.user === undefined ? (team ?? m["ledger.team"]()) : userName(row.user);
   return (
-    <li className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
-      <span
-        className={cn("w-16 font-semibold tabular-nums", row.reversal && "text-muted-foreground")}
-      >
+    <li
+      id={rowAnchor(row.ledgerId)}
+      className="flex min-h-(--row-height) flex-wrap items-center gap-x-4 gap-y-1 border-b border-border py-2"
+    >
+      <span className="w-12 shrink-0 text-right font-semibold tabular-nums">
         {signedAmount(row.amount)}
       </span>
-      <div className="flex min-w-0 flex-1 flex-col gap-1">
+      <div className="flex min-w-0 flex-1 basis-64 flex-col gap-1">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          {target === undefined ? (
+            <span className="font-semibold">{name}</span>
+          ) : (
+            <Link to={target} className={rowTitleLink}>
+              {name}
+            </Link>
+          )}
+          {row.reversedBy !== undefined && (
+            <a
+              href={`#${rowAnchor(row.reversedBy)}`}
+              className="text-caption text-muted-foreground underline underline-offset-4"
+            >
+              {m["ledger.reversed"]()}
+            </a>
+          )}
+        </div>
+        {row.reason !== undefined && <p className="text-body break-words">{row.reason}</p>}
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-muted-foreground">
           {team !== undefined && <span className="font-semibold">{team}</span>}
           {row.user === undefined ? (
             <span>{m["ledger.team"]()}</span>
           ) : (
             <UserIdentity user={row.user} />
           )}
-          {target === undefined ? (
-            <span className="text-body text-muted-foreground">{source}</span>
-          ) : (
-            <Link to={target} className="text-body text-primary underline-offset-4 hover:underline">
-              {source}
-            </Link>
-          )}
-          {row.reversed && <Badge variant="secondary">{m["ledger.reversed"]()}</Badge>}
+          <span>{formatInstant(row.occurredAt, timeZone)}</span>
         </div>
-        {row.reason !== undefined && <p className="text-body break-words">{row.reason}</p>}
-        <span className="text-caption text-muted-foreground">
-          {formatInstant(row.occurredAt, timeZone)}
-        </span>
       </div>
-      {children}
+      {onReverse !== undefined && !row.reversal && (
+        <Button
+          variant="outline"
+          size="sm"
+          aria-label={m["ledger.reverseRow"]({
+            source: row.reason ?? source,
+            amount: signedAmount(row.amount),
+            subject,
+          })}
+          onClick={onReverse}
+        >
+          {m["ledger.reverse"]()}
+        </Button>
+      )}
     </li>
   );
 }
 
+const rowAnchor = (ledgerId: string) => `ledger-${ledgerId}`;
+
 /**
- * A Ledger list, newest first, with "Show more" while older rows remain. Each
+ * A Ledger list, newest first, with Show more while older rows remain. Each
  * row renders through `renderRow`, which wraps a LedgerRow.
  */
 export function LedgerList<Row extends LedgerRowView>({
@@ -104,20 +131,8 @@ export function LedgerList<Row extends LedgerRowView>({
   if (page.rows.length === 0)
     return <EmptyState title={m["ledger.emptyTitle"]()} body={m["ledger.emptyBody"]()} />;
   return (
-    <>
-      <ul
-        aria-label={m["ledger.title"]()}
-        className="flex flex-col divide-y rounded-lg ring-1 ring-foreground/10"
-      >
-        {page.rows.map(renderRow)}
-      </ul>
-      {page.hasMore && (
-        <div>
-          <Button variant="outline" onClick={onShowMore}>
-            {m["ledger.showMore"]()}
-          </Button>
-        </div>
-      )}
-    </>
+    <ShowMore shown={page.rows.length} hasMore={page.hasMore} onShowMore={onShowMore}>
+      <RowList label={m["ledger.title"]()}>{page.rows.map(renderRow)}</RowList>
+    </ShowMore>
   );
 }

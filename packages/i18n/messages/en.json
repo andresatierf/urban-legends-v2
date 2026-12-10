@@ -578,7 +578,6 @@
   "entry.emptyTitle": "No entries yet",
   "entry.emptyBody": "Entries your team records show up here.",
   "entry.needsMeEmptyBody": "Nothing is waiting on your evidence.",
-  "entry.showMore": "Show more",
   "entry.status.incomplete": "Incomplete",
   "entry.status.pending": "Pending review",
   "entry.status.approved": "Approved",
@@ -758,7 +757,6 @@
   "ledger.source.missionClaim": "Mission",
   "ledger.source.adjustment": "Adjustment",
   "ledger.reversed": "Reversed",
-  "ledger.showMore": "Show more",
   "ledger.emptyTitle": "No points yet",
   "ledger.emptyBody": "Points awarded or taken away appear here.",
   "ledger.signInPrompt": "Sign in to see this team's points history.",
@@ -959,5 +957,15 @@
   ],
   "missionClaim.rejectTitle": "Reject this claim",
   "missionClaim.approved": "Claim approved.",
-  "missionClaim.rejected": "Claim rejected."
+  "missionClaim.rejected": "Claim rejected.",
+  "list.showMore": "Show more",
+  "list.moreShown": "{count} more shown",
+  "list.allShown": "All {count} shown",
+  "standings.tied": "tied",
+  "ledger.reversalOf": "Reversal of {source}",
+  "page.title": "{page} · {competition} · Urban Legends",
+  "page.titleNoCompetition": "{page} · Urban Legends",
+  "ledger.reverseRow": "Reverse {source}, {amount} for {subject}",
+  "entry.showMore": "Show more",
+  "ledger.showMore": "Show more"
 }

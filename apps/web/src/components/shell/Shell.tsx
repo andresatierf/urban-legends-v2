@@ -84,7 +84,7 @@ export function Shell({ competition, grants, children }: Props) {
               <>
                 <InboxBell />
                 <Link to="/profile" className="rounded-sm p-1 hover:bg-accent">
-                  <UserIdentity user={user} showName={false} />
+                  <UserIdentity user={user} showName={false} size="large" />
                 </Link>
               </>
             )}
