@@ -5,12 +5,15 @@ import {
   missionIssues,
 } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
-import { type FormEvent, type ReactNode, useId, useState } from "react";
-import { Field } from "~/components/CompetitionDetailsFields";
-import { FieldError, fieldControl } from "~/components/FormFields";
-import { Refusal, useRefusal } from "~/components/Refusal";
+import { type FormEvent, useState } from "react";
 import { Button } from "~/components/ui/button";
+import { Checkbox } from "~/components/ui/checkbox";
+import { Field } from "~/components/ui/field";
+import { Input, Textarea } from "~/components/ui/input";
 import { wallTime, zonedInstant } from "~/lib/datetime";
+import { useInvalidFocus } from "~/lib/invalidFocus";
+import { useRefusal } from "~/lib/refusal";
+import { InlineAlert } from "~/components/ui/inline-alert";
 
 // The one form `manage/missions/new` and a Mission's page share. The window is
 // wall times in the Competition's zone, which the form names; the limit is a
@@ -85,10 +88,12 @@ export function MissionForm({
   refusalText,
   readOnly = false,
 }: Props) {
-  const id = useId();
   const [values, setValues] = useState(initial);
   const [issues, setIssues] = useState<MissionIssue[]>([]);
+  // A window refusal sits on the date that breaks it: an empty start, else the end.
+  const [windowOn, setWindowOn] = useState<"startsAt" | "endsAt">("endsAt");
   const [pending, setPending] = useState(false);
+  const [formRef, focusFirstInvalid] = useInvalidFocus();
   const { refused, refuse, clear } = useRefusal(refusalText);
 
   const set = (change: Partial<MissionValues>) =>
@@ -99,7 +104,8 @@ export function MissionForm({
     const draft = draftOf(values, timeZone);
     const found = missionIssues(draft);
     setIssues(found);
-    if (found.length > 0) return;
+    setWindowOn(Number.isNaN(draft.startsAt) ? "startsAt" : "endsAt");
+    if (found.length > 0) return focusFirstInvalid();
     setPending(true);
     clear();
     onSubmit(draft)
@@ -111,43 +117,26 @@ export function MissionForm({
     const issue = issues.find((candidate) => candidate.field === field);
     return issue === undefined ? null : m[`error.${issue.code}`]();
   };
-  // The control's error wiring, so the refusal is read with the field.
-  const described = (field: MissionField) =>
-    issueOf(field) === null
-      ? {}
-      : { "aria-invalid": true, "aria-describedby": `${id}-${field}-error` };
-  const error = (field: MissionField) => (
-    <FieldError id={`${id}-${field}-error`} error={issueOf(field)} />
-  );
 
   return (
-    <form noValidate onSubmit={submit} className="flex flex-col gap-6">
-      <FieldWithError error={error("title")}>
-        <Field id={`${id}-title`} label={m["mission.manage.title"]()}>
-          <input
-            id={`${id}-title`}
-            value={values.title}
-            disabled={readOnly}
-            onChange={(e) => set({ title: e.target.value })}
-            className={fieldControl}
-            {...described("title")}
-          />
-        </Field>
-      </FieldWithError>
+    <form ref={formRef} noValidate onSubmit={submit} className="flex flex-col gap-6">
+      <Field label={m["mission.manage.title"]()} error={issueOf("title")}>
+        <Input
+          value={values.title}
+          disabled={readOnly}
+          onChange={(e) => set({ title: e.target.value })}
+          className="max-w-sm"
+        />
+      </Field>
 
-      <FieldWithError error={error("description")}>
-        <Field id={`${id}-description`} label={m["mission.criterion"]()}>
-          <textarea
-            id={`${id}-description`}
-            value={values.description}
-            disabled={readOnly}
-            onChange={(e) => set({ description: e.target.value })}
-            rows={4}
-            className={`${fieldControl} h-auto py-2`}
-            {...described("description")}
-          />
-        </Field>
-      </FieldWithError>
+      <Field label={m["mission.criterion"]()} error={issueOf("description")}>
+        <Textarea
+          value={values.description}
+          disabled={readOnly}
+          onChange={(e) => set({ description: e.target.value })}
+          rows={4}
+        />
+      </Field>
 
       <div className="flex flex-col gap-3">
         <p className="text-body text-muted-foreground">
@@ -155,64 +144,58 @@ export function MissionForm({
         </p>
         <div className="grid gap-4 sm:grid-cols-2">
           {(["startsAt", "endsAt"] as const).map((key) => (
-            <Field key={key} id={`${id}-${key}`} label={m[`mission.manage.${key}`]()}>
-              <input
-                id={`${id}-${key}`}
+            <Field
+              key={key}
+              label={m[`mission.manage.${key}`]()}
+              error={key === windowOn ? issueOf("window") : null}
+            >
+              <Input
                 type="datetime-local"
                 value={values[key]}
                 disabled={readOnly}
                 onChange={(e) => set({ [key]: e.target.value })}
-                className={fieldControl}
-                {...described("window")}
               />
             </Field>
           ))}
         </div>
-        {error("window")}
       </div>
 
-      <FieldWithError error={error("points")}>
-        <Field id={`${id}-points`} label={m["mission.manage.pointsLabel"]()}>
-          <input
-            id={`${id}-points`}
-            type="number"
-            inputMode="numeric"
-            min={1}
-            value={values.points}
-            disabled={readOnly}
-            onChange={(e) => set({ points: e.target.value })}
-            className={fieldControl}
-            {...described("points")}
-          />
-        </Field>
-      </FieldWithError>
+      <Field label={m["mission.manage.pointsLabel"]()} error={issueOf("points")}>
+        <Input
+          type="number"
+          inputMode="numeric"
+          min={1}
+          value={values.points}
+          disabled={readOnly}
+          onChange={(e) => set({ points: e.target.value })}
+          className="max-w-sm"
+        />
+      </Field>
 
-      <FieldWithError error={error("maxCompletionsPerTeam")}>
-        <Field id={`${id}-limit`} label={m["mission.manage.limitLabel"]()}>
-          <input
-            id={`${id}-limit`}
+      <div className="flex flex-col gap-2">
+        <Field label={m["mission.manage.limitLabel"]()} error={issueOf("maxCompletionsPerTeam")}>
+          <Input
             type="number"
             inputMode="numeric"
             min={1}
             value={values.unlimited ? "" : values.limit}
             disabled={readOnly || values.unlimited}
             onChange={(e) => set({ limit: e.target.value })}
-            className={fieldControl}
-            {...described("maxCompletionsPerTeam")}
+            className="max-w-sm"
           />
         </Field>
-        <label className="flex items-center gap-2 text-body">
-          <input
-            type="checkbox"
-            checked={values.unlimited}
-            disabled={readOnly}
-            onChange={(e) => set({ unlimited: e.target.checked })}
-          />
-          {m["mission.manage.unlimited"]()}
-        </label>
-      </FieldWithError>
+        {readOnly ? (
+          values.unlimited && (
+            <p className="text-body text-muted-foreground">{m["mission.manage.unlimited"]()}</p>
+          )
+        ) : (
+          <Checkbox checked={values.unlimited} onCheckedChange={(unlimited) => set({ unlimited })}>
+            {m["mission.manage.unlimited"]()}
+          </Checkbox>
+        )}
+      </div>
 
-      <Refusal refused={refused} />
+      <InlineAlert focus={refused}>{refused?.text}</InlineAlert>
       {!readOnly && (
         <div>
           <Button type="submit" pending={pending}>
@@ -221,14 +204,5 @@ export function MissionForm({
         </div>
       )}
     </form>
-  );
-}
-
-function FieldWithError({ children, error }: { children: ReactNode; error: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-2">
-      {children}
-      {error}
-    </div>
   );
 }

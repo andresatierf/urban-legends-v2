@@ -5,6 +5,7 @@ import type { TestBackend } from "@urban-legends/backend/testing";
 import type { Configuration } from "@urban-legends/domain";
 import { toast } from "sonner";
 import { afterEach, describe, expect, test } from "vitest";
+import { expectInvalidFocus } from "./controls";
 import { renderAt } from "./renderAt";
 import { makeDraft, seedAdmin, seedFixtures, setStatus } from "./seed";
 
@@ -87,17 +88,19 @@ describe("editing the Configuration", () => {
     expect(competition.config.scoring.tiers[0]!.points.individual).toBe(4);
   });
 
-  test("shows an issue on its field, and Save stays disabled and writes nothing", async () => {
+  test("shows an issue on its field; Save stays enabled, focuses it and writes nothing", async () => {
     const { t, seeded } = await openEditor();
 
     setField("Team size", "Minimum", "6");
 
-    expect(field("Team size", "Minimum").getAttribute("aria-invalid")).toBe("true");
     expect(
       within(group("Team size")).getByText("The minimum can't be above the maximum."),
     ).toBeTruthy();
-    expect(saveButton().disabled).toBe(true);
+    expect(saveButton().disabled).toBe(false);
     fireEvent.click(saveButton());
+    await waitFor(() =>
+      expectInvalidFocus(field("Team size", "Minimum"), "The minimum can't be above the maximum."),
+    );
     expect(await versionRows(t, seeded.c2026)).toHaveLength(1);
   });
 

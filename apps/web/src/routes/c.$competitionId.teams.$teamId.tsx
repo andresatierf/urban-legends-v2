@@ -12,14 +12,15 @@ import { ConfirmDialog } from "~/components/ConfirmDialog";
 import { LoadingView, NotFound, RouteError } from "~/components/states";
 import { type JoinPolicy, TeamFields, teamNameIssue } from "~/components/TeamFields";
 import { Button, buttonVariants } from "~/components/ui/button";
-import { Refusal, useWrite } from "~/components/Refusal";
 import { Dialog, DialogActions } from "~/components/ui/dialog";
 import { MenuItem, MenuPopup } from "~/components/ui/menu";
 import { UserIdentity, userName } from "~/components/UserIdentity";
 import { useCompetitionScope } from "~/lib/competitionScope";
 import { formatInstant } from "~/lib/datetime";
-import { refusalCode } from "~/lib/refusal";
+import { useFieldRefusal } from "~/lib/invalidFocus";
+import { refusalCode, useWrite } from "~/lib/refusal";
 import { teamActions } from "~/lib/teamActions";
+import { InlineAlert } from "~/components/ui/inline-alert";
 
 export const Route = createFileRoute("/c/$competitionId/teams/$teamId")({
   component: TeamPage,
@@ -382,31 +383,25 @@ function EditTeamForm({ team, onSaved }: { team: Team; onSaved: () => void }) {
   const update = useMutation(api.teams.update);
   const [name, setName] = useState(team.name);
   const [joinPolicy, setJoinPolicy] = useState<JoinPolicy>(team.joinPolicy);
-  const { pending, issue, check, refused, run } = useWrite();
-  const id = useId();
+  const { pending, refused, run } = useWrite();
+  const { formRef, error, refuse } = useFieldRefusal();
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (check(teamNameIssue(name))) {
-      run(() => update({ teamId: team.teamId, name: name.trim(), joinPolicy }), { done: onSaved });
-    }
+    if (refuse(teamNameIssue(name))) return;
+    run(() => update({ teamId: team.teamId, name: name.trim(), joinPolicy }), { done: onSaved });
   };
 
   return (
-    <form noValidate onSubmit={submit} className="flex flex-col gap-4">
+    <form ref={formRef} noValidate onSubmit={submit} className="flex flex-col gap-4">
       <TeamFields
-        id={id}
         name={name}
         onNameChange={setName}
+        nameError={error}
         joinPolicy={joinPolicy}
         onJoinPolicyChange={setJoinPolicy}
       />
-      {issue !== null && (
-        <p role="alert" className="text-body text-destructive">
-          {issue}
-        </p>
-      )}
-      <Refusal refused={refused} />
+      <InlineAlert focus={refused}>{refused?.text}</InlineAlert>
       <DialogActions submit={m["teams.save"]()} pending={pending} />
     </form>
   );

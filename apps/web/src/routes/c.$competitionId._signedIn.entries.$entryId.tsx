@@ -24,6 +24,7 @@ import { formatInstant } from "~/lib/datetime";
 import { entryRefusalText, refusalCode } from "@urban-legends/domain";
 import { useSession } from "~/lib/session";
 import { useUploadImage } from "~/lib/uploadImage";
+import { InlineAlert } from "~/components/ui/inline-alert";
 import { Badge } from "~/components/ui/badge";
 import { statusBadge } from "~/lib/statusBadge";
 
@@ -230,15 +231,8 @@ function FulfilDialog({
     >
       <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
         <EvidencePicker value={images} onChange={setImages} />
-        {error !== null && (
-          <p role="alert" className="text-body text-destructive">
-            {error}
-          </p>
-        )}
-        <DialogActions
-          submit={m["entry.submitEvidence"]()}
-          pending={pending || options === undefined}
-        />
+        <InlineAlert focus>{error}</InlineAlert>
+        <DialogActions submit={m["entry.submitEvidence"]()} pending={pending} />
       </form>
     </Dialog>
   );

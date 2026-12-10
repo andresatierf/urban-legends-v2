@@ -4,16 +4,18 @@ import type { Id } from "@urban-legends/backend/dataModel";
 import { ADJUSTMENT_REASON_MAX, can } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
-import { Field, input } from "~/components/CompetitionDetailsFields";
-import { FieldError, SelectField } from "~/components/FormFields";
 import { LinkedEntriesPicker } from "~/components/missions/LinkedEntriesPicker";
 import { Button } from "~/components/ui/button";
-import { Refusal, useWrite } from "~/components/Refusal";
 import { Dialog, DialogActions } from "~/components/ui/dialog";
+import { Field } from "~/components/ui/field";
+import { InlineAlert } from "~/components/ui/inline-alert";
+import { Textarea } from "~/components/ui/input";
+import { Select } from "~/components/ui/select";
 import { useCompetitionScope } from "~/lib/competitionScope";
-import { refusalCode } from "~/lib/refusal";
+import { useInvalidFocus } from "~/lib/invalidFocus";
+import { refusalCode, useWrite } from "~/lib/refusal";
 
 type Mission = { missionId: Id<"missions">; competitionId: Id<"competitions">; timezone: string };
 
@@ -50,40 +52,12 @@ const noteIssue = (note: string) => {
     : null;
 };
 
-function TeamSelect({
-  id,
-  teams,
-  value,
-  onChange,
-}: {
-  id: string;
-  teams: { teamId: Id<"teams">; name: string }[];
-  value: Id<"teams"> | undefined;
-  onChange: (teamId: Id<"teams"> | undefined) => void;
-}) {
-  return (
-    <SelectField
-      id={id}
-      label={m["mission.recordCompletion.team"]()}
-      value={value ?? ""}
-      onChange={(next) => onChange(teams.find((team) => team.teamId === next)?.teamId)}
-    >
-      {teams.map((team) => (
-        <option key={team.teamId} value={team.teamId}>
-          {team.name}
-        </option>
-      ))}
-    </SelectField>
-  );
-}
-
 // The live Teams the viewer may review, so their own is left out unless they
 // are an Admin; the Team's linkable Entries follow the pick. The note is
 // required, on the Ledger's reason rule, and refused inline with no write; any
 // other refusal (`completionLimitReached`, a link gone stale) is an alert above
 // the actions, and the dialog stays.
 function RecordForm({ mission }: { mission: Mission }) {
-  const id = useId();
   const navigate = useNavigate();
   const { grants } = useCompetitionScope();
   const record = useMutation(api.missionClaims.record);
@@ -95,7 +69,9 @@ function RecordForm({ mission }: { mission: Mission }) {
   const teamId = picked ?? teams[0]?.teamId;
   const [note, setNote] = useState("");
   const [linked, setLinked] = useState<Id<"entries">[]>([]);
+  const [teamError, setTeamError] = useState<string | null>(null);
   const { pending, issue: error, setIssue, check, refused, run } = useWrite();
+  const [formRef, focusFirstInvalid] = useInvalidFocus();
 
   const opened = (claimId: Id<"missionClaims">) => {
     toast.success(m["mission.recordCompletion.recorded"]());
@@ -107,13 +83,17 @@ function RecordForm({ mission }: { mission: Mission }) {
   // A bad note is the form's own error; anything else is the alert.
   const onField = (thrown: unknown) => {
     const bad = refusalCode(thrown) === "invalidReason";
-    if (bad) setIssue(noteIssue(""));
+    if (bad) {
+      setIssue(noteIssue(""));
+      focusFirstInvalid();
+    }
     return bad;
   };
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!check(noteIssue(note)) || teamId === undefined) return;
+    setTeamError(teamId === undefined ? m["mission.recordCompletion.teamRequired"]() : null);
+    if (!check(noteIssue(note)) || teamId === undefined) return focusFirstInvalid();
     const args = {
       missionId: mission.missionId,
       teamId,
@@ -124,28 +104,24 @@ function RecordForm({ mission }: { mission: Mission }) {
   };
 
   return (
-    <form noValidate onSubmit={submit} className="flex flex-col gap-4">
-      <TeamSelect
-        id={`${id}-team`}
-        teams={teams}
-        value={teamId}
-        onChange={(next) => {
-          setPicked(next);
-          // Another Team's Entries are not this one's.
-          setLinked([]);
-        }}
-      />
-      <Field id={`${id}-note`} label={m["mission.recordCompletion.note"]()}>
-        <textarea
-          id={`${id}-note`}
-          value={note}
-          rows={3}
-          aria-invalid={error !== null}
-          aria-describedby={error === null ? undefined : `${id}-note-error`}
-          onChange={(event) => setNote(event.target.value)}
-          className={`${input} max-w-none py-2`}
+    <form ref={formRef} noValidate onSubmit={submit} className="flex flex-col gap-4">
+      <Field label={m["mission.recordCompletion.team"]()} error={teamError}>
+        <Select
+          value={teamId ?? ""}
+          onValueChange={(next) => {
+            setPicked(teams.find((team) => team.teamId === next)?.teamId);
+            // Another Team's Entries are not this one's.
+            setLinked([]);
+          }}
+          options={teams.map((team) => ({ value: team.teamId, label: team.name }))}
         />
-        <FieldError id={`${id}-note-error`} error={error} />
+      </Field>
+      <Field
+        label={m["mission.recordCompletion.note"]()}
+        error={error}
+        limit={{ length: note.trim().length, max: ADJUSTMENT_REASON_MAX }}
+      >
+        <Textarea value={note} onChange={(event) => setNote(event.target.value)} />
       </Field>
       {teamId !== undefined && (
         <LinkedEntriesPicker
@@ -157,11 +133,8 @@ function RecordForm({ mission }: { mission: Mission }) {
           onChange={setLinked}
         />
       )}
-      <Refusal refused={refused} />
-      <DialogActions
-        submit={m["mission.recordCompletion.submit"]()}
-        pending={pending || teamId === undefined}
-      />
+      <InlineAlert focus={refused}>{refused?.text}</InlineAlert>
+      <DialogActions submit={m["mission.recordCompletion.submit"]()} pending={pending} />
     </form>
   );
 }

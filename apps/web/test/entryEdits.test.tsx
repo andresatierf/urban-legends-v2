@@ -6,6 +6,7 @@ import { type FunctionReference, getFunctionName } from "convex/server";
 import { ConvexError } from "convex/values";
 import { toast } from "sonner";
 import { afterEach, describe, expect, test } from "vitest";
+import { chooseOption } from "./controls";
 import { renderAt } from "./renderAt";
 import { seedFixtures, seedTeam, seedUser, setStatus } from "./seed";
 
@@ -181,7 +182,7 @@ describe("inline edit", () => {
       "2026-03-12T10:00",
     );
 
-    fireEvent.change(form.getByLabelText("Tier"), { target: { value: "urbanSports" } });
+    await chooseOption(form.getByRole("combobox", { name: "Tier" }), "Urban Sports");
     fireEvent.change(form.getByLabelText("When it happened"), {
       target: { value: "2026-03-13T08:15" },
     });

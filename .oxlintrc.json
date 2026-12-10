@@ -67,6 +67,7 @@
         "jsx-a11y/scope": "error",
         "jsx-a11y/tabindex-no-positive": "error",
         "contracts-web/icon-button-has-label": "error",
+        "contracts-web/no-disabled-submit": "error",
         "contracts-web/no-error-toast": "error",
         "contracts-web/no-toast-action": "error"
       }

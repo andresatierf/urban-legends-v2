@@ -4,6 +4,7 @@ import type { Id } from "@urban-legends/backend/dataModel";
 import type { TestBackend } from "@urban-legends/backend/testing";
 import { toast } from "sonner";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { checkedOf, chooseOption, descriptionOf } from "./controls";
 import { renderAt } from "./renderAt";
 import { seedFixtures, seedReviewer, seedTeam, seedUser } from "./seed";
 
@@ -276,11 +277,12 @@ describe("Record Entry", () => {
     const { router, seeded, t } = await openForm();
     expect(main().getByText("Times in Europe/Lisbon")).toBeTruthy();
     // The viewer is always on the roster, first, and can't be taken off.
-    const you = main().getByRole("checkbox", { name: "Alpha Lead (you)" }) as HTMLInputElement;
-    expect(you.checked).toBe(true);
-    expect(you.disabled).toBe(true);
+    const you = main().getByRole("checkbox", { name: "Alpha Lead (you)" });
+    expect(checkedOf(you)).toBe(true);
+    expect(you.getAttribute("aria-disabled")).toBe("true");
+    expect(descriptionOf(you)).toBe("You record this Entry, so you take part in it.");
 
-    fireEvent.change(main().getByLabelText("Tier"), { target: { value: "urbanSports" } });
+    await chooseOption(main().getByRole("combobox", { name: "Tier" }), "Urban Sports");
     fillWhen("2026-03-12T10:00");
     fireEvent.change(main().getByLabelText("Description (optional)"), {
       target: { value: "River loop" },

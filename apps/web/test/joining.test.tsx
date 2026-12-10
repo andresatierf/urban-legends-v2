@@ -6,6 +6,7 @@ import type { CompetitionStatus } from "@urban-legends/domain";
 import { getFunctionName } from "convex/server";
 import { toast } from "sonner";
 import { afterEach, describe, expect, test } from "vitest";
+import { expectInvalidFocus } from "./controls";
 import { renderAt } from "./renderAt";
 import { seedAdmin, seedFixtures, seedJoinRequest, seedTeam, seedUser, setStatus } from "./seed";
 
@@ -200,8 +201,11 @@ describe("the Teams list's join actions", () => {
     });
     click(dialog().getByRole("button", { name: "Send" }));
 
-    expect((await dialog().findByRole("alert")).textContent).toBe(
-      "The message can be at most 280 characters.",
+    await waitFor(() =>
+      expectInvalidFocus(
+        dialog().getByLabelText("Message (optional)"),
+        "The message can be at most 280 characters.",
+      ),
     );
     expect(called(mutation, "joinRequests:request")).toBe(false);
   });
@@ -456,7 +460,14 @@ describe("the Requests page", () => {
       fireEvent.change(dialog().getByRole("searchbox", { name: "Search by name or email" }), {
         target: { value: query },
       });
-    expect(send().disabled).toBe(true);
+    // Send is never disabled: with no one picked it says so on the search, and focuses it.
+    click(send());
+    await waitFor(() =>
+      expectInvalidFocus(
+        dialog().getByRole("searchbox", { name: "Search by name or email" }),
+        "Pick someone to invite first.",
+      ),
+    );
 
     search("rita@");
     expect(await dialog().findByText("No one matches that search.")).toBeTruthy();
@@ -464,14 +475,12 @@ describe("the Requests page", () => {
     search("Ri");
     const rita = await dialog().findByRole("button", { name: "Rita" });
     expect(dialog().queryByRole("button", { name: "Rivals Lead" })).toBeNull();
-    expect(send().disabled).toBe(true);
 
     click(rita);
     expect(rita.getAttribute("aria-pressed")).toBe("true");
     fireEvent.change(dialog().getByLabelText("Message (optional)"), {
       target: { value: "Join us" },
     });
-    expect(send().disabled).toBe(false);
     click(send());
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
