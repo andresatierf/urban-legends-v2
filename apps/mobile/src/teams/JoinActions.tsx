@@ -56,7 +56,9 @@ export function InviteActions({
 
   return (
     <View className="gap-2">
-      {message !== undefined && <Text className="font-sans text-card-foreground">{message}</Text>}
+      {message !== undefined && (
+        <Text className="font-sans font-regular text-card-foreground">{message}</Text>
+      )}
       <DecisionButtons
         rejectLabel={m["teams.decline"]()}
         pending={refusal.pending}
@@ -75,7 +77,7 @@ export function RequestedActions({ joinRequestId }: { joinRequestId: Id<"joinReq
 
   return (
     <View className="gap-2">
-      <Text className="font-sans text-muted-foreground">{m["teams.requested"]()}</Text>
+      <Text className="font-sans font-regular text-muted-foreground">{m["teams.requested"]()}</Text>
       <ActionButton
         label={m["teams.cancelRequest"]()}
         variant="outline"
@@ -129,14 +131,14 @@ export function MessageInput({
 }) {
   return (
     <View className="gap-2">
-      <Text className="font-sans font-medium text-foreground">{m["teams.messageLabel"]()}</Text>
+      <Text className="font-sans font-semibold text-foreground">{m["teams.messageLabel"]()}</Text>
       <TextInput
         accessibilityLabel={m["teams.messageLabel"]()}
         value={value}
         onChangeText={onChangeText}
         maxLength={JOIN_MESSAGE_MAX}
         multiline
-        className="rounded-md border border-input bg-background px-3 py-2 font-sans text-foreground"
+        className="rounded-lg border border-input bg-background px-3 py-2 font-sans font-regular text-foreground"
       />
     </View>
   );

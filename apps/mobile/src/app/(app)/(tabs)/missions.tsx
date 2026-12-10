@@ -21,18 +21,20 @@ export default function Missions() {
   if (missions === undefined) return <LoadingView />;
   return (
     <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-4 p-6">
-      <Text className="font-sans text-sm text-muted-foreground">
+      <Text className="font-sans text-body font-regular text-muted-foreground">
         {m["competition.timesIn"]({ timezone: competition.timezone })}
       </Text>
       {missions.length === 0 ? (
         <View className="gap-1">
           <Text
             accessibilityRole="header"
-            className="font-heading text-lg font-semibold text-foreground"
+            className="font-sans text-title font-semibold text-foreground"
           >
             {m["mission.emptyTitle"]()}
           </Text>
-          <Text className="font-sans text-muted-foreground">{m["mission.emptyBody"]()}</Text>
+          <Text className="font-sans font-regular text-muted-foreground">
+            {m["mission.emptyBody"]()}
+          </Text>
         </View>
       ) : (
         missions.map((row) => (
@@ -55,20 +57,20 @@ function MissionRow({ row, timezone }: { row: Row; timezone: string }) {
         className="gap-2 rounded-lg border border-border bg-card p-4"
       >
         <View className="flex-row items-start justify-between gap-3">
-          <Text className="flex-1 font-sans font-medium text-card-foreground">{row.title}</Text>
-          <Text className="font-sans text-sm font-medium text-card-foreground">
+          <Text className="flex-1 font-sans font-semibold text-card-foreground">{row.title}</Text>
+          <Text className="font-sans text-body font-semibold text-card-foreground">
             {m["mission.points"]({ count: row.points })}
           </Text>
         </View>
-        <Text className="font-sans text-sm text-muted-foreground">
+        <Text className="font-sans text-body font-regular text-muted-foreground">
           {missionWindow(row, timezone)}
         </Text>
         <View className="flex-row items-center justify-between gap-3">
-          <Text className="font-sans text-sm text-muted-foreground">
+          <Text className="font-sans text-body font-regular text-muted-foreground">
             {MISSION_STATUS_LABEL[row.status]()}
           </Text>
           {row.claimState !== undefined && (
-            <Text className="font-sans text-sm font-medium text-primary">
+            <Text className="font-sans text-body font-semibold text-primary">
               {teamClaimStateText(row.claimState)}
             </Text>
           )}

@@ -20,8 +20,8 @@ export function EmptyState({
   if (section) {
     return (
       <View className="gap-1">
-        <Text className="font-sans font-medium text-foreground">{title}</Text>
-        <Text className="font-sans text-muted-foreground">{body}</Text>
+        <Text className="font-sans font-semibold text-foreground">{title}</Text>
+        <Text className="font-sans font-regular text-muted-foreground">{body}</Text>
         {actions !== undefined && <View className="mt-2 gap-3">{actions}</View>}
       </View>
     );
@@ -30,11 +30,11 @@ export function EmptyState({
     <View className="flex-1 justify-center gap-2 bg-background p-6">
       <Text
         accessibilityRole="header"
-        className="font-heading text-2xl font-semibold text-foreground"
+        className="font-sans text-heading font-semibold text-foreground"
       >
         {title}
       </Text>
-      <Text className="font-sans text-muted-foreground">{body}</Text>
+      <Text className="font-sans font-regular text-muted-foreground">{body}</Text>
       {actions !== undefined && <View className="mt-4 gap-3">{actions}</View>}
     </View>
   );

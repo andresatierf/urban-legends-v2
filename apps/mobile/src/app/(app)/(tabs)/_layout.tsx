@@ -33,10 +33,14 @@ export default function CompetitionTabs() {
     <Tabs
       key={competition._id}
       screenOptions={{
-        headerStyle: { backgroundColor: colors.card },
-        headerTintColor: colors.foreground,
-        tabBarStyle: { backgroundColor: colors.card, borderTopColor: colors.border },
-        tabBarActiveTintColor: colors.primary,
+        headerStyle: { backgroundColor: colors["--background"] },
+        headerTintColor: colors["--foreground"],
+        tabBarStyle: {
+          backgroundColor: colors["--background"],
+          borderTopColor: colors["--border"],
+        },
+        tabBarActiveTintColor: colors["--primary"],
+        tabBarInactiveTintColor: colors["--muted-foreground"],
       }}
     >
       <Tabs.Screen name="index" options={tab(m["shell.tabHome"](), "tab-home")} />

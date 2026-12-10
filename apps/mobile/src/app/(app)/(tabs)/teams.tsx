@@ -88,13 +88,13 @@ function TeamRow({
     >
       <Link href={{ pathname: "/teams/[teamId]", params: { teamId: row.teamId } }} asChild>
         <Pressable accessibilityRole="link" className="gap-2">
-          <Text className="font-sans font-medium text-card-foreground">{row.name}</Text>
+          <Text className="font-sans font-semibold text-card-foreground">{row.name}</Text>
           <UserIdentity user={row.captain} />
           <View className="flex-row gap-4">
-            <Text className="font-sans text-muted-foreground">
+            <Text className="font-sans font-regular text-muted-foreground">
               {m["teams.memberCount"]({ count: row.memberCount, max: row.max })}
             </Text>
-            <Text className="font-sans text-muted-foreground">
+            <Text className="font-sans font-regular text-muted-foreground">
               {m[`teams.joinPolicy.${row.joinPolicy}`]()}
             </Text>
           </View>
@@ -130,7 +130,9 @@ function RelationAction({ row }: { row: Row }) {
 // A relation with nothing pending: refused, already on the Team, or none yet.
 function SettledRelation({ kind, row }: { kind: "rejected" | "member" | "none"; row: Row }) {
   if (kind === "rejected")
-    return <Text className="font-sans text-muted-foreground">{m["teams.rejected"]()}</Text>;
+    return (
+      <Text className="font-sans font-regular text-muted-foreground">{m["teams.rejected"]()}</Text>
+    );
   if (kind === "member") return null;
   return <JoinOption row={row} />;
 }
@@ -140,7 +142,9 @@ function JoinOption({ row }: { row: Row }) {
   const option = joinOption(row);
 
   if (option === "full")
-    return <Text className="font-sans text-muted-foreground">{m["teams.full"]()}</Text>;
+    return (
+      <Text className="font-sans font-regular text-muted-foreground">{m["teams.full"]()}</Text>
+    );
   if (option === "none") return null;
   return (
     <>

@@ -4,7 +4,8 @@ import { m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
 import { getPermissionsAsync, PermissionStatus } from "expo-notifications";
 import { type ReactNode, useEffect, useState } from "react";
-import { AppState, Linking, Pressable, ScrollView, Switch, Text, View } from "react-native";
+import { AppState, Linking, Pressable, ScrollView, Text, View } from "react-native";
+import { Switch } from "../../components/Switch";
 import { InlineRefusal, useInlineRefusal } from "../../components/InlineRefusal";
 import { type Locale, useLocale } from "../../i18n/I18nProvider";
 import { type ThemePreference, useTheme } from "../../theme/ThemeProvider";
@@ -98,15 +99,15 @@ function PushPreferences() {
       ))}
       {permission === PermissionStatus.DENIED && (
         <>
-          <Text className="font-sans text-muted-foreground">
+          <Text className="font-sans font-regular text-muted-foreground">
             {m["pushPreferences.systemDenied"]()}
           </Text>
           <Pressable
             accessibilityRole="button"
             onPress={() => void Linking.openSettings()}
-            className="rounded-md border border-border bg-card px-4 py-3"
+            className="rounded-lg border border-border bg-card px-4 py-3"
           >
-            <Text className="font-sans text-card-foreground">
+            <Text className="font-sans font-regular text-card-foreground">
               {m["pushPreferences.openSettings"]()}
             </Text>
           </Pressable>
@@ -153,8 +154,8 @@ function PreferenceSwitch({
 
   return (
     <View className="gap-1">
-      <View className="flex-row items-center justify-between rounded-md border border-border bg-card px-4 py-3">
-        <Text className="font-sans text-card-foreground">{label}</Text>
+      <View className="flex-row items-center justify-between rounded-lg border border-border bg-card px-4 py-3">
+        <Text className="font-sans font-regular text-card-foreground">{label}</Text>
         <Switch
           accessibilityLabel={label}
           value={value}
@@ -172,7 +173,7 @@ function Group({ title, children }: { title: string; children: ReactNode }) {
     <View className="gap-3">
       <Text
         accessibilityRole="header"
-        className="font-heading text-lg font-semibold text-foreground"
+        className="font-sans text-title font-semibold text-foreground"
       >
         {title}
       </Text>
@@ -198,9 +199,9 @@ function Choice({
       accessibilityState={{ selected, disabled }}
       disabled={disabled}
       onPress={onPress}
-      className={`rounded-md border bg-card px-4 py-3 ${selected ? "border-primary" : "border-border"}`}
+      className={`rounded-lg border bg-card px-4 py-3 ${selected ? "border-primary" : "border-border"}`}
     >
-      <Text className="font-sans text-card-foreground">{label}</Text>
+      <Text className="font-sans font-regular text-card-foreground">{label}</Text>
     </Pressable>
   );
 }

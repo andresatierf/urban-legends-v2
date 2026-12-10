@@ -44,7 +44,7 @@ export function TeamLedger({
     >
       <Text
         accessibilityRole="header"
-        className="font-heading text-lg font-semibold text-foreground"
+        className="font-sans text-title font-semibold text-foreground"
       >
         {m["ledger.title"]()}
       </Text>
@@ -107,24 +107,24 @@ function LedgerRowView({ row }: { row: LedgerRow }) {
       <View className="flex-row items-center gap-3">
         <LedgerWho user={row.user} />
         <Text
-          className={`ml-auto font-sans font-medium ${row.reversal ? "text-muted-foreground" : "text-card-foreground"}`}
+          className={`ml-auto font-sans font-semibold ${row.reversal ? "text-muted-foreground" : "text-card-foreground"}`}
         >
           {signedAmount(row.amount)}
         </Text>
       </View>
       <View className="flex-row flex-wrap gap-x-2">
         <LedgerSource row={row} />
-        <Text className="font-sans text-sm text-muted-foreground">
+        <Text className="font-sans text-body font-regular text-muted-foreground">
           {formatInstant(row.occurredAt, competition.timezone)}
         </Text>
         {row.reversed && (
-          <Text className="font-sans text-sm font-medium text-primary">
+          <Text className="font-sans text-body font-semibold text-primary">
             {m["ledger.reversed"]()}
           </Text>
         )}
       </View>
       {row.reason !== undefined && (
-        <Text className="font-sans text-sm text-card-foreground">{row.reason}</Text>
+        <Text className="font-sans text-body font-regular text-card-foreground">{row.reason}</Text>
       )}
     </View>
   );
@@ -133,19 +133,19 @@ function LedgerRowView({ row }: { row: LedgerRow }) {
 // The member a row credits, or "Team" for a Team-level award.
 function LedgerWho({ user }: { user: LedgerRow["user"] }) {
   if (user !== undefined) return <UserIdentity user={user} />;
-  return <Text className="font-sans font-medium text-card-foreground">{m["ledger.team"]()}</Text>;
+  return <Text className="font-sans font-semibold text-card-foreground">{m["ledger.team"]()}</Text>;
 }
 
 function LedgerSource({ row }: { row: LedgerRow }) {
   const source = row.label ?? SOURCE_NAME[row.sourceKind]();
   const target = ledgerTarget(row.href);
   if (target === undefined)
-    return <Text className="font-sans text-sm text-muted-foreground">{source}</Text>;
+    return <Text className="font-sans text-body font-regular text-muted-foreground">{source}</Text>;
 
   return (
     <Link href={target} asChild>
       <Pressable accessibilityRole="link">
-        <Text className="font-sans text-sm text-primary">{source}</Text>
+        <Text className="font-sans text-body font-regular text-primary">{source}</Text>
       </Pressable>
     </Link>
   );

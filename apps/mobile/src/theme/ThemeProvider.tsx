@@ -2,6 +2,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
 import { Uniwind } from "uniwind";
 import { holdSplash } from "../splash";
+import { useBoldText } from "./boldText";
 import { readStoredTheme, THEME_STORAGE_KEY, type ThemePreference } from "./preference";
 
 export type { ThemePreference };
@@ -20,6 +21,7 @@ const ThemeContext = createContext<ThemeContextValue | null>(null);
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [preference, setPreference] = useState<ThemePreference>("system");
   const [ready, setReady] = useState(false);
+  useBoldText();
 
   useEffect(() => {
     readStoredTheme(AsyncStorage).then((stored) => {

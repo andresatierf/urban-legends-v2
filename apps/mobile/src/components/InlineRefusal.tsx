@@ -36,7 +36,7 @@ export function useInlineRefusal(describe: (error: unknown) => string = refusalM
 export function InlineRefusal({ message }: { message: string | undefined }) {
   if (message === undefined) return null;
   return (
-    <Text accessibilityLiveRegion="polite" className="font-sans text-destructive">
+    <Text accessibilityLiveRegion="polite" className="font-sans font-regular text-destructive">
       {message}
     </Text>
   );
