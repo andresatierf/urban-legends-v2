@@ -80,8 +80,9 @@
       // submit differently; a shared hook would only rename useState.
       "dup:5d33ab55:2",
       // Each app maps the shared tokens to utilities in its own `@theme inline` (ADR-0008, ADR-0012,
-      // docs/design/tokens.md#per-app), so the colour mapping is the same list on web and mobile.
-      "dup:a5cfe83e:2", // --color-* mapping, apps/web/src/styles.css and apps/mobile/global.css
+      // docs/design/tokens.md#per-app), so the colour and type-scale mappings are the same lists on web and mobile.
+      "dup:57f8f1fe:2", // --color-* mapping, apps/web/src/styles.css and apps/mobile/global.css
+      "dup:9a70fa81:2", // --text-* type-scale mapping, same files
     ],
   },
   "circularDependencies": {
