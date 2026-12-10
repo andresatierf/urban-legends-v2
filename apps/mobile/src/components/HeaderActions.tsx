@@ -2,14 +2,17 @@ import { api } from "@urban-legends/backend/api";
 import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
 import { Link } from "expo-router";
+import { Bell } from "lucide-react-native";
 import { Pressable, Text, View } from "react-native";
 import { unreadBadge } from "../notifications/badge";
 import { useSession } from "../session/session";
+import { useThemeColors } from "../theme/colors";
 import { UserIdentity } from "./UserIdentity";
 
 /** Every tab's header: the Inbox bell with its unread count, then the viewer's avatar into Profile. */
 export function HeaderActions() {
   const session = useSession();
+  const colors = useThemeColors();
   const badge = unreadBadge(useQuery(api.notifications.unreadCount, {}));
 
   return (
@@ -22,7 +25,7 @@ export function HeaderActions() {
           }
           hitSlop={8}
         >
-          <Text className="text-title text-foreground">🔔</Text>
+          <Bell size={20} color={colors["--foreground"]} aria-hidden />
           {badge !== undefined && (
             <Text
               testID="inbox-badge"
