@@ -4,9 +4,12 @@ import type { Doc, Id } from "@urban-legends/backend/dataModel";
 import { can } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { Shell } from "~/components/shell/Shell";
 import { Forbidden, LoadingView } from "~/components/states";
+import { Checkbox } from "~/components/ui/checkbox";
+import { Field } from "~/components/ui/field";
+import { Input } from "~/components/ui/input";
 import { UserIdentity } from "~/components/UserIdentity";
 import { toastRefusal } from "~/lib/refusal";
 import { useSession } from "~/lib/session";
@@ -31,9 +34,6 @@ const ROLES: { role: SystemRole; label: () => string }[] = [
   { role: "admin", label: m["role.admin"] },
 ];
 
-const input =
-  "h-9 w-full max-w-sm rounded-sm border border-input bg-transparent px-3 text-body outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30";
-
 // listUsers refuses a non-Admin, so it is only asked once the gate above has
 // passed. The search box stays mounted while each new query loads, or it would
 // lose focus on every keystroke. The checkboxes read the live list, so a refused
@@ -43,7 +43,6 @@ function UsersAdmin({ viewerId }: { viewerId: Id<"users"> }) {
   const users = useQuery(api.systemRoles.listUsers, query.trim() === "" ? {} : { query });
   const grant = useMutation(api.systemRoles.grant);
   const revoke = useMutation(api.systemRoles.revoke);
-  const searchId = useId();
 
   const toggle = (userId: Id<"users">, role: SystemRole, on: boolean) =>
     (on ? grant : revoke)({ userId, role }).catch(toastRefusal);
@@ -51,18 +50,14 @@ function UsersAdmin({ viewerId }: { viewerId: Id<"users"> }) {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
       <h1 className="text-heading font-semibold tracking-tight">{m["page.adminUsers"]()}</h1>
-      <div className="flex flex-col gap-2">
-        <label htmlFor={searchId} className="text-body font-semibold">
-          {m["users.search"]()}
-        </label>
-        <input
-          id={searchId}
+      <Field label={m["users.search"]()}>
+        <Input
           type="search"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          className={input}
+          className="max-w-sm"
         />
-      </div>
+      </Field>
       {users === undefined ? (
         <LoadingView />
       ) : (
@@ -89,20 +84,14 @@ function UsersAdmin({ viewerId }: { viewerId: Id<"users"> }) {
                     // An Admin may not revoke their own Admin role; the server refuses it too.
                     const locked = role === "admin" && user.userId === viewerId;
                     return (
-                      <label
+                      <Checkbox
                         key={role}
-                        title={locked ? m["adminUsers.ownAdminLocked"]() : undefined}
-                        className="flex items-center gap-2 text-body"
+                        checked={user.systemRoles.includes(role)}
+                        onCheckedChange={(on) => toggle(user.userId, role, on)}
+                        {...(locked && { disabledReason: m["adminUsers.ownAdminLocked"]() })}
                       >
-                        <input
-                          type="checkbox"
-                          checked={user.systemRoles.includes(role)}
-                          disabled={locked}
-                          onChange={(event) => toggle(user.userId, role, event.target.checked)}
-                          className="accent-primary"
-                        />
                         {label()}
-                      </label>
+                      </Checkbox>
                     );
                   })}
                 </div>

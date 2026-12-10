@@ -10,17 +10,20 @@ import {
 } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useMutation } from "convex/react";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useState } from "react";
 import {
   CompetitionDetailsFields,
-  detailsError,
+  type DetailsIssues,
   detailsInstants,
+  detailsIssues,
   NO_DETAILS,
 } from "~/components/CompetitionDetailsFields";
-import { RadioOption } from "~/components/RadioOption";
 import { Shell } from "~/components/shell/Shell";
 import { Forbidden } from "~/components/states";
 import { Button } from "~/components/ui/button";
+import { Field } from "~/components/ui/field";
+import { Radio, RadioGroup } from "~/components/ui/radio-group";
+import { useInvalidFocus } from "~/lib/invalidFocus";
 import { toastRefusal } from "~/lib/refusal";
 import { useSession } from "~/lib/session";
 
@@ -52,9 +55,9 @@ function NewCompetitionForm({ userTimezone }: { userTimezone: string | undefined
   const navigate = useNavigate();
   const [start, setStart] = useState<Start>("2026");
   const [details, setDetails] = useState(NO_DETAILS);
-  const [error, setError] = useState<string | null>(null);
+  const [issues, setIssues] = useState<DetailsIssues>({});
   const [pending, setPending] = useState(false);
-  const id = useId();
+  const [formRef, focusFirstInvalid] = useInvalidFocus();
 
   const timezone =
     start === "blank"
@@ -67,9 +70,9 @@ function NewCompetitionForm({ userTimezone }: { userTimezone: string | undefined
     event.preventDefault();
     const { name, description } = details;
     const at = detailsInstants(details.dates, timezone);
-    const refused = detailsError(name, at);
-    setError(refused);
-    if (refused !== null) return;
+    const refused = detailsIssues(name, at);
+    setIssues(refused);
+    if (Object.keys(refused).length > 0) return focusFirstInvalid();
 
     setPending(true);
     create({
@@ -90,41 +93,39 @@ function NewCompetitionForm({ userTimezone }: { userTimezone: string | undefined
   };
 
   return (
-    <form noValidate onSubmit={submit} className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
+    <form
+      ref={formRef}
+      noValidate
+      onSubmit={submit}
+      className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6"
+    >
       <h1 className="text-heading font-semibold tracking-tight">{m["page.newCompetition"]()}</h1>
 
-      <fieldset className="flex flex-col gap-3">
-        <legend className="mb-2 text-body font-semibold">
-          {m["newCompetition.startingPoint"]()}
-        </legend>
-        {PRESET_KEYS.map((key) => (
-          <RadioOption
-            key={key}
-            id={`${id}-${key}`}
-            name="start"
-            checked={start === key}
-            onChange={() => setStart(key)}
-            label={PRESETS[key].label}
-            description={PRESETS[key].description}
+      <Field label={m["newCompetition.startingPoint"]()} group>
+        <RadioGroup value={start} onValueChange={setStart}>
+          {PRESET_KEYS.map((key) => (
+            <Radio
+              key={key}
+              value={key}
+              label={PRESETS[key].label}
+              description={PRESETS[key].description}
+            />
+          ))}
+          <Radio
+            value="blank"
+            label={m["newCompetition.blank"]()}
+            description={m["newCompetition.blankDescription"]()}
           />
-        ))}
-        <RadioOption
-          id={`${id}-blank`}
-          name="start"
-          checked={start === "blank"}
-          onChange={() => setStart("blank")}
-          label={m["newCompetition.blank"]()}
-          description={m["newCompetition.blankDescription"]()}
-        />
-      </fieldset>
+        </RadioGroup>
+      </Field>
 
-      <CompetitionDetailsFields value={details} onChange={setDetails} timezone={timezone} />
+      <CompetitionDetailsFields
+        value={details}
+        onChange={setDetails}
+        timezone={timezone}
+        issues={issues}
+      />
 
-      {error !== null && (
-        <p role="alert" className="text-body text-destructive">
-          {error}
-        </p>
-      )}
       <div>
         <Button type="submit" size="lg" disabled={pending}>
           {m["newCompetition.create"]()}

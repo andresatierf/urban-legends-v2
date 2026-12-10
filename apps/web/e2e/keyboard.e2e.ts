@@ -65,7 +65,7 @@ test.describe("shell", () => {
     }
   });
 
-  test.fixme("a highlighted Combobox item shows the inset ring (#272)", async ({ page }) => {
+  test("a highlighted Combobox item shows the inset ring", async ({ page }) => {
     await page.goto("/profile");
     await settle(page);
     await page.getByRole("combobox", { name: "Display timezone" }).click();
@@ -76,11 +76,22 @@ test.describe("shell", () => {
 test.describe("forms", () => {
   test.use({ storageState: ADMIN_STATE });
 
-  test.fixme("submitting empty focuses the first invalid field (#281)", async ({ page }) => {
+  test("submitting empty focuses the first invalid field", async ({ page }) => {
     await page.goto("/competitions/new");
     await settle(page);
     const form = page.locator("main form");
     await expectFirstInvalidFocused(form, form.getByRole("button", { name: "Create competition" }));
+    await expect(form.getByRole("textbox", { name: "Name" })).toBeFocused();
+  });
+
+  test("a highlighted Select item shows the inset ring", async ({ page }) => {
+    const competitionId = await createCompetition(page, "Keyboard Select Cup");
+    await page.goto(`/c/${competitionId}/manage/ledger`);
+    await settle(page);
+    const team = page.locator("main").getByRole("combobox", { name: "Team" });
+    await team.focus();
+    await page.keyboard.press("Enter");
+    await expectInsetHighlight(page, page.getByRole("listbox"));
   });
 
   test.fixme("removing a Tier hands focus forward, never to <body> (#281)", async ({ page }) => {

@@ -4,6 +4,7 @@ import type { Doc, Id } from "@urban-legends/backend/dataModel";
 import type { TestBackend } from "@urban-legends/backend/testing";
 import { toast } from "sonner";
 import { afterEach, describe, expect, test } from "vitest";
+import { chooseOption, expectInvalidFocus, optionNamesOf } from "./controls";
 import { renderAt } from "./renderAt";
 import { ledgerTotal, seedAdmin, seedFixtures, seedReviewer, seedTeam } from "./seed";
 
@@ -424,26 +425,26 @@ describe("Record completion", () => {
     return within(await screen.findByRole("dialog", { name: "Record a completion" }));
   }
 
-  const teamOptions = (dialog: ReturnType<typeof within>) =>
-    within(dialog.getByLabelText("Team"))
-      .getAllByRole("option")
-      .map((option) => option.textContent);
+  const teamPicker = (dialog: ReturnType<typeof within>) =>
+    dialog.getByRole("combobox", { name: "Team" });
 
   test("records an approved completion for the picked Team with a note and its Entries", async () => {
     const { t, seeded, router } = await renderAt(missionPath, { as: REVIEWER, seed: seedOpen });
     await mainHeading("Stairs");
 
     const dialog = await openDialog();
-    expect(teamOptions(dialog)).toEqual(["Alpha", "Bravo", "Night Owls"]);
-    fireEvent.change(dialog.getByLabelText("Team"), { target: { value: seeded.bravo } });
+    expect(await optionNamesOf(teamPicker(dialog))).toEqual(["Alpha", "Bravo", "Night Owls"]);
+    await chooseOption(teamPicker(dialog), "Bravo");
     const linked = within(await dialog.findByRole("group", { name: "Linked entries" }));
     const boxes = await linked.findAllByRole("checkbox");
     expect(boxes).toHaveLength(1);
     fireEvent.click(boxes[0]!);
 
-    // The note is required.
+    // The note is required, and Record focuses it.
     fireEvent.click(dialog.getByRole("button", { name: "Record" }));
-    expect(await dialog.findByText("A note needs 1 to 200 characters.")).toBeTruthy();
+    await waitFor(() =>
+      expectInvalidFocus(dialog.getByLabelText("Note"), "A note needs 1 to 200 characters."),
+    );
 
     fireEvent.change(dialog.getByLabelText("Note"), {
       target: { value: "Saw them climb every one." },
@@ -477,7 +478,7 @@ describe("Record completion", () => {
     await mainHeading("Stairs");
 
     const dialog = await openDialog();
-    expect(teamOptions(dialog)).toEqual(["Bravo", "Night Owls"]);
+    expect(await optionNamesOf(teamPicker(dialog))).toEqual(["Bravo", "Night Owls"]);
   });
 
   test("works on a closed Mission too", async () => {
@@ -502,7 +503,7 @@ describe("Record completion", () => {
     await mainHeading("Stairs");
 
     const dialog = await openDialog();
-    fireEvent.change(dialog.getByLabelText("Team"), { target: { value: seeded.bravo } });
+    await chooseOption(teamPicker(dialog), "Bravo");
     fireEvent.change(dialog.getByLabelText("Note"), { target: { value: "Again" } });
     fireEvent.click(dialog.getByRole("button", { name: "Record" }));
 

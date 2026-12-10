@@ -2,6 +2,7 @@ import { Dialog } from "@base-ui/react/dialog";
 import { m } from "@urban-legends/i18n";
 import type { FormEvent, ReactNode } from "react";
 import { Button, buttonVariants } from "~/components/ui/button";
+import { InlineAlert } from "~/components/ui/inline-alert";
 
 const popup =
   "fixed top-1/2 left-1/2 z-50 flex w-md max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-lg bg-background p-6 shadow-elevation ring-1 ring-foreground/10 outline-none";
@@ -17,7 +18,7 @@ export function FormDialog({
   onSubmit,
   error,
   submitLabel,
-  submitDisabled,
+  pending,
   children,
 }: {
   open: boolean;
@@ -26,7 +27,8 @@ export function FormDialog({
   onSubmit: (event: FormEvent) => Promise<void>;
   error: string | null;
   submitLabel: string;
-  submitDisabled: boolean;
+  /** A request is in flight: the one time Submit is natively disabled. */
+  pending: boolean;
   children: ReactNode;
 }) {
   return (
@@ -41,16 +43,12 @@ export function FormDialog({
             className="flex flex-col gap-4"
           >
             {children}
-            {error !== null && (
-              <p role="alert" className="text-body text-destructive">
-                {error}
-              </p>
-            )}
+            {error !== null && <InlineAlert focus>{error}</InlineAlert>}
             <div className="flex justify-end gap-2">
               <Dialog.Close className={buttonVariants({ variant: "outline" })}>
                 {m["common.cancel"]()}
               </Dialog.Close>
-              <Button type="submit" disabled={submitDisabled}>
+              <Button type="submit" disabled={pending}>
                 {submitLabel}
               </Button>
             </div>

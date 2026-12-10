@@ -2,10 +2,11 @@ import { createFileRoute, Navigate, useNavigate } from "@tanstack/react-router";
 import { api } from "@urban-legends/backend/api";
 import { m } from "@urban-legends/i18n";
 import { useMutation } from "convex/react";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { type JoinPolicy, TeamFields, teamNameIssue } from "~/components/TeamFields";
 import { Button } from "~/components/ui/button";
 import { type ScopedCompetition, useCompetitionScope } from "~/lib/competitionScope";
+import { useFieldRefusal } from "~/lib/invalidFocus";
 import { toastRefusal } from "~/lib/refusal";
 
 export const Route = createFileRoute("/c/$competitionId/_signedIn/teams/new")({
@@ -37,16 +38,13 @@ function NewTeamForm({ competition }: { competition: ScopedCompetition }) {
   const navigate = useNavigate();
   const [name, setName] = useState("");
   const [joinPolicy, setJoinPolicy] = useState<JoinPolicy>("open");
-  const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const id = useId();
+  const { formRef, error, refuse } = useFieldRefusal();
   const competitionId = competition._id;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const refused = teamNameIssue(name);
-    setError(refused);
-    if (refused !== null) return;
+    if (refuse(teamNameIssue(name))) return;
 
     setPending(true);
     create({ competitionId, name: name.trim(), joinPolicy })
@@ -58,22 +56,22 @@ function NewTeamForm({ competition }: { competition: ScopedCompetition }) {
   };
 
   return (
-    <form noValidate onSubmit={submit} className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
+    <form
+      ref={formRef}
+      noValidate
+      onSubmit={submit}
+      className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6"
+    >
       <h1 className="text-heading font-semibold tracking-tight">{m["teams.newTitle"]()}</h1>
 
       <TeamFields
-        id={id}
         name={name}
         onNameChange={setName}
+        nameError={error}
         joinPolicy={joinPolicy}
         onJoinPolicyChange={setJoinPolicy}
       />
 
-      {error !== null && (
-        <p role="alert" className="text-body text-destructive">
-          {error}
-        </p>
-      )}
       <div>
         <Button type="submit" size="lg" disabled={pending}>
           {m["teams.submit"]()}

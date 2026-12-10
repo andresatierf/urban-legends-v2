@@ -52,14 +52,17 @@ export function FormDialog({
   );
 }
 
-/** Cancel and a submit button, closing the dialog they sit in. */
-export function DialogActions({ submit, disabled }: { submit: string; disabled: boolean }) {
+/**
+ * Cancel and a submit button, closing the dialog they sit in. Submit is never
+ * disabled for validation, only while its request is `pending`.
+ */
+export function DialogActions({ submit, pending }: { submit: string; pending: boolean }) {
   return (
     <div className="flex justify-end gap-2">
       <Dialog.Close type="button" className={buttonVariants({ variant: "outline" })}>
         {m["common.cancel"]()}
       </Dialog.Close>
-      <Button type="submit" disabled={disabled}>
+      <Button type="submit" disabled={pending}>
         {submit}
       </Button>
     </div>

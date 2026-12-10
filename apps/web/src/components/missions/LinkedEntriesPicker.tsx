@@ -6,6 +6,8 @@ import type { FunctionReturnType } from "convex/server";
 import { useRef, useState } from "react";
 import { EntryStatusBadge } from "~/components/entries/EntryParts";
 import { Button } from "~/components/ui/button";
+import { Checkbox, CheckboxGroup } from "~/components/ui/checkbox";
+import { Field } from "~/components/ui/field";
 import { formatInstant } from "~/lib/datetime";
 
 const PAGE = 20;
@@ -44,8 +46,7 @@ export function LinkedEntriesPicker({
   const page = result ?? last.current;
 
   return (
-    <fieldset className="flex flex-col gap-2">
-      <legend className="mb-2 text-body font-semibold">{m["missionClaim.linkedEntries"]()}</legend>
+    <Field label={m["missionClaim.linkedEntries"]()} group>
       {page === undefined ? (
         <p className="text-body text-muted-foreground">{m["common.loading"]()}</p>
       ) : page.rows.length === 0 ? (
@@ -55,26 +56,22 @@ export function LinkedEntriesPicker({
             : m["mission.recordCompletion.noLinkable"]()}
         </p>
       ) : (
-        page.rows.map((entry) => (
-          <label key={entry.entryId} className="inline-flex flex-wrap items-center gap-2 text-body">
-            <input
-              type="checkbox"
-              checked={value.includes(entry.entryId)}
-              onChange={(event) =>
-                onChange((current) =>
-                  event.target.checked
-                    ? [...current, entry.entryId]
-                    : current.filter((id) => id !== entry.entryId),
-                )
-              }
-            />
-            <span className="font-semibold">{entry.tierLabel}</span>
-            <span className="text-muted-foreground">
-              {formatInstant(entry.occurredAt, timeZone)}
-            </span>
-            <EntryStatusBadge status={entry.status} />
-          </label>
-        ))
+        <CheckboxGroup
+          value={value}
+          onValueChange={(next) => onChange(() => next as Id<"entries">[])}
+        >
+          {page.rows.map((entry) => (
+            <Checkbox key={entry.entryId} value={entry.entryId}>
+              <span className="flex flex-wrap items-center gap-2">
+                <span className="font-semibold">{entry.tierLabel}</span>
+                <span className="text-muted-foreground">
+                  {formatInstant(entry.occurredAt, timeZone)}
+                </span>
+                <EntryStatusBadge status={entry.status} />
+              </span>
+            </Checkbox>
+          ))}
+        </CheckboxGroup>
       )}
       {page?.hasMore === true && (
         <div>
@@ -88,6 +85,6 @@ export function LinkedEntriesPicker({
           </Button>
         </div>
       )}
-    </fieldset>
+    </Field>
   );
 }

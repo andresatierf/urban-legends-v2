@@ -17,13 +17,15 @@ import {
   DATE_FIELDS,
   type DateKey,
   type Details,
-  detailsError,
+  type DetailsIssues,
+  detailsIssues,
   detailsInstants,
 } from "~/components/CompetitionDetailsFields";
 import { StatusBadge } from "~/components/StatusBadge";
 import { Button, buttonVariants } from "~/components/ui/button";
 import { type ScopedCompetition, useCompetitionScope } from "~/lib/competitionScope";
 import { wallTime } from "~/lib/datetime";
+import { useInvalidFocus } from "~/lib/invalidFocus";
 import { toastRefusal } from "~/lib/refusal";
 
 export const Route = createFileRoute("/c/$competitionId/_signedIn/manage/")({
@@ -59,8 +61,9 @@ function storedDetails(competition: ScopedCompetition): Details {
 function DetailsForm({ competition }: { competition: ScopedCompetition }) {
   const updateDetails = useMutation(api.competitions.updateDetails);
   const [details, setDetails] = useState(() => storedDetails(competition));
-  const [error, setError] = useState<string | null>(null);
+  const [issues, setIssues] = useState<DetailsIssues>({});
   const [pending, setPending] = useState(false);
+  const [formRef, focusFirstInvalid] = useInvalidFocus();
   const headingId = useId();
   const ended = competition.status === "ended";
 
@@ -71,9 +74,9 @@ function DetailsForm({ competition }: { competition: ScopedCompetition }) {
     event.preventDefault();
     const { name, description } = details;
     const at = detailsInstants(details.dates, competition.timezone);
-    const refused = detailsError(name, at);
-    setError(refused);
-    if (refused !== null) return;
+    const refused = detailsIssues(name, at);
+    setIssues(refused);
+    if (Object.keys(refused).length > 0) return focusFirstInvalid();
 
     setPending(true);
     updateDetails({ competitionId: competition._id, name, description, ...at })
@@ -83,7 +86,13 @@ function DetailsForm({ competition }: { competition: ScopedCompetition }) {
   };
 
   return (
-    <form noValidate onSubmit={submit} aria-labelledby={headingId} className="flex flex-col gap-6">
+    <form
+      ref={formRef}
+      noValidate
+      onSubmit={submit}
+      aria-labelledby={headingId}
+      className="flex flex-col gap-6"
+    >
       <h2 id={headingId} className={sectionHeading}>
         {m["lifecycle.details"]()}
       </h2>
@@ -98,14 +107,10 @@ function DetailsForm({ competition }: { competition: ScopedCompetition }) {
         value={details}
         onChange={setDetails}
         timezone={competition.timezone}
+        issues={issues}
         disabled={ended}
       />
 
-      {error !== null && (
-        <p role="alert" className="text-body text-destructive">
-          {error}
-        </p>
-      )}
       {!ended && (
         <div>
           <Button type="submit" size="lg" disabled={pending}>

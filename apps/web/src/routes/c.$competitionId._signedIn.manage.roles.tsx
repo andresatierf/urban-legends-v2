@@ -7,6 +7,9 @@ import type { FunctionReturnType } from "convex/server";
 import { useId, useState } from "react";
 import { EmptyState, LoadingView } from "~/components/states";
 import { Button } from "~/components/ui/button";
+import { Field } from "~/components/ui/field";
+import { Input } from "~/components/ui/input";
+import { Select } from "~/components/ui/select";
 import { UserIdentity } from "~/components/UserIdentity";
 import { useCompetitionScope } from "~/lib/competitionScope";
 import { toastRefusal } from "~/lib/refusal";
@@ -25,8 +28,6 @@ const ROLE_NAME: Record<Role, () => string> = {
 const ROLES = Object.keys(ROLE_NAME) as Role[];
 
 const sectionHeading = "text-title font-semibold";
-const input =
-  "h-9 w-full max-w-sm rounded-sm border border-input bg-transparent px-3 text-body outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30";
 const row =
   "flex flex-wrap items-center justify-between gap-3 rounded-sm p-3 ring-1 ring-foreground/10";
 
@@ -112,7 +113,6 @@ function AddPerson({
     query.trim() === "" ? "skip" : { competitionId, query },
   );
   const headingId = useId();
-  const searchId = useId();
 
   const held = new Set(holders?.map((holder) => holder.userId));
   const results = found?.filter((user) => !held.has(user.userId));
@@ -129,18 +129,9 @@ function AddPerson({
         {m["roles.addPerson"]()}
       </h2>
       <div className="flex flex-wrap items-end gap-3">
-        <div className="flex flex-1 flex-col gap-2">
-          <label htmlFor={searchId} className="text-body font-semibold">
-            {m["users.search"]()}
-          </label>
-          <input
-            id={searchId}
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            className={input}
-          />
-        </div>
+        <Field label={m["users.search"]()} className="flex-1">
+          <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
+        </Field>
         <RoleSelect label={m["roles.grantAs"]()} value={role} onChange={setRole} showLabel />
       </div>
       {results !== undefined && results.length === 0 && (
@@ -181,27 +172,13 @@ function RoleSelect({
   /** Off in a holder's row, where the label is for screen readers only. */
   showLabel?: boolean;
 }) {
-  const id = useId();
   return (
-    <div className="flex flex-col gap-2">
-      <label htmlFor={id} className={showLabel ? "text-body font-semibold" : "sr-only"}>
-        {label}
-      </label>
-      <select
-        id={id}
+    <Field label={label} hideLabel={!showLabel} className="w-48">
+      <Select
         value={value}
-        onChange={(event) => {
-          const role = ROLES.find((known) => known === event.target.value);
-          if (role !== undefined && role !== value) onChange(role);
-        }}
-        className={input}
-      >
-        {ROLES.map((known) => (
-          <option key={known} value={known}>
-            {ROLE_NAME[known]()}
-          </option>
-        ))}
-      </select>
-    </div>
+        onValueChange={(role) => role !== value && onChange(role)}
+        options={ROLES.map((known) => ({ value: known, label: ROLE_NAME[known]() }))}
+      />
+    </Field>
   );
 }

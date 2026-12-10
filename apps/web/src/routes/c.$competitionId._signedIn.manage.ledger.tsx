@@ -4,8 +4,7 @@ import type { Id } from "@urban-legends/backend/dataModel";
 import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { type ComponentProps, useId, useState } from "react";
-import { SelectField } from "~/components/FormFields";
+import { type ComponentProps, useState } from "react";
 import { PostForm, ReverseForm } from "~/components/ledger/AdjustmentForms";
 import {
   LEDGER_PAGE,
@@ -17,6 +16,8 @@ import {
 import { LoadingView } from "~/components/states";
 import { Button } from "~/components/ui/button";
 import { FormDialog } from "~/components/ui/dialog";
+import { Field } from "~/components/ui/field";
+import { Select } from "~/components/ui/select";
 import { useCompetitionScope } from "~/lib/competitionScope";
 import { useHeldPage } from "~/lib/heldPage";
 
@@ -159,6 +160,9 @@ function reversible(row: Row) {
   return row.sourceKind === "adjustment" && !row.reversal && !row.reversed;
 }
 
+/** A filter's value for no filter. */
+const ALL = "all";
+
 // The Team and source filters, deleted Teams included, and the filtered Team's total.
 function LedgerFilters({
   teams,
@@ -169,40 +173,36 @@ function LedgerFilters({
   filters: Filters;
   onChange: (filters: Filters) => void;
 }) {
-  const filterId = useId();
   const { teamId, sourceKind } = filters;
   return (
     <div className="flex flex-wrap items-end gap-3">
-      <SelectField
-        id={`${filterId}-team`}
-        label={m["ledger.filterTeam"]()}
-        value={teamId ?? ""}
-        onChange={(value) =>
-          onChange({ ...filters, teamId: teams.find((team) => team.teamId === value)?.teamId })
-        }
-      >
-        <option value="">{m["ledger.allTeams"]()}</option>
-        {teams.map((team) => (
-          <option key={team.teamId} value={team.teamId}>
-            {team.name}
-          </option>
-        ))}
-      </SelectField>
-      <SelectField
-        id={`${filterId}-source`}
-        label={m["ledger.filterSource"]()}
-        value={sourceKind ?? ""}
-        onChange={(value) =>
-          onChange({ ...filters, sourceKind: LEDGER_SOURCES.find(([kind]) => kind === value)?.[0] })
-        }
-      >
-        <option value="">{m["ledger.allSources"]()}</option>
-        {LEDGER_SOURCES.map(([kind, name]) => (
-          <option key={kind} value={kind}>
-            {name()}
-          </option>
-        ))}
-      </SelectField>
+      <Field label={m["ledger.filterTeam"]()} className="w-56">
+        <Select
+          value={teamId ?? ALL}
+          onValueChange={(value) =>
+            onChange({ ...filters, teamId: teams.find((team) => team.teamId === value)?.teamId })
+          }
+          options={[
+            { value: ALL, label: m["ledger.allTeams"]() },
+            ...teams.map((team) => ({ value: team.teamId, label: team.name })),
+          ]}
+        />
+      </Field>
+      <Field label={m["ledger.filterSource"]()} className="w-56">
+        <Select
+          value={sourceKind ?? ALL}
+          onValueChange={(value) =>
+            onChange({
+              ...filters,
+              sourceKind: LEDGER_SOURCES.find(([kind]) => kind === value)?.[0],
+            })
+          }
+          options={[
+            { value: ALL, label: m["ledger.allSources"]() },
+            ...LEDGER_SOURCES.map(([kind, name]) => ({ value: kind, label: name() })),
+          ]}
+        />
+      </Field>
       {teamId !== undefined && <TeamTotal teamId={teamId} />}
     </div>
   );

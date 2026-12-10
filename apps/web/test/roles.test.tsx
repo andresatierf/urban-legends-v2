@@ -4,6 +4,7 @@ import type { TestBackend } from "@urban-legends/backend/testing";
 import { ConvexError } from "convex/values";
 import { toast } from "sonner";
 import { afterEach, describe, expect, test } from "vitest";
+import { chooseOption } from "./controls";
 import { renderAt } from "./renderAt";
 import { seedFixtures, seedUser, setStatus } from "./seed";
 
@@ -69,7 +70,7 @@ const live = <Row extends { revokedAt?: number }>(rows: Row[]) =>
 const holders = () => within(screen.getByRole("list", { name: "People with a role" }));
 const results = () => within(screen.getByRole("list", { name: "Search results" }));
 const ritaHolder = () => within(holders().getByRole("group", { name: "Rita Reis" }));
-const roleSelect = () => ritaHolder().getByRole("combobox", { name: "Role" }) as HTMLSelectElement;
+const roleSelect = () => ritaHolder().getByRole("combobox", { name: "Role" });
 
 function search(query: string) {
   fireEvent.change(screen.getByRole("searchbox", { name: "Search by name or email" }), {
@@ -94,7 +95,7 @@ describe("the Roles page", COLD_START, () => {
 
     await addRitaFromSearch();
 
-    await waitFor(() => expect(roleSelect().value).toBe("reviewer"));
+    await waitFor(() => expect(roleSelect().textContent).toBe("Reviewer"));
     const rows = await ritaRoles(t, seeded);
     expect(rows).toHaveLength(1);
     expect(live(rows).map((row) => row.role)).toEqual(["reviewer"]);
@@ -108,9 +109,9 @@ describe("the Roles page", COLD_START, () => {
     const { t, seeded } = await openRoles((t, seeded) => grantRole(t, seeded, "reviewer"));
     await holders().findByRole("group", { name: "Rita Reis" });
 
-    fireEvent.change(roleSelect(), { target: { value: "competition_manager" } });
+    await chooseOption(roleSelect(), "Competition manager");
 
-    await waitFor(() => expect(roleSelect().value).toBe("competition_manager"));
+    await waitFor(() => expect(roleSelect().textContent).toBe("Competition manager"));
     const rows = await ritaRoles(t, seeded);
     expect(live(rows).map((row) => row.role)).toEqual(["competition_manager"]);
     expect(rows.find((row) => row.role === "reviewer")?.revokedAt).toBeTypeOf("number");
@@ -144,7 +145,7 @@ describe("the Roles page", COLD_START, () => {
 
     await addRitaFromSearch();
 
-    await waitFor(() => expect(roleSelect().value).toBe("reviewer"));
+    await waitFor(() => expect(roleSelect().textContent).toBe("Reviewer"));
     expect(live(await ritaRoles(t, seeded)).map((row) => row.role)).toEqual(["reviewer"]);
   });
 

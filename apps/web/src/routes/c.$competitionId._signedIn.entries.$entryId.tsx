@@ -228,7 +228,7 @@ function FulfilDialog({
       onSubmit={submit}
       error={error}
       submitLabel={m["entry.submitEvidence"]()}
-      submitDisabled={pending || options === undefined}
+      pending={pending}
     >
       <EvidencePicker value={images} onChange={setImages} />
     </FormDialog>

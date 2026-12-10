@@ -5,6 +5,7 @@ import type { CompetitionStatus } from "@urban-legends/domain";
 import { toast } from "sonner";
 import { afterEach, describe, expect, test } from "vitest";
 import { wallTime } from "~/lib/datetime";
+import { expectInvalidFocus } from "./controls";
 import { renderAt } from "./renderAt";
 import { seedAdmin, seedFixtures, seedPendingReviews, setStatus } from "./seed";
 
@@ -100,14 +101,14 @@ describe("the Details form", () => {
       "Check the dates: each phase has to end after it starts.",
     ],
   ] as const) {
-    test(`${what} is refused inline and leaves the row unchanged`, async () => {
+    test(`${what} is refused on its field, which takes focus, and leaves the row unchanged`, async () => {
       const { t, seeded, details } = await openLifecycle();
       const before = await row(t, seeded.c2026);
 
       fireEvent.change(details.getByLabelText(change[0]), { target: { value: change[1] } });
       fireEvent.click(details.getByRole("button", { name: "Save details" }));
 
-      expect((await details.findByRole("alert")).textContent).toBe(message);
+      await waitFor(() => expectInvalidFocus(details.getByLabelText(change[0]), message));
       expect(await row(t, seeded.c2026)).toEqual(before);
     });
   }

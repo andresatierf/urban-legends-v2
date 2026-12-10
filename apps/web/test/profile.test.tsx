@@ -4,6 +4,7 @@ import type { TestBackend } from "@urban-legends/backend/testing";
 import { ConvexError } from "convex/values";
 import { toast } from "sonner";
 import { afterEach, expect, test, vi } from "vitest";
+import { checkedOf } from "./controls";
 import { renderAt } from "./renderAt";
 
 // One real zone the domain refuses, so the real updateProfile throws a real
@@ -63,7 +64,7 @@ function rowOf(t: TestBackend, userId: unknown) {
 
 const CATEGORY_LABELS = ["Team", "Review", "Competition", "Roles"];
 
-const checkbox = (name: string) => screen.getByRole<HTMLInputElement>("checkbox", { name });
+const checkbox = (name: string) => screen.getByRole("checkbox", { name });
 
 function preferencesOf(t: TestBackend, userId: Id<"users">) {
   return t.run((ctx) =>
@@ -124,7 +125,7 @@ test("the theme applies to this device at once", async () => {
   fireEvent.click(screen.getByRole("radio", { name: "Dark" }));
   expect(document.documentElement.classList.contains("dark")).toBe(true);
   expect(localStorage.getItem("theme")).toBe("dark");
-  expect(screen.getByRole<HTMLInputElement>("radio", { name: "Dark" }).checked).toBe(true);
+  expect(checkedOf(screen.getByRole("radio", { name: "Dark" }))).toBe(true);
 
   fireEvent.click(screen.getByRole("radio", { name: "Light" }));
   expect(document.documentElement.classList.contains("dark")).toBe(false);
@@ -144,9 +145,8 @@ test("push preferences default to every Category on", async () => {
   expect(
     within(group).getByText("Sent to the mobile app. Your inbox keeps everything."),
   ).toBeTruthy();
-  for (const label of CATEGORY_LABELS) expect(checkbox(label).checked).toBe(true);
-  expect(checkbox("All categories").checked).toBe(true);
-  expect(checkbox("All categories").indeterminate).toBe(false);
+  for (const label of CATEGORY_LABELS) expect(checkedOf(checkbox(label))).toBe(true);
+  expect(checkedOf(checkbox("All categories"))).toBe(true);
 });
 
 test("turning one Category off saves only that Category", async () => {
@@ -155,14 +155,13 @@ test("turning one Category off saves only that Category", async () => {
 
   fireEvent.click(checkbox("Team"));
 
-  await waitFor(() => expect(checkbox("Team").checked).toBe(false));
+  await waitFor(() => expect(checkedOf(checkbox("Team"))).toBe(false));
   const rows = await preferencesOf(t, seeded);
   expect(rows).toHaveLength(1);
   expect(rows[0]?.categories).toEqual({ team: { push: false } });
   for (const label of ["Review", "Competition", "Roles"])
-    expect(checkbox(label).checked).toBe(true);
-  expect(checkbox("All categories").indeterminate).toBe(true);
-  expect(checkbox("All categories").checked).toBe(false);
+    expect(checkedOf(checkbox(label))).toBe(true);
+  expect(checkedOf(checkbox("All categories"))).toBe("mixed");
 });
 
 test("All categories shows a mixed state and turns every Category on, then off", async () => {
@@ -180,13 +179,12 @@ test("All categories shows a mixed state and turns every Category on, then off",
       return userId;
     },
   });
-  const all = await screen.findByRole<HTMLInputElement>("checkbox", { name: "All categories" });
-  expect(all.indeterminate).toBe(true);
-  expect(all.checked).toBe(false);
+  const all = await screen.findByRole("checkbox", { name: "All categories" });
+  expect(checkedOf(all)).toBe("mixed");
 
   fireEvent.click(all);
 
-  await waitFor(() => expect(checkbox("Review").checked).toBe(true));
+  await waitFor(() => expect(checkedOf(checkbox("Review"))).toBe(true));
   expect((await preferencesOf(t, seeded))[0]?.categories).toEqual({
     team: { push: true },
     review: { push: true },
@@ -194,18 +192,16 @@ test("All categories shows a mixed state and turns every Category on, then off",
     roles: { push: true },
   });
   for (const label of [...CATEGORY_LABELS, "All categories"]) {
-    expect(checkbox(label).checked).toBe(true);
-    expect(checkbox(label).indeterminate).toBe(false);
+    expect(checkedOf(checkbox(label))).toBe(true);
   }
 
   fireEvent.click(checkbox("All categories"));
 
-  await waitFor(() => expect(checkbox("All categories").checked).toBe(false));
+  await waitFor(() => expect(checkedOf(checkbox("All categories"))).toBe(false));
   const stored = (await preferencesOf(t, seeded))[0]?.categories;
   expect(Object.values(stored ?? {}).map((c) => c?.push)).toEqual([false, false, false, false]);
   for (const label of [...CATEGORY_LABELS, "All categories"])
-    expect(checkbox(label).checked).toBe(false);
-  expect(checkbox("All categories").indeterminate).toBe(false);
+    expect(checkedOf(checkbox(label))).toBe(false);
 });
 
 test("a refused preference save shows the refusal as a toast and snaps back", async () => {
@@ -218,6 +214,6 @@ test("a refused preference save shows the refusal as a toast and snaps back", as
   fireEvent.click(checkbox("Roles"));
 
   expect(await screen.findByText("You're not allowed to do that.")).toBeTruthy();
-  expect(checkbox("Roles").checked).toBe(true);
+  expect(checkedOf(checkbox("Roles"))).toBe(true);
   expect(await preferencesOf(t, seeded)).toHaveLength(0);
 });

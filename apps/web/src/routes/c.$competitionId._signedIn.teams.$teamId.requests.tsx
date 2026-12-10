@@ -6,7 +6,6 @@ import { m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { type FormEvent, type ReactNode, useId, useState } from "react";
-import { input } from "~/components/CompetitionDetailsFields";
 import { Forbidden, LoadingView, NotFound, RouteError } from "~/components/states";
 import {
   CancelRequest,
@@ -14,12 +13,16 @@ import {
   messageArg,
   messageError,
   RequestAnswer,
+  usePendingWrite,
 } from "~/components/teams/JoinActions";
 import { buttonVariants } from "~/components/ui/button";
 import { DialogActions, FormDialog } from "~/components/ui/dialog";
+import { Field } from "~/components/ui/field";
+import { Input } from "~/components/ui/input";
 import { UserIdentity } from "~/components/UserIdentity";
 import { useCompetitionScope } from "~/lib/competitionScope";
-import { refusalCode, toastRefusal } from "~/lib/refusal";
+import { useInvalidFocus } from "~/lib/invalidFocus";
+import { refusalCode } from "~/lib/refusal";
 
 export const Route = createFileRoute("/c/$competitionId/_signedIn/teams/$teamId/requests")({
   component: RequestsGate,
@@ -155,45 +158,34 @@ function InviteForm({ teamId, onDone }: { teamId: Id<"teams">; onDone: () => voi
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<Id<"users"> | null>(null);
   const [message, setMessage] = useState("");
+  const [pickError, setPickError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
+  const [pending, run] = usePendingWrite(onDone);
+  const [formRef, focusFirstInvalid] = useInvalidFocus();
   const found = useQuery(
     api.teams.searchInvitees,
     query.trim() === "" ? "skip" : { teamId, query },
   );
-  const searchId = useId();
   const chosen = found?.find((user) => user.userId === picked);
 
   const send = (event: FormEvent) => {
     event.preventDefault();
-    if (chosen === undefined) return;
+    const unpicked = chosen === undefined ? m["teams.invitePick"]() : null;
     const refused = messageError(message);
+    setPickError(unpicked);
     setError(refused);
-    if (refused !== null) return;
+    if (unpicked !== null || refused !== null || chosen === undefined) return focusFirstInvalid();
     const sent = messageArg(message);
-    setPending(true);
-    invite({ teamId, userId: chosen.userId, ...(sent !== undefined && { message: sent }) })
-      .catch(toastRefusal)
-      .finally(() => {
-        setPending(false);
-        onDone();
-      });
+    run(() =>
+      invite({ teamId, userId: chosen.userId, ...(sent !== undefined && { message: sent }) }),
+    );
   };
 
   return (
-    <form noValidate onSubmit={send} className="flex flex-col gap-4">
-      <div className="flex flex-col gap-2">
-        <label htmlFor={searchId} className="text-body font-semibold">
-          {m["users.search"]()}
-        </label>
-        <input
-          id={searchId}
-          type="search"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          className={`${input} h-9 max-w-none`}
-        />
-      </div>
+    <form ref={formRef} noValidate onSubmit={send} className="flex flex-col gap-4">
+      <Field label={m["users.search"]()} error={pickError}>
+        <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
+      </Field>
       {found !== undefined && found.length === 0 && (
         <p className="text-body text-muted-foreground">{m["users.noMatches"]()}</p>
       )}
@@ -212,7 +204,7 @@ function InviteForm({ teamId, onDone }: { teamId: Id<"teams">; onDone: () => voi
         ))}
       </ul>
       <MessageField value={message} onChange={setMessage} error={error} />
-      <DialogActions submit={m["teams.send"]()} disabled={pending || chosen === undefined} />
+      <DialogActions submit={m["teams.send"]()} pending={pending} />
     </form>
   );
 }

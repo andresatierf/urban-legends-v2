@@ -1,27 +1,28 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
-import { claimChanges, claimIssue, claimRefusalText, refusalCode } from "@urban-legends/domain";
+import { claimChanges, claimRefusalText, refusalCode } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { X } from "lucide-react";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
-import { TextareaField } from "~/components/CompetitionDetailsFields";
 import { ConfirmDialog } from "~/components/ConfirmDialog";
 import { EntryStatusBadge } from "~/components/entries/EntryParts";
-import { EvidencePicker, type PickedImage } from "~/components/entries/EvidencePicker";
+import { EvidencePicker } from "~/components/entries/EvidencePicker";
 import {
   EvidenceThumbnail,
   EvidenceViewer,
   type Viewing,
 } from "~/components/entries/EvidenceViewer";
 import { ClaimReviewActions } from "~/components/missions/ClaimReviewActions";
+import { ClaimNoteField, claimRefusals, useClaimDraft } from "~/components/missions/ClaimNote";
 import { LinkedEntriesPicker } from "~/components/missions/LinkedEntriesPicker";
 import { ClaimStatusBadge } from "~/components/missions/PlayerMissionParts";
 import { LoadingView, NotFound, RouteError } from "~/components/states";
 import { Button } from "~/components/ui/button";
+import { InlineAlert } from "~/components/ui/inline-alert";
 import { useCompetitionScope } from "~/lib/competitionScope";
 import { formatInstant, formatRelative } from "~/lib/datetime";
 import { useUploadImage } from "~/lib/uploadImage";
@@ -233,17 +234,14 @@ function EditClaimForm({
   onView: (viewing: Viewing) => void;
   onDone: () => void;
 }) {
-  const id = useId();
   const update = useMutation(api.missionClaims.update);
   const uploadImage = useUploadImage(claim.competitionId);
   const initialLinks = claim.linkedEntries.map((entry) => entry.entryId);
   const current = claim.evidence ?? [];
-  const [note, setNote] = useState(claim.note ?? "");
-  const [linked, setLinked] = useState<Id<"entries">[]>(initialLinks);
   const [kept, setKept] = useState(current);
-  const [images, setImages] = useState<PickedImage[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
+  const draft = useClaimDraft({ note: claim.note ?? "", linked: initialLinks });
+  const { note, setNote, linked, setLinked, images, setImages } = draft;
+  const { error, setError, pending, setPending, formRef, noteError, refuse } = draft;
 
   // The kept images, then the new ones uploaded.
   const evidenceSet = async () => {
@@ -254,9 +252,9 @@ function EditClaimForm({
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    const issue = claimIssue(note, kept.length + images.length);
-    setError(issue);
-    if (issue !== null) return;
+    const refused = claimRefusals(note, kept.length + images.length);
+    setError(refused.form);
+    if (refuse(refused.note) || refused.form !== null) return;
 
     setPending(true);
     try {
@@ -283,17 +281,13 @@ function EditClaimForm({
 
   return (
     <form
+      ref={formRef}
       noValidate
       aria-label={m["missionClaim.edit"]()}
       onSubmit={(event) => void submit(event)}
       className="flex flex-col gap-6 rounded-lg p-4 ring-1 ring-foreground/10"
     >
-      <TextareaField
-        id={`${id}-note`}
-        label={m["missionClaim.note"]()}
-        value={note}
-        onChange={setNote}
-      />
+      <ClaimNoteField value={note} onChange={setNote} error={noteError} />
       <LinkedEntriesPicker
         competitionId={claim.competitionId}
         timeZone={timeZone}
@@ -335,11 +329,7 @@ function EditClaimForm({
         )}
         <EvidencePicker value={images} onChange={setImages} />
       </div>
-      {error !== null && (
-        <p role="alert" className="text-body text-destructive">
-          {error}
-        </p>
-      )}
+      {error !== null && <InlineAlert focus>{error}</InlineAlert>}
       <div className="flex gap-2">
         <Button type="submit" disabled={pending}>
           {m["missionClaim.saveChanges"]()}

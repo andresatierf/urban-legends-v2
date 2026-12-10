@@ -1,22 +1,21 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { api } from "@urban-legends/backend/api";
-import type { Id } from "@urban-legends/backend/dataModel";
 import {
   CLAIM_EVIDENCE_MAX,
   claimBlockedText,
-  claimIssue,
   claimRefusalText,
   refusalCode,
 } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { type FormEvent, useId, useState } from "react";
-import { TextareaField } from "~/components/CompetitionDetailsFields";
-import { EvidencePicker, type PickedImage } from "~/components/entries/EvidencePicker";
+import type { FormEvent } from "react";
+import { EvidencePicker } from "~/components/entries/EvidencePicker";
+import { ClaimNoteField, claimRefusals, useClaimDraft } from "~/components/missions/ClaimNote";
 import { LinkedEntriesPicker } from "~/components/missions/LinkedEntriesPicker";
 import { LoadingView, NotFound, RouteError } from "~/components/states";
 import { Button } from "~/components/ui/button";
+import { InlineAlert } from "~/components/ui/inline-alert";
 import { useScopedMission } from "~/lib/scopedMission";
 import { useUploadImage } from "~/lib/uploadImage";
 
@@ -64,21 +63,18 @@ function ClaimMissionPage() {
 // length and the image count before anything is uploaded; the server's
 // refusals show under the form, and success opens the new claim.
 function ClaimForm({ mission }: { mission: Mission }) {
-  const id = useId();
   const navigate = useNavigate();
   const create = useMutation(api.missionClaims.create);
   const uploadImage = useUploadImage(mission.competitionId);
-  const [note, setNote] = useState("");
-  const [linked, setLinked] = useState<Id<"entries">[]>([]);
-  const [images, setImages] = useState<PickedImage[]>([]);
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
+  const draft = useClaimDraft({ note: "", linked: [] });
+  const { note, setNote, linked, setLinked, images, setImages } = draft;
+  const { error, setError, pending, setPending, formRef, noteError, refuse } = draft;
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    const issue = claimIssue(note, images.length);
-    setError(issue);
-    if (issue !== null) return;
+    const refused = claimRefusals(note, images.length);
+    setError(refused.form);
+    if (refuse(refused.note) || refused.form !== null) return;
 
     setPending(true);
     try {
@@ -101,13 +97,13 @@ function ClaimForm({ mission }: { mission: Mission }) {
   };
 
   return (
-    <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-6">
-      <TextareaField
-        id={`${id}-note`}
-        label={m["missionClaim.note"]()}
-        value={note}
-        onChange={setNote}
-      />
+    <form
+      ref={formRef}
+      noValidate
+      onSubmit={(event) => void submit(event)}
+      className="flex flex-col gap-6"
+    >
+      <ClaimNoteField value={note} onChange={setNote} error={noteError} />
       <LinkedEntriesPicker
         competitionId={mission.competitionId}
         timeZone={mission.timezone}
@@ -121,11 +117,7 @@ function ClaimForm({ mission }: { mission: Mission }) {
         </p>
       </div>
 
-      {error !== null && (
-        <p role="alert" className="text-body text-destructive">
-          {error}
-        </p>
-      )}
+      {error !== null && <InlineAlert focus>{error}</InlineAlert>}
       <div>
         <Button type="submit" size="lg" disabled={pending}>
           {m["mission.claim"]()}

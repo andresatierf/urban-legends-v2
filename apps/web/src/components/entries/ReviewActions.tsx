@@ -1,13 +1,14 @@
 import { Dialog } from "@base-ui/react/dialog";
 import { api } from "@urban-legends/backend/api";
-import { ADJUSTMENT_REASON_MAX, entryRefusalText, refusalCode } from "@urban-legends/domain";
+import { entryRefusalText, refusalCode } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "~/components/ConfirmDialog";
-import { ReasonField } from "~/components/ReasonField";
+import { ReasonField, reasonIssue } from "~/components/ReasonField";
+import { useFieldRefusal } from "~/lib/invalidFocus";
 import { Button, buttonVariants } from "~/components/ui/button";
 import { userName } from "~/components/UserIdentity";
 
@@ -115,26 +116,22 @@ function RejectDialog({
   entry: Entry;
   onClose: () => void;
 }) {
-  const id = useId();
+  const { formRef, error, refuse } = useFieldRefusal();
   const reject = useMutation(api.entries.reject);
   const [reason, setReason] = useState("");
-  const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
 
   const close = () => {
     setReason("");
-    setError(null);
+    refuse(null);
     onClose();
   };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     if (opened === null) return;
+    if (refuse(reasonIssue(reason))) return;
     const trimmed = reason.trim();
-    if (trimmed === "" || trimmed.length > ADJUSTMENT_REASON_MAX) {
-      setError(m["error.invalidReason"]());
-      return;
-    }
 
     setPending(true);
     try {
@@ -143,7 +140,7 @@ function RejectDialog({
       close();
     } catch (thrown) {
       if (refusalCode(thrown) === "invalidReason") {
-        setError(m["error.invalidReason"]());
+        refuse(reasonIssue(""));
       } else {
         toast.error(reviewRefusalText(thrown, entry));
         close();
@@ -166,8 +163,13 @@ function RejectDialog({
               ? m["review.rejectApprovedBody"]()
               : m["review.rejectBody"]()}
           </Dialog.Description>
-          <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
-            <ReasonField id={id} value={reason} onChange={setReason} error={error} />
+          <form
+            ref={formRef}
+            noValidate
+            onSubmit={(event) => void submit(event)}
+            className="flex flex-col gap-4"
+          >
+            <ReasonField value={reason} onChange={setReason} error={error} />
             <div className="flex justify-end gap-2">
               <Dialog.Close className={buttonVariants({ variant: "outline" })}>
                 {m["common.cancel"]()}

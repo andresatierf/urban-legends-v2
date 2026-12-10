@@ -4,10 +4,12 @@ import { JOIN_MESSAGE_MAX } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { type FormEvent, useId, useState } from "react";
-import { input } from "~/components/CompetitionDetailsFields";
+import { type FormEvent, useState } from "react";
 import { Button } from "~/components/ui/button";
 import { DialogActions, FormDialog } from "~/components/ui/dialog";
+import { Field } from "~/components/ui/field";
+import { Textarea } from "~/components/ui/input";
+import { useFieldRefusal } from "~/lib/invalidFocus";
 import { toastRefusal } from "~/lib/refusal";
 
 // The joining controls the Teams list and the Overview share, and the message
@@ -20,14 +22,18 @@ type JoinRequestId = Id<"joinRequests">;
 
 const note = "text-body text-muted-foreground";
 
-// One write at a time from a control; a refusal is a toast.
-function usePendingWrite() {
+// One write at a time from a control; a refusal is a toast. `settled` runs
+// after either, as a dialog closing on its answer.
+export function usePendingWrite(settled?: () => void) {
   const [pending, setPending] = useState(false);
   const run = (write: () => Promise<unknown>) => {
     setPending(true);
     write()
       .catch(toastRefusal)
-      .finally(() => setPending(false));
+      .finally(() => {
+        setPending(false);
+        settled?.();
+      });
   };
   return [pending, run] as const;
 }
@@ -134,25 +140,14 @@ export function MessageField({
   onChange: (value: string) => void;
   error: string | null;
 }) {
-  const id = useId();
   return (
-    <div className="flex flex-col gap-2">
-      <label htmlFor={id} className="text-body font-semibold">
-        {m["teams.message"]()}
-      </label>
-      <textarea
-        id={id}
-        value={value}
-        rows={3}
-        onChange={(event) => onChange(event.target.value)}
-        className={`${input} max-w-none py-2`}
-      />
-      {error !== null && (
-        <p role="alert" className="text-body text-destructive">
-          {error}
-        </p>
-      )}
-    </div>
+    <Field
+      label={m["teams.message"]()}
+      error={error}
+      limit={{ length: value.trim().length, max: JOIN_MESSAGE_MAX }}
+    >
+      <Textarea value={value} onChange={(event) => onChange(event.target.value)} />
+    </Field>
   );
 }
 
@@ -177,28 +172,20 @@ function RequestDialog({ teamId, name }: { teamId: Id<"teams">; name: string }) 
 function RequestForm({ teamId, onDone }: { teamId: Id<"teams">; onDone: () => void }) {
   const request = useMutation(api.joinRequests.request);
   const [message, setMessage] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
+  const [pending, run] = usePendingWrite(onDone);
+  const { formRef, error, refuse } = useFieldRefusal();
 
   const send = (event: FormEvent) => {
     event.preventDefault();
-    const refused = messageError(message);
-    setError(refused);
-    if (refused !== null) return;
+    if (refuse(messageError(message))) return;
     const sent = messageArg(message);
-    setPending(true);
-    request({ teamId, ...(sent !== undefined && { message: sent }) })
-      .catch(toastRefusal)
-      .finally(() => {
-        setPending(false);
-        onDone();
-      });
+    run(() => request({ teamId, ...(sent !== undefined && { message: sent }) }));
   };
 
   return (
-    <form noValidate onSubmit={send} className="flex flex-col gap-4">
+    <form ref={formRef} noValidate onSubmit={send} className="flex flex-col gap-4">
       <MessageField value={message} onChange={setMessage} error={error} />
-      <DialogActions submit={m["teams.send"]()} disabled={pending} />
+      <DialogActions submit={m["teams.send"]()} pending={pending} />
     </form>
   );
 }

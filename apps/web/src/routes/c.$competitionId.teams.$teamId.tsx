@@ -17,6 +17,7 @@ import { DialogActions, FormDialog } from "~/components/ui/dialog";
 import { UserIdentity, userName } from "~/components/UserIdentity";
 import { useCompetitionScope } from "~/lib/competitionScope";
 import { formatInstant } from "~/lib/datetime";
+import { useFieldRefusal } from "~/lib/invalidFocus";
 import { refusalCode, toastRefusal } from "~/lib/refusal";
 import { teamActions } from "~/lib/teamActions";
 
@@ -379,15 +380,12 @@ function EditTeamForm({ team, onSaved }: { team: Team; onSaved: () => void }) {
   const update = useMutation(api.teams.update);
   const [name, setName] = useState(team.name);
   const [joinPolicy, setJoinPolicy] = useState<JoinPolicy>(team.joinPolicy);
-  const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const id = useId();
+  const { formRef, error, refuse } = useFieldRefusal();
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const refused = teamNameIssue(name);
-    setError(refused);
-    if (refused !== null) return;
+    if (refuse(teamNameIssue(name))) return;
 
     setPending(true);
     update({ teamId: team.teamId, name: name.trim(), joinPolicy })
@@ -397,20 +395,15 @@ function EditTeamForm({ team, onSaved }: { team: Team; onSaved: () => void }) {
   };
 
   return (
-    <form noValidate onSubmit={submit} className="flex flex-col gap-4">
+    <form ref={formRef} noValidate onSubmit={submit} className="flex flex-col gap-4">
       <TeamFields
-        id={id}
         name={name}
         onNameChange={setName}
+        nameError={error}
         joinPolicy={joinPolicy}
         onJoinPolicyChange={setJoinPolicy}
       />
-      {error !== null && (
-        <p role="alert" className="text-body text-destructive">
-          {error}
-        </p>
-      )}
-      <DialogActions submit={m["teams.save"]()} disabled={pending} />
+      <DialogActions submit={m["teams.save"]()} pending={pending} />
     </form>
   );
 }

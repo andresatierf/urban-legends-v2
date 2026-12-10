@@ -14,6 +14,7 @@ import { UserIdentity } from "~/components/UserIdentity";
 import { useCompetitionScope } from "~/lib/competitionScope";
 import { restoreRemovedTiers } from "~/lib/configurationDraft";
 import { formatInstant } from "~/lib/datetime";
+import { useInvalidFocus } from "~/lib/invalidFocus";
 import { refusalCode, toastRefusal } from "~/lib/refusal";
 
 export const Route = createFileRoute("/c/$competitionId/_signedIn/manage/configuration")({
@@ -174,8 +175,11 @@ function Editor({
   onReload: () => void;
 }) {
   const issues = configurationIssues(draft);
+  const [formRef, focusFirstInvalid] = useInvalidFocus<HTMLDivElement>();
+  // Save stays enabled with issues: it focuses the first (docs/design/accessibility-web.md#forms).
+  const save = () => (issues.length > 0 ? focusFirstInvalid() : onSave());
   return (
-    <>
+    <div ref={formRef} className="contents">
       {ended && <p className="text-body text-muted-foreground">{m["configuration.ended"]()}</p>}
       {conflict && (
         <div
@@ -197,12 +201,12 @@ function Editor({
       />
       {!ended && (
         <div>
-          <Button size="lg" disabled={issues.length > 0 || pending || conflict} onClick={onSave}>
+          <Button size="lg" disabled={pending || conflict} onClick={save}>
             {m["configuration.save"]()}
           </Button>
         </div>
       )}
-    </>
+    </div>
   );
 }
 

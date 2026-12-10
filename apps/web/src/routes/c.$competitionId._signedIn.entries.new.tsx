@@ -1,20 +1,29 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
-import { ENTRY_DESCRIPTION_MAX, entryRefusalText } from "@urban-legends/domain";
+import { entryRefusalText } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { type FormEvent, useId, useState } from "react";
-import { TextareaField } from "~/components/CompetitionDetailsFields";
-import { OccurredAtField, TierSelect } from "~/components/entries/EntryFields";
+import { type FormEvent, useState } from "react";
+import {
+  DescriptionField,
+  type EntryIssues,
+  entryIssues,
+  OccurredAtField,
+  TierSelect,
+} from "~/components/entries/EntryFields";
 import { PlayerOnly } from "~/components/entries/EntryParts";
 import { EvidencePicker, type PickedImage } from "~/components/entries/EvidencePicker";
 import { LoadingView } from "~/components/states";
 import { Button } from "~/components/ui/button";
+import { Checkbox, CheckboxGroup } from "~/components/ui/checkbox";
+import { Field } from "~/components/ui/field";
+import { InlineAlert } from "~/components/ui/inline-alert";
 import { userName } from "~/components/UserIdentity";
 import { type ScopedCompetition, useCompetitionScope } from "~/lib/competitionScope";
 import { wallTime, zonedInstant } from "~/lib/datetime";
+import { useInvalidFocus } from "~/lib/invalidFocus";
 import { useSession } from "~/lib/session";
 import { useUploadImage } from "~/lib/uploadImage";
 
@@ -73,7 +82,6 @@ function RecordEntryForm({
   team: Team;
   viewerId: Id<"users">;
 }) {
-  const id = useId();
   const navigate = useNavigate();
   const create = useMutation(api.entries.create);
   const uploadImage = useUploadImage(competition._id);
@@ -82,8 +90,10 @@ function RecordEntryForm({
   const [description, setDescription] = useState("");
   const [others, setOthers] = useState<Id<"users">[]>([]);
   const [images, setImages] = useState<PickedImage[]>([]);
+  const [issues, setIssues] = useState<EntryIssues>({});
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [formRef, focusFirstInvalid] = useInvalidFocus();
 
   // The viewer first, fixed; then the rest of the live Team in roster order.
   const viewer = team.roster.find((member) => member.userId === viewerId);
@@ -95,22 +105,19 @@ function RecordEntryForm({
     return member === undefined ? undefined : userName(member.user);
   };
 
-  const clientError = (occurredAt: number): string | null => {
-    if (Number.isNaN(occurredAt)) return m["error.occurredOutsideWindow"]();
-    if (description.trim().length > ENTRY_DESCRIPTION_MAX) {
-      return m["entry.descriptionTooLong"]({ max: ENTRY_DESCRIPTION_MAX });
-    }
-    if (images.length < min || images.length > max)
-      return m["error.invalidEvidenceCount.range"]({ min, max });
-    return null;
-  };
-
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     const occurredAt = zonedInstant(when, competition.timezone);
-    const refused = clientError(occurredAt);
-    setError(refused);
-    if (refused !== null) return;
+    const refused = entryIssues(occurredAt, description);
+    // The Evidence count is the form's: EvidencePicker has no field of its own.
+    const evidence =
+      images.length < min || images.length > max
+        ? m["error.invalidEvidenceCount.range"]({ min, max })
+        : null;
+    setIssues(refused);
+    setError(evidence);
+    if (Object.keys(refused).length > 0) return focusFirstInvalid();
+    if (evidence !== null) return;
 
     setPending(true);
     try {
@@ -135,56 +142,41 @@ function RecordEntryForm({
   };
 
   return (
-    <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-6">
-      <TierSelect id={`${id}-tier`} value={tier} onChange={setTier} tiers={options.tiers} />
+    <form
+      ref={formRef}
+      noValidate
+      onSubmit={(event) => void submit(event)}
+      className="flex flex-col gap-6"
+    >
+      <TierSelect value={tier} onChange={setTier} tiers={options.tiers} />
 
       <OccurredAtField
-        id={`${id}-when`}
         value={when}
         onChange={setWhen}
         timeZone={competition.timezone}
+        error={issues.when}
       />
 
-      <TextareaField
-        id={`${id}-description`}
-        label={m["entry.description"]()}
-        value={description}
-        onChange={setDescription}
-      />
+      <DescriptionField value={description} onChange={setDescription} error={issues.description} />
 
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 text-body font-semibold">{m["entry.whoTookPart"]()}</legend>
+      <Field label={m["entry.whoTookPart"]()} group>
         {viewer !== undefined && (
-          <label className="inline-flex items-center gap-2 text-body">
-            <input type="checkbox" checked disabled />
+          <Checkbox checked disabledReason={m["entry.youTakePart"]()}>
             {m["entry.you"]({ name: userName(viewer.user) })}
-          </label>
+          </Checkbox>
         )}
-        {teammates.map((member) => (
-          <label key={member.userId} className="inline-flex items-center gap-2 text-body">
-            <input
-              type="checkbox"
-              checked={others.includes(member.userId)}
-              onChange={(event) =>
-                setOthers((current) =>
-                  event.target.checked
-                    ? [...current, member.userId]
-                    : current.filter((id) => id !== member.userId),
-                )
-              }
-            />
-            {userName(member.user)}
-          </label>
-        ))}
-      </fieldset>
+        <CheckboxGroup value={others} onValueChange={(next) => setOthers(next as Id<"users">[])}>
+          {teammates.map((member) => (
+            <Checkbox key={member.userId} value={member.userId}>
+              {userName(member.user)}
+            </Checkbox>
+          ))}
+        </CheckboxGroup>
+      </Field>
 
       <EvidencePicker value={images} onChange={setImages} />
 
-      {error !== null && (
-        <p role="alert" className="text-body text-destructive">
-          {error}
-        </p>
-      )}
+      {error !== null && <InlineAlert focus>{error}</InlineAlert>}
       <div>
         <Button type="submit" size="lg" disabled={pending}>
           {m["entry.record"]()}
