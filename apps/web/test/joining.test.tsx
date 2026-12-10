@@ -9,6 +9,9 @@ import { afterEach, describe, expect, test } from "vitest";
 import { renderAt } from "./renderAt";
 import { seedAdmin, seedFixtures, seedJoinRequest, seedTeam, seedUser, setStatus } from "./seed";
 
+// A refusal is shown inline as an alert, never as a toast.
+const ALERT = '[role="alert"]';
+
 afterEach(() => {
   toast.dismiss();
 });
@@ -491,7 +494,7 @@ describe("the Requests page", () => {
     expect(router.state.location.pathname).toBe(url(seeded));
   });
 
-  test("accepting onto a full Team is a toast, and the request stays", async () => {
+  test("accepting onto a full Team is an alert, and the request stays", async () => {
     const { t, seeded } = await renderAt(url, {
       as: "user_Alpha_captain",
       seed: seeding("registration", async (t, { alpha, c2026 }) => {
@@ -517,7 +520,7 @@ describe("the Requests page", () => {
     await main().findByText("5 / 5");
     click(await incoming().findByRole("button", { name: "Accept" }));
 
-    expect(await screen.findByText("That team is full.")).toBeTruthy();
+    expect(await screen.findByText("That team is full.", { selector: ALERT })).toBeTruthy();
     expect(incoming().getByText("Sam")).toBeTruthy();
     expect(await roster(t, seeded.alpha)).toHaveLength(5);
   });

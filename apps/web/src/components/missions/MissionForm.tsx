@@ -8,6 +8,7 @@ import { m } from "@urban-legends/i18n";
 import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { Field } from "~/components/CompetitionDetailsFields";
 import { FieldError, fieldControl } from "~/components/FormFields";
+import { Refusal, useRefusal } from "~/components/Refusal";
 import { Button } from "~/components/ui/button";
 import { wallTime, zonedInstant } from "~/lib/datetime";
 
@@ -68,17 +69,27 @@ type Props = {
   initial: MissionValues;
   timeZone: string;
   submitLabel: string;
-  /** Sends the checked draft; a refusal is the caller's to show. */
+  /** Sends the checked draft; a refusal it throws shows above Submit. */
   onSubmit: (draft: MissionDraft) => Promise<unknown>;
+  /** The words for a refusal, when the domain's own message needs more context. */
+  refusalText?: (error: unknown) => string;
   /** Shows the Mission without a way to change it. */
   readOnly?: boolean;
 };
 
-export function MissionForm({ initial, timeZone, submitLabel, onSubmit, readOnly = false }: Props) {
+export function MissionForm({
+  initial,
+  timeZone,
+  submitLabel,
+  onSubmit,
+  refusalText,
+  readOnly = false,
+}: Props) {
   const id = useId();
   const [values, setValues] = useState(initial);
   const [issues, setIssues] = useState<MissionIssue[]>([]);
   const [pending, setPending] = useState(false);
+  const { refused, refuse, clear } = useRefusal(refusalText);
 
   const set = (change: Partial<MissionValues>) =>
     setValues((current) => ({ ...current, ...change }));
@@ -90,7 +101,10 @@ export function MissionForm({ initial, timeZone, submitLabel, onSubmit, readOnly
     setIssues(found);
     if (found.length > 0) return;
     setPending(true);
-    void onSubmit(draft).finally(() => setPending(false));
+    clear();
+    onSubmit(draft)
+      .catch(refuse)
+      .finally(() => setPending(false));
   };
 
   const issueOf = (field: MissionField) => {
@@ -198,6 +212,7 @@ export function MissionForm({ initial, timeZone, submitLabel, onSubmit, readOnly
         </label>
       </FieldWithError>
 
+      <Refusal refused={refused} />
       {!readOnly && (
         <div>
           <Button type="submit" size="lg" disabled={pending}>

@@ -1,9 +1,8 @@
-import { Dialog } from "@base-ui/react/dialog";
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
 import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
-import { buttonVariants } from "~/components/ui/button";
+import { Dialog, DialogClose } from "~/components/ui/dialog";
 
 // Stored Evidence as a thumbnail that opens it full size in a dialog, for an
 // Entry's Participations and a MissionClaim alike. Each image's URL comes from
@@ -11,9 +10,6 @@ import { buttonVariants } from "~/components/ui/button";
 
 /** The item open in the viewer: the dialog's title and the image's alt text. */
 export type Viewing = { evidenceId: Id<"evidence">; title: string; alt: string };
-
-const popup =
-  "fixed top-1/2 left-1/2 z-50 flex max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-lg bg-background p-6 shadow-elevation ring-1 ring-foreground/10 outline-none";
 
 export function EvidenceThumbnail({
   evidenceId,
@@ -37,7 +33,7 @@ export function EvidenceThumbnail({
   );
 }
 
-/** One item of Evidence at full size. */
+/** One item of Evidence at full size; Close is its only control, so it takes focus. */
 export function EvidenceViewer({
   viewing,
   onClose,
@@ -46,24 +42,17 @@ export function EvidenceViewer({
   onClose: () => void;
 }) {
   return (
-    <Dialog.Root open={viewing !== null} onOpenChange={(next) => !next && onClose()}>
-      <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-40 bg-scrim" />
-        <Dialog.Popup className={`${popup} w-3xl`}>
-          {viewing !== null && (
-            <>
-              <Dialog.Title className="text-title font-semibold">{viewing.title}</Dialog.Title>
-              <FullImage evidenceId={viewing.evidenceId} alt={viewing.alt} />
-              <div className="flex justify-end">
-                <Dialog.Close className={buttonVariants({ variant: "outline" })}>
-                  {m["entry.close"]()}
-                </Dialog.Close>
-              </div>
-            </>
-          )}
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+    <Dialog
+      open={viewing !== null}
+      onOpenChange={(next) => !next && onClose()}
+      title={viewing?.title ?? ""}
+      size="wide"
+    >
+      {viewing !== null && <FullImage evidenceId={viewing.evidenceId} alt={viewing.alt} />}
+      <div className="flex justify-end">
+        <DialogClose>{m["common.close"]()}</DialogClose>
+      </div>
+    </Dialog>
   );
 }
 

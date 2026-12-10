@@ -6,6 +6,9 @@ import { zonedInstant } from "~/lib/datetime";
 import { renderAt } from "./renderAt";
 import { seedAdmin, seedFixtures, seedOrganizer, seedUser } from "./seed";
 
+// A refusal is shown inline as an alert, never as a toast.
+const ALERT = '[role="alert"]';
+
 afterEach(() => {
   toast.dismiss();
 });
@@ -154,13 +157,15 @@ describe("creating a Competition", () => {
     expect(row.startsAt).toBe(zonedInstant(DATES["Scoring starts"], "America/New_York"));
   });
 
-  test("a name another Competition has, in another case and with spaces, is a toast and writes nothing", async () => {
+  test("a name another Competition has, in another case and with spaces, is an alert and writes nothing", async () => {
     const { router, t } = await openForm();
 
     fill(" urban legends 2026 ");
     submit();
 
-    expect(await screen.findByText("That name is already taken.")).toBeTruthy();
+    expect(
+      await screen.findByText("That name is already taken.", { selector: ALERT }),
+    ).toBeTruthy();
     expect(router.state.location.pathname).toBe("/competitions/new");
     expect(await competitions(t)).toHaveLength(2);
   });

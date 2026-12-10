@@ -52,6 +52,7 @@ One spec, grown from the audit's.
 | No `shadow-*` outside the floating-layer components                 | In `test/**`, no queries by `testID`                                            |
 | No `disabled` on a submit button                                    |                                                                                 |
 | No `toast(` with an `action`                                        |                                                                                 |
+| No `toast.error` / `toast.warning` (no error toasts)                |                                                                                 |
 | No icon-only `<button>` without `aria-label` (best effort)          |                                                                                 |
 
 - **Built-in rule sets**: web gets `jsx-a11y` (every rule an error), `react`, `react-hooks`, `typescript`; mobile gets `react`, `react-hooks`, `typescript` (`jsx-a11y` assumes the DOM).

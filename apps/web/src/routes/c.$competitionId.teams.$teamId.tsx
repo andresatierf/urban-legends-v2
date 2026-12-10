@@ -13,11 +13,13 @@ import { LoadingView, NotFound, RouteError } from "~/components/states";
 import { type JoinPolicy, TeamFields, teamNameIssue } from "~/components/TeamFields";
 import { Badge } from "~/components/ui/badge";
 import { Button, buttonVariants } from "~/components/ui/button";
-import { DialogActions, FormDialog } from "~/components/ui/dialog";
+import { Refusal, useWrite } from "~/components/Refusal";
+import { Dialog, DialogActions } from "~/components/ui/dialog";
+import { MenuItem, MenuPopup } from "~/components/ui/menu";
 import { UserIdentity, userName } from "~/components/UserIdentity";
 import { useCompetitionScope } from "~/lib/competitionScope";
 import { formatInstant } from "~/lib/datetime";
-import { refusalCode, toastRefusal } from "~/lib/refusal";
+import { refusalCode } from "~/lib/refusal";
 import { teamActions } from "~/lib/teamActions";
 
 export const Route = createFileRoute("/c/$competitionId/teams/$teamId")({
@@ -35,9 +37,6 @@ type TeamPoints = FunctionReturnType<typeof api.standings.forTeam>;
 type Confirming =
   | { kind: "leave" | "disband" | "softDelete" }
   | { kind: "transfer" | "remove"; member: RosterMember };
-
-const menuItem =
-  "flex cursor-default items-center rounded-sm px-2 py-1.5 text-body outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground";
 
 // One Team and its live roster, Captain first, with its rank and total from the
 // Standings aggregate: each member's points, the Users who left with points
@@ -276,18 +275,12 @@ function MemberMenu({
       >
         <Ellipsis aria-hidden="true" />
       </Menu.Trigger>
-      <Menu.Portal>
-        <Menu.Positioner sideOffset={4} align="end" className="z-50">
-          <Menu.Popup className="min-w-44 rounded-sm bg-popover p-1 text-popover-foreground shadow-elevation ring-1 ring-foreground/10">
-            <Menu.Item className={menuItem} onClick={() => onPick("transfer")}>
-              {m["teams.transfer"]()}
-            </Menu.Item>
-            <Menu.Item className={menuItem} onClick={() => onPick("remove")}>
-              {m["teams.remove"]()}
-            </Menu.Item>
-          </Menu.Popup>
-        </Menu.Positioner>
-      </Menu.Portal>
+      <MenuPopup align="end">
+        <MenuItem onClick={() => onPick("transfer")}>{m["teams.transfer"]()}</MenuItem>
+        <MenuItem destructive onClick={() => onPick("remove")}>
+          {m["teams.remove"]()}
+        </MenuItem>
+      </MenuPopup>
     </Menu.Root>
   );
 }
@@ -353,7 +346,14 @@ function TeamConfirm({
     }
   })();
 
-  return <ConfirmDialog open={confirming !== null} onClose={onClose} {...props} />;
+  return (
+    <ConfirmDialog
+      open={confirming !== null}
+      onClose={onClose}
+      destructive={confirming?.kind !== "transfer"}
+      {...props}
+    />
+  );
 }
 
 function EditTeamDialog({
@@ -366,34 +366,27 @@ function EditTeamDialog({
   onClose: () => void;
 }) {
   return (
-    <FormDialog open={open} onOpenChange={(next) => !next && onClose()} title={m["teams.edit"]()}>
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()} title={m["teams.edit"]()}>
       <EditTeamForm team={team} onSaved={onClose} />
-    </FormDialog>
+    </Dialog>
   );
 }
 
 // Mounted only while the dialog is open, so it starts from the Team as it is.
-// The name is checked as on Create Team; a taken one is a toast, and the
-// dialog stays open to fix it.
+// The name is checked as on Create Team; a taken one is an alert above the
+// actions, and the dialog stays open to fix it.
 function EditTeamForm({ team, onSaved }: { team: Team; onSaved: () => void }) {
   const update = useMutation(api.teams.update);
   const [name, setName] = useState(team.name);
   const [joinPolicy, setJoinPolicy] = useState<JoinPolicy>(team.joinPolicy);
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
+  const { pending, issue, check, refused, run } = useWrite();
   const id = useId();
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const refused = teamNameIssue(name);
-    setError(refused);
-    if (refused !== null) return;
-
-    setPending(true);
-    update({ teamId: team.teamId, name: name.trim(), joinPolicy })
-      .then(onSaved)
-      .catch(toastRefusal)
-      .finally(() => setPending(false));
+    if (check(teamNameIssue(name))) {
+      run(() => update({ teamId: team.teamId, name: name.trim(), joinPolicy }), { done: onSaved });
+    }
   };
 
   return (
@@ -405,12 +398,13 @@ function EditTeamForm({ team, onSaved }: { team: Team; onSaved: () => void }) {
         joinPolicy={joinPolicy}
         onJoinPolicyChange={setJoinPolicy}
       />
-      {error !== null && (
+      {issue !== null && (
         <p role="alert" className="text-body text-destructive">
-          {error}
+          {issue}
         </p>
       )}
-      <DialogActions submit={m["teams.save"]()} disabled={pending} />
+      <Refusal refused={refused} />
+      <DialogActions submit={m["teams.save"]()} pending={pending} />
     </form>
   );
 }

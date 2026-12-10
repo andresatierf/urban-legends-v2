@@ -17,6 +17,9 @@ import {
   setStatus,
 } from "./seed";
 
+// A refusal is shown inline as an alert, never as a toast.
+const ALERT = '[role="alert"]';
+
 afterEach(() => {
   toast.dismiss();
 });
@@ -344,7 +347,7 @@ describe("manage/ledger", () => {
     expect(screen.getByRole("dialog", { name: "Post adjustment" })).toBeTruthy();
   });
 
-  test("a User no longer on record for the Team is a notOnTeam toast, and the dialog stays open", async () => {
+  test("a User no longer on record for the Team is a notOnTeam alert, and the dialog stays open", async () => {
     const { t, seeded } = await openLedger();
 
     const post = await openPost();
@@ -359,7 +362,9 @@ describe("manage/ledger", () => {
     });
     fillPost(post, { amount: "5", reason: "Bonus" });
 
-    expect(await screen.findByText("That user has never been on this team.")).toBeTruthy();
+    expect(
+      await screen.findByText("That user has never been on this team.", { selector: ALERT }),
+    ).toBeTruthy();
     expect(screen.getByRole("dialog", { name: "Post adjustment" })).toBeTruthy();
     expect((await rowsOf(t, seeded.alpha)).some((row) => row.amount === 5)).toBe(false);
   });
@@ -389,7 +394,7 @@ describe("manage/ledger", () => {
     ).toHaveLength(1);
   });
 
-  test("a stale second Reverse dialog is an alreadyReversed toast", async () => {
+  test("a stale second Reverse dialog shows alreadyReversed inside it, and stays open", async () => {
     const { t } = await openLedger();
 
     const filler = rowWith(await ledgerRows(), "Filler 1");
@@ -409,12 +414,16 @@ describe("manage/ledger", () => {
     fireEvent.change(dialog.getByLabelText("Reason"), { target: { value: "This tab" } });
     fireEvent.click(dialog.getByRole("button", { name: "Reverse" }));
 
-    expect(await screen.findByText("That adjustment has already been reversed.")).toBeTruthy();
+    expect((await dialog.findByRole("alert")).textContent).toBe(
+      "That adjustment has already been reversed.",
+    );
+    expect(screen.getByRole("dialog", { name: "Reverse this adjustment?" })).toBeTruthy();
+    fireEvent.click(dialog.getByRole("button", { name: "Cancel" }));
     await dialogClosed();
     expect(main().queryByText("This tab")).toBeNull();
   });
 
-  test("a Reverse that fails for no known reason is a toast, and the dialog keeps the typed reason", async () => {
+  test("a Reverse that fails for no known reason is an alert, and the dialog keeps the typed reason", async () => {
     const { mutation } = await openLedger();
 
     fireEvent.click(
@@ -427,7 +436,9 @@ describe("manage/ledger", () => {
     });
     fireEvent.click(dialog.getByRole("button", { name: "Reverse" }));
 
-    expect(await screen.findByText("Something went wrong. Try again.")).toBeTruthy();
+    expect(
+      await screen.findByText("Something went wrong. Try again.", { selector: ALERT }),
+    ).toBeTruthy();
     expect(screen.getByRole("dialog", { name: "Reverse this adjustment?" })).toBeTruthy();
     expect((dialog.getByLabelText("Reason") as HTMLTextAreaElement).value).toBe("Double counted");
   });
