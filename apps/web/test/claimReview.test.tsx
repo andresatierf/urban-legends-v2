@@ -7,6 +7,9 @@ import { afterEach, describe, expect, test } from "vitest";
 import { renderAt } from "./renderAt";
 import { ledgerTotal, seedAdmin, seedFixtures, seedReviewer, seedTeam } from "./seed";
 
+// A refusal is shown inline as an alert, never as a toast.
+const ALERT = '[role="alert"]';
+
 afterEach(() => {
   toast.dismiss();
 });
@@ -330,7 +333,7 @@ describe("reviewing on the claim detail", () => {
     expect(await ledgerTotal(t, seeded.alpha)).toBe(30);
   });
 
-  test("sends the status the page showed: one changed meanwhile is a toast", async () => {
+  test("sends the status the page showed: one changed meanwhile is an alert", async () => {
     const { t, seeded, mutation } = await renderAt(claimPath, {
       as: REVIEWER,
       seed: async (t) => {
@@ -356,12 +359,14 @@ describe("reviewing on the claim detail", () => {
     fireEvent.click(dialog.getByRole("button", { name: "Approve" }));
 
     expect(
-      await screen.findByText("This claim changed in the meantime. Check it and try again."),
+      await screen.findByText("This claim changed in the meantime. Check it and try again.", {
+        selector: ALERT,
+      }),
     ).toBeTruthy();
     expect((await claimOf(t, seeded.claimId))!.status).toBe("rejected");
   });
 
-  test("a re-approval past the completion limit is a toast", async () => {
+  test("a re-approval past the completion limit is an alert", async () => {
     const { t, seeded } = await renderAt(claimPath, {
       as: REVIEWER,
       seed: async (t) => {
@@ -383,7 +388,9 @@ describe("reviewing on the claim detail", () => {
     fireEvent.click(confirm.getByRole("button", { name: "Approve again" }));
 
     expect(
-      await screen.findByText("This team has already used every completion of this mission."),
+      await screen.findByText("This team has already used every completion of this mission.", {
+        selector: ALERT,
+      }),
     ).toBeTruthy();
     expect((await claimOf(t, seeded.claimId))!.status).toBe("rejected");
     expect(await ledgerTotal(t, seeded.alpha)).toBe(30);
@@ -487,7 +494,7 @@ describe("Record completion", () => {
     expect(await main().findByRole("button", { name: "Record completion" })).toBeTruthy();
   });
 
-  test("a Team with no completions left is a toast, and the dialog stays", async () => {
+  test("a Team with no completions left is an alert, and the dialog stays", async () => {
     const { t, seeded } = await renderAt(missionPath, {
       as: REVIEWER,
       seed: async (t) => {
@@ -507,7 +514,9 @@ describe("Record completion", () => {
     fireEvent.click(dialog.getByRole("button", { name: "Record" }));
 
     expect(
-      await screen.findByText("This team has already used every completion of this mission."),
+      await screen.findByText("This team has already used every completion of this mission.", {
+        selector: ALERT,
+      }),
     ).toBeTruthy();
     expect(screen.getByRole("dialog", { name: "Record a completion" })).toBeTruthy();
     expect(await ledgerTotal(t, seeded.bravo)).toBe(30);

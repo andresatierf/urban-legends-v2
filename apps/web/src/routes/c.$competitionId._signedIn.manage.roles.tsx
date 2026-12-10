@@ -8,8 +8,8 @@ import { useId, useState } from "react";
 import { EmptyState, LoadingView } from "~/components/states";
 import { Button } from "~/components/ui/button";
 import { UserIdentity } from "~/components/UserIdentity";
+import { Refusal, useRefusal } from "~/components/Refusal";
 import { useCompetitionScope } from "~/lib/competitionScope";
-import { toastRefusal } from "~/lib/refusal";
 
 export const Route = createFileRoute("/c/$competitionId/_signedIn/manage/roles")({
   component: Roles,
@@ -31,7 +31,8 @@ const row =
   "flex flex-wrap items-center justify-between gap-3 rounded-sm p-3 ring-1 ring-foreground/10";
 
 // Nothing checks the status: roles stay editable once a Competition has ended.
-// Every control reads the live list, so a refused write snaps it back by itself.
+// Every control reads the live list, so a refused write snaps it back by itself;
+// the refusal is an alert at the top of its section, which takes focus.
 function Roles() {
   const { competition } = useCompetitionScope();
   const holders = useQuery(api.competitionRoles.list, { competitionId: competition._id });
@@ -55,12 +56,18 @@ function Holders({
   const set = useMutation(api.competitionRoles.set);
   const revoke = useMutation(api.competitionRoles.revoke);
   const headingId = useId();
+  const { refused, refuse, clear } = useRefusal();
+  const write = (written: Promise<unknown>) => {
+    clear();
+    written.catch(refuse);
+  };
 
   return (
     <section aria-labelledby={headingId} className="flex flex-col gap-3">
       <h2 id={headingId} className={sectionHeading}>
         {m["roles.holders"]()}
       </h2>
+      <Refusal refused={refused} />
       {holders === undefined ? (
         <LoadingView />
       ) : holders.length === 0 ? (
@@ -74,15 +81,11 @@ function Holders({
                 <RoleSelect
                   label={m["roles.role"]()}
                   value={holder.role}
-                  onChange={(role) =>
-                    set({ competitionId, userId: holder.userId, role }).catch(toastRefusal)
-                  }
+                  onChange={(role) => write(set({ competitionId, userId: holder.userId, role }))}
                 />
                 <Button
                   variant="outline"
-                  onClick={() =>
-                    revoke({ competitionId, userId: holder.userId }).catch(toastRefusal)
-                  }
+                  onClick={() => write(revoke({ competitionId, userId: holder.userId }))}
                 >
                   {m["roles.revoke"]()}
                 </Button>
@@ -113,14 +116,16 @@ function AddPerson({
   );
   const headingId = useId();
   const searchId = useId();
+  const { refused, refuse, clear } = useRefusal();
 
   const held = new Set(holders?.map((holder) => holder.userId));
   const results = found?.filter((user) => !held.has(user.userId));
 
   const add = (userId: Id<"users">) => {
+    clear();
     set({ competitionId, userId, role })
       .then(() => setQuery(""))
-      .catch(toastRefusal);
+      .catch(refuse);
   };
 
   return (
@@ -128,6 +133,7 @@ function AddPerson({
       <h2 id={headingId} className={sectionHeading}>
         {m["roles.addPerson"]()}
       </h2>
+      <Refusal refused={refused} />
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex flex-1 flex-col gap-2">
           <label htmlFor={searchId} className="text-body font-semibold">

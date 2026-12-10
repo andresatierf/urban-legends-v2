@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import { TextareaField } from "~/components/CompetitionDetailsFields";
 import { OccurredAtField, TierSelect } from "~/components/entries/EntryFields";
 import { ConfirmDialog } from "~/components/ConfirmDialog";
-import { FormDialog } from "~/components/FormDialog";
+import { Dialog, DialogActions } from "~/components/ui/dialog";
 import { Button } from "~/components/ui/button";
 import { userName } from "~/components/UserIdentity";
 import { wallTime, zonedInstant } from "~/lib/datetime";
@@ -36,17 +36,6 @@ function refusalText(thrown: unknown, entry: Entry, team?: Team): string {
   return entryRefusalText(thrown, { timeZone: entry.timezone, memberName });
 }
 
-/** Runs a confirmed write; a refusal is a toast, so the confirm just closes. Whether it went through. */
-async function settle(write: Promise<unknown>, entry: Entry, team?: Team): Promise<boolean> {
-  try {
-    await write;
-    return true;
-  } catch (thrown) {
-    toast.error(refusalText(thrown, entry, team));
-    return false;
-  }
-}
-
 /** Edit, Add members and Delete for the creator or Captain, with the inline edit form below them. */
 export function EntryManagement({ entry }: { entry: Entry }) {
   const team = useQuery(api.teams.get, entry.canEdit ? { teamId: entry.teamId } : "skip");
@@ -61,7 +50,7 @@ export function EntryManagement({ entry }: { entry: Entry }) {
   const candidates = team?.roster.filter((member) => !onRoster.has(member.userId)) ?? [];
 
   const deleteEntry = async () => {
-    if (!(await settle(remove({ entryId: entry.entryId }), entry, team))) return;
+    await remove({ entryId: entry.entryId });
     toast.success(m["entry.deleted"]());
     await navigate({
       to: "/c/$competitionId/entries",
@@ -99,7 +88,9 @@ export function EntryManagement({ entry }: { entry: Entry }) {
         title={m["entry.deleteTitle"]()}
         body={m["entry.deleteBody"]()}
         confirmLabel={m["entry.delete"]()}
+        destructive
         onConfirm={deleteEntry}
+        refusalText={(thrown) => refusalText(thrown, entry, team)}
         onClose={() => setDeleting(false)}
       />
     </section>
@@ -255,42 +246,42 @@ function AddMembersDialog({
   };
 
   return (
-    <FormDialog
-      open={open}
-      onClose={close}
-      title={m["entry.addMembers"]()}
-      onSubmit={submit}
-      error={error}
-      submitLabel={m["entry.add"]()}
-      submitDisabled={pending}
-    >
-      <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 text-body font-semibold">{m["entry.whoTookPart"]()}</legend>
-        {candidates.map((member) => (
-          <label key={member.userId} className="inline-flex items-center gap-2 text-body">
-            <input
-              type="checkbox"
-              checked={picked.includes(member.userId)}
-              onChange={(event) =>
-                setPicked((current) =>
-                  event.target.checked
-                    ? [...current, member.userId]
-                    : current.filter((userId) => userId !== member.userId),
-                )
-              }
-            />
-            {userName(member.user)}
-          </label>
-        ))}
-      </fieldset>
-    </FormDialog>
+    <Dialog open={open} onOpenChange={(next) => !next && close()} title={m["entry.addMembers"]()}>
+      <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
+        <fieldset className="flex flex-col gap-2">
+          <legend className="mb-2 text-body font-semibold">{m["entry.whoTookPart"]()}</legend>
+          {candidates.map((member) => (
+            <label key={member.userId} className="inline-flex items-center gap-2 text-body">
+              <input
+                type="checkbox"
+                checked={picked.includes(member.userId)}
+                onChange={(event) =>
+                  setPicked((current) =>
+                    event.target.checked
+                      ? [...current, member.userId]
+                      : current.filter((userId) => userId !== member.userId),
+                  )
+                }
+              />
+              {userName(member.user)}
+            </label>
+          ))}
+        </fieldset>
+        {error !== null && (
+          <p role="alert" className="text-body text-destructive">
+            {error}
+          </p>
+        )}
+        <DialogActions submit={m["entry.add"]()} pending={pending} />
+      </form>
+    </Dialog>
   );
 }
 
 /**
  * A roster row's own control: Remove for the creator or Captain on a member
  * other than the creator, or Withdraw on the viewer's own unfulfilled
- * Participation. Both ask first; a refusal is a toast.
+ * Participation. Both ask first; a refusal stays in the confirm.
  */
 export function RosterMemberAction({
   entry,
@@ -318,7 +309,9 @@ export function RosterMemberAction({
           title={m["entry.withdrawTitle"]()}
           body={m["entry.withdrawBody"]()}
           confirmLabel={m["entry.withdraw"]()}
-          onConfirm={() => settle(withdraw({ entryId: entry.entryId }), entry)}
+          destructive
+          onConfirm={() => withdraw({ entryId: entry.entryId })}
+          refusalText={(thrown) => refusalText(thrown, entry)}
           onClose={() => setConfirming(false)}
         />
       </>
@@ -339,9 +332,9 @@ export function RosterMemberAction({
           title={m["entry.removeMemberTitle"]({ name })}
           body={m["entry.removeMemberBody"]()}
           confirmLabel={m["entry.removeMemberConfirm"]()}
-          onConfirm={() =>
-            settle(removeMember({ entryId: entry.entryId, userId: participation.userId }), entry)
-          }
+          destructive
+          onConfirm={() => removeMember({ entryId: entry.entryId, userId: participation.userId })}
+          refusalText={(thrown) => refusalText(thrown, entry)}
           onClose={() => setConfirming(false)}
         />
       </>

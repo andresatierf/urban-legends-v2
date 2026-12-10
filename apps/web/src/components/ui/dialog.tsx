@@ -1,67 +1,134 @@
-import { Dialog } from "@base-ui/react/dialog";
+import { Dialog as BaseDialog } from "@base-ui/react/dialog";
 import { m } from "@urban-legends/i18n";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { Button, buttonVariants } from "~/components/ui/button";
+import { cn } from "~/lib/utils";
 
-// The one centred dialog frame every modal shares. ConfirmDialog builds on
-// Base UI's AlertDialog, so it takes the class names; every other dialog is a
-// FormDialog.
+// The one modal frame (docs/design/components.md#overlays): Dialog, and the
+// ConfirmDialog and Drawer built on the same classes and focus rules
+// (docs/design/accessibility-web.md#dialogs).
 
-export const dialogBackdrop = "fixed inset-0 z-40 bg-scrim";
-export const dialogPopup =
-  "fixed top-1/2 left-1/2 z-50 flex w-md max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-lg bg-background p-6 shadow-elevation ring-1 ring-foreground/10 outline-none";
+export const overlayBackdrop =
+  "fixed inset-0 z-40 bg-scrim transition-opacity duration-(--motion-base) ease-motion data-ending-style:opacity-0 data-starting-style:opacity-0";
+const popupFrame =
+  "fixed top-1/2 left-1/2 z-50 flex max-h-[calc(100dvh-2rem)] max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 overflow-y-auto rounded-lg border border-border bg-popover p-6 text-popover-foreground shadow-elevation outline-none";
+const widths = { sm: "w-sm", md: "w-md", wide: "w-3xl" } as const;
+export const dialogPopup = (size: keyof typeof widths) => cn(popupFrame, widths[size]);
 export const dialogTitle = "text-title font-semibold";
 export const dialogDescription = "text-body text-muted-foreground";
 
 /**
- * A titled dialog around a form. `trigger` adds the button that opens it;
- * without one the caller opens it through `open`. Base UI mounts the popup only
- * while it is open, so a form inside starts afresh every time.
+ * Where focus goes when an overlay closes: back to what had it when the overlay
+ * opened, or, once that is gone (a removed row, a step that moved on), the
+ * page `h1`. Never `<body>`. Pass the result as the popup's `finalFocus`.
  */
-export function FormDialog({
+export function useReturnFocus(open: boolean) {
+  const [opener, setOpener] = useState<Element | null>(null);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    // Read while rendering the open state, before the popup moves focus into itself.
+    if (open) setOpener(document.activeElement);
+  }
+  return (): HTMLElement | boolean => {
+    if (opener instanceof HTMLElement && opener.isConnected && opener !== document.body) {
+      return opener;
+    }
+    const heading = document.querySelector<HTMLElement>("main h1");
+    if (heading === null) return true;
+    heading.tabIndex = -1;
+    return heading;
+  };
+}
+
+/**
+ * Esc and Close always dismiss; a click outside only while nothing has been
+ * typed or picked, so a stray click never throws away unsaved input.
+ */
+function useDismissal(open: boolean, onOpenChange: (open: boolean) => void) {
+  const [dirty, setDirty] = useState(false);
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    setDirty(false);
+  }
+  return {
+    markDirty: () => setDirty(true),
+    onOpenChange: (next: boolean, details: { reason: string }) => {
+      if (!next && dirty && details.reason === "outside-press") return;
+      onOpenChange(next);
+    },
+  };
+}
+
+/**
+ * A titled modal: a form dialog (its first field takes focus) or a viewer.
+ * `trigger` adds the button that opens it; without one the caller opens it
+ * through `open`. Base UI mounts the popup only while it is open, so a form
+ * inside starts afresh every time.
+ */
+export function Dialog({
   open,
   onOpenChange,
   title,
   description,
   trigger,
+  size = "md",
   children,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  title: string;
-  description?: string;
+  title: ReactNode;
+  description?: ReactNode;
   trigger?: string;
+  size?: keyof typeof widths;
   children: ReactNode;
 }) {
+  const finalFocus = useReturnFocus(open);
+  const dismissal = useDismissal(open, onOpenChange);
   return (
-    <Dialog.Root open={open} onOpenChange={onOpenChange}>
+    <BaseDialog.Root open={open} onOpenChange={dismissal.onOpenChange}>
       {trigger !== undefined && (
-        <Dialog.Trigger className={buttonVariants()}>{trigger}</Dialog.Trigger>
+        <BaseDialog.Trigger className={buttonVariants()}>{trigger}</BaseDialog.Trigger>
       )}
-      <Dialog.Portal>
-        <Dialog.Backdrop className={dialogBackdrop} />
-        <Dialog.Popup className={dialogPopup}>
-          <Dialog.Title className={dialogTitle}>{title}</Dialog.Title>
+      <BaseDialog.Portal>
+        <BaseDialog.Backdrop className={overlayBackdrop} />
+        <BaseDialog.Popup
+          className={dialogPopup(size)}
+          finalFocus={finalFocus}
+          onChange={dismissal.markDirty}
+          onInput={dismissal.markDirty}
+        >
+          <BaseDialog.Title className={dialogTitle}>{title}</BaseDialog.Title>
           {description !== undefined && (
-            <Dialog.Description className={dialogDescription}>{description}</Dialog.Description>
+            <BaseDialog.Description className={dialogDescription}>
+              {description}
+            </BaseDialog.Description>
           )}
           {children}
-        </Dialog.Popup>
-      </Dialog.Portal>
-    </Dialog.Root>
+        </BaseDialog.Popup>
+      </BaseDialog.Portal>
+    </BaseDialog.Root>
   );
 }
 
-/** Cancel and a submit button, closing the dialog they sit in. */
-export function DialogActions({ submit, disabled }: { submit: string; disabled: boolean }) {
+/** A dialog's footer: Cancel first, then the submit button, closing the dialog they sit in. */
+export function DialogActions({ submit, pending }: { submit: string; pending: boolean }) {
   return (
     <div className="flex justify-end gap-2">
-      <Dialog.Close type="button" className={buttonVariants({ variant: "outline" })}>
-        {m["common.cancel"]()}
-      </Dialog.Close>
-      <Button type="submit" disabled={disabled}>
+      <DialogClose>{m["common.cancel"]()}</DialogClose>
+      <Button type="submit" disabled={pending}>
         {submit}
       </Button>
     </div>
+  );
+}
+
+/** A secondary button that closes the dialog it sits in. */
+export function DialogClose({ children }: { children: ReactNode }) {
+  return (
+    <BaseDialog.Close type="button" className={buttonVariants({ variant: "secondary" })}>
+      {children}
+    </BaseDialog.Close>
   );
 }

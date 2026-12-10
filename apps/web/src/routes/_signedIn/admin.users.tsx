@@ -5,10 +5,10 @@ import { can } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
 import { useId, useState } from "react";
+import { Refusal, useRefusal } from "~/components/Refusal";
 import { Shell } from "~/components/shell/Shell";
 import { Forbidden, LoadingView } from "~/components/states";
 import { UserIdentity } from "~/components/UserIdentity";
-import { toastRefusal } from "~/lib/refusal";
 import { useSession } from "~/lib/session";
 
 export const Route = createFileRoute("/_signedIn/admin/users")({
@@ -37,20 +37,24 @@ const input =
 // listUsers refuses a non-Admin, so it is only asked once the gate above has
 // passed. The search box stays mounted while each new query loads, or it would
 // lose focus on every keystroke. The checkboxes read the live list, so a refused
-// write snaps them back by itself.
+// write snaps them back by itself, and its refusal is an alert at the top.
 function UsersAdmin({ viewerId }: { viewerId: Id<"users"> }) {
   const [query, setQuery] = useState("");
   const users = useQuery(api.systemRoles.listUsers, query.trim() === "" ? {} : { query });
   const grant = useMutation(api.systemRoles.grant);
   const revoke = useMutation(api.systemRoles.revoke);
   const searchId = useId();
+  const { refused, refuse, clear } = useRefusal();
 
-  const toggle = (userId: Id<"users">, role: SystemRole, on: boolean) =>
-    (on ? grant : revoke)({ userId, role }).catch(toastRefusal);
+  const toggle = (userId: Id<"users">, role: SystemRole, on: boolean) => {
+    clear();
+    (on ? grant : revoke)({ userId, role }).catch(refuse);
+  };
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
       <h1 className="text-heading font-semibold tracking-tight">{m["page.adminUsers"]()}</h1>
+      <Refusal refused={refused} />
       <div className="flex flex-col gap-2">
         <label htmlFor={searchId} className="text-body font-semibold">
           {m["users.search"]()}

@@ -7,9 +7,10 @@ import type { FunctionReturnType } from "convex/server";
 import { type FormEvent, useId, useState } from "react";
 import { Field, input } from "~/components/CompetitionDetailsFields";
 import { FieldError, SelectField, fieldControl } from "~/components/FormFields";
+import { Refusal, useRefusal, useWrite } from "~/components/Refusal";
 import { DialogActions } from "~/components/ui/dialog";
 import { userName } from "~/components/UserIdentity";
-import { refusalCode, toastRefusal } from "~/lib/refusal";
+import { refusalCode } from "~/lib/refusal";
 
 // The two forms manage/ledger opens in a dialog: posting an Adjustment and
 // reversing one. Each mounts only while its dialog is open, so it starts empty.
@@ -85,7 +86,7 @@ function ReasonField({
 
 // Amount and reason are checked here as the server checks them, and its own
 // refusal of either lands on the field too; any other refusal (notOnTeam,
-// competitionEnded, notFound) is a toast, and the dialog stays open.
+// competitionEnded, notFound) is an alert above the actions, and the dialog stays open.
 export function PostForm({
   teams,
   initialTeamId,
@@ -102,6 +103,7 @@ export function PostForm({
   const [reason, setReason] = useState("");
   const [errors, setErrors] = useState<FieldErrors>({ amount: null, reason: null });
   const [pending, setPending] = useState(false);
+  const { refused: serverRefused, refuse, clear } = useRefusal();
   const targets = useQuery(
     api.ledger.adjustmentTargets,
     teamId === undefined ? "skip" : { teamId },
@@ -117,6 +119,7 @@ export function PostForm({
     if (teamId === undefined || refused.amount !== null || refused.reason !== null) return;
 
     setPending(true);
+    clear();
     post({
       teamId,
       ...(userId !== undefined && { userId }),
@@ -127,7 +130,7 @@ export function PostForm({
       .catch((error: unknown) => {
         const onField = refusedField(refusalCode(error));
         if (onField !== null) setErrors(onField);
-        else toastRefusal(error);
+        else refuse(error);
       })
       .finally(() => setPending(false));
   };
@@ -179,57 +182,39 @@ export function PostForm({
         <FieldError id={`${id}-amount-error`} error={errors.amount} />
       </Field>
       <ReasonField id={`${id}-reason`} value={reason} onChange={setReason} error={errors.reason} />
-      <DialogActions submit={m["ledger.post"]()} disabled={pending} />
+      <Refusal refused={serverRefused} />
+      <DialogActions submit={m["ledger.post"]()} pending={pending} />
     </form>
   );
 }
 
-// The refusals after which this dialog has nothing left to do: the row is gone
-// or already reversed, the Competition has ended, or the manager lost the role.
-const CLOSES_REVERSE: readonly (RefusalCode | undefined)[] = [
-  "alreadyReversed",
-  "notFound",
-  "competitionEnded",
-  "forbidden",
-];
-
-// A blank or over-long reason is refused on the field. A refusal that leaves
-// nothing to reverse is a toast, and the dialog closes on the live rows; any
-// other failure (a dropped connection) is a toast, and the dialog stays open
-// with the typed reason for another try.
+// A blank or over-long reason is refused on the field. Any other refusal (the
+// row already reversed, the Competition ended, a dropped connection) is an
+// alert above the actions, and the dialog stays open with the typed reason.
 export function ReverseForm({ ledgerId, onDone }: { ledgerId: Id<"ledger">; onDone: () => void }) {
   const reverse = useMutation(api.ledger.reverseAdjustment);
   const [reason, setReason] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
+  const { pending, issue, setIssue, check, refused, run } = useWrite();
   const id = useId();
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const refused = fieldErrors(adjustmentIssues({ reason })).reason;
-    setError(refused);
-    if (refused !== null) return;
-
-    setPending(true);
-    reverse({ ledgerId, reason: reason.trim() })
-      .then(onDone)
-      .catch((caught: unknown) => {
-        const code = refusalCode(caught);
-        const onField = refusedField(code);
-        if (onField !== null) {
-          setError(onField.reason);
-          return;
-        }
-        toastRefusal(caught);
-        if (CLOSES_REVERSE.includes(code)) onDone();
-      })
-      .finally(() => setPending(false));
+    if (!check(fieldErrors(adjustmentIssues({ reason })).reason)) return;
+    run(() => reverse({ ledgerId, reason: reason.trim() }), {
+      done: onDone,
+      onField: (caught) => {
+        const onField = refusedField(refusalCode(caught));
+        if (onField !== null) setIssue(onField.reason);
+        return onField !== null;
+      },
+    });
   };
 
   return (
     <form noValidate onSubmit={submit} className="flex flex-col gap-4">
-      <ReasonField id={`${id}-reason`} value={reason} onChange={setReason} error={error} />
-      <DialogActions submit={m["ledger.reverse"]()} disabled={pending} />
+      <ReasonField id={`${id}-reason`} value={reason} onChange={setReason} error={issue} />
+      <Refusal refused={refused} />
+      <DialogActions submit={m["ledger.reverse"]()} pending={pending} />
     </form>
   );
 }

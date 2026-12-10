@@ -8,6 +8,9 @@ import { afterEach, describe, expect, test } from "vitest";
 import { renderAt } from "./renderAt";
 import { seedFixtures, seedReviewer, setStatus } from "./seed";
 
+// A refusal is shown inline as an alert, never as a toast.
+const ALERT = '[role="alert"]';
+
 type Mutation = Awaited<ReturnType<typeof renderAt>>["mutation"];
 
 /** The arguments of every call the page made to the mutation `name`. */
@@ -349,7 +352,7 @@ describe("a Mission's page", () => {
     expect(await mission(t, seeded.missionId)).toBeNull();
   });
 
-  test("a step another manager took meanwhile is refused as a toast", async () => {
+  test("a step another manager took meanwhile is refused as an alert", async () => {
     const { t, seeded } = await openPage(detail);
     await screen.findByRole("heading", { level: 1, name: "Statue selfie" });
     fireEvent.click(main().getByRole("button", { name: "Open" }));
@@ -359,7 +362,9 @@ describe("a Mission's page", () => {
     fireEvent.click(confirm.getByRole("button", { name: "Open" }));
 
     expect(
-      await screen.findByText("This mission changed in the meantime. Check it and try again."),
+      await screen.findByText("This mission changed in the meantime. Check it and try again.", {
+        selector: ALERT,
+      }),
     ).toBeTruthy();
     expect((await mission(t, seeded.missionId))!.status).toBe("open");
   });
