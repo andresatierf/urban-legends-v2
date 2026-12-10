@@ -28,13 +28,22 @@ jobs:
         with:
           node-version: 22
       - run: bun install --frozen-lockfile
+      # Convex codegen needs a deployment, and its output (convex/_generated, testing/modules.jest.ts)
+      # is committed, so CI generates only Paraglide's uncommitted messages and runs turbo with `--only`.
+      - name: Codegen (i18n)
+        run: bun run --filter @urban-legends/i18n codegen
       - name: oxlint (with the contracts plugin)
         run: bun run lint
       - name: oxfmt --check
         run: bun run format:check
       - name: Typecheck
-        run: bun run typecheck
+        run: bunx turbo run typecheck --only
       - name: Unit tests
-        run: bun run test
+        run: bunx turbo run test --only --continue
+        # Public placeholders: the web build test prerenders the shell, which needs both set. Nothing
+        # connects to them.
+        env:
+          VITE_CONVEX_URL: https://ci-placeholder.convex.cloud
+          VITE_CLERK_PUBLISHABLE_KEY: pk_test_Y2ktcGxhY2Vob2xkZXIuY2xlcmsuYWNjb3VudHMuZGV2JA==
       - name: fallow (dead code, duplication, complexity)
         run: bun run fallow
