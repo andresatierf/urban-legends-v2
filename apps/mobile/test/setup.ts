@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { afterEach, beforeEach, jest } from "@jest/globals";
 import * as Notifications from "expo-notifications";
+import { announce } from "../src/a11y/announce";
 
 // Screens never render Clerk: production passes its `useAuth` in through
 // SessionProviders, and tests pass a fake. The sign-in route still imports these
@@ -14,6 +15,13 @@ jest.mock("@clerk/expo", () => ({
 jest.mock("@react-native-async-storage/async-storage", () =>
   require("@react-native-async-storage/async-storage/jest/async-storage-mock"),
 );
+
+// announce() is a mock in every test, so a screen test asserts what it spoke with
+// expectAnnounced (test/a11y.ts) instead of reaching into AccessibilityInfo.
+jest.mock("../src/a11y/announce", () => ({ announce: jest.fn() }));
+beforeEach(() => {
+  jest.mocked(announce).mockClear();
+});
 
 // Each test starts with no locale or theme mirror, whatever the last one stored.
 afterEach(() => AsyncStorage.clear());

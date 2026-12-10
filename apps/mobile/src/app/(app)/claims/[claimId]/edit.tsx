@@ -6,7 +6,7 @@ import { useMutation, useQuery } from "convex/react";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useRef } from "react";
 import { EmptyState } from "../../../../components/EmptyState";
-import { LoadingView } from "../../../../components/LoadingView";
+import { Loading } from "../../../../components/Loading";
 import { ClaimForm } from "../../../../missions/ClaimForm";
 import { claimFormStart } from "../../../../missions/claimEdits";
 
@@ -22,7 +22,7 @@ export default function EditClaim() {
   // Once the form is up it stays, so a review meanwhile is refused inline.
   const formShown = useRef(false);
 
-  if (claim === undefined) return <LoadingView />;
+  if (claim === undefined) return <Loading />;
   if (claim.canEdit) formShown.current = true;
   if (!formShown.current) {
     return <EmptyState title={m["missionClaim.edit"]()} body={m["missionClaim.nothingToEdit"]()} />;

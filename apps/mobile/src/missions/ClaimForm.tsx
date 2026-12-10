@@ -7,9 +7,9 @@ import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
 import { formatInstant } from "../competition/format";
-import { ActionButton } from "../components/ActionButton";
+import { Button } from "../components/Button";
 import { useHeldPage } from "../components/heldPage";
-import { InlineRefusal } from "../components/InlineRefusal";
+import { InlineAlert } from "../components/InlineAlert";
 import { ENTRY_STATUS_LABEL } from "../entries/EntryParts";
 import { EvidencePicker } from "../entries/EvidencePicker";
 import { EvidenceStrip } from "../entries/EvidenceThumbnail";
@@ -129,8 +129,8 @@ export function ClaimForm({
         <View className="gap-2">
           <Text className={fieldLabel}>{m["missionClaim.currentEvidence"]()}</Text>
           <EvidenceStrip evidenceIds={currentEvidenceIds} />
-          <ActionButton
-            variant="outline"
+          <Button
+            variant="secondary"
             label={m["entry.replaceEvidence"]()}
             onPress={() => setReplacing(true)}
           />
@@ -138,8 +138,8 @@ export function ClaimForm({
       )}
 
       <View className="gap-2">
-        <ActionButton label={submitLabel} pending={pending} onPress={() => void submit()} />
-        <InlineRefusal message={message} />
+        <Button label={submitLabel} pending={pending} onPress={() => void submit()} />
+        <InlineAlert message={message} />
       </View>
     </ScrollView>
   );
@@ -167,7 +167,7 @@ function NewEvidence({
       )}
       <EvidencePicker images={images} onChange={onChange} max={CLAIM_EVIDENCE_MAX} />
       {onKeep !== undefined && (
-        <ActionButton variant="outline" label={m["missionClaim.keepEvidence"]()} onPress={onKeep} />
+        <Button variant="secondary" label={m["missionClaim.keepEvidence"]()} onPress={onKeep} />
       )}
     </View>
   );
