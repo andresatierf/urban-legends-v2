@@ -16,8 +16,9 @@ import {
   usePendingWrite,
 } from "~/components/teams/JoinActions";
 import { buttonVariants } from "~/components/ui/button";
-import { DialogActions, FormDialog } from "~/components/ui/dialog";
+import { Dialog, DialogActions } from "~/components/ui/dialog";
 import { Field } from "~/components/ui/field";
+import { InlineAlert } from "~/components/ui/inline-alert";
 import { Input } from "~/components/ui/input";
 import { UserIdentity } from "~/components/UserIdentity";
 import { useCompetitionScope } from "~/lib/competitionScope";
@@ -139,20 +140,21 @@ function PendingSection({
 function InviteDialog({ teamId, name }: { teamId: Id<"teams">; name: string }) {
   const [open, setOpen] = useState(false);
   return (
-    <FormDialog
+    <Dialog
       trigger={m["teams.invite"]()}
       title={m["teams.inviteTitle"]({ name })}
       open={open}
       onOpenChange={setOpen}
     >
       <InviteForm teamId={teamId} onDone={() => setOpen(false)} />
-    </FormDialog>
+    </Dialog>
   );
 }
 
 // The search is the one manage/roles uses, over Users who may be invited. A
 // pick counts only while it is among the current results, so Send never goes
-// to someone no longer shown. A duplicate invite is the server's to refuse.
+// to someone no longer shown. A duplicate invite is the server's to refuse: an
+// alert above the actions, and the dialog stays open.
 function InviteForm({ teamId, onDone }: { teamId: Id<"teams">; onDone: () => void }) {
   const invite = useMutation(api.joinRequests.invite);
   const [query, setQuery] = useState("");
@@ -160,7 +162,7 @@ function InviteForm({ teamId, onDone }: { teamId: Id<"teams">; onDone: () => voi
   const [message, setMessage] = useState("");
   const [pickError, setPickError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [pending, run] = usePendingWrite(onDone);
+  const [pending, run, refused] = usePendingWrite(onDone);
   const [formRef, focusFirstInvalid] = useInvalidFocus();
   const found = useQuery(
     api.teams.searchInvitees,
@@ -204,6 +206,7 @@ function InviteForm({ teamId, onDone }: { teamId: Id<"teams">; onDone: () => voi
         ))}
       </ul>
       <MessageField value={message} onChange={setMessage} error={error} />
+      <InlineAlert focus={refused}>{refused?.text}</InlineAlert>
       <DialogActions submit={m["teams.send"]()} pending={pending} />
     </form>
   );

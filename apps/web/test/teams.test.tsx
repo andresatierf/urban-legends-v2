@@ -217,15 +217,16 @@ describe("creating a Team", () => {
     });
   }
 
-  test("a name another live Team holds, in another case, is a toast", async () => {
+  test("a name another live Team holds, in another case, is an alert that takes focus", async () => {
     const { router, t, seeded } = await openForm();
     const before = await teams(t);
 
     fill("night owls");
     submit();
 
-    expect(await screen.findByText("That name is already taken.")).toBeTruthy();
-    expect(main().queryByRole("alert")).toBeNull();
+    const alert = await main().findByRole("alert");
+    expect(alert.textContent).toBe("That name is already taken.");
+    await waitFor(() => expect(document.activeElement).toBe(alert));
     expect(router.state.location.pathname).toBe(`/c/${seeded.c2026}/teams/new`);
     expect(await teams(t)).toEqual(before);
   });
@@ -692,7 +693,7 @@ describe("Team page actions", () => {
     expect(called(mutation)).not.toContain("teams:update");
   });
 
-  test("a taken name is a toast, and the dialog stays open", async () => {
+  test("a taken name is an alert in the dialog, which stays open", async () => {
     const { t, seeded } = await openTeam("user_Alpha_captain", (s) => s.alpha);
 
     const edit = await openEdit();
@@ -740,7 +741,7 @@ describe("Team page actions", () => {
     ["soft-delete", "user_2026_creator", "Delete team", "Delete Alpha?"],
     ["leave", "user_alpha_member", "Leave team", "Leave Alpha?"],
   ] as const) {
-    test(`a refused ${what} is a toast, and the dialog closes`, async () => {
+    test(`a refused ${what} stays in the confirm, which stays open`, async () => {
       const { t, seeded, mutation } = await openTeam(as, (s) => s.alpha);
 
       fireEvent.click(main().getByRole("button", { name: button }));
@@ -750,10 +751,10 @@ describe("Team page actions", () => {
       });
       fireEvent.click(confirm.getByRole("button", { name: button }));
 
-      expect(
-        await screen.findByText("This competition has ended and can't be changed."),
-      ).toBeTruthy();
-      await dialogClosed();
+      expect((await confirm.findByRole("alert")).textContent).toBe(
+        "This competition has ended and can't be changed.",
+      );
+      expect(screen.getByRole("alertdialog", { name: title })).toBeTruthy();
       expect((await t.run((ctx) => ctx.db.get(seeded.alpha)))?.deletedAt).toBeUndefined();
       expect((await stintOf(t, seeded.alpha, "user_alpha_member")).stint?.leftAt).toBeUndefined();
     });

@@ -7,7 +7,8 @@ import { type JoinPolicy, TeamFields, teamNameIssue } from "~/components/TeamFie
 import { Button } from "~/components/ui/button";
 import { type ScopedCompetition, useCompetitionScope } from "~/lib/competitionScope";
 import { useFieldRefusal } from "~/lib/invalidFocus";
-import { toastRefusal } from "~/lib/refusal";
+import { useRefusal } from "~/lib/refusal";
+import { InlineAlert } from "~/components/ui/inline-alert";
 
 export const Route = createFileRoute("/c/$competitionId/_signedIn/teams/new")({
   component: NewTeamGate,
@@ -32,7 +33,7 @@ function NewTeamGate() {
 }
 
 // The name is checked trimmed, as teams.create counts it. A taken name only
-// the server can know, so it comes back as a toast.
+// the server can know, so it comes back as an alert above Submit.
 function NewTeamForm({ competition }: { competition: ScopedCompetition }) {
   const create = useMutation(api.teams.create);
   const navigate = useNavigate();
@@ -40,6 +41,7 @@ function NewTeamForm({ competition }: { competition: ScopedCompetition }) {
   const [joinPolicy, setJoinPolicy] = useState<JoinPolicy>("open");
   const [pending, setPending] = useState(false);
   const { formRef, error, refuse } = useFieldRefusal();
+  const { refused: serverRefused, refuse: refuseServer, clear } = useRefusal();
   const competitionId = competition._id;
 
   const submit = (event: FormEvent) => {
@@ -47,11 +49,12 @@ function NewTeamForm({ competition }: { competition: ScopedCompetition }) {
     if (refuse(teamNameIssue(name))) return;
 
     setPending(true);
+    clear();
     create({ competitionId, name: name.trim(), joinPolicy })
       .then((teamId) =>
         navigate({ to: "/c/$competitionId/teams/$teamId", params: { competitionId, teamId } }),
       )
-      .catch(toastRefusal)
+      .catch(refuseServer)
       .finally(() => setPending(false));
   };
 
@@ -72,6 +75,7 @@ function NewTeamForm({ competition }: { competition: ScopedCompetition }) {
         onJoinPolicyChange={setJoinPolicy}
       />
 
+      <InlineAlert focus={serverRefused}>{serverRefused?.text}</InlineAlert>
       <div>
         <Button type="submit" size="lg" disabled={pending}>
           {m["teams.submit"]()}

@@ -24,8 +24,9 @@ import { Button } from "~/components/ui/button";
 import { Field } from "~/components/ui/field";
 import { Radio, RadioGroup } from "~/components/ui/radio-group";
 import { useInvalidFocus } from "~/lib/invalidFocus";
-import { toastRefusal } from "~/lib/refusal";
 import { useSession } from "~/lib/session";
+import { useRefusal } from "~/lib/refusal";
+import { InlineAlert } from "~/components/ui/inline-alert";
 
 export const Route = createFileRoute("/_signedIn/competitions/new")({
   component: NewCompetition,
@@ -49,7 +50,7 @@ type Start = PresetKey | "blank";
 
 // The dates are wall times in the zone the new Competition will have: the
 // Preset's, or for Blank the creator's own when valid, as competitions.create
-// decides it. A taken name only the server can know, so it comes back as a toast.
+// decides it. A taken name only the server can know, so it comes back as an alert.
 function NewCompetitionForm({ userTimezone }: { userTimezone: string | undefined }) {
   const create = useMutation(api.competitions.create);
   const navigate = useNavigate();
@@ -58,6 +59,7 @@ function NewCompetitionForm({ userTimezone }: { userTimezone: string | undefined
   const [issues, setIssues] = useState<DetailsIssues>({});
   const [pending, setPending] = useState(false);
   const [formRef, focusFirstInvalid] = useInvalidFocus();
+  const { refused: serverRefused, refuse, clear } = useRefusal();
 
   const timezone =
     start === "blank"
@@ -75,6 +77,7 @@ function NewCompetitionForm({ userTimezone }: { userTimezone: string | undefined
     if (Object.keys(refused).length > 0) return focusFirstInvalid();
 
     setPending(true);
+    clear();
     create({
       name,
       description,
@@ -88,7 +91,7 @@ function NewCompetitionForm({ userTimezone }: { userTimezone: string | undefined
             : { to: "/c/$competitionId/manage", params: { competitionId } },
         ),
       )
-      .catch(toastRefusal)
+      .catch(refuse)
       .finally(() => setPending(false));
   };
 
@@ -126,6 +129,7 @@ function NewCompetitionForm({ userTimezone }: { userTimezone: string | undefined
         issues={issues}
       />
 
+      <InlineAlert focus={serverRefused}>{serverRefused?.text}</InlineAlert>
       <div>
         <Button type="submit" size="lg" disabled={pending}>
           {m["newCompetition.create"]()}

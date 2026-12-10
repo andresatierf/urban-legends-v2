@@ -489,7 +489,7 @@ describe("deleting", () => {
     expect((await entry(t, seeded.samsOwn))!.status).toBe("deleted");
   });
 
-  test("a refused delete is a toast, and the page stays", async () => {
+  test("a refused delete stays in the confirm, and the page stays", async () => {
     const { t, seeded, router, mutation } = await openEntry("withSam", CAPTAIN);
     fireEvent.click(main().getByRole("button", { name: "Delete entry" }));
     const confirm = within(await screen.findByRole("alertdialog", { name: "Delete this entry?" }));
@@ -498,10 +498,10 @@ describe("deleting", () => {
     });
     fireEvent.click(confirm.getByRole("button", { name: "Delete entry" }));
 
-    expect(
-      await screen.findByText("This entry changed in the meantime. Check it and try again."),
-    ).toBeTruthy();
-    await dialogsClosed();
+    expect((await confirm.findByRole("alert")).textContent).toBe(
+      "This entry changed in the meantime. Check it and try again.",
+    );
+    expect(screen.getByRole("alertdialog", { name: "Delete this entry?" })).toBeTruthy();
     expect(router.state.location.pathname).toBe(`/c/${seeded.c2026}/entries/${seeded.withSam}`);
     expect((await entry(t, seeded.withSam))!.status).toBe("incomplete");
   });

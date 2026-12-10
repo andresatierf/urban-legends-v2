@@ -3,11 +3,14 @@
 import type { ContractsPlugin } from "./plugin.ts";
 import { noDisabledSubmit } from "./web/no-disabled-submit.ts";
 import spacingScale from "./web/spacing-scale.ts";
+import { noErrorToast, noToastAction } from "./web/toasts.ts";
 
 export default {
   meta: { name: "contracts-web" },
   rules: {
     "no-disabled-submit": noDisabledSubmit,
+    "no-error-toast": noErrorToast,
+    "no-toast-action": noToastAction,
     "spacing-scale": spacingScale,
   },
 } satisfies ContractsPlugin;

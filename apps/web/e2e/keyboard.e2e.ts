@@ -65,6 +65,17 @@ test.describe("shell", () => {
     }
   });
 
+  test("a highlighted Menu item shows the inset ring", async ({ page }) => {
+    await page.goto("/profile");
+    await settle(page);
+    const rail = page.getByRole("complementary", { name: "Sidebar" });
+    await rail.getByRole("button", { name: /All competitions/ }).focus();
+    await page.keyboard.press("Enter");
+    await expectInsetHighlight(page, page.getByRole("menu"));
+    await page.keyboard.press("Escape");
+    await expectFocusNotOnBody(page);
+  });
+
   test("a highlighted Combobox item shows the inset ring", async ({ page }) => {
     await page.goto("/profile");
     await settle(page);
@@ -105,7 +116,7 @@ test.describe("forms", () => {
     await expectFocusNotOnBody(page);
   });
 
-  test.fixme("Alt+T does nothing, even with a toast up (#273)", async ({ page }) => {
+  test("Alt+T does nothing, even with a toast up", async ({ page }) => {
     const competitionId = await createCompetition(page, "Keyboard Toast Cup");
     await page.goto(`/c/${competitionId}/manage`);
     await settle(page);

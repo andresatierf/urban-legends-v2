@@ -9,6 +9,9 @@ import { expectInvalidFocus } from "./controls";
 import { renderAt } from "./renderAt";
 import { seedAdmin, seedFixtures, seedPendingReviews, setStatus } from "./seed";
 
+// A refusal is shown inline as an alert, never as a toast.
+const ALERT = '[role="alert"]';
+
 afterEach(() => {
   toast.dismiss();
 });
@@ -83,13 +86,15 @@ describe("the Details form", () => {
     for (const [, key] of DATE_LABELS) expect(after[key]).toBe(before[key]);
   });
 
-  test("a name another Competition has, in another case and with spaces, is a toast and writes nothing", async () => {
+  test("a name another Competition has, in another case and with spaces, is an alert and writes nothing", async () => {
     const { t, seeded, details } = await openLifecycle();
 
     fireEvent.change(details.getByLabelText("Name"), { target: { value: " urban legends 2025 " } });
     fireEvent.click(details.getByRole("button", { name: "Save details" }));
 
-    expect(await screen.findByText("That name is already taken.")).toBeTruthy();
+    expect(
+      await screen.findByText("That name is already taken.", { selector: ALERT }),
+    ).toBeTruthy();
     expect((await row(t, seeded.c2026)).name).toBe("Urban Legends 2026");
   });
 
@@ -173,7 +178,7 @@ describe("the lifecycle step", () => {
     await dialogClosed();
   });
 
-  test("a step that went stale while its dialog was open is a toast, and the page follows the stored status", async () => {
+  test("a step that went stale while its dialog was open is refused inside it, and the page follows the stored status", async () => {
     const { t, seeded } = await openLifecycle("registration");
 
     fireEvent.click(main().getByRole("button", { name: "Start" }));
@@ -181,9 +186,10 @@ describe("the lifecycle step", () => {
     await setStatus(t, seeded.c2026, "active");
     fireEvent.click(confirm.getByRole("button", { name: "Confirm" }));
 
-    expect(
-      await screen.findByText("The competition can't move to that phase from where it is."),
-    ).toBeTruthy();
+    expect((await confirm.findByRole("alert")).textContent).toBe(
+      "The competition can't move to that phase from where it is.",
+    );
+    fireEvent.click(confirm.getByRole("button", { name: "Cancel" }));
     await dialogClosed();
     expect((await row(t, seeded.c2026)).status).toBe("active");
     expect(main().getByText("Active")).toBeTruthy();

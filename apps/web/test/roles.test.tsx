@@ -8,6 +8,9 @@ import { chooseOption } from "./controls";
 import { renderAt } from "./renderAt";
 import { seedFixtures, seedUser, setStatus } from "./seed";
 
+// A refusal is shown inline as an alert, never as a toast.
+const ALERT = '[role="alert"]';
+
 afterEach(() => {
   toast.dismiss();
 });
@@ -149,7 +152,7 @@ describe("the Roles page", COLD_START, () => {
     expect(live(await ritaRoles(t, seeded)).map((row) => row.role)).toEqual(["reviewer"]);
   });
 
-  test("a refused grant shows the refusal as a toast and writes nothing", async () => {
+  test("a refused grant shows the refusal as an alert and writes nothing", async () => {
     const { t, seeded, mutation } = await openRoles();
     search("rita");
     const result = await results().findByRole("group", { name: "Rita Reis" });
@@ -159,7 +162,9 @@ describe("the Roles page", COLD_START, () => {
 
     fireEvent.click(within(result).getByRole("button", { name: "Add" }));
 
-    expect(await screen.findByText("This account no longer exists.")).toBeTruthy();
+    expect(
+      await screen.findByText("This account no longer exists.", { selector: ALERT }),
+    ).toBeTruthy();
     expect(await ritaRoles(t, seeded)).toHaveLength(0);
   });
 });

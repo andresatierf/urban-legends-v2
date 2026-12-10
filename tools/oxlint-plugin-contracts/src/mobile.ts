@@ -27,7 +27,12 @@ const noAccessibilityProps: Rule = {
   },
 };
 
-/** No `numberOfLines` or `maxFontSizeMultiplier`: text wraps and its scale is never capped. */
+const CAPPING_PROPS = new Set(["numberOfLines", "maxFontSizeMultiplier"]);
+
+/**
+ * No `numberOfLines` or `maxFontSizeMultiplier`, as a JSX prop or an object key (spread props,
+ * screen options): text wraps and its scale is never capped.
+ */
 const noTextScaleCaps: Rule = {
   meta: {
     messages: {
@@ -38,10 +43,13 @@ const noTextScaleCaps: Rule = {
   create(context) {
     return {
       JSXAttribute(node) {
-        if (node.name.type !== "JSXIdentifier") return;
-        const name = node.name.name;
-        if (name === "numberOfLines" || name === "maxFontSizeMultiplier") {
-          context.report({ node, messageId: "noCap", data: { name } });
+        if (node.name.type === "JSXIdentifier" && CAPPING_PROPS.has(node.name.name)) {
+          context.report({ node, messageId: "noCap", data: { name: node.name.name } });
+        }
+      },
+      Property(node) {
+        if (node.key.type === "Identifier" && CAPPING_PROPS.has(node.key.name)) {
+          context.report({ node, messageId: "noCap", data: { name: node.key.name } });
         }
       },
     };

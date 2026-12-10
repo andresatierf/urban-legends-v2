@@ -12,9 +12,10 @@ import { Field } from "~/components/ui/field";
 import { Radio, RadioGroup } from "~/components/ui/radio-group";
 import { UserIdentity } from "~/components/UserIdentity";
 import { setLocale } from "~/lib/locale";
-import { toastRefusal } from "~/lib/refusal";
 import { type SignedInViewer, useSession, useSessionAuth } from "~/lib/session";
 import { readStoredTheme, setTheme, type ThemePreference } from "~/lib/theme";
+import { useRefusal } from "~/lib/refusal";
+import { InlineAlert } from "~/components/ui/inline-alert";
 
 export const Route = createFileRoute("/_signedIn/profile")({
   component: Profile,
@@ -72,10 +73,12 @@ function TimezoneField({ timezone }: { timezone: SignedInViewer["user"]["timezon
     [],
   );
   const value = items.find((item) => item.zone === (timezone ?? null)) ?? items[0]!;
+  const { refused, refuse, clear } = useRefusal();
 
   const pick = (item: ZoneItem) => {
     if (item.zone === value.zone) return;
-    updateProfile({ timezone: item.zone }).catch(toastRefusal);
+    clear();
+    updateProfile({ timezone: item.zone }).catch(refuse);
   };
 
   return (
@@ -89,6 +92,7 @@ function TimezoneField({ timezone }: { timezone: SignedInViewer["user"]["timezon
         itemKey={(item) => item.zone ?? ""}
         empty={m["profile.timezoneEmpty"]()}
       />
+      <InlineAlert focus={refused}>{refused?.text}</InlineAlert>
     </Field>
   );
 }
@@ -98,9 +102,11 @@ function TimezoneField({ timezone }: { timezone: SignedInViewer["user"]["timezon
 function LanguageField() {
   const updateProfile = useMutation(api.users.updateProfile);
   const current = getLocale();
+  const { refused, refuse, clear } = useRefusal();
 
   const choose = (locale: Locale) => {
-    updateProfile({ locale }).then(() => setLocale(locale), toastRefusal);
+    clear();
+    updateProfile({ locale }).then(() => setLocale(locale), refuse);
   };
 
   return (
@@ -109,6 +115,7 @@ function LanguageField() {
         <Radio value="en" label={m["language.en"]()} />
         <Radio value="pt" label={m["language.pt"]()} />
       </RadioGroup>
+      <InlineAlert focus={refused}>{refused?.text}</InlineAlert>
     </Field>
   );
 }
@@ -143,6 +150,7 @@ function ThemeField() {
 function PushPreferencesField() {
   const prefs = useQuery(api.notifications.getNotificationPreferences);
   const setPreferences = useMutation(api.notifications.setNotificationPreferences);
+  const { refused, refuse, clear } = useRefusal();
 
   if (prefs === undefined) return <fieldset />;
   const on = PUSH_PREFERENCE_CATEGORIES.filter(({ category }) => prefs[category].push).length;
@@ -153,13 +161,18 @@ function PushPreferencesField() {
     const categories = Object.fromEntries(
       PUSH_PREFERENCE_CATEGORIES.map(({ category }) => [category, { push: !allOn }]),
     );
-    setPreferences({ categories }).catch(toastRefusal);
+    save(categories);
+  };
+  const save = (categories: Parameters<typeof setPreferences>[0]["categories"]) => {
+    clear();
+    setPreferences({ categories }).catch(refuse);
   };
 
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className="mb-2 text-body font-semibold">{m["pushPreferences.heading"]()}</legend>
       <p className="text-body text-muted-foreground">{m["pushPreferences.hint"]()}</p>
+      <InlineAlert focus={refused}>{refused?.text}</InlineAlert>
       <Checkbox checked={allOn} indeterminate={mixed} onCheckedChange={setAll}>
         {m["pushPreferences.all"]()}
       </Checkbox>
@@ -168,9 +181,7 @@ function PushPreferencesField() {
           <Checkbox
             key={category}
             checked={prefs[category].push}
-            onCheckedChange={(push) =>
-              setPreferences({ categories: { [category]: { push } } }).catch(toastRefusal)
-            }
+            onCheckedChange={(push) => save({ [category]: { push } })}
           >
             {label()}
           </Checkbox>

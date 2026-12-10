@@ -1,4 +1,3 @@
-import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { createFileRoute } from "@tanstack/react-router";
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
@@ -10,6 +9,7 @@ import {
 } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
 import { type FormEvent, useId, useState } from "react";
 import { toast } from "sonner";
 import {
@@ -22,11 +22,13 @@ import {
   detailsInstants,
 } from "~/components/CompetitionDetailsFields";
 import { StatusBadge } from "~/components/StatusBadge";
-import { Button, buttonVariants } from "~/components/ui/button";
+import { Button } from "~/components/ui/button";
+import { ConfirmDialog } from "~/components/ConfirmDialog";
 import { type ScopedCompetition, useCompetitionScope } from "~/lib/competitionScope";
 import { wallTime } from "~/lib/datetime";
 import { useInvalidFocus } from "~/lib/invalidFocus";
-import { toastRefusal } from "~/lib/refusal";
+import { useRefusal } from "~/lib/refusal";
+import { InlineAlert } from "~/components/ui/inline-alert";
 
 export const Route = createFileRoute("/c/$competitionId/_signedIn/manage/")({
   component: Lifecycle,
@@ -57,13 +59,14 @@ function storedDetails(competition: ScopedCompetition): Details {
 }
 
 // The dates are wall times in the Competition's zone, checked as creation checks
-// them. A taken name only the server can know, so it comes back as a toast.
+// them. A taken name only the server can know, so it comes back as an alert.
 function DetailsForm({ competition }: { competition: ScopedCompetition }) {
   const updateDetails = useMutation(api.competitions.updateDetails);
   const [details, setDetails] = useState(() => storedDetails(competition));
   const [issues, setIssues] = useState<DetailsIssues>({});
   const [pending, setPending] = useState(false);
   const [formRef, focusFirstInvalid] = useInvalidFocus();
+  const { refused, refuse, clear } = useRefusal();
   const headingId = useId();
   const ended = competition.status === "ended";
 
@@ -79,9 +82,9 @@ function DetailsForm({ competition }: { competition: ScopedCompetition }) {
     if (Object.keys(refused).length > 0) return focusFirstInvalid();
 
     setPending(true);
+    clear();
     updateDetails({ competitionId: competition._id, name, description, ...at })
-      .then(() => toast.success(m["lifecycle.detailsSaved"]()))
-      .catch(toastRefusal)
+      .then(() => toast.success(m["lifecycle.detailsSaved"]()), refuse)
       .finally(() => setPending(false));
   };
 
@@ -111,6 +114,7 @@ function DetailsForm({ competition }: { competition: ScopedCompetition }) {
         disabled={ended}
       />
 
+      <InlineAlert focus={refused}>{refused?.text}</InlineAlert>
       {!ended && (
         <div>
           <Button type="submit" size="lg" disabled={pending}>
@@ -174,7 +178,6 @@ function ConfirmStep({
     active: useMutation(api.competitions.start),
     ended: useMutation(api.competitions.end),
   };
-  const [pending, setPending] = useState(false);
   const to = from === null ? null : stepAfter(from);
 
   // Advisory only: Confirm is the same whatever they say.
@@ -183,62 +186,45 @@ function ConfirmStep({
     from === "registration" || from === "active" ? { competitionId } : "skip",
   );
 
-  // A refusal is a toast; the live scope then shows where the Competition really is.
-  const confirm = () => {
+  // A refusal stays in the dialog; the live scope shows where the Competition really is.
+  const confirm = async () => {
     if (from === null || to === null) return;
-    setPending(true);
-    steps[to]({ competitionId, from })
-      .catch(toastRefusal)
-      .finally(() => {
-        setPending(false);
-        onClose();
-      });
+    await steps[to]({ competitionId, from });
   };
 
   return (
-    <AlertDialog.Root open={from !== null} onOpenChange={(open) => !open && onClose()}>
-      <AlertDialog.Portal>
-        <AlertDialog.Backdrop className="fixed inset-0 z-40 bg-scrim" />
-        <AlertDialog.Popup className="fixed top-1/2 left-1/2 z-50 flex w-md max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-lg bg-background p-6 shadow-elevation ring-1 ring-foreground/10 outline-none">
-          {to !== null && (
-            <>
-              <AlertDialog.Title className={sectionHeading}>
-                {m[`lifecycle.confirmTitle.${to}`]()}
-              </AlertDialog.Title>
-              <AlertDialog.Description className="text-body text-muted-foreground">
-                {m[`lifecycle.confirmBody.${to}`]()}
-              </AlertDialog.Description>
-              {to !== "registration" && (
-                <div className="text-body">
-                  {warnings === undefined ? (
-                    <p className="text-muted-foreground">{m["common.loading"]()}</p>
-                  ) : to === "active" ? (
-                    <StartWarnings teams={warnings.teamsBelowMinimum} />
-                  ) : (
-                    <ul className="list-disc pl-5">
-                      <li>{m["lifecycle.pendingEntries"]({ count: warnings.pendingEntries })}</li>
-                      <li>
-                        {m["lifecycle.pendingMissionClaims"]({
-                          count: warnings.pendingMissionClaims,
-                        })}
-                      </li>
-                    </ul>
-                  )}
-                </div>
-              )}
-              <div className="flex justify-end gap-2">
-                <AlertDialog.Close className={buttonVariants({ variant: "outline" })}>
-                  {m["common.cancel"]()}
-                </AlertDialog.Close>
-                <Button onClick={confirm} disabled={pending}>
-                  {m["lifecycle.confirm"]()}
-                </Button>
-              </div>
-            </>
-          )}
-        </AlertDialog.Popup>
-      </AlertDialog.Portal>
-    </AlertDialog.Root>
+    <ConfirmDialog
+      open={from !== null}
+      title={to === null ? "" : m[`lifecycle.confirmTitle.${to}`]()}
+      body={to === null ? "" : m[`lifecycle.confirmBody.${to}`]()}
+      confirmLabel={m["lifecycle.confirm"]()}
+      destructive={to === "ended"}
+      onConfirm={confirm}
+      onClose={onClose}
+    >
+      {to !== null && to !== "registration" && <StepWarnings to={to} warnings={warnings} />}
+    </ConfirmDialog>
+  );
+}
+
+// What is still open before a step: the Teams below their minimum before Start,
+// or the reviews still pending before End.
+function StepWarnings({
+  to,
+  warnings,
+}: {
+  to: "active" | "ended";
+  warnings: FunctionReturnType<typeof api.competitions.lifecycleWarnings> | undefined;
+}) {
+  if (warnings === undefined) {
+    return <p className="text-body text-muted-foreground">{m["common.loading"]()}</p>;
+  }
+  if (to === "active") return <StartWarnings teams={warnings.teamsBelowMinimum} />;
+  return (
+    <ul className="list-disc pl-5 text-body">
+      <li>{m["lifecycle.pendingEntries"]({ count: warnings.pendingEntries })}</li>
+      <li>{m["lifecycle.pendingMissionClaims"]({ count: warnings.pendingMissionClaims })}</li>
+    </ul>
   );
 }
 

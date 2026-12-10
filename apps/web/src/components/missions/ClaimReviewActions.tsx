@@ -1,4 +1,3 @@
-import { Dialog } from "@base-ui/react/dialog";
 import { api } from "@urban-legends/backend/api";
 import { refusalCode, refusalMessage } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
@@ -8,9 +7,11 @@ import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "~/components/ConfirmDialog";
 import { ReasonField, reasonIssue } from "~/components/ReasonField";
+import { Button } from "~/components/ui/button";
+import { Dialog, DialogActions } from "~/components/ui/dialog";
+import { InlineAlert } from "~/components/ui/inline-alert";
 import { useFieldRefusal } from "~/lib/invalidFocus";
-import { Button, buttonVariants } from "~/components/ui/button";
-import { FormDialog } from "~/components/ui/dialog";
+import { useWrite } from "~/lib/refusal";
 
 type Claim = FunctionReturnType<typeof api.missionClaims.get>;
 
@@ -65,16 +66,13 @@ export function ClaimReviewActions({ claim }: { claim: Claim }) {
         confirmLabel={again ? m["review.approveAgain"]() : m["review.approve"]()}
         onConfirm={async () => {
           if (opened?.kind !== "approve") return;
-          try {
-            await approve({ claimId: claim.claimId, from: opened.from });
-            toast.success(m["missionClaim.approved"]());
-          } catch (error) {
-            toast.error(claimReviewRefusalText(error));
-          }
+          await approve({ claimId: claim.claimId, from: opened.from });
+          toast.success(m["missionClaim.approved"]());
         }}
+        refusalText={claimReviewRefusalText}
         onClose={close}
       />
-      <FormDialog
+      <Dialog
         open={opened?.kind === "reject"}
         onOpenChange={(next) => !next && close()}
         title={m["missionClaim.rejectTitle"]()}
@@ -85,14 +83,14 @@ export function ClaimReviewActions({ claim }: { claim: Claim }) {
         {opened?.kind === "reject" && (
           <RejectForm claim={claim} from={opened.from} onDone={close} />
         )}
-      </FormDialog>
+      </Dialog>
     </div>
   );
 }
 
 // The reason is checked here against the Ledger's limits before any write, and
-// an invalid one stays inline. Any other refusal is a toast, and the dialog
-// closes for the live page to show what is true.
+// an invalid one stays inline. Any other refusal is an alert above the
+// actions, and the dialog stays open.
 function RejectForm({
   claim,
   from,
@@ -105,45 +103,31 @@ function RejectForm({
   const { formRef, error, refuse } = useFieldRefusal();
   const reject = useMutation(api.missionClaims.reject);
   const [reason, setReason] = useState("");
-  const [pending, setPending] = useState(false);
+  const { pending, refused, run } = useWrite(claimReviewRefusalText);
 
-  const submit = async (event: FormEvent) => {
+  const submit = (event: FormEvent) => {
     event.preventDefault();
     if (refuse(reasonIssue(reason))) return;
     const trimmed = reason.trim();
 
-    setPending(true);
-    try {
-      await reject({ claimId: claim.claimId, from, reason: trimmed });
-      toast.success(m["missionClaim.rejected"]());
-      onDone();
-    } catch (thrown) {
-      if (refusalCode(thrown) === "invalidReason") {
-        refuse(reasonIssue(""));
-        setPending(false);
-      } else {
-        toast.error(claimReviewRefusalText(thrown));
+    run(() => reject({ claimId: claim.claimId, from, reason: trimmed }), {
+      done: () => {
+        toast.success(m["missionClaim.rejected"]());
         onDone();
-      }
-    }
+      },
+      onField: (thrown) => {
+        const onField = refusalCode(thrown) === "invalidReason";
+        if (onField) refuse(reasonIssue(""));
+        return onField;
+      },
+    });
   };
 
   return (
-    <form
-      ref={formRef}
-      noValidate
-      onSubmit={(event) => void submit(event)}
-      className="flex flex-col gap-4"
-    >
+    <form ref={formRef} noValidate onSubmit={submit} className="flex flex-col gap-4">
       <ReasonField value={reason} onChange={setReason} error={error} />
-      <div className="flex justify-end gap-2">
-        <Dialog.Close type="button" className={buttonVariants({ variant: "outline" })}>
-          {m["common.cancel"]()}
-        </Dialog.Close>
-        <Button type="submit" variant="destructive" disabled={pending}>
-          {m["review.reject"]()}
-        </Button>
-      </div>
+      <InlineAlert focus={refused}>{refused?.text}</InlineAlert>
+      <DialogActions submit={m["review.reject"]()} pending={pending} />
     </form>
   );
 }

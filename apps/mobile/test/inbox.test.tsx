@@ -4,7 +4,7 @@ import type { Id } from "@urban-legends/backend/dataModel";
 import type { TestBackend } from "@urban-legends/backend/testing";
 import { notificationText } from "@urban-legends/domain";
 import { router } from "expo-router";
-import { act, fireEvent, waitFor } from "expo-router/testing-library";
+import { act, fireEvent, waitFor, within } from "expo-router/testing-library";
 import { renderAt } from "./renderAt";
 import { seedNotifications, seedSeason, seedUser, userIdOf } from "./seed";
 
@@ -60,6 +60,21 @@ test("the bell shows no badge and reads Inbox when nothing is unread", async () 
   expect(await screen.findByRole("link", { name: "Inbox" })).toBeTruthy();
   await waitFor(() => expect(screen.queryByTestId("tab-entries")).not.toBeNull());
   expect(screen.queryByTestId("inbox-badge")).toBeNull();
+});
+
+test("the bell is the lucide Bell icon, not an emoji, inside its named link", async () => {
+  const { screen } = await renderAt("/", {
+    as: "user_2026_member",
+    seed: (t) => seedMemberRows(t, 0, 1),
+  });
+
+  const bell = await screen.findByRole("link", { name: "Inbox" });
+  expect(within(bell).queryByText("🔔")).toBeNull();
+  // lucide-react-native draws on react-native-svg: the icon is its native Svg view.
+  const icon = bell.findAll(
+    (node) => typeof node.type === "string" && node.type.startsWith("RNSVGSvg"),
+  );
+  expect(icon.length).toBeGreaterThan(0);
 });
 
 test.each([

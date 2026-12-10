@@ -181,6 +181,51 @@ describe("the phone tabs", () => {
   });
 });
 
+describe("the phone drawer", () => {
+  async function openFrom(opener: () => HTMLElement) {
+    await renderAt(({ c2026 }: Ids) => `/c/${c2026}/teams`, {
+      as: "user_2026_requester",
+      seed: seeding(),
+    });
+    await screen.findByRole("navigation", { name: "Tabs" });
+    const button = opener();
+    button.focus();
+    fireEvent.click(button);
+    return { button, drawer: within(await screen.findByRole("dialog", { name: "Sidebar" })) };
+  }
+  const tabsMore = () =>
+    within(screen.getByRole("navigation", { name: "Tabs" })).getByRole("button", { name: "More" });
+
+  test("opens on --scrim with a visible Close, focus on the current section's link", async () => {
+    const { button, drawer } = await openFrom(tabsMore);
+
+    expect(button.getAttribute("aria-haspopup")).toBe("dialog");
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    expect(drawer.getByRole("button", { name: "Close" })).toBeTruthy();
+    const current = drawer.getByRole("link", { name: "Teams" });
+    expect(current.getAttribute("aria-current")).toBe("page");
+    await waitFor(() => expect(document.activeElement).toBe(current));
+  });
+
+  test("Esc closes it and returns focus to the button that opened it", async () => {
+    const { button } = await openFrom(tabsMore);
+
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Sidebar" })).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(button));
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  test("following a link in it closes it", async () => {
+    const { drawer } = await openFrom(tabsMore);
+
+    fireEvent.click(drawer.getByRole("link", { name: "Standings" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Sidebar" })).toBeNull());
+  });
+});
+
 describe("the switcher", () => {
   async function pick(name: string) {
     fireEvent.click(

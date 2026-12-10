@@ -12,6 +12,8 @@ import { Field } from "~/components/ui/field";
 import { Input, Textarea } from "~/components/ui/input";
 import { wallTime, zonedInstant } from "~/lib/datetime";
 import { useInvalidFocus } from "~/lib/invalidFocus";
+import { useRefusal } from "~/lib/refusal";
+import { InlineAlert } from "~/components/ui/inline-alert";
 
 // The one form `manage/missions/new` and a Mission's page share. The window is
 // wall times in the Competition's zone, which the form names; the limit is a
@@ -70,19 +72,29 @@ type Props = {
   initial: MissionValues;
   timeZone: string;
   submitLabel: string;
-  /** Sends the checked draft; a refusal is the caller's to show. */
+  /** Sends the checked draft; a refusal it throws shows above Submit. */
   onSubmit: (draft: MissionDraft) => Promise<unknown>;
+  /** The words for a refusal, when the domain's own message needs more context. */
+  refusalText?: (error: unknown) => string;
   /** Shows the Mission without a way to change it. */
   readOnly?: boolean;
 };
 
-export function MissionForm({ initial, timeZone, submitLabel, onSubmit, readOnly = false }: Props) {
+export function MissionForm({
+  initial,
+  timeZone,
+  submitLabel,
+  onSubmit,
+  refusalText,
+  readOnly = false,
+}: Props) {
   const [values, setValues] = useState(initial);
   const [issues, setIssues] = useState<MissionIssue[]>([]);
   // A window refusal sits on the date that breaks it: an empty start, else the end.
   const [windowOn, setWindowOn] = useState<"startsAt" | "endsAt">("endsAt");
   const [pending, setPending] = useState(false);
   const [formRef, focusFirstInvalid] = useInvalidFocus();
+  const { refused, refuse, clear } = useRefusal(refusalText);
 
   const set = (change: Partial<MissionValues>) =>
     setValues((current) => ({ ...current, ...change }));
@@ -95,7 +107,10 @@ export function MissionForm({ initial, timeZone, submitLabel, onSubmit, readOnly
     setWindowOn(Number.isNaN(draft.startsAt) ? "startsAt" : "endsAt");
     if (found.length > 0) return focusFirstInvalid();
     setPending(true);
-    void onSubmit(draft).finally(() => setPending(false));
+    clear();
+    onSubmit(draft)
+      .catch(refuse)
+      .finally(() => setPending(false));
   };
 
   const issueOf = (field: MissionField) => {
@@ -180,6 +195,7 @@ export function MissionForm({ initial, timeZone, submitLabel, onSubmit, readOnly
         )}
       </div>
 
+      <InlineAlert focus={refused}>{refused?.text}</InlineAlert>
       {!readOnly && (
         <div>
           <Button type="submit" size="lg" disabled={pending}>

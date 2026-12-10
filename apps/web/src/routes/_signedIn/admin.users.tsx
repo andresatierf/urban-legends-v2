@@ -11,8 +11,9 @@ import { Checkbox } from "~/components/ui/checkbox";
 import { Field } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
 import { UserIdentity } from "~/components/UserIdentity";
-import { toastRefusal } from "~/lib/refusal";
 import { useSession } from "~/lib/session";
+import { useRefusal } from "~/lib/refusal";
+import { InlineAlert } from "~/components/ui/inline-alert";
 
 export const Route = createFileRoute("/_signedIn/admin/users")({
   component: AdminUsers,
@@ -37,19 +38,23 @@ const ROLES: { role: SystemRole; label: () => string }[] = [
 // listUsers refuses a non-Admin, so it is only asked once the gate above has
 // passed. The search box stays mounted while each new query loads, or it would
 // lose focus on every keystroke. The checkboxes read the live list, so a refused
-// write snaps them back by itself.
+// write snaps them back by itself, and its refusal is an alert at the top.
 function UsersAdmin({ viewerId }: { viewerId: Id<"users"> }) {
   const [query, setQuery] = useState("");
   const users = useQuery(api.systemRoles.listUsers, query.trim() === "" ? {} : { query });
   const grant = useMutation(api.systemRoles.grant);
   const revoke = useMutation(api.systemRoles.revoke);
+  const { refused, refuse, clear } = useRefusal();
 
-  const toggle = (userId: Id<"users">, role: SystemRole, on: boolean) =>
-    (on ? grant : revoke)({ userId, role }).catch(toastRefusal);
+  const toggle = (userId: Id<"users">, role: SystemRole, on: boolean) => {
+    clear();
+    (on ? grant : revoke)({ userId, role }).catch(refuse);
+  };
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
       <h1 className="text-heading font-semibold tracking-tight">{m["page.adminUsers"]()}</h1>
+      <InlineAlert focus={refused}>{refused?.text}</InlineAlert>
       <Field label={m["users.search"]()}>
         <Input
           type="search"

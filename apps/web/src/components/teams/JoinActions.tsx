@@ -4,13 +4,14 @@ import { JOIN_MESSAGE_MAX } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, type ReactNode, useState } from "react";
 import { Button } from "~/components/ui/button";
-import { DialogActions, FormDialog } from "~/components/ui/dialog";
+import { Dialog, DialogActions } from "~/components/ui/dialog";
 import { Field } from "~/components/ui/field";
+import { InlineAlert } from "~/components/ui/inline-alert";
 import { Textarea } from "~/components/ui/input";
 import { useFieldRefusal } from "~/lib/invalidFocus";
-import { toastRefusal } from "~/lib/refusal";
+import { type Refused, useRefusal } from "~/lib/refusal";
 
 // The joining controls the Teams list and the Overview share, and the message
 // field the Captain's Invite dialog reuses. Every read they
@@ -22,20 +23,28 @@ type JoinRequestId = Id<"joinRequests">;
 
 const note = "text-body text-muted-foreground";
 
-// One write at a time from a control; a refusal is a toast. `settled` runs
-// after either, as a dialog closing on its answer.
-export function usePendingWrite(settled?: () => void) {
+// One write at a time from a control; a refusal is an alert beside it, which
+// takes focus. `done` runs once it goes through, as a dialog closing on success.
+export function usePendingWrite(done?: () => void) {
   const [pending, setPending] = useState(false);
+  const { refused, refuse, clear } = useRefusal();
   const run = (write: () => Promise<unknown>) => {
     setPending(true);
+    clear();
     write()
-      .catch(toastRefusal)
-      .finally(() => {
-        setPending(false);
-        settled?.();
-      });
+      .then(() => done?.(), refuse)
+      .finally(() => setPending(false));
   };
-  return [pending, run] as const;
+  return [pending, run, refused] as const;
+}
+
+function WithRefusal({ refused, children }: { refused: Refused; children: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <InlineAlert focus={refused}>{refused?.text}</InlineAlert>
+      <div className="flex items-center gap-2">{children}</div>
+    </div>
+  );
 }
 
 /**
@@ -78,9 +87,9 @@ function Answer({
 }) {
   const accept = useMutation(api.joinRequests.accept);
   const reject = useMutation(api.joinRequests.reject);
-  const [pending, run] = usePendingWrite();
+  const [pending, run, refused] = usePendingWrite();
   return (
-    <div className="flex items-center gap-2">
+    <WithRefusal refused={refused}>
       <Button disabled={pending} onClick={() => run(() => accept({ joinRequestId }))}>
         {m["teams.accept"]()}
       </Button>
@@ -91,7 +100,7 @@ function Answer({
       >
         {rejectLabel}
       </Button>
-    </div>
+    </WithRefusal>
   );
 }
 
@@ -108,15 +117,17 @@ export function RequestAnswer({ joinRequestId }: { joinRequestId: JoinRequestId 
 /** Withdraws a pending JoinRequest by the side that sent it: a User's request or a Team's invite. */
 export function CancelRequest({ joinRequestId }: { joinRequestId: JoinRequestId }) {
   const cancel = useMutation(api.joinRequests.cancel);
-  const [pending, run] = usePendingWrite();
+  const [pending, run, refused] = usePendingWrite();
   return (
-    <Button
-      variant="outline"
-      disabled={pending}
-      onClick={() => run(() => cancel({ joinRequestId }))}
-    >
-      {m["common.cancel"]()}
-    </Button>
+    <WithRefusal refused={refused}>
+      <Button
+        variant="outline"
+        disabled={pending}
+        onClick={() => run(() => cancel({ joinRequestId }))}
+      >
+        {m["common.cancel"]()}
+      </Button>
+    </WithRefusal>
   );
 }
 
@@ -155,24 +166,24 @@ export function MessageField({
 function RequestDialog({ teamId, name }: { teamId: Id<"teams">; name: string }) {
   const [open, setOpen] = useState(false);
   return (
-    <FormDialog
+    <Dialog
       trigger={m["teams.request"]()}
       title={m["teams.requestTitle"]({ name })}
       open={open}
       onOpenChange={setOpen}
     >
       <RequestForm teamId={teamId} onDone={() => setOpen(false)} />
-    </FormDialog>
+    </Dialog>
   );
 }
 
 // An over-long message is refused inline without a write (docs/layouts/web.md
-// section 2). Whatever the server answers, the dialog then closes, as a
-// lifecycle step's confirm does.
+// section 2). The dialog closes once the request is sent; a refusal stays in it
+// as an alert above the actions.
 function RequestForm({ teamId, onDone }: { teamId: Id<"teams">; onDone: () => void }) {
   const request = useMutation(api.joinRequests.request);
   const [message, setMessage] = useState("");
-  const [pending, run] = usePendingWrite(onDone);
+  const [pending, run, refused] = usePendingWrite(onDone);
   const { formRef, error, refuse } = useFieldRefusal();
 
   const send = (event: FormEvent) => {
@@ -185,6 +196,7 @@ function RequestForm({ teamId, onDone }: { teamId: Id<"teams">; onDone: () => vo
   return (
     <form ref={formRef} noValidate onSubmit={send} className="flex flex-col gap-4">
       <MessageField value={message} onChange={setMessage} error={error} />
+      <InlineAlert focus={refused}>{refused?.text}</InlineAlert>
       <DialogActions submit={m["teams.send"]()} pending={pending} />
     </form>
   );

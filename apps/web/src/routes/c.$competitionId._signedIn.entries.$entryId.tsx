@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { EntryManagement, RosterMemberAction } from "~/components/entries/EntryEditing";
 import { EntryStatusBadge, FulfilledMark } from "~/components/entries/EntryParts";
 import { EvidencePicker, type PickedImage } from "~/components/entries/EvidencePicker";
-import { FormDialog } from "~/components/FormDialog";
+import { Dialog, DialogActions } from "~/components/ui/dialog";
 import {
   EvidenceThumbnail,
   EvidenceViewer,
@@ -24,6 +24,7 @@ import { formatInstant } from "~/lib/datetime";
 import { entryRefusalText, refusalCode } from "@urban-legends/domain";
 import { useSession } from "~/lib/session";
 import { useUploadImage } from "~/lib/uploadImage";
+import { InlineAlert } from "~/components/ui/inline-alert";
 
 // Gated by `entries.get`, not by Membership: the Team's members and its
 // Reviewers read any status, any signed-in User an approved Entry, and everyone
@@ -221,16 +222,16 @@ function FulfilDialog({
   };
 
   return (
-    <FormDialog
+    <Dialog
       open={open}
-      onClose={close}
+      onOpenChange={(next) => !next && close()}
       title={fulfilled ? m["entry.replaceTitle"]() : m["entry.fulfilTitle"]()}
-      onSubmit={submit}
-      error={error}
-      submitLabel={m["entry.submitEvidence"]()}
-      pending={pending}
     >
-      <EvidencePicker value={images} onChange={setImages} />
-    </FormDialog>
+      <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
+        <EvidencePicker value={images} onChange={setImages} />
+        <InlineAlert focus>{error}</InlineAlert>
+        <DialogActions submit={m["entry.submitEvidence"]()} pending={pending} />
+      </form>
+    </Dialog>
   );
 }

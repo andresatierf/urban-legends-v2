@@ -15,7 +15,7 @@ import {
 } from "~/components/ledger/Ledger";
 import { LoadingView } from "~/components/states";
 import { Button } from "~/components/ui/button";
-import { FormDialog } from "~/components/ui/dialog";
+import { Dialog } from "~/components/ui/dialog";
 import { Field } from "~/components/ui/field";
 import { Select } from "~/components/ui/select";
 import { useCompetitionScope } from "~/lib/competitionScope";
@@ -125,7 +125,7 @@ function PostDialog({
   onClose: () => void;
 }) {
   return (
-    <FormDialog open={open} onOpenChange={(next) => !next && onClose()} title={m["ledger.post"]()}>
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()} title={m["ledger.post"]()}>
       <PostForm
         teams={teams}
         initialTeamId={
@@ -133,20 +133,20 @@ function PostDialog({
         }
         onDone={onClose}
       />
-    </FormDialog>
+    </Dialog>
   );
 }
 
 function ReverseDialog({ row, onClose }: { row: Row | null; onClose: () => void }) {
   return (
-    <FormDialog
+    <Dialog
       open={row !== null}
       onOpenChange={(next) => !next && onClose()}
       title={m["ledger.reverseTitle"]()}
       description={m["ledger.reverseBody"]()}
     >
       {row !== null && <ReverseForm ledgerId={row.ledgerId} onDone={onClose} />}
-    </FormDialog>
+    </Dialog>
   );
 }
 
