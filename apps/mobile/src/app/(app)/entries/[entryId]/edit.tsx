@@ -113,7 +113,7 @@ function EditForm({ entry, options, team }: { entry: Entry; options: Options; te
       <View className="gap-3">
         <Text
           accessibilityRole="header"
-          className="font-heading text-lg font-semibold text-foreground"
+          className="font-sans text-title font-semibold text-foreground"
         >
           {m["entry.roster"]()}
         </Text>

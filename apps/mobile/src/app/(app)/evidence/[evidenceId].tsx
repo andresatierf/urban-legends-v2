@@ -17,7 +17,7 @@ export default function EvidenceViewer() {
   return (
     <View className="flex-1 items-center justify-center bg-background p-6">
       {url === null ? (
-        <Text className="text-center font-sans text-muted-foreground">
+        <Text className="text-center font-sans font-regular text-muted-foreground">
           {m["entry.evidenceGone"]()}
         </Text>
       ) : (

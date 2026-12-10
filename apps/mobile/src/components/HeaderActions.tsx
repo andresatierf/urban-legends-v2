@@ -22,11 +22,11 @@ export function HeaderActions() {
           }
           hitSlop={8}
         >
-          <Text className="text-xl text-foreground">🔔</Text>
+          <Text className="text-title text-foreground">🔔</Text>
           {badge !== undefined && (
             <Text
               testID="inbox-badge"
-              className="absolute -top-1 -right-2 min-w-4 rounded-full bg-primary px-1 text-center font-sans text-xs text-primary-foreground"
+              className="absolute -top-1 -right-2 min-w-4 rounded-full bg-primary px-1 text-center font-sans text-caption font-regular text-primary-foreground"
             >
               {badge}
             </Text>

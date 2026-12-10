@@ -48,7 +48,7 @@ export default function Entry() {
       <View className="gap-3">
         <Text
           accessibilityRole="header"
-          className="font-heading text-lg font-semibold text-foreground"
+          className="font-sans text-title font-semibold text-foreground"
         >
           {m["entry.roster"]()}
         </Text>
@@ -73,22 +73,22 @@ function EntryHeader({ entry }: { entry: EntryView }) {
       <View className="flex-row items-start justify-between gap-3">
         <Text
           accessibilityRole="header"
-          className="flex-1 font-heading text-2xl font-semibold text-foreground"
+          className="flex-1 font-sans text-heading font-semibold text-foreground"
         >
           {entry.tierLabel}
         </Text>
-        <Text className="font-sans font-medium text-foreground">
+        <Text className="font-sans font-semibold text-foreground">
           {ENTRY_STATUS_LABEL[entry.status]()}
         </Text>
       </View>
-      <Text className="font-sans text-foreground">
+      <Text className="font-sans font-regular text-foreground">
         {formatInstant(entry.occurredAt, entry.timezone)}
       </Text>
-      <Text className="font-sans text-sm text-muted-foreground">
+      <Text className="font-sans text-body font-regular text-muted-foreground">
         {m["competition.timesIn"]({ timezone: entry.timezone })}
       </Text>
       {entry.reviewedAt !== undefined && (
-        <Text className="font-sans text-sm text-muted-foreground">
+        <Text className="font-sans text-body font-regular text-muted-foreground">
           {m["entry.reviewedOn"]({ date: formatInstant(entry.reviewedAt, entry.timezone) })}
         </Text>
       )}
@@ -101,10 +101,10 @@ function EntryNotes({ entry }: { entry: EntryView }) {
   return (
     <>
       {entry.description !== undefined && (
-        <Text className="font-sans text-foreground">{entry.description}</Text>
+        <Text className="font-sans font-regular text-foreground">{entry.description}</Text>
       )}
       {entry.rejectionReason !== undefined && (
-        <Text className="font-sans text-destructive">
+        <Text className="font-sans font-regular text-destructive">
           {m["entry.rejectionReason"]({ reason: entry.rejectionReason })}
         </Text>
       )}

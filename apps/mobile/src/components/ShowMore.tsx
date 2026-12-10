@@ -16,9 +16,9 @@ export function ShowMore({
     <Pressable
       accessibilityRole="button"
       onPress={onPress}
-      className="items-center rounded-md border border-border px-4 py-3"
+      className="items-center rounded-lg border border-border px-4 py-3"
     >
-      <Text className="font-sans font-medium text-foreground">{label}</Text>
+      <Text className="font-sans font-semibold text-foreground">{label}</Text>
     </Pressable>
   );
 }

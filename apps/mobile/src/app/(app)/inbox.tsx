@@ -57,7 +57,7 @@ export default function Inbox() {
           onPress={() => void run(() => markAllRead({}))}
           hitSlop={8}
         >
-          <Text className="font-sans font-medium text-primary">{m["inbox.markAllRead"]()}</Text>
+          <Text className="font-sans font-semibold text-primary">{m["inbox.markAllRead"]()}</Text>
         </Pressable>
         <InlineRefusal message={message} />
       </View>
@@ -99,15 +99,15 @@ function InboxRow({
       className="flex-row gap-3 rounded-lg border border-border bg-card p-4"
     >
       <View className="flex-1 gap-1">
-        <Text className="font-sans font-medium text-card-foreground">{title}</Text>
-        <Text className="font-sans text-muted-foreground">{body}</Text>
+        <Text className="font-sans font-semibold text-card-foreground">{title}</Text>
+        <Text className="font-sans font-regular text-muted-foreground">{body}</Text>
         <View className="flex-row flex-wrap gap-x-2">
           {item.names.competition !== undefined && (
-            <Text className="font-sans text-sm text-muted-foreground">
+            <Text className="font-sans text-body font-regular text-muted-foreground">
               {item.names.competition}
             </Text>
           )}
-          <Text className="font-sans text-sm text-muted-foreground">
+          <Text className="font-sans text-body font-regular text-muted-foreground">
             {relativeTime(item._creationTime, now, timezone)}
           </Text>
         </View>

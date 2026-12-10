@@ -25,7 +25,7 @@ export function UserIdentity({ user, variant = "full" }: Props) {
   } else {
     avatar = (
       <View className="size-8 items-center justify-center rounded-full bg-muted">
-        <Text className="font-sans font-medium text-muted-foreground">
+        <Text className="font-sans font-semibold text-muted-foreground">
           {name.charAt(0).toUpperCase()}
         </Text>
       </View>
@@ -39,7 +39,7 @@ export function UserIdentity({ user, variant = "full" }: Props) {
       className="flex-row items-center gap-2"
     >
       {avatar}
-      {variant === "full" && <Text className="font-sans text-foreground">{name}</Text>}
+      {variant === "full" && <Text className="font-sans font-regular text-foreground">{name}</Text>}
     </View>
   );
 }

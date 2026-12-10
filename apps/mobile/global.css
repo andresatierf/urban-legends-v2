@@ -2,9 +2,38 @@
 @import "uniwind";
 @import "@urban-legends/tokens/tokens.css";
 
+/* Per app (docs/design/tokens.md#per-app): the family and the row height. Everything
+   else comes from tokens.css. React Native points are unitless, and Uniwind compiles
+   px to them one to one, so 48px is 48pt (`min-h-12`). */
+:root {
+  --row-height: 48px;
+}
+
 @theme inline {
-  --font-sans: "IBM Plex Sans";
-  --font-heading: "Space Grotesk";
+  /* One family, Atkinson Hyperlegible Next at static 400 and 600, embedded by the
+     expo-font plugin in app.json. */
+  --font-*: initial;
+  --font-sans: "Atkinson Hyperlegible Next";
+
+  /* The type scale. Tailwind's defaults are reset so off-scale sizes and weights
+     (`text-lg`, `font-medium`) don't exist. The weights stay `var()`s, so
+     src/theme/boldText.ts can step them up at runtime. */
+  --text-*: initial;
+  --text-caption: var(--type-caption);
+  --text-caption--line-height: var(--type-caption-leading);
+  --text-body: var(--type-body);
+  --text-body--line-height: var(--type-body-leading);
+  --text-lead: var(--type-lead);
+  --text-lead--line-height: var(--type-lead-leading);
+  --text-title: var(--type-title);
+  --text-title--line-height: var(--type-title-leading);
+  --text-heading: var(--type-heading);
+  --text-heading--line-height: var(--type-heading-leading);
+  --font-weight-*: initial;
+  --font-weight-regular: var(--weight-regular);
+  --font-weight-semibold: var(--weight-semibold);
+
+  /* Every colour token, statuses and their -subtle backgrounds included. */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -19,12 +48,23 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
-  --color-destructive: var(--destructive);
   --color-border: var(--border);
   --color-input: var(--input);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-subtle: var(--destructive-subtle);
+  --color-success: var(--success);
+  --color-success-subtle: var(--success-subtle);
+  --color-warning: var(--warning);
+  --color-warning-subtle: var(--warning-subtle);
+  --color-info: var(--info);
+  --color-info-subtle: var(--info-subtle);
   --color-ring: var(--ring);
+  --color-ring-danger: var(--ring-danger);
+  --color-scrim: var(--scrim);
+
+  /* 10px for controls, cards and floating layers; 6px for shapes nested in them. */
+  --radius-*: initial;
   --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
 }

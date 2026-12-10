@@ -20,7 +20,7 @@ import { CLAIM_EVIDENCE_MAX } from "./MissionParts";
 type Linkable = FunctionReturnType<typeof api.missionClaims.linkableEntries>;
 
 const PAGE_SIZE = 20;
-const fieldLabel = "font-sans font-medium text-foreground";
+const fieldLabel = "font-sans font-semibold text-foreground";
 
 /** What a claim's form hands back: Evidence only when a new set was picked. */
 type ClaimSubmission = {
@@ -89,7 +89,7 @@ export function ClaimForm({
     <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-6 p-6">
       <Text
         accessibilityRole="header"
-        className="font-heading text-2xl font-semibold text-foreground"
+        className="font-sans text-heading font-semibold text-foreground"
       >
         {title}
       </Text>
@@ -101,7 +101,7 @@ export function ClaimForm({
           value={note}
           onChangeText={setNote}
           multiline
-          className="min-h-20 rounded-md border border-input bg-background px-3 py-2 font-sans text-foreground"
+          className="min-h-20 rounded-lg border border-input bg-background px-3 py-2 font-sans font-regular text-foreground"
         />
       </View>
 
@@ -161,7 +161,7 @@ function NewEvidence({
   return (
     <View className="gap-2">
       {onKeep !== undefined && (
-        <Text className="font-sans text-sm text-muted-foreground">
+        <Text className="font-sans text-body font-regular text-muted-foreground">
           {m["missionClaim.replaceHint"]()}
         </Text>
       )}
@@ -201,7 +201,7 @@ function LinkedEntriesPicker({
           onPress={() => setLimit((current) => current + PAGE_SIZE)}
           className="py-2"
         >
-          <Text className="font-sans font-medium text-foreground">
+          <Text className="font-sans font-semibold text-foreground">
             {m["missionClaim.showMoreEntries"]()}
           </Text>
         </Pressable>
@@ -224,7 +224,9 @@ function LinkableRows({
   if (page === undefined) return null;
   if (page.rows.length === 0) {
     return (
-      <Text className="font-sans text-muted-foreground">{m["missionClaim.noLinkable"]()}</Text>
+      <Text className="font-sans font-regular text-muted-foreground">
+        {m["missionClaim.noLinkable"]()}
+      </Text>
     );
   }
   return page.rows.map((entry) => {
@@ -263,15 +265,15 @@ function LinkableEntry({
       accessibilityLabel={`${entry.tierLabel}, ${when}, ${status}`}
       accessibilityState={{ checked }}
       onPress={onToggle}
-      className={`flex-row items-center gap-3 rounded-md border bg-card px-4 py-3 ${checked ? "border-primary" : "border-border"}`}
+      className={`flex-row items-center gap-3 rounded-lg border bg-card px-4 py-3 ${checked ? "border-primary" : "border-border"}`}
     >
       <View className="flex-1">
-        <Text className="font-sans font-medium text-card-foreground">{entry.tierLabel}</Text>
-        <Text className="font-sans text-sm text-muted-foreground">
+        <Text className="font-sans font-semibold text-card-foreground">{entry.tierLabel}</Text>
+        <Text className="font-sans text-body font-regular text-muted-foreground">
           {when} · {status}
         </Text>
       </View>
-      <Text className="font-sans text-primary">{checked ? "✓" : ""}</Text>
+      <Text className="font-sans font-regular text-primary">{checked ? "✓" : ""}</Text>
     </Pressable>
   );
 }

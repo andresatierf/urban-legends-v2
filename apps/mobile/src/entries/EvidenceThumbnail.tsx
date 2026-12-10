@@ -33,7 +33,7 @@ function EvidenceThumbnail({ evidenceId, index }: { evidenceId: Id<"evidence">; 
       <Pressable
         accessibilityRole="link"
         accessibilityLabel={m["entry.openEvidence"]({ index })}
-        className="size-20 overflow-hidden rounded-md bg-muted"
+        className="size-20 overflow-hidden rounded-lg bg-muted"
       >
         {typeof url === "string" && <Image source={{ uri: url }} className="size-20" />}
       </Pressable>

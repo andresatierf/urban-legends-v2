@@ -41,7 +41,7 @@ function StandingsList({
       {standings.final && (
         <Text
           accessibilityRole="header"
-          className="font-heading text-2xl font-semibold text-foreground"
+          className="font-sans text-heading font-semibold text-foreground"
         >
           {m["standings.finalTitle"]()}
         </Text>
@@ -75,19 +75,19 @@ function StandingRow({
         accessibilityState={{ selected: own }}
         className={`flex-row items-center gap-4 rounded-lg border bg-card p-4 ${own ? "border-primary" : "border-border"}`}
       >
-        <Text className="w-10 font-heading text-lg font-semibold text-card-foreground">
+        <Text className="w-10 font-sans text-title font-semibold text-card-foreground">
           {m["standings.rank"]({ rank: row.rank })}
         </Text>
         <View className="flex-1 gap-1">
-          <Text className="font-sans font-medium text-card-foreground">{row.name}</Text>
+          <Text className="font-sans font-semibold text-card-foreground">{row.name}</Text>
           {own && (
-            <Text className="font-sans text-sm font-medium text-primary">
+            <Text className="font-sans text-body font-semibold text-primary">
               {m["standings.yourTeam"]()}
             </Text>
           )}
         </View>
         <View className="items-end gap-1">
-          <Text className="font-sans font-medium text-card-foreground">
+          <Text className="font-sans font-semibold text-card-foreground">
             {m["standings.points"]({ count: row.total })}
           </Text>
           <Gap gap={row.gapToNext} rankAbove={rankAbove} />
@@ -101,7 +101,7 @@ function StandingRow({
 function Gap({ gap, rankAbove }: { gap: number | undefined; rankAbove: number | undefined }) {
   if (gap === undefined || rankAbove === undefined) return null;
   return (
-    <Text className="font-sans text-sm text-muted-foreground">
+    <Text className="font-sans text-body font-regular text-muted-foreground">
       {m["standings.gap"]({ gap, rank: rankAbove })}
     </Text>
   );

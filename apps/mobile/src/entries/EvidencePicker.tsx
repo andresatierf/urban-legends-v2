@@ -30,7 +30,7 @@ function PickedThumbnails({
   return (
     <View className="flex-row flex-wrap gap-2">
       {images.map((image, index) => (
-        <View key={`${image.uri}-${index}`} className="size-20 overflow-hidden rounded-md bg-muted">
+        <View key={`${image.uri}-${index}`} className="size-20 overflow-hidden rounded-lg bg-muted">
           <Image source={{ uri: image.uri }} className="size-20" />
           <Pressable
             accessibilityRole="button"
@@ -38,7 +38,7 @@ function PickedThumbnails({
             onPress={() => onChange(images.filter((_, i) => i !== index))}
             className="absolute top-1 right-1 size-6 items-center justify-center rounded-full bg-black/60"
           >
-            <Text className="font-sans text-xs text-white">✕</Text>
+            <Text className="font-sans text-caption font-regular text-white">✕</Text>
           </Pressable>
         </View>
       ))}
@@ -91,8 +91,8 @@ export function EvidencePicker({
   return (
     <View className="gap-2">
       <View className="flex-row items-baseline justify-between">
-        <Text className="font-sans font-medium text-foreground">{m["entry.yourEvidence"]()}</Text>
-        <Text className="font-sans text-sm text-muted-foreground">
+        <Text className="font-sans font-semibold text-foreground">{m["entry.yourEvidence"]()}</Text>
+        <Text className="font-sans text-body font-regular text-muted-foreground">
           {m["entry.evidenceCount"]({ count: images.length, max })}
         </Text>
       </View>

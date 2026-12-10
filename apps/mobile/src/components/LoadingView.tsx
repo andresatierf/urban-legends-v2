@@ -18,7 +18,9 @@ export function LoadingView({
       accessibilityLiveRegion="polite"
       className={section ? "py-2" : "flex-1 items-center justify-center bg-background p-6"}
     >
-      <Text className="font-sans text-muted-foreground">{children ?? m["common.loading"]()}</Text>
+      <Text className="font-sans font-regular text-muted-foreground">
+        {children ?? m["common.loading"]()}
+      </Text>
     </View>
   );
 }

@@ -37,7 +37,7 @@ function BelowMinimum({ team }: { team: Team }) {
   const needed = membersNeeded(team);
   if (needed === 0) return null;
   return (
-    <Text className="font-sans text-muted-foreground">
+    <Text className="font-sans font-regular text-muted-foreground">
       {m["teams.belowMinimum"]({ min: team.teamSize.min, needed })}
     </Text>
   );
@@ -58,7 +58,9 @@ function LeaveTeam({ team, membership }: { team: Team; membership: Membership })
         onPress={() => setConfirming(true)}
       />
       {mustTransferFirst && (
-        <Text className="font-sans text-muted-foreground">{m["teams.transferFirst"]()}</Text>
+        <Text className="font-sans font-regular text-muted-foreground">
+          {m["teams.transferFirst"]()}
+        </Text>
       )}
       {confirming && (
         <LeaveSheet

@@ -4,7 +4,8 @@ import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { Link, Redirect, router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
-import { Pressable, ScrollView, Switch, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
+import { Switch } from "../../../components/Switch";
 import { formatInstant } from "../../../competition/format";
 import { useCompetition } from "../../../competition/SelectedCompetitionProvider";
 import { teamIdIn } from "../../../competition/standing";
@@ -57,10 +58,10 @@ function TeamEntries() {
         <LinkButton href="/entries/new" label={m["entry.record"]()} />
       )}
       <View className="flex-row items-center justify-between gap-3">
-        <Text className="font-sans text-foreground">{m["entry.needsMe"]()}</Text>
+        <Text className="font-sans font-regular text-foreground">{m["entry.needsMe"]()}</Text>
         <Switch accessibilityLabel={m["entry.needsMe"]()} value={needsMe} onValueChange={toggle} />
       </View>
-      <Text className="font-sans text-sm text-muted-foreground">
+      <Text className="font-sans text-body font-regular text-muted-foreground">
         {m["competition.timesIn"]({ timezone: competition.timezone })}
       </Text>
       <EntryRows page={page} needsMe={needsMe} timezone={competition.timezone} />
@@ -88,11 +89,11 @@ function EntryRows({
       <View className="gap-1">
         <Text
           accessibilityRole="header"
-          className="font-heading text-lg font-semibold text-foreground"
+          className="font-sans text-title font-semibold text-foreground"
         >
           {m["entry.emptyTitle"]()}
         </Text>
-        <Text className="font-sans text-muted-foreground">
+        <Text className="font-sans font-regular text-muted-foreground">
           {needsMe ? m["entry.needsMeEmptyBody"]() : m["entry.emptyBody"]()}
         </Text>
       </View>
@@ -111,17 +112,17 @@ function EntryRow({ row, timezone }: { row: Row; timezone: string }) {
       >
         <View className="flex-row items-start justify-between gap-3">
           <View className="flex-1 gap-1">
-            <Text className="font-sans font-medium text-card-foreground">{row.tierLabel}</Text>
-            <Text className="font-sans text-sm text-muted-foreground">
+            <Text className="font-sans font-semibold text-card-foreground">{row.tierLabel}</Text>
+            <Text className="font-sans text-body font-regular text-muted-foreground">
               {formatInstant(row.occurredAt, timezone)}
             </Text>
           </View>
-          <Text className="font-sans text-sm font-medium text-card-foreground">
+          <Text className="font-sans text-body font-semibold text-card-foreground">
             {ENTRY_STATUS_LABEL[row.status]()}
           </Text>
         </View>
         {row.rejectionReason !== undefined && (
-          <Text className="font-sans text-sm text-destructive">
+          <Text className="font-sans text-body font-regular text-destructive">
             {m["entry.rejectionReason"]({ reason: row.rejectionReason })}
           </Text>
         )}
