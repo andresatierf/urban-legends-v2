@@ -4,6 +4,7 @@ import type { Doc, Id } from "@urban-legends/backend/dataModel";
 import type { TestBackend } from "@urban-legends/backend/testing";
 import { toast } from "sonner";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { checkedOf } from "./controls";
 import { renderAt } from "./renderAt";
 import { seedFixtures, seedTeam, seedUser } from "./seed";
 
@@ -546,8 +547,8 @@ describe("the MissionClaim detail", () => {
     expect((note as HTMLTextAreaElement).value).toBe("Every staircase.");
     fireEvent.change(note, { target: { value: "Most staircases." } });
     const linked = within(await main().findByRole("group", { name: "Linked entries" }));
-    const box = (await linked.findAllByRole("checkbox"))[0] as HTMLInputElement;
-    await waitFor(() => expect(box.checked).toBe(true));
+    const box = (await linked.findAllByRole("checkbox"))[0]!;
+    await waitFor(() => expect(checkedOf(box)).toBe(true));
     fireEvent.click(box);
     fireEvent.click(main().getByRole("button", { name: "Save changes" }));
 

@@ -5,6 +5,7 @@ import type { CompetitionStatus } from "@urban-legends/domain";
 import { type FunctionReference, getFunctionName } from "convex/server";
 import { toast } from "sonner";
 import { afterEach, describe, expect, test } from "vitest";
+import { expectInvalidFocus } from "./controls";
 import { renderAt } from "./renderAt";
 import { seedFixtures, seedReviewer, setStatus } from "./seed";
 
@@ -200,7 +201,7 @@ describe("manage/missions/new", () => {
     );
   });
 
-  test("an empty form shows every field's issue inline and creates nothing", async () => {
+  test("an empty form shows every field's issue inline, focuses the first and creates nothing", async () => {
     const { t, seeded } = await openPage(({ c2026 }) => `/c/${c2026}/manage/missions/new`);
     await screen.findByRole("heading", { level: 1, name: "New mission" });
     const before = await missionsOf(t, seeded.c2026);
@@ -215,7 +216,12 @@ describe("manage/missions/new", () => {
     ]) {
       expect(await main().findByText(message)).toBeTruthy();
     }
-    expect(main().getByLabelText("Title").getAttribute("aria-invalid")).toBe("true");
+    await waitFor(() =>
+      expectInvalidFocus(
+        main().getByLabelText("Title"),
+        "A mission title needs 1 to 80 characters.",
+      ),
+    );
     expect(await missionsOf(t, seeded.c2026)).toEqual(before);
   });
 });
@@ -229,7 +235,7 @@ describe("a Mission's page", () => {
     expect((main().getByLabelText("Points") as HTMLInputElement).value).toBe("50");
     change("Ends", "2026-06-02T18:00");
     change("Points", "120");
-    fireEvent.click(main().getByLabelText("Unlimited"));
+    fireEvent.click(main().getByRole("checkbox", { name: "Unlimited" }));
     expect((main().getByLabelText("Completions per team") as HTMLInputElement).disabled).toBe(true);
     fireEvent.click(main().getByRole("button", { name: "Save changes" }));
 

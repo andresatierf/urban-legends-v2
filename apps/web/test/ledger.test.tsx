@@ -7,6 +7,7 @@ import { type FunctionReference, getFunctionName } from "convex/server";
 import { toast } from "sonner";
 import { afterEach, describe, expect, test } from "vitest";
 import { formatInstant } from "~/lib/datetime";
+import { chooseOption, optionNamesOf } from "./controls";
 import { renderAt } from "./renderAt";
 import {
   seedFixtures,
@@ -201,12 +202,9 @@ describe("manage/ledger", () => {
       getFunctionName(reference as FunctionReference<"mutation">),
     );
   const dialogClosed = () => waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  const select = (field: HTMLElement, value: string) =>
-    fireEvent.change(field, { target: { value } });
-  const optionNames = (field: HTMLElement) =>
-    within(field)
-      .getAllByRole("option")
-      .map((option) => option.textContent);
+  // The pickers are Base UI Selects (role combobox), chosen by their options' names.
+  const picker = (scope: ReturnType<typeof within>, name: string) =>
+    scope.getByRole("combobox", { name });
 
   async function openLedger(as = MANAGER, status: CompetitionStatus = "active") {
     const rendered = await renderAt(({ c2026 }: Seeded) => `/c/${c2026}/manage/ledger`, {
@@ -216,8 +214,8 @@ describe("manage/ledger", () => {
     await ledgerRows();
     return rendered;
   }
-  const filterTeam = (teamId: Id<"teams"> | "") => select(main().getByLabelText("Team"), teamId);
-  const filterSource = (kind: string) => select(main().getByLabelText("Source"), kind);
+  const filterTeam = (team: string) => chooseOption(picker(main(), "Team"), team);
+  const filterSource = (source: string) => chooseOption(picker(main(), "Source"), source);
   async function openPost() {
     fireEvent.click(main().getByRole("button", { name: "Post adjustment" }));
     return within(await screen.findByRole("dialog", { name: "Post adjustment" }));
@@ -246,12 +244,12 @@ describe("manage/ledger", () => {
 
   test("a manager posts a Team-wide Adjustment, and the row and the Team total update", async () => {
     const { t, seeded } = await openLedger();
-    filterTeam(seeded.alpha);
+    await filterTeam("Alpha");
     expect(await main().findByText("2 points")).toBeTruthy();
 
     const post = await openPost();
-    expect((post.getByLabelText("Team") as HTMLSelectElement).value).toBe(seeded.alpha);
-    expect((post.getByLabelText("User") as HTMLSelectElement).value).toBe("");
+    expect(picker(post, "Team").textContent).toBe("Alpha");
+    expect(picker(post, "User").textContent).toBe("Whole team");
     fillPost(post, { amount: "15", reason: "  Best costume  " });
 
     await dialogClosed();
@@ -266,14 +264,20 @@ describe("manage/ledger", () => {
 
   test("a manager posts a penalty on a former member, picked from the Team's past and present members", async () => {
     const { t, seeded } = await openLedger();
-    filterTeam(seeded.alpha);
+    await filterTeam("Alpha");
     expect(await main().findByText("2 points")).toBeTruthy();
 
     const post = await openPost();
-    select(post.getByLabelText("Team"), seeded.alpha);
-    const user = post.getByLabelText("User");
-    expect(optionNames(user)).toEqual(["Whole team", "Alpha Lead", "Leo Former", "Mia Costa"]);
-    select(user, seeded.former);
+    await chooseOption(picker(post, "Team"), "Alpha");
+    await waitFor(async () =>
+      expect(await optionNamesOf(picker(post, "User"))).toEqual([
+        "Whole team",
+        "Alpha Lead",
+        "Leo Former",
+        "Mia Costa",
+      ]),
+    );
+    await chooseOption(picker(post, "User"), "Leo Former");
     fillPost(post, { amount: "-4", reason: "Left with the flag" });
 
     await dialogClosed();
@@ -294,36 +298,48 @@ describe("manage/ledger", () => {
     });
 
     const post = await openPost();
-    select(post.getByLabelText("Team"), seeded.alpha);
-    const user = post.getByLabelText("User");
-    await waitFor(() =>
-      expect(optionNames(user)).toEqual([
+    await chooseOption(picker(post, "Team"), "Alpha");
+    await waitFor(async () =>
+      expect(await optionNamesOf(picker(post, "User"))).toEqual([
         "Whole team",
         "Alpha Lead",
         "Deleted user 1",
         "Deleted user 2",
       ]),
     );
-    const values = within(user)
-      .getAllByRole("option")
-      .slice(2)
-      .map((option) => (option as HTMLOptionElement).value);
-    expect([...values].sort()).toEqual([seeded.member, seeded.former].sort());
+
+    // Each one posts on a different Deleted User.
+    for (const [deleted, amount] of [
+      ["Deleted user 1", "3"],
+      ["Deleted user 2", "4"],
+    ] as const) {
+      const dialog = deleted === "Deleted user 1" ? post : await openPost();
+      await chooseOption(picker(dialog, "Team"), "Alpha");
+      await chooseOption(picker(dialog, "User"), deleted);
+      fillPost(dialog, { amount, reason: "Bonus" });
+      await dialogClosed();
+    }
+    const posted = (await rowsOf(t, seeded.alpha)).filter(
+      (row) => row.source.kind === "adjustment" && row.source.reason === "Bonus",
+    );
+    expect(posted.map((row) => row.userId).sort()).toEqual([seeded.member, seeded.former].sort());
   });
 
   test("the User picker follows the Team, back to Whole team", async () => {
-    const { seeded } = await openLedger();
+    await openLedger();
 
     const post = await openPost();
-    select(post.getByLabelText("Team"), seeded.alpha);
-    await waitFor(() => expect(optionNames(post.getByLabelText("User"))).toContain("Mia Costa"));
-    select(post.getByLabelText("User"), seeded.member);
-    select(post.getByLabelText("Team"), seeded.bravo);
-
-    await waitFor(() =>
-      expect(optionNames(post.getByLabelText("User"))).toEqual(["Whole team", "bravo Lead"]),
+    await chooseOption(picker(post, "Team"), "Alpha");
+    await waitFor(async () =>
+      expect(await optionNamesOf(picker(post, "User"))).toContain("Mia Costa"),
     );
-    expect((post.getByLabelText("User") as HTMLSelectElement).value).toBe("");
+    await chooseOption(picker(post, "User"), "Mia Costa");
+    await chooseOption(picker(post, "Team"), "bravo");
+
+    await waitFor(async () =>
+      expect(await optionNamesOf(picker(post, "User"))).toEqual(["Whole team", "bravo Lead"]),
+    );
+    expect(picker(post, "User").textContent).toBe("Whole team");
   });
 
   test("an amount or reason out of bounds is refused on its field, and nothing is sent", async () => {
@@ -353,9 +369,11 @@ describe("manage/ledger", () => {
     const { t, seeded } = await openLedger();
 
     const post = await openPost();
-    select(post.getByLabelText("Team"), seeded.alpha);
-    await waitFor(() => expect(optionNames(post.getByLabelText("User"))).toContain("Leo Former"));
-    select(post.getByLabelText("User"), seeded.former);
+    await chooseOption(picker(post, "Team"), "Alpha");
+    await waitFor(async () =>
+      expect(await optionNamesOf(picker(post, "User"))).toContain("Leo Former"),
+    );
+    await chooseOption(picker(post, "User"), "Leo Former");
     // Struck from the roster history while the dialog was open.
     await t.run(async (ctx) => {
       const stints = await ctx.db.query("teamMembers").collect();
@@ -373,7 +391,7 @@ describe("manage/ledger", () => {
 
   test("a manager reverses an Adjustment, named by its subject, with a reason, and the row is marked Reversed", async () => {
     const { t, seeded } = await openLedger();
-    filterTeam(seeded.alpha);
+    await filterTeam("Alpha");
     await waitFor(() => expect(listed().queryByText("Night Owls")).toBeNull());
 
     const filler = rowWith(main().getAllByRole("listitem"), "Filler 2");
@@ -476,16 +494,16 @@ describe("manage/ledger", () => {
   });
 
   test("filters by Team and by source", async () => {
-    const { seeded } = await openLedger();
+    await openLedger();
 
-    filterSource("entry");
+    await filterSource("Entry");
     await waitFor(() => expect(listed().queryByText("Alpha")).toBeNull());
     const entries = main().getAllByRole("listitem");
     expect(entries.length).toBeGreaterThan(0);
     for (const row of entries) expect(within(row).getByText("Regular")).toBeTruthy();
 
-    filterSource("adjustment");
-    filterTeam(seeded.alpha);
+    await filterSource("Adjustment");
+    await filterTeam("Alpha");
     await waitFor(() => expect(listed().queryByText("Night Owls")).toBeNull());
     const adjustments = main().getAllByRole("listitem");
     expect(adjustments).toHaveLength(4);
@@ -494,17 +512,17 @@ describe("manage/ledger", () => {
       expect(within(row).getByText("Alpha")).toBeTruthy();
     }
 
-    filterSource("");
-    filterTeam("");
+    await filterSource("All sources");
+    await filterTeam("All teams");
     await waitFor(() => expect(listed().queryAllByText("Night Owls").length).toBeGreaterThan(0));
     expect(listed().queryAllByText("Alpha").length).toBeGreaterThan(0);
   });
 
   test("a new filter never shows the last filter's rows while its own load", async () => {
-    const { seeded } = await openLedger();
+    await openLedger();
     expect(listed().queryAllByText("Night Owls").length).toBeGreaterThan(0);
 
-    filterTeam(seeded.alpha);
+    await filterTeam("Alpha");
 
     // Before the new read lands: no Night Owls row, and the filters stay up.
     expect(

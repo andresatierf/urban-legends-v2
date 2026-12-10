@@ -2,11 +2,13 @@ import { createFileRoute, Navigate, useNavigate } from "@tanstack/react-router";
 import { api } from "@urban-legends/backend/api";
 import { m } from "@urban-legends/i18n";
 import { useMutation } from "convex/react";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { type JoinPolicy, TeamFields, teamNameIssue } from "~/components/TeamFields";
 import { Button } from "~/components/ui/button";
-import { Refusal, useRefusal } from "~/components/Refusal";
 import { type ScopedCompetition, useCompetitionScope } from "~/lib/competitionScope";
+import { useFieldRefusal } from "~/lib/invalidFocus";
+import { useRefusal } from "~/lib/refusal";
+import { InlineAlert } from "~/components/ui/inline-alert";
 
 export const Route = createFileRoute("/c/$competitionId/_signedIn/teams/new")({
   component: NewTeamGate,
@@ -37,17 +39,14 @@ function NewTeamForm({ competition }: { competition: ScopedCompetition }) {
   const navigate = useNavigate();
   const [name, setName] = useState("");
   const [joinPolicy, setJoinPolicy] = useState<JoinPolicy>("open");
-  const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
-  const { refused: serverRefused, refuse, clear } = useRefusal();
-  const id = useId();
+  const { formRef, error, refuse } = useFieldRefusal();
+  const { refused: serverRefused, refuse: refuseServer, clear } = useRefusal();
   const competitionId = competition._id;
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const refused = teamNameIssue(name);
-    setError(refused);
-    if (refused !== null) return;
+    if (refuse(teamNameIssue(name))) return;
 
     setPending(true);
     clear();
@@ -55,28 +54,28 @@ function NewTeamForm({ competition }: { competition: ScopedCompetition }) {
       .then((teamId) =>
         navigate({ to: "/c/$competitionId/teams/$teamId", params: { competitionId, teamId } }),
       )
-      .catch(refuse)
+      .catch(refuseServer)
       .finally(() => setPending(false));
   };
 
   return (
-    <form noValidate onSubmit={submit} className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
+    <form
+      ref={formRef}
+      noValidate
+      onSubmit={submit}
+      className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6"
+    >
       <h1 className="text-heading font-semibold tracking-tight">{m["teams.newTitle"]()}</h1>
 
       <TeamFields
-        id={id}
         name={name}
         onNameChange={setName}
+        nameError={error}
         joinPolicy={joinPolicy}
         onJoinPolicyChange={setJoinPolicy}
       />
 
-      {error !== null && (
-        <p role="alert" className="text-body text-destructive">
-          {error}
-        </p>
-      )}
-      <Refusal refused={serverRefused} />
+      <InlineAlert focus={serverRefused}>{serverRefused?.text}</InlineAlert>
       <div>
         <Button type="submit" pending={pending}>
           {m["teams.submit"]()}

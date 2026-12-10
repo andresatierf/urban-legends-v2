@@ -4,18 +4,24 @@ import { type AdjustmentIssues, adjustmentIssues, type RefusalCode } from "@urba
 import { m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { type FormEvent, useId, useState } from "react";
-import { Field, input } from "~/components/CompetitionDetailsFields";
-import { FieldError, SelectField, fieldControl } from "~/components/FormFields";
-import { Refusal, useRefusal, useWrite } from "~/components/Refusal";
+import { type FormEvent, useState } from "react";
+import { ReasonField } from "~/components/ReasonField";
 import { DialogActions } from "~/components/ui/dialog";
+import { Field } from "~/components/ui/field";
+import { Input } from "~/components/ui/input";
+import { Select } from "~/components/ui/select";
 import { userName } from "~/components/UserIdentity";
-import { refusalCode } from "~/lib/refusal";
+import { InlineAlert } from "~/components/ui/inline-alert";
+import { useFieldRefusal, useInvalidFocus } from "~/lib/invalidFocus";
+import { refusalCode, useRefusal, useWrite } from "~/lib/refusal";
 
 // The two forms manage/ledger opens in a dialog: posting an Adjustment and
 // reversing one. Each mounts only while its dialog is open, so it starts empty.
 
 type FieldErrors = { amount: string | null; reason: string | null };
+
+/** The User picker's value for the whole Team rather than one member. */
+const WHOLE_TEAM = "team";
 
 const FIELD_MESSAGE = {
   invalidAmount: () => m["error.invalidAmount"](),
@@ -42,7 +48,18 @@ type Target = FunctionReturnType<typeof api.ledger.adjustmentTargets>[number];
  * The User picker's options: named Users by name, then Deleted Users, each
  * numbered so no two read the same.
  */
-function targetOptions(targets: Target[]): { userId: Id<"users">; name: string }[] {
+type Person = { userId: Id<"users">; name: string };
+
+// The chosen person stays listed even when struck meanwhile: Base UI would
+// otherwise drop the choice to Whole team, and refusing it is the server's call.
+function withChosen(people: Person[], chosen: Person | undefined): Person[] {
+  if (chosen === undefined || people.some((person) => person.userId === chosen.userId)) {
+    return people;
+  }
+  return [...people, chosen];
+}
+
+function targetOptions(targets: Target[]): Person[] {
   const named = targets
     .filter((target) => !("deleted" in target.user))
     .map((target) => ({ userId: target.userId, name: userName(target.user) }))
@@ -55,33 +72,6 @@ function targetOptions(targets: Target[]): { userId: Id<"users">; name: string }
       name: m["ledger.deletedUser"]({ index: index + 1 }),
     }));
   return [...named, ...deleted];
-}
-
-function ReasonField({
-  id,
-  value,
-  onChange,
-  error,
-}: {
-  id: string;
-  value: string;
-  onChange: (value: string) => void;
-  error: string | null;
-}) {
-  return (
-    <Field id={id} label={m["ledger.reason"]()}>
-      <textarea
-        id={id}
-        value={value}
-        rows={3}
-        aria-invalid={error !== null}
-        aria-describedby={error === null ? undefined : `${id}-error`}
-        onChange={(event) => onChange(event.target.value)}
-        className={`${input} max-w-none py-2`}
-      />
-      <FieldError id={`${id}-error`} error={error} />
-    </Field>
-  );
 }
 
 // Amount and reason are checked here as the server checks them, and its own
@@ -98,25 +88,30 @@ export function PostForm({
 }) {
   const post = useMutation(api.ledger.postAdjustment);
   const [teamId, setTeamId] = useState(initialTeamId);
-  const [userId, setUserId] = useState<Id<"users"> | undefined>(undefined);
+  const [user, setUser] = useState<Person | undefined>(undefined);
+  const userId = user?.userId;
   const [amount, setAmount] = useState("");
   const [reason, setReason] = useState("");
+  const [teamError, setTeamError] = useState<string | null>(null);
   const [errors, setErrors] = useState<FieldErrors>({ amount: null, reason: null });
   const [pending, setPending] = useState(false);
+  const [formRef, focusFirstInvalid] = useInvalidFocus();
   const { refused: serverRefused, refuse, clear } = useRefusal();
   const targets = useQuery(
     api.ledger.adjustmentTargets,
     teamId === undefined ? "skip" : { teamId },
   );
-  const id = useId();
 
-  const people = targetOptions(targets ?? []);
+  const people = withChosen(targetOptions(targets ?? []), user);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const refused = fieldErrors(adjustmentIssues({ amount, reason }));
+    setTeamError(teamId === undefined ? m["ledger.teamRequired"]() : null);
     setErrors(refused);
-    if (teamId === undefined || refused.amount !== null || refused.reason !== null) return;
+    if (teamId === undefined || refused.amount !== null || refused.reason !== null) {
+      return focusFirstInvalid();
+    }
 
     setPending(true);
     clear();
@@ -129,60 +124,51 @@ export function PostForm({
       .then(onDone)
       .catch((error: unknown) => {
         const onField = refusedField(refusalCode(error));
-        if (onField !== null) setErrors(onField);
-        else refuse(error);
+        if (onField === null) return refuse(error);
+        setErrors(onField);
+        focusFirstInvalid();
       })
       .finally(() => setPending(false));
   };
 
   return (
-    <form noValidate onSubmit={submit} className="flex flex-col gap-4">
-      <SelectField
-        id={`${id}-team`}
-        label={m["ledger.postTeam"]()}
-        value={teamId ?? ""}
-        onChange={(value) => {
-          setTeamId(teams.find((team) => team.teamId === value)?.teamId);
-          // Another Team's people are not this one's.
-          setUserId(undefined);
-        }}
-      >
-        {teams.map((team) => (
-          <option key={team.teamId} value={team.teamId}>
-            {team.name}
-          </option>
-        ))}
-      </SelectField>
-      <SelectField
-        id={`${id}-user`}
-        label={m["ledger.user"]()}
-        value={userId ?? ""}
-        onChange={(value) => setUserId(people.find((person) => person.userId === value)?.userId)}
-      >
-        <option value="">{m["ledger.wholeTeam"]()}</option>
-        {people.map((person) => (
-          <option key={person.userId} value={person.userId}>
-            {person.name}
-          </option>
-        ))}
-      </SelectField>
-      <Field id={`${id}-amount`} label={m["ledger.amount"]()}>
-        <input
-          id={`${id}-amount`}
+    <form ref={formRef} noValidate onSubmit={submit} className="flex flex-col gap-4">
+      <Field label={m["ledger.postTeam"]()} error={teamError}>
+        <Select
+          value={teamId ?? ""}
+          onValueChange={(value) => {
+            setTeamId(teams.find((team) => team.teamId === value)?.teamId);
+            // Another Team's people are not this one's.
+            setUser(undefined);
+          }}
+          options={teams.map((team) => ({ value: team.teamId, label: team.name }))}
+        />
+      </Field>
+      <Field label={m["ledger.user"]()}>
+        <Select
+          value={userId ?? WHOLE_TEAM}
+          onValueChange={(value) => setUser(people.find((person) => person.userId === value))}
+          options={[
+            { value: WHOLE_TEAM, label: m["ledger.wholeTeam"]() },
+            ...people.map((person) => ({ value: person.userId, label: person.name })),
+          ]}
+        />
+      </Field>
+      <Field label={m["ledger.amount"]()} hint={m["ledger.amountHint"]()} error={errors.amount}>
+        <Input
           inputMode="numeric"
           value={amount}
-          aria-invalid={errors.amount !== null}
-          aria-describedby={`${id}-amount-hint${errors.amount === null ? "" : ` ${id}-amount-error`}`}
           onChange={(event) => setAmount(event.target.value)}
-          className={fieldControl}
+          className="max-w-sm"
         />
-        <p id={`${id}-amount-hint`} className="text-body text-muted-foreground">
-          {m["ledger.amountHint"]()}
-        </p>
-        <FieldError id={`${id}-amount-error`} error={errors.amount} />
       </Field>
-      <ReasonField id={`${id}-reason`} value={reason} onChange={setReason} error={errors.reason} />
-      <Refusal refused={serverRefused} />
+      <ReasonField
+        label={m["ledger.reason"]()}
+        value={reason}
+        onChange={setReason}
+        error={errors.reason}
+      />
+      <InlineAlert focus={serverRefused}>{serverRefused?.text}</InlineAlert>
       <DialogActions submit={m["ledger.post"]()} pending={pending} />
     </form>
   );
@@ -194,26 +180,26 @@ export function PostForm({
 export function ReverseForm({ ledgerId, onDone }: { ledgerId: Id<"ledger">; onDone: () => void }) {
   const reverse = useMutation(api.ledger.reverseAdjustment);
   const [reason, setReason] = useState("");
-  const { pending, issue, setIssue, check, refused, run } = useWrite();
-  const id = useId();
+  const { pending, refused, run } = useWrite();
+  const { formRef: reverseRef, error, refuse } = useFieldRefusal();
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!check(fieldErrors(adjustmentIssues({ reason })).reason)) return;
+    if (refuse(fieldErrors(adjustmentIssues({ reason })).reason)) return;
     run(() => reverse({ ledgerId, reason: reason.trim() }), {
       done: onDone,
       onField: (caught) => {
         const onField = refusedField(refusalCode(caught));
-        if (onField !== null) setIssue(onField.reason);
+        if (onField !== null) refuse(onField.reason);
         return onField !== null;
       },
     });
   };
 
   return (
-    <form noValidate onSubmit={submit} className="flex flex-col gap-4">
-      <ReasonField id={`${id}-reason`} value={reason} onChange={setReason} error={issue} />
-      <Refusal refused={refused} />
+    <form ref={reverseRef} noValidate onSubmit={submit} className="flex flex-col gap-4">
+      <ReasonField label={m["ledger.reason"]()} value={reason} onChange={setReason} error={error} />
+      <InlineAlert focus={refused}>{refused?.text}</InlineAlert>
       <DialogActions submit={m["ledger.reverse"]()} pending={pending} />
     </form>
   );

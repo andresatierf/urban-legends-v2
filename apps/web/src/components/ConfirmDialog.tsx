@@ -1,7 +1,6 @@
 import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { m } from "@urban-legends/i18n";
 import { type ReactNode, useRef, useState } from "react";
-import { Refusal, useRefusal } from "~/components/Refusal";
 import { Button, buttonVariants } from "~/components/ui/button";
 import {
   dialogDescription,
@@ -10,6 +9,8 @@ import {
   overlayBackdrop,
   useReturnFocus,
 } from "~/components/ui/dialog";
+import { useRefusal } from "~/lib/refusal";
+import { InlineAlert } from "~/components/ui/inline-alert";
 
 type Props = {
   open: boolean;
@@ -72,7 +73,7 @@ export function ConfirmDialog({
           <AlertDialog.Title className={dialogTitle}>{title}</AlertDialog.Title>
           <AlertDialog.Description className={dialogDescription}>{body}</AlertDialog.Description>
           {children}
-          <Refusal refused={refused} />
+          <InlineAlert focus={refused}>{refused?.text}</InlineAlert>
           <div className="flex justify-end gap-2">
             <AlertDialog.Close ref={cancel} className={buttonVariants({ variant: "secondary" })}>
               {m["common.cancel"]()}

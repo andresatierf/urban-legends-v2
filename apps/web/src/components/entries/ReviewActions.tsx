@@ -1,15 +1,17 @@
 import { api } from "@urban-legends/backend/api";
-import { ADJUSTMENT_REASON_MAX, entryRefusalText, refusalCode } from "@urban-legends/domain";
+import { entryRefusalText, refusalCode } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "~/components/ConfirmDialog";
-import { ReasonField } from "~/components/ReasonField";
-import { Refusal, useWrite } from "~/components/Refusal";
+import { ReasonField, reasonIssue } from "~/components/ReasonField";
 import { Button } from "~/components/ui/button";
 import { Dialog, DialogActions } from "~/components/ui/dialog";
+import { InlineAlert } from "~/components/ui/inline-alert";
+import { useFieldRefusal } from "~/lib/invalidFocus";
+import { useWrite } from "~/lib/refusal";
 import { userName } from "~/components/UserIdentity";
 
 type Entry = FunctionReturnType<typeof api.entries.get>;
@@ -113,15 +115,14 @@ function RejectDialog({
   entry: Entry;
   onClose: () => void;
 }) {
-  const id = useId();
+  const { formRef, error, refuse } = useFieldRefusal();
   const reject = useMutation(api.entries.reject);
   const [reason, setReason] = useState("");
-  const [error, setError] = useState<string | null>(null);
   const { pending, refused, run, clear } = useWrite((thrown) => reviewRefusalText(thrown, entry));
 
   const close = () => {
     setReason("");
-    setError(null);
+    refuse(null);
     clear();
     onClose();
   };
@@ -129,11 +130,8 @@ function RejectDialog({
   const submit = (event: FormEvent) => {
     event.preventDefault();
     if (opened === null) return;
+    if (refuse(reasonIssue(reason))) return;
     const trimmed = reason.trim();
-    if (trimmed === "" || trimmed.length > ADJUSTMENT_REASON_MAX) {
-      setError(m["error.invalidReason"]());
-      return;
-    }
 
     const { from } = opened;
     run(() => reject({ entryId: entry.entryId, from, reason: trimmed }), {
@@ -143,7 +141,7 @@ function RejectDialog({
       },
       onField: (thrown) => {
         const onField = refusalCode(thrown) === "invalidReason";
-        if (onField) setError(m["error.invalidReason"]());
+        if (onField) refuse(reasonIssue(""));
         return onField;
       },
     });
@@ -158,9 +156,9 @@ function RejectDialog({
         opened?.from === "approved" ? m["review.rejectApprovedBody"]() : m["review.rejectBody"]()
       }
     >
-      <form noValidate onSubmit={submit} className="flex flex-col gap-4">
-        <ReasonField id={id} value={reason} onChange={setReason} error={error} />
-        <Refusal refused={refused} />
+      <form ref={formRef} noValidate onSubmit={submit} className="flex flex-col gap-4">
+        <ReasonField value={reason} onChange={setReason} error={error} />
+        <InlineAlert focus={refused}>{refused?.text}</InlineAlert>
         <DialogActions submit={m["review.reject"]()} pending={pending} />
       </form>
     </Dialog>

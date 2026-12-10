@@ -8,6 +8,7 @@ import { ConvexError } from "convex/values";
 import { toast } from "sonner";
 import { afterEach, describe, expect, test } from "vitest";
 import { formatInstant } from "~/lib/datetime";
+import { checkedOf, expectInvalidFocus } from "./controls";
 import { renderAt } from "./renderAt";
 import {
   ledgerTotal,
@@ -170,7 +171,7 @@ describe("creating a Team", () => {
   test("an open Team lands on its page, with the creator as its Captain", async () => {
     const { router, t, seeded } = await openForm();
 
-    expect((main().getByRole("radio", { name: "Open" }) as HTMLInputElement).checked).toBe(true);
+    expect(checkedOf(main().getByRole("radio", { name: "Open" }))).toBe(true);
     fill("  Early Birds  ");
     submit();
 
@@ -209,9 +210,8 @@ describe("creating a Team", () => {
       fill(name);
       submit();
 
-      expect((await (await mainSoon()).findByRole("alert")).textContent).toBe(
-        "A team name needs 1 to 40 characters.",
-      );
+      const field = (await mainSoon()).getByLabelText("Name");
+      await waitFor(() => expectInvalidFocus(field, "A team name needs 1 to 40 characters."));
       expect(router.state.location.pathname).toBe(`/c/${seeded.c2026}/teams/new`);
       expect(await teams(t)).toEqual(before);
     });
@@ -669,7 +669,7 @@ describe("Team page actions", () => {
 
     const edit = await openEdit();
     expect((edit.getByLabelText("Name") as HTMLInputElement).value).toBe("Alpha");
-    expect((edit.getByRole("radio", { name: "Open" }) as HTMLInputElement).checked).toBe(true);
+    expect(checkedOf(edit.getByRole("radio", { name: "Open" }))).toBe(true);
     fireEvent.change(edit.getByLabelText("Name"), { target: { value: "Alpha Prime" } });
     fireEvent.click(edit.getByRole("radio", { name: "Invite only" }));
     fireEvent.click(edit.getByRole("button", { name: "Save" }));
@@ -687,8 +687,8 @@ describe("Team page actions", () => {
     fireEvent.change(edit.getByLabelText("Name"), { target: { value: "   " } });
     fireEvent.click(edit.getByRole("button", { name: "Save" }));
 
-    expect((await edit.findByRole("alert")).textContent).toBe(
-      "A team name needs 1 to 40 characters.",
+    await waitFor(() =>
+      expectInvalidFocus(edit.getByLabelText("Name"), "A team name needs 1 to 40 characters."),
     );
     expect(called(mutation)).not.toContain("teams:update");
   });

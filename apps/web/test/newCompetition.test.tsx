@@ -3,6 +3,7 @@ import type { TestBackend } from "@urban-legends/backend/testing";
 import { toast } from "sonner";
 import { afterEach, describe, expect, test } from "vitest";
 import { zonedInstant } from "~/lib/datetime";
+import { expectInvalidFocus } from "./controls";
 import { renderAt } from "./renderAt";
 import { seedAdmin, seedFixtures, seedOrganizer, seedUser } from "./seed";
 
@@ -170,34 +171,48 @@ describe("creating a Competition", () => {
     expect(await competitions(t)).toHaveLength(2);
   });
 
-  for (const [what, dates] of [
+  for (const [what, dates, field] of [
     [
       "registration closing before it opens",
       { ...DATES, "Registration closes": "2026-09-30T09:00" },
+      "Registration closes",
     ],
-    ["scoring ending before it starts", { ...DATES, "Scoring ends": "2026-10-15T23:00" }],
-    ["a date left empty", { ...DATES, "Scoring starts": "" }],
+    [
+      "scoring ending before it starts",
+      { ...DATES, "Scoring ends": "2026-10-15T23:00" },
+      "Scoring ends",
+    ],
+    ["a date left empty", { ...DATES, "Scoring starts": "" }, "Scoring starts"],
   ] as const) {
-    test(`${what} is refused inline without calling the server`, async () => {
+    test(`${what} is refused on ${field}, which takes focus, without calling the server`, async () => {
       const { router, t } = await openForm();
 
       fill("Night Run 2027", dates);
       submit();
 
-      const alert = await screen.findByRole("alert");
-      expect(alert.textContent).toBe("Check the dates: each phase has to end after it starts.");
+      await waitFor(() =>
+        expectInvalidFocus(
+          screen.getByLabelText(field),
+          "Check the dates: each phase has to end after it starts.",
+        ),
+      );
+      expect(
+        screen.getByRole<HTMLButtonElement>("button", { name: "Create competition" }).disabled,
+      ).toBe(false);
       expect(router.state.location.pathname).toBe("/competitions/new");
       expect(await competitions(t)).toHaveLength(2);
     });
   }
 
-  test("a blank name is refused inline without calling the server", async () => {
+  test("a blank name is refused on Name, which takes focus, without calling the server", async () => {
     const { t } = await openForm();
 
     fill("   ");
     submit();
 
-    expect((await screen.findByRole("alert")).textContent).toBe("Give the competition a name.");
+    await waitFor(() =>
+      expectInvalidFocus(screen.getByLabelText("Name"), "Give the competition a name."),
+    );
     expect(await competitions(t)).toHaveLength(2);
   });
 });

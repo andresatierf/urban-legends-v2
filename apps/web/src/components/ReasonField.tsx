@@ -1,41 +1,39 @@
 import { ADJUSTMENT_REASON_MAX } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
-import { input } from "~/components/CompetitionDetailsFields";
+import { Field } from "~/components/ui/field";
+import { Textarea } from "~/components/ui/input";
 
-/** A review rejection's required reason, with the refusal it last met under it. */
+/** Why a review rejection's reason is refused, on the Ledger's reason rule; null when it passes. */
+export function reasonIssue(reason: string): string | null {
+  const trimmed = reason.trim();
+  return trimmed === "" || trimmed.length > ADJUSTMENT_REASON_MAX
+    ? m["error.invalidReason"]()
+    : null;
+}
+
+/**
+ * A required reason, as a review rejection and an Adjustment take it, with the
+ * refusal it last met on it. The Ledger's limit shows as a counter, never a
+ * `maxLength`: going over is an ordinary error.
+ */
 export function ReasonField({
-  id,
+  label = m["review.reason"](),
   value,
   onChange,
   error,
-  invalid,
 }: {
-  id: string;
+  label?: string;
   value: string;
   onChange: (reason: string) => void;
   error: string | null;
-  invalid?: boolean;
 }) {
   return (
-    <div className="flex flex-col gap-2">
-      <label htmlFor={id} className="text-body font-semibold">
-        {m["review.reason"]()}
-      </label>
-      <textarea
-        id={id}
-        value={value}
-        rows={3}
-        required
-        maxLength={ADJUSTMENT_REASON_MAX}
-        aria-invalid={invalid}
-        onChange={(event) => onChange(event.target.value)}
-        className={`${input} max-w-none py-2`}
-      />
-      {error !== null && (
-        <p role="alert" className="text-body text-destructive">
-          {error}
-        </p>
-      )}
-    </div>
+    <Field
+      label={label}
+      error={error}
+      limit={{ length: value.trim().length, max: ADJUSTMENT_REASON_MAX }}
+    >
+      <Textarea value={value} required onChange={(event) => onChange(event.target.value)} />
+    </Field>
   );
 }
