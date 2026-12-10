@@ -3,6 +3,7 @@ import type { Id } from "@urban-legends/backend/dataModel";
 import type { TestBackend } from "@urban-legends/backend/testing";
 import { toast } from "sonner";
 import { afterEach, describe, expect, test } from "vitest";
+import { checkedOf, descriptionOf } from "./controls";
 import { renderAt } from "./renderAt";
 import { seedAdmin, seedFixtures, seedOrganizer, seedUser } from "./seed";
 
@@ -39,9 +40,7 @@ function organizerRows(t: TestBackend, userId: Id<"users">) {
 
 const users = () => within(screen.getByRole("list", { name: "Users" }));
 const checkbox = (user: string, role: string) =>
-  within(users().getByRole("group", { name: user })).getByRole("checkbox", {
-    name: role,
-  }) as HTMLInputElement;
+  within(users().getByRole("group", { name: user })).getByRole("checkbox", { name: role });
 
 // The file's first test pays its cold route load, which under the full turbo run
 // can take most of Vitest's default 5s before its own waits even start.
@@ -51,37 +50,35 @@ describe("the Users admin page", COLD_START, () => {
   test("checking Organizer grants it and unchecking revokes it", async () => {
     const { t, seeded: rita } = await openAdminUsers("user_admin", seedAdmin);
     await screen.findByRole("group", { name: "Rita Reis" }, { timeout: 5000 });
-    expect(checkbox("Rita Reis", "Organizer").checked).toBe(false);
+    expect(checkedOf(checkbox("Rita Reis", "Organizer"))).toBe(false);
 
     fireEvent.click(checkbox("Rita Reis", "Organizer"));
 
-    await waitFor(() => expect(checkbox("Rita Reis", "Organizer").checked).toBe(true));
+    await waitFor(() => expect(checkedOf(checkbox("Rita Reis", "Organizer"))).toBe(true));
     const [granted, ...rest] = await organizerRows(t, rita);
     expect(rest).toHaveLength(0);
     expect(granted?.revokedAt).toBeUndefined();
 
     fireEvent.click(checkbox("Rita Reis", "Organizer"));
 
-    await waitFor(() => expect(checkbox("Rita Reis", "Organizer").checked).toBe(false));
+    await waitFor(() => expect(checkedOf(checkbox("Rita Reis", "Organizer"))).toBe(false));
     const rows = await organizerRows(t, rita);
     expect(rows).toHaveLength(1);
     expect(rows[0]?.revokedAt).toBeTypeOf("number");
   });
 
-  test("the viewer's own Admin checkbox is locked with the reason, and another's is not", async () => {
+  test("the viewer's own Admin checkbox is disabled with its reason, and another's is not", async () => {
     await openAdminUsers("user_admin", seedAdmin);
     await screen.findByRole("group", { name: "Rita Reis" }, { timeout: 5000 });
 
     const own = checkbox("Sam", "Admin");
-    expect(own.checked).toBe(true);
-    expect(own.disabled).toBe(true);
-    expect(
-      within(users().getByRole("group", { name: "Sam" })).getByTitle(
-        "You can't remove your own Admin role.",
-      ),
-    ).toBe(own.closest("label"));
-    expect(checkbox("Rita Reis", "Admin").disabled).toBe(false);
-    expect(checkbox("Rita Reis", "Admin").checked).toBe(false);
+    expect(checkedOf(own)).toBe(true);
+    expect(own.getAttribute("aria-disabled")).toBe("true");
+    expect(descriptionOf(own)).toBe("You can't remove your own Admin role.");
+    fireEvent.click(own);
+    expect(checkedOf(own)).toBe(true);
+    expect(checkbox("Rita Reis", "Admin").hasAttribute("aria-disabled")).toBe(false);
+    expect(checkedOf(checkbox("Rita Reis", "Admin"))).toBe(false);
   });
 
   test("the search narrows the list, and clearing it lists everyone again", async () => {

@@ -17,14 +17,17 @@ import {
   DATE_FIELDS,
   type DateKey,
   type Details,
-  detailsError,
+  type DetailsIssues,
+  detailsIssues,
   detailsInstants,
 } from "~/components/CompetitionDetailsFields";
 import { Button } from "~/components/ui/button";
 import { ConfirmDialog } from "~/components/ConfirmDialog";
-import { Refusal, useRefusal } from "~/components/Refusal";
 import { type ScopedCompetition, useCompetitionScope } from "~/lib/competitionScope";
 import { wallTime } from "~/lib/datetime";
+import { useInvalidFocus } from "~/lib/invalidFocus";
+import { useRefusal } from "~/lib/refusal";
+import { InlineAlert } from "~/components/ui/inline-alert";
 import { Badge } from "~/components/ui/badge";
 import { statusBadge } from "~/lib/statusBadge";
 
@@ -61,8 +64,9 @@ function storedDetails(competition: ScopedCompetition): Details {
 function DetailsForm({ competition }: { competition: ScopedCompetition }) {
   const updateDetails = useMutation(api.competitions.updateDetails);
   const [details, setDetails] = useState(() => storedDetails(competition));
-  const [error, setError] = useState<string | null>(null);
+  const [issues, setIssues] = useState<DetailsIssues>({});
   const [pending, setPending] = useState(false);
+  const [formRef, focusFirstInvalid] = useInvalidFocus();
   const { refused, refuse, clear } = useRefusal();
   const headingId = useId();
   const ended = competition.status === "ended";
@@ -74,9 +78,9 @@ function DetailsForm({ competition }: { competition: ScopedCompetition }) {
     event.preventDefault();
     const { name, description } = details;
     const at = detailsInstants(details.dates, competition.timezone);
-    const refused = detailsError(name, at);
-    setError(refused);
-    if (refused !== null) return;
+    const refused = detailsIssues(name, at);
+    setIssues(refused);
+    if (Object.keys(refused).length > 0) return focusFirstInvalid();
 
     setPending(true);
     clear();
@@ -86,7 +90,13 @@ function DetailsForm({ competition }: { competition: ScopedCompetition }) {
   };
 
   return (
-    <form noValidate onSubmit={submit} aria-labelledby={headingId} className="flex flex-col gap-6">
+    <form
+      ref={formRef}
+      noValidate
+      onSubmit={submit}
+      aria-labelledby={headingId}
+      className="flex flex-col gap-6"
+    >
       <h2 id={headingId} className={sectionHeading}>
         {m["lifecycle.details"]()}
       </h2>
@@ -101,15 +111,11 @@ function DetailsForm({ competition }: { competition: ScopedCompetition }) {
         value={details}
         onChange={setDetails}
         timezone={competition.timezone}
+        issues={issues}
         disabled={ended}
       />
 
-      {error !== null && (
-        <p role="alert" className="text-body text-destructive">
-          {error}
-        </p>
-      )}
-      <Refusal refused={refused} />
+      <InlineAlert focus={refused}>{refused?.text}</InlineAlert>
       {!ended && (
         <div>
           <Button type="submit" pending={pending}>

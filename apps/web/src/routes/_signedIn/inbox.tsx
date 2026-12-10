@@ -6,7 +6,6 @@ import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 import { PageHeader } from "~/components/PageHeader";
-import { Refusal, useRefusal } from "~/components/Refusal";
 import { Shell } from "~/components/shell/Shell";
 import { useHeldPage } from "~/lib/heldPage";
 import { EmptyState, LoadingView } from "~/components/states";
@@ -14,6 +13,8 @@ import { Button } from "~/components/ui/button";
 import { formatRelative } from "~/lib/datetime";
 import { notificationRoute } from "~/lib/notificationRoute";
 import { useSession } from "~/lib/session";
+import { useRefusal } from "~/lib/refusal";
+import { InlineAlert } from "~/components/ui/inline-alert";
 
 export const Route = createFileRoute("/_signedIn/inbox")({
   component: Inbox,
@@ -58,7 +59,7 @@ function Inbox() {
             )
           }
         />
-        <Refusal refused={refused} />
+        <InlineAlert focus={refused}>{refused?.text}</InlineAlert>
         {page === undefined ? (
           <LoadingView />
         ) : page.items.length === 0 ? (

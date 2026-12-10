@@ -190,19 +190,10 @@ test("axe: every route and overlay, light and dark, against the baseline", async
 
   await admin.goto(`${C}/manage/ledger`);
   await settle(admin);
-  const teamFilter = admin.locator("main").getByLabel("Team", { exact: true });
-  if ((await teamFilter.evaluate((element) => element.tagName)) === "SELECT") {
-    // A native <select> opens no DOM popup to scan; #272 replaces it with Base UI's Select.
-    test.info().annotations.push({
-      type: "fixme",
-      description: "Select overlay: the Ledger filters are native <select> until #272",
-    });
-  } else {
-    await scanOpen(admin, "/c/:id/manage/ledger · manager · Select", async () => {
-      await teamFilter.click();
-      return admin.getByRole("listbox");
-    });
-  }
+  await scanOpen(admin, "/c/:id/manage/ledger · manager · Select", async () => {
+    await admin.locator("main").getByRole("combobox", { name: "Team" }).click();
+    return admin.getByRole("listbox");
+  });
 
   const phone = await rolePage(browser, PLAYER_STATE, PHONE);
   await scan(phone, "/c/:id · captain (phone)", C);

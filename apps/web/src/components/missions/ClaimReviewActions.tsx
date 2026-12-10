@@ -1,15 +1,17 @@
 import { api } from "@urban-legends/backend/api";
-import { ADJUSTMENT_REASON_MAX, refusalCode, refusalMessage } from "@urban-legends/domain";
+import { refusalCode, refusalMessage } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "~/components/ConfirmDialog";
-import { ReasonField } from "~/components/ReasonField";
-import { Refusal, useWrite } from "~/components/Refusal";
+import { ReasonField, reasonIssue } from "~/components/ReasonField";
 import { Button } from "~/components/ui/button";
 import { Dialog, DialogActions } from "~/components/ui/dialog";
+import { InlineAlert } from "~/components/ui/inline-alert";
+import { useFieldRefusal } from "~/lib/invalidFocus";
+import { useWrite } from "~/lib/refusal";
 
 type Claim = FunctionReturnType<typeof api.missionClaims.get>;
 
@@ -101,19 +103,15 @@ function RejectForm({
   from: "pending" | "approved";
   onDone: () => void;
 }) {
-  const id = useId();
+  const { formRef, error, refuse } = useFieldRefusal();
   const reject = useMutation(api.missionClaims.reject);
   const [reason, setReason] = useState("");
-  const [error, setError] = useState<string | null>(null);
   const { pending, refused, run } = useWrite(claimReviewRefusalText);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (refuse(reasonIssue(reason))) return;
     const trimmed = reason.trim();
-    if (trimmed === "" || trimmed.length > ADJUSTMENT_REASON_MAX) {
-      setError(m["error.invalidReason"]());
-      return;
-    }
 
     run(() => reject({ claimId: claim.claimId, from, reason: trimmed }), {
       done: () => {
@@ -122,22 +120,16 @@ function RejectForm({
       },
       onField: (thrown) => {
         const onField = refusalCode(thrown) === "invalidReason";
-        if (onField) setError(m["error.invalidReason"]());
+        if (onField) refuse(reasonIssue(""));
         return onField;
       },
     });
   };
 
   return (
-    <form noValidate onSubmit={submit} className="flex flex-col gap-4">
-      <ReasonField
-        id={id}
-        value={reason}
-        onChange={setReason}
-        error={error}
-        invalid={error !== null}
-      />
-      <Refusal refused={refused} />
+    <form ref={formRef} noValidate onSubmit={submit} className="flex flex-col gap-4">
+      <ReasonField value={reason} onChange={setReason} error={error} />
+      <InlineAlert focus={refused}>{refused?.text}</InlineAlert>
       <DialogActions submit={m["review.reject"]()} pending={pending} />
     </form>
   );

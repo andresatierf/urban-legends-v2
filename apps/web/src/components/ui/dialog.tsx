@@ -112,7 +112,11 @@ export function Dialog({
   );
 }
 
-/** A dialog's footer: Cancel first, then the submit button, closing the dialog they sit in. */
+/**
+ * A dialog's footer: Cancel first, then the submit button, closing the dialog
+ * they sit in. Submit is never disabled for validation, only while its request
+ * is `pending`.
+ */
 export function DialogActions({ submit, pending }: { submit: string; pending: boolean }) {
   return (
     <div className="flex justify-end gap-2">

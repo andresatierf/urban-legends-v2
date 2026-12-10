@@ -1,19 +1,28 @@
 import { useNavigate } from "@tanstack/react-router";
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
-import { ENTRY_DESCRIPTION_MAX, entryRefusalText } from "@urban-legends/domain";
+import { entryRefusalText } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
-import { TextareaField } from "~/components/CompetitionDetailsFields";
-import { OccurredAtField, TierSelect } from "~/components/entries/EntryFields";
+import {
+  DescriptionField,
+  type EntryIssues,
+  entryIssues,
+  OccurredAtField,
+  TierSelect,
+} from "~/components/entries/EntryFields";
 import { ConfirmDialog } from "~/components/ConfirmDialog";
 import { Dialog, DialogActions } from "~/components/ui/dialog";
 import { Button } from "~/components/ui/button";
+import { Checkbox, CheckboxGroup } from "~/components/ui/checkbox";
+import { Field } from "~/components/ui/field";
+import { InlineAlert } from "~/components/ui/inline-alert";
 import { userName } from "~/components/UserIdentity";
 import { wallTime, zonedInstant } from "~/lib/datetime";
+import { useInvalidFocus } from "~/lib/invalidFocus";
 
 // Correcting an open Entry in place on its detail page. The creator or Captain
 // (`canEdit`) edits the Tier, description and `occurredAt`, adds and removes
@@ -113,23 +122,23 @@ function EditEntryForm({
   team: Team | undefined;
   onDone: () => void;
 }) {
-  const id = useId();
   const options = useQuery(api.entries.formOptions, { competitionId: entry.competitionId });
   const update = useMutation(api.entries.update);
   const initialWhen = wallTime(entry.occurredAt, entry.timezone);
   const [tier, setTier] = useState(entry.tier);
   const [when, setWhen] = useState(initialWhen);
   const [description, setDescription] = useState(entry.description ?? "");
+  const [issues, setIssues] = useState<EntryIssues>({});
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<EntryChanges | null>(null);
+  const [formRef, focusFirstInvalid] = useInvalidFocus();
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
     const occurredAt = when === initialWhen ? entry.occurredAt : zonedInstant(when, entry.timezone);
-    if (Number.isNaN(occurredAt)) return setError(m["error.occurredOutsideWindow"]());
-    if (description.trim().length > ENTRY_DESCRIPTION_MAX) {
-      return setError(m["entry.descriptionTooLong"]({ max: ENTRY_DESCRIPTION_MAX }));
-    }
+    const refused = entryIssues(occurredAt, description);
+    setIssues(refused);
+    if (Object.keys(refused).length > 0) return focusFirstInvalid();
 
     const changes: EntryChanges = {
       ...(tier !== entry.tier && { tier }),
@@ -153,44 +162,33 @@ function EditEntryForm({
 
   return (
     <form
+      ref={formRef}
       aria-label={m["entry.editTitle"]()}
       noValidate
       onSubmit={(event) => void submit(event)}
       className="flex flex-col gap-4 rounded-sm border border-border p-4"
     >
       <TierSelect
-        id={`${id}-tier`}
         value={tier}
         onChange={setTier}
         tiers={options?.tiers ?? [{ key: entry.tier, label: entry.tierLabel }]}
       />
 
       <OccurredAtField
-        id={`${id}-when`}
         value={when}
         onChange={setWhen}
         timeZone={entry.timezone}
+        error={issues.when}
       />
 
-      <TextareaField
-        id={`${id}-description`}
-        label={m["entry.description"]()}
-        value={description}
-        onChange={setDescription}
-      />
+      <DescriptionField value={description} onChange={setDescription} error={issues.description} />
 
-      {error !== null && (
-        <p role="alert" className="text-body text-destructive">
-          {error}
-        </p>
-      )}
+      {error !== null && <InlineAlert focus>{error}</InlineAlert>}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="outline" onClick={onDone}>
           {m["common.cancel"]()}
         </Button>
-        <Button type="submit" disabled={options === undefined}>
-          {m["entry.saveChanges"]()}
-        </Button>
+        <Button type="submit">{m["entry.saveChanges"]()}</Button>
       </div>
       <ConfirmDialog
         open={confirming !== null}
@@ -221,18 +219,25 @@ function AddMembersDialog({
 }) {
   const addMembers = useMutation(api.entries.addMembers);
   const [picked, setPicked] = useState<Id<"users">[]>([]);
+  const [pickError, setPickError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const [formRef, focusFirstInvalid] = useInvalidFocus();
 
   const close = () => {
     setPicked([]);
+    setPickError(null);
     setError(null);
     onClose();
   };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
-    if (picked.length === 0) return setError(m["entry.addMembersPick"]());
+    if (picked.length === 0) {
+      setPickError(m["entry.addMembersPick"]());
+      return focusFirstInvalid();
+    }
+    setPickError(null);
     setPending(true);
     try {
       await addMembers({ entryId: entry.entryId, userIds: picked });
@@ -247,31 +252,22 @@ function AddMembersDialog({
 
   return (
     <Dialog open={open} onOpenChange={(next) => !next && close()} title={m["entry.addMembers"]()}>
-      <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
-        <fieldset className="flex flex-col gap-2">
-          <legend className="mb-2 text-body font-semibold">{m["entry.whoTookPart"]()}</legend>
-          {candidates.map((member) => (
-            <label key={member.userId} className="inline-flex items-center gap-2 text-body">
-              <input
-                type="checkbox"
-                checked={picked.includes(member.userId)}
-                onChange={(event) =>
-                  setPicked((current) =>
-                    event.target.checked
-                      ? [...current, member.userId]
-                      : current.filter((userId) => userId !== member.userId),
-                  )
-                }
-              />
-              {userName(member.user)}
-            </label>
-          ))}
-        </fieldset>
-        {error !== null && (
-          <p role="alert" className="text-body text-destructive">
-            {error}
-          </p>
-        )}
+      <form
+        ref={formRef}
+        noValidate
+        onSubmit={(event) => void submit(event)}
+        className="flex flex-col gap-4"
+      >
+        <Field label={m["entry.whoTookPart"]()} group error={pickError}>
+          <CheckboxGroup value={picked} onValueChange={(next) => setPicked(next as Id<"users">[])}>
+            {candidates.map((member) => (
+              <Checkbox key={member.userId} value={member.userId}>
+                {userName(member.user)}
+              </Checkbox>
+            ))}
+          </CheckboxGroup>
+        </Field>
+        {error !== null && <InlineAlert focus>{error}</InlineAlert>}
         <DialogActions submit={m["entry.add"]()} pending={pending} />
       </form>
     </Dialog>

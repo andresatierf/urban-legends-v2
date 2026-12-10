@@ -1,9 +1,12 @@
 import { type Configuration, type ConfigurationIssue, TIMEZONES } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
-import { useId, useState } from "react";
-import { Field } from "~/components/CompetitionDetailsFields";
+import { useState } from "react";
 import { Button } from "~/components/ui/button";
+import { Combobox } from "~/components/ui/combobox";
+import { Field } from "~/components/ui/field";
+import { Input } from "~/components/ui/input";
+import { Select } from "~/components/ui/select";
 import {
   addCap,
   addTier,
@@ -24,8 +27,34 @@ type Props = {
 
 type Cap = Configuration["caps"][number];
 
-const input =
-  "w-full max-w-sm rounded-sm border border-input bg-transparent px-3 text-body outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-invalid:border-destructive disabled:opacity-60";
+// Each Select's choices; the labels are read at render, so they follow the locale.
+const option = <Value extends string>(value: Value, label: () => string) => ({
+  value,
+  get label() {
+    return label();
+  },
+});
+const GROUP_RULE_KINDS = [
+  option("ratio", m["configuration.groupRule.ratio"]),
+  option("count", m["configuration.groupRule.count"]),
+];
+const REVIEW_MODES = [
+  option("manual", m["configuration.review.manual"]),
+  option("auto", m["configuration.review.auto"]),
+];
+const CAP_SCOPES = [
+  option("team", m["configuration.capScope.team"]),
+  option("user", m["configuration.capScope.user"]),
+];
+const CAP_WINDOWS = [
+  option("day", m["configuration.capWindow.day"]),
+  option("week", m["configuration.capWindow.week"]),
+];
+const CAP_COUNTS = [
+  option("all", m["configuration.capCounts.all"]),
+  option("group", m["configuration.capCounts.group"]),
+];
+
 const section = "flex flex-col gap-4 rounded-lg p-4 ring-1 ring-foreground/10";
 const legend = "px-1 text-body font-semibold";
 const row = "flex flex-col gap-3 rounded-sm p-3 ring-1 ring-foreground/10";
@@ -44,23 +73,13 @@ const parsed = (raw: string) => (raw === "" ? Number.NaN : Number(raw));
  * add, move and remove controls.
  */
 export function ConfigurationForm({ value, onChange, issues, timezoneLocked, readOnly }: Props) {
-  const id = useId();
   const locked = readOnly || onChange === undefined;
   const change = (next: Configuration) => onChange?.(next);
   const { tiers, groupRule } = value.scoring;
   const evidence = value.entry.evidencePerParticipation;
 
-  const fieldProps = (path: string) => {
-    const issue = issueAt(issues, path);
-    return {
-      id: `${id}-${path}`,
-      "aria-invalid": issue === undefined ? undefined : true,
-      "aria-describedby": issue === undefined ? undefined : `${id}-${path}-issue`,
-    };
-  };
-  const issueText = (path: string) => (
-    <IssueText id={`${id}-${path}-issue`} issue={issueAt(issues, path)} />
-  );
+  const issueOf = (path: string) => issueMessage(issueAt(issues, path));
+  const issueText = (path: string) => <IssueText issue={issueAt(issues, path)} />;
 
   const numberField = (
     path: string,
@@ -69,16 +88,14 @@ export function ConfigurationForm({ value, onChange, issues, timezoneLocked, rea
     set: (n: number) => void,
     step = "1",
   ) => (
-    <Field id={`${id}-${path}`} label={label}>
-      <input
-        {...fieldProps(path)}
+    <Field label={label} error={issueOf(path)}>
+      <Input
         type="number"
         step={step}
         value={shown(current)}
         onChange={(e) => set(parsed(e.target.value))}
-        className={`${input} h-9`}
+        className="max-w-sm"
       />
-      {issueText(path)}
     </Field>
   );
 
@@ -90,43 +107,29 @@ export function ConfigurationForm({ value, onChange, issues, timezoneLocked, rea
   const setCap = (index: number, cap: Cap) =>
     change({ ...value, caps: value.caps.map((c, i) => (i === index ? cap : c)) });
 
-  // A stored zone missing from the list stays selectable, so the select never
+  // A stored zone missing from the list stays selectable, so the picker never
   // shows a zone the Configuration does not hold.
   const zones = TIMEZONES.includes(value.timezone) ? TIMEZONES : [value.timezone, ...TIMEZONES];
-  const timezoneIssue = issueAt(issues, "timezone");
-  const timezoneDescribedBy = [
-    timezoneLocked ? `${id}-timezone-locked` : undefined,
-    timezoneIssue === undefined ? undefined : `${id}-timezone-issue`,
-  ].filter((part) => part !== undefined);
 
   return (
     <fieldset disabled={locked} className="flex min-w-0 flex-col gap-6">
       <fieldset className={section}>
         <legend className={legend}>{m["configuration.section.timezone"]()}</legend>
-        <Field id={`${id}-timezone`} label={m["configuration.timezone"]()}>
-          <select
-            id={`${id}-timezone`}
+        <Field
+          label={m["configuration.timezone"]()}
+          hint={timezoneLocked ? m["configuration.timezoneLocked"]() : undefined}
+          error={issueOf("timezone")}
+        >
+          <Combobox
+            items={zones}
             value={value.timezone}
-            disabled={timezoneLocked}
-            aria-invalid={timezoneIssue === undefined ? undefined : true}
-            aria-describedby={
-              timezoneDescribedBy.length > 0 ? timezoneDescribedBy.join(" ") : undefined
-            }
-            onChange={(e) => change({ ...value, timezone: e.target.value })}
-            className={`${input} h-9`}
-          >
-            {zones.map((zone) => (
-              <option key={zone} value={zone}>
-                {zone}
-              </option>
-            ))}
-          </select>
-          {timezoneLocked && (
-            <p id={`${id}-timezone-locked`} className="text-body text-muted-foreground">
-              {m["configuration.timezoneLocked"]()}
-            </p>
-          )}
-          {issueText("timezone")}
+            onValueChange={(timezone) => change({ ...value, timezone })}
+            itemToStringLabel={(zone) => zone}
+            isItemEqualToValue={(zone, selected) => zone === selected}
+            itemKey={(zone) => zone}
+            empty={m["profile.timezoneEmpty"]()}
+            disabled={locked || timezoneLocked}
+          />
         </Field>
       </fieldset>
 
@@ -182,14 +185,12 @@ export function ConfigurationForm({ value, onChange, issues, timezoneLocked, rea
                 {m["configuration.tierKey"]({ key: tier.key })}
               </p>
               {issueText(`${path}.key`)}
-              <Field id={`${id}-${path}.label`} label={m["configuration.tierLabel"]()}>
-                <input
-                  {...fieldProps(`${path}.label`)}
+              <Field label={m["configuration.tierLabel"]()} error={issueOf(`${path}.label`)}>
+                <Input
                   value={tier.label}
                   onChange={(e) => setTier(index, { ...tier, label: e.target.value })}
-                  className={`${input} h-9`}
+                  className="max-w-sm"
                 />
-                {issueText(`${path}.label`)}
               </Field>
               <div className={grid}>
                 {numberField(
@@ -214,12 +215,10 @@ export function ConfigurationForm({ value, onChange, issues, timezoneLocked, rea
       <fieldset className={section}>
         <legend className={legend}>{m["configuration.section.groupRule"]()}</legend>
         <div className={grid}>
-          <Field id={`${id}-groupRule-kind`} label={m["configuration.groupRuleKind"]()}>
-            <select
-              id={`${id}-groupRule-kind`}
+          <Field label={m["configuration.groupRuleKind"]()}>
+            <Select
               value={groupRule.kind}
-              onChange={(e) => {
-                const kind = e.target.value === "ratio" ? "ratio" : "count";
+              onValueChange={(kind) => {
                 if (kind === groupRule.kind) return;
                 change({
                   ...value,
@@ -229,11 +228,9 @@ export function ConfigurationForm({ value, onChange, issues, timezoneLocked, rea
                   },
                 });
               }}
-              className={`${input} h-9`}
-            >
-              <option value="ratio">{m["configuration.groupRule.ratio"]()}</option>
-              <option value="count">{m["configuration.groupRule.count"]()}</option>
-            </select>
+              options={GROUP_RULE_KINDS}
+              disabled={locked}
+            />
           </Field>
           {numberField(
             "scoring.groupRule.min",
@@ -281,24 +278,15 @@ export function ConfigurationForm({ value, onChange, issues, timezoneLocked, rea
               ["missionClaims", m["configuration.reviewMissionClaims"]()],
             ] as const
           ).map(([key, label]) => (
-            <Field key={key} id={`${id}-review-${key}`} label={label}>
-              <select
-                id={`${id}-review-${key}`}
+            <Field key={key} label={label}>
+              <Select
                 value={value.review[key]}
-                onChange={(e) =>
-                  change({
-                    ...value,
-                    review: {
-                      ...value.review,
-                      [key]: e.target.value === "auto" ? "auto" : "manual",
-                    },
-                  })
+                onValueChange={(mode) =>
+                  change({ ...value, review: { ...value.review, [key]: mode } })
                 }
-                className={`${input} h-9`}
-              >
-                <option value="manual">{m["configuration.review.manual"]()}</option>
-                <option value="auto">{m["configuration.review.auto"]()}</option>
-              </select>
+                options={REVIEW_MODES}
+                disabled={locked}
+              />
             </Field>
           ))}
         </div>
@@ -331,50 +319,32 @@ export function ConfigurationForm({ value, onChange, issues, timezoneLocked, rea
                 )}
               </div>
               <div className={grid}>
-                <Field id={`${id}-${path}.scope`} label={m["configuration.capScope"]()}>
-                  <select
-                    id={`${id}-${path}.scope`}
+                <Field label={m["configuration.capScope"]()}>
+                  <Select
                     value={cap.scope}
-                    onChange={(e) =>
-                      setCap(index, { ...cap, scope: e.target.value === "user" ? "user" : "team" })
-                    }
-                    className={`${input} h-9`}
-                  >
-                    <option value="team">{m["configuration.capScope.team"]()}</option>
-                    <option value="user">{m["configuration.capScope.user"]()}</option>
-                  </select>
+                    onValueChange={(scope) => setCap(index, { ...cap, scope })}
+                    options={CAP_SCOPES}
+                    disabled={locked}
+                  />
                 </Field>
-                <Field id={`${id}-${path}.window`} label={m["configuration.capWindow"]()}>
-                  <select
-                    id={`${id}-${path}.window`}
+                <Field label={m["configuration.capWindow"]()}>
+                  <Select
                     value={cap.window}
-                    onChange={(e) =>
-                      setCap(index, { ...cap, window: e.target.value === "week" ? "week" : "day" })
-                    }
-                    className={`${input} h-9`}
-                  >
-                    <option value="day">{m["configuration.capWindow.day"]()}</option>
-                    <option value="week">{m["configuration.capWindow.week"]()}</option>
-                  </select>
+                    onValueChange={(window) => setCap(index, { ...cap, window })}
+                    options={CAP_WINDOWS}
+                    disabled={locked}
+                  />
                 </Field>
                 {numberField(`${path}.max`, m["configuration.maximum"](), cap.max, (max) =>
                   setCap(index, { ...cap, max }),
                 )}
-                <Field id={`${id}-${path}.counts`} label={m["configuration.capCounts"]()}>
-                  <select
-                    id={`${id}-${path}.counts`}
+                <Field label={m["configuration.capCounts"]()}>
+                  <Select
                     value={cap.counts}
-                    onChange={(e) =>
-                      setCap(index, {
-                        ...cap,
-                        counts: e.target.value === "group" ? "group" : "all",
-                      })
-                    }
-                    className={`${input} h-9`}
-                  >
-                    <option value="all">{m["configuration.capCounts.all"]()}</option>
-                    <option value="group">{m["configuration.capCounts.group"]()}</option>
-                  </select>
+                    onValueChange={(counts) => setCap(index, { ...cap, counts })}
+                    options={CAP_COUNTS}
+                    disabled={locked}
+                  />
                 </Field>
               </div>
             </div>
@@ -406,17 +376,11 @@ export function ConfigurationForm({ value, onChange, issues, timezoneLocked, rea
 
 // The label is typed first, since a Tier's key comes from it once and never changes.
 function NewTier({ onAdd }: { onAdd: (label: string) => void }) {
-  const id = useId();
   const [label, setLabel] = useState("");
   return (
     <div className="flex flex-wrap items-end gap-2">
-      <Field id={id} label={m["configuration.newTierLabel"]()}>
-        <input
-          id={id}
-          value={label}
-          onChange={(e) => setLabel(e.target.value)}
-          className={`${input} h-9`}
-        />
+      <Field label={m["configuration.newTierLabel"]()}>
+        <Input value={label} onChange={(e) => setLabel(e.target.value)} />
       </Field>
       <Button
         variant="outline"
@@ -432,11 +396,11 @@ function NewTier({ onAdd }: { onAdd: (label: string) => void }) {
   );
 }
 
-function IssueText({ id, issue }: { id: string; issue: ConfigurationIssue | undefined }) {
+const issueMessage = (issue: ConfigurationIssue | undefined) =>
+  issue === undefined ? null : m[`configuration.issue.${issue.code}`]();
+
+/** An issue of a whole section or row, which no one field holds. */
+function IssueText({ issue }: { issue: ConfigurationIssue | undefined }) {
   if (issue === undefined) return null;
-  return (
-    <p id={id} className="text-body text-destructive">
-      {m[`configuration.issue.${issue.code}`]()}
-    </p>
-  );
+  return <p className="text-body text-destructive">{issueMessage(issue)}</p>;
 }
