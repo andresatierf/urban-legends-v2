@@ -173,7 +173,7 @@ export function PostForm({
           onChange={(event) => setAmount(event.target.value)}
           className={fieldControl}
         />
-        <p id={`${id}-amount-hint`} className="text-sm text-muted-foreground">
+        <p id={`${id}-amount-hint`} className="text-body text-muted-foreground">
           {m["ledger.amountHint"]()}
         </p>
         <FieldError id={`${id}-amount-error`} error={errors.amount} />

@@ -39,7 +39,7 @@ export const Route = createFileRoute(
 
 type Claim = FunctionReturnType<typeof api.missionClaims.get>;
 
-const sectionHeading = "font-heading text-lg font-semibold";
+const sectionHeading = "text-title font-semibold";
 
 function ClaimPage() {
   const { claimId, missionId } = Route.useParams();
@@ -68,9 +68,7 @@ function ClaimHeader({ claim }: { claim: Claim }) {
   return (
     <header className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-3">
-        <h1 className="font-heading text-3xl font-semibold tracking-tight">
-          {m["missionClaim.heading"]()}
-        </h1>
+        <h1 className="text-heading font-semibold tracking-tight">{m["missionClaim.heading"]()}</h1>
         <ClaimStatusBadge status={claim.status} />
       </div>
       <Link
@@ -80,14 +78,14 @@ function ClaimHeader({ claim }: { claim: Claim }) {
       >
         {claim.missionTitle}
       </Link>
-      <p className="flex flex-wrap gap-x-3 text-sm text-muted-foreground">
+      <p className="flex flex-wrap gap-x-3 text-body text-muted-foreground">
         <span>
           {m["missionClaim.claimedAt"]({ date: formatRelative(claim.createdAt, Date.now()) })}
         </span>
         {claim.initiator === "reviewer" && <span>{m["missionClaim.recordedByReviewer"]()}</span>}
       </p>
       {claim.rejectionReason !== undefined && (
-        <p className="text-sm text-destructive">
+        <p className="text-body text-destructive">
           {m["entry.rejectionReason"]({ reason: claim.rejectionReason })}
         </p>
       )}
@@ -103,7 +101,7 @@ function LinkedEntries({ claim, timeZone }: { claim: Claim; timeZone: string }) 
         {m["missionClaim.linkedEntries"]()}
       </h2>
       {claim.linkedEntries.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{m["missionClaim.noLinked"]()}</p>
+        <p className="text-body text-muted-foreground">{m["missionClaim.noLinked"]()}</p>
       ) : (
         <ul
           aria-label={m["missionClaim.linkedEntries"]()}
@@ -114,11 +112,11 @@ function LinkedEntries({ claim, timeZone }: { claim: Claim; timeZone: string }) 
               <Link
                 to="/c/$competitionId/entries/$entryId"
                 params={{ competitionId: claim.competitionId, entryId: entry.entryId }}
-                className="font-medium text-primary underline-offset-4 hover:underline"
+                className="font-semibold text-primary underline-offset-4 hover:underline"
               >
                 {entry.tierLabel}
               </Link>
-              <span className="text-sm text-muted-foreground">
+              <span className="text-body text-muted-foreground">
                 {formatInstant(entry.occurredAt, timeZone)}
               </span>
               <EntryStatusBadge status={entry.status} />
@@ -305,7 +303,7 @@ function EditClaimForm({
       <div className="flex flex-col gap-2">
         {kept.length > 0 && (
           <>
-            <p className="text-sm font-medium">{m["missionClaim.currentEvidence"]()}</p>
+            <p className="text-body font-semibold">{m["missionClaim.currentEvidence"]()}</p>
             <ul className="flex flex-wrap gap-2">
               {current.map((item, i) =>
                 kept.includes(item) ? (
@@ -338,7 +336,7 @@ function EditClaimForm({
         <EvidencePicker value={images} onChange={setImages} />
       </div>
       {error !== null && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-body text-destructive">
           {error}
         </p>
       )}

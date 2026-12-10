@@ -79,6 +79,9 @@
       // `useState` pairs for error and pending, then `event.preventDefault()`. The forms validate and
       // submit differently; a shared hook would only rename useState.
       "dup:5d33ab55:2",
+      // Each app maps the shared tokens to utilities in its own `@theme inline` (ADR-0008, ADR-0012,
+      // docs/design/tokens.md#per-app), so the colour mapping is the same list on web and mobile.
+      "dup:a5cfe83e:2", // --color-* mapping, apps/web/src/styles.css and apps/mobile/global.css
     ],
   },
   "circularDependencies": {

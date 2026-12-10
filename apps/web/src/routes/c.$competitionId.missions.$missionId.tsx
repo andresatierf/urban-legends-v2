@@ -22,7 +22,7 @@ export const Route = createFileRoute("/c/$competitionId/missions/$missionId")({
 type Mission = FunctionReturnType<typeof api.missions.get>;
 type Team = NonNullable<Mission["team"]>;
 
-const sectionHeading = "font-heading text-lg font-semibold";
+const sectionHeading = "text-title font-semibold";
 
 function MissionPage() {
   const { missionId } = Route.useParams();
@@ -35,12 +35,12 @@ function MissionPage() {
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
       <header className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="font-heading text-3xl font-semibold tracking-tight">{mission.title}</h1>
+          <h1 className="text-heading font-semibold tracking-tight">{mission.title}</h1>
           {mission.status !== "open" && (
             <Badge variant="outline">{m[`mission.status.${mission.status}`]()}</Badge>
           )}
         </div>
-        <p className="flex flex-wrap gap-x-3 text-sm text-muted-foreground">
+        <p className="flex flex-wrap gap-x-3 text-body text-muted-foreground">
           <span>{m["mission.points"]({ count: mission.points })}</span>
           <MissionWindow
             startsAt={mission.startsAt}
@@ -49,7 +49,7 @@ function MissionPage() {
           />
           <span>{m["competition.timesIn"]({ timezone: mission.timezone })}</span>
         </p>
-        <p className="text-sm text-muted-foreground">
+        <p className="text-body text-muted-foreground">
           {m["mission.teamsCompleted"]({ count: mission.teamsCompleted })}
         </p>
       </header>
@@ -92,14 +92,14 @@ function TeamClaims({ mission, team }: { mission: Mission; team: Team }) {
               {m["mission.claim"]()}
             </Button>
             {mission.claimBlockedBy !== undefined && (
-              <p id={reasonId} className="text-sm text-muted-foreground">
+              <p id={reasonId} className="text-body text-muted-foreground">
                 {claimBlockedText(mission.claimBlockedBy)}
               </p>
             )}
           </>
         )}
       </div>
-      <p className="text-sm">
+      <p className="text-body">
         {limit === null
           ? m["mission.unlimited"]()
           : m["mission.completionsLeft"]({ left: Math.max(limit - approved, 0), limit })}
@@ -109,7 +109,7 @@ function TeamClaims({ mission, team }: { mission: Mission; team: Team }) {
         {m["mission.yourClaims"]()}
       </h2>
       {team.claims.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{m["mission.noClaims"]()}</p>
+        <p className="text-body text-muted-foreground">{m["mission.noClaims"]()}</p>
       ) : (
         <ul
           aria-label={m["mission.yourClaims"]()}
@@ -123,13 +123,13 @@ function TeamClaims({ mission, team }: { mission: Mission; team: Team }) {
                 className="flex flex-wrap items-center gap-3 px-4 py-3 hover:bg-muted"
               >
                 <ClaimStatusBadge status={claim.status} />
-                <span className="text-sm text-muted-foreground">
+                <span className="text-body text-muted-foreground">
                   {m["missionClaim.claimedAt"]({
                     date: formatRelative(claim.createdAt, Date.now()),
                   })}
                 </span>
                 {claim.initiator === "reviewer" && (
-                  <span className="text-sm text-muted-foreground">
+                  <span className="text-body text-muted-foreground">
                     {m["missionClaim.recordedByReviewer"]()}
                   </span>
                 )}

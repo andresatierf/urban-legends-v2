@@ -156,12 +156,12 @@ function RejectDialog({
   return (
     <Dialog.Root open={opened !== null} onOpenChange={(next) => !next && close()}>
       <Dialog.Portal>
-        <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/40" />
-        <Dialog.Popup className="fixed top-1/2 left-1/2 z-50 flex w-md max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-lg bg-background p-6 shadow-lg ring-1 ring-foreground/10 outline-none">
-          <Dialog.Title className="font-heading text-lg font-semibold">
+        <Dialog.Backdrop className="fixed inset-0 z-40 bg-scrim" />
+        <Dialog.Popup className="fixed top-1/2 left-1/2 z-50 flex w-md max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-lg bg-background p-6 shadow-elevation ring-1 ring-foreground/10 outline-none">
+          <Dialog.Title className="text-title font-semibold">
             {m["review.rejectTitle"]()}
           </Dialog.Title>
-          <Dialog.Description className="text-sm text-muted-foreground">
+          <Dialog.Description className="text-body text-muted-foreground">
             {opened?.from === "approved"
               ? m["review.rejectApprovedBody"]()
               : m["review.rejectBody"]()}

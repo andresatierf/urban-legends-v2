@@ -12,7 +12,7 @@ export const Route = createFileRoute("/c/$competitionId/missions/")({
   component: MissionsList,
 });
 
-const nameLink = "truncate font-medium text-primary underline-offset-4 hover:underline";
+const nameLink = "truncate font-semibold text-primary underline-offset-4 hover:underline";
 
 // The published Missions, open ones ending soonest first, then closed ones, for
 // anyone, signed out included. A viewer on a live Team also sees that Team's
@@ -26,10 +26,8 @@ function MissionsList() {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 p-6">
       <div className="flex flex-col gap-1">
-        <h1 className="font-heading text-3xl font-semibold tracking-tight">
-          {m["section.missions"]()}
-        </h1>
-        <p className="text-sm text-muted-foreground">
+        <h1 className="text-heading font-semibold tracking-tight">{m["section.missions"]()}</h1>
+        <p className="text-body text-muted-foreground">
           {m["competition.timesIn"]({ timezone: competition.timezone })}
         </p>
       </div>
@@ -72,7 +70,7 @@ function MissionsList() {
                     </Badge>
                   )}
                 </div>
-                <p className="flex flex-wrap gap-x-3 text-sm text-muted-foreground">
+                <p className="flex flex-wrap gap-x-3 text-body text-muted-foreground">
                   <span>{m["mission.points"]({ count: mission.points })}</span>
                   <MissionWindow
                     startsAt={mission.startsAt}

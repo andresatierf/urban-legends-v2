@@ -24,11 +24,11 @@ const ROLE_NAME: Record<Role, () => string> = {
 };
 const ROLES = Object.keys(ROLE_NAME) as Role[];
 
-const sectionHeading = "font-heading text-lg font-semibold";
+const sectionHeading = "text-title font-semibold";
 const input =
-  "h-9 w-full max-w-sm rounded-md border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30";
+  "h-9 w-full max-w-sm rounded-sm border border-input bg-transparent px-3 text-body outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30";
 const row =
-  "flex flex-wrap items-center justify-between gap-3 rounded-md p-3 ring-1 ring-foreground/10";
+  "flex flex-wrap items-center justify-between gap-3 rounded-sm p-3 ring-1 ring-foreground/10";
 
 // Nothing checks the status: roles stay editable once a Competition has ended.
 // Every control reads the live list, so a refused write snaps it back by itself.
@@ -38,7 +38,7 @@ function Roles() {
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 p-6">
-      <h1 className="font-heading text-3xl font-semibold tracking-tight">{m["section.roles"]()}</h1>
+      <h1 className="text-heading font-semibold tracking-tight">{m["section.roles"]()}</h1>
       <Holders competitionId={competition._id} holders={holders} />
       <AddPerson competitionId={competition._id} holders={holders} />
     </div>
@@ -130,7 +130,7 @@ function AddPerson({
       </h2>
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex flex-1 flex-col gap-2">
-          <label htmlFor={searchId} className="text-sm font-medium">
+          <label htmlFor={searchId} className="text-body font-semibold">
             {m["users.search"]()}
           </label>
           <input
@@ -144,7 +144,7 @@ function AddPerson({
         <RoleSelect label={m["roles.grantAs"]()} value={role} onChange={setRole} showLabel />
       </div>
       {results !== undefined && results.length === 0 && (
-        <p className="text-sm text-muted-foreground">{m["users.noMatches"]()}</p>
+        <p className="text-body text-muted-foreground">{m["users.noMatches"]()}</p>
       )}
       <ul aria-label={m["roles.results"]()} className="flex flex-col gap-2">
         {results?.map((user) => (
@@ -163,7 +163,7 @@ function Person({ person }: { person: { displayName: string; email?: string } })
     <div className="flex min-w-0 flex-col gap-1">
       <UserIdentity user={person} />
       {person.email !== undefined && (
-        <p className="truncate text-sm text-muted-foreground">{person.email}</p>
+        <p className="truncate text-body text-muted-foreground">{person.email}</p>
       )}
     </div>
   );
@@ -184,7 +184,7 @@ function RoleSelect({
   const id = useId();
   return (
     <div className="flex flex-col gap-2">
-      <label htmlFor={id} className={showLabel ? "text-sm font-medium" : "sr-only"}>
+      <label htmlFor={id} className={showLabel ? "text-body font-semibold" : "sr-only"}>
         {label}
       </label>
       <select

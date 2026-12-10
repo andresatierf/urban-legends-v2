@@ -13,7 +13,7 @@ export function pendingText(count: number): string {
 export function MissionFacts({ mission, timeZone }: { mission: MissionDraft; timeZone: string }) {
   const limit = mission.maxCompletionsPerTeam;
   return (
-    <span className="flex flex-wrap gap-x-3 text-sm text-muted-foreground">
+    <span className="flex flex-wrap gap-x-3 text-body text-muted-foreground">
       <span>{m["mission.points"]({ count: mission.points })}</span>
       <MissionWindow startsAt={mission.startsAt} endsAt={mission.endsAt} timeZone={timeZone} />
       <span>
@@ -24,5 +24,5 @@ export function MissionFacts({ mission, timeZone }: { mission: MissionDraft; tim
 }
 
 export function MissionReadOnlyNote() {
-  return <p className="rounded-lg bg-muted px-4 py-3 text-sm">{m["mission.manage.ended"]()}</p>;
+  return <p className="rounded-lg bg-muted px-4 py-3 text-body">{m["mission.manage.ended"]()}</p>;
 }
