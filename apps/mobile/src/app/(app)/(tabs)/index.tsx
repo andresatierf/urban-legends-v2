@@ -17,8 +17,10 @@ import {
   teamIdIn,
   type Viewer,
 } from "../../../competition/standing";
-import { STATUS_LABEL } from "../../../competition/status";
-import { LinkButton } from "../../../components/LinkButton";
+import { STATUS_LABEL, STATUS_TONE } from "../../../competition/status";
+import { Badge } from "../../../components/Badge";
+import { ButtonLink } from "../../../components/Button";
+import { TextLink } from "../../../components/TextLink";
 import { InviteActions, RequestedActions } from "../../../teams/JoinActions";
 import { pendingRelations } from "../../../teams/relations";
 import { TeamPoints } from "../../../teams/TeamPoints";
@@ -39,9 +41,7 @@ export default function Home() {
         >
           {competition.name}
         </Text>
-        <Text className="font-sans font-regular text-muted-foreground">
-          {STATUS_LABEL[competition.status]()}
-        </Text>
+        <Badge tone={STATUS_TONE[competition.status]} label={STATUS_LABEL[competition.status]()} />
       </View>
 
       <View className="gap-1">
@@ -84,9 +84,11 @@ function OpenOnWeb({ competitionId }: { competitionId: Id<"competitions"> }) {
       <Text className="font-sans font-regular text-card-foreground">
         {m["competition.roleHolder"]()}
       </Text>
-      <Pressable accessibilityRole="link" onPress={openOnWeb}>
-        <Text className="font-sans font-semibold text-primary">{m["competition.openOnWeb"]()}</Text>
-      </Pressable>
+      <TextLink
+        label={m["competition.openOnWeb"]()}
+        hint={m["common.opensInBrowser"]()}
+        onPress={openOnWeb}
+      />
     </View>
   );
 }
@@ -144,8 +146,8 @@ function JoinCard({ competitionId }: { competitionId: Id<"competitions"> }) {
           </PendingTeam>
         ))}
       </PendingList>
-      <LinkButton href="/teams/new" label={m["teams.create"]()} />
-      <LinkButton href="/teams" label={m["teams.browse"]()} />
+      <ButtonLink href="/teams/new" label={m["teams.create"]()} />
+      <ButtonLink href="/teams" label={m["teams.browse"]()} />
     </View>
   );
 }
@@ -193,7 +195,7 @@ function NeedsYou({ teamId }: { teamId: Id<"teams"> }) {
       <Text accessibilityRole="header" className="font-sans font-semibold text-card-foreground">
         {m["home.needsYou"]()}
       </Text>
-      <LinkButton
+      <ButtonLink
         href="/team"
         label={m["home.pendingRequests"]({ count: pending.requests.length })}
       />
@@ -237,7 +239,7 @@ function EntriesNeedingYou({ competition }: { competition: CompetitionRow }) {
           </Link>
         );
       })}
-      <LinkButton
+      <ButtonLink
         href={{ pathname: "/entries", params: { needsMe: "1" } }}
         label={m["entry.seeAll"]()}
       />
@@ -274,7 +276,7 @@ function TeamCard({ teamId, captain }: { teamId: Id<"teams">; captain: boolean }
             </View>
             <TeamPoints rank={points.rank} total={points.total} onCard />
           </View>
-          <LinkButton href="/team" label={m["overview.teamCardLink"]()} />
+          <ButtonLink href="/team" label={m["overview.teamCardLink"]()} />
         </>
       )}
     </View>

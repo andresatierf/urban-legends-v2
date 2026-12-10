@@ -39,7 +39,7 @@ type FieldProps = {
 /** The counter's text once `limit` is past COUNTER_FROM, else null. */
 function counterText(limit: FieldProps["limit"]): string | null {
   if (limit === undefined || limit.length <= limit.max * COUNTER_FROM) return null;
-  return m["field.counter"]({ length: limit.length, max: limit.max });
+  return m["common.counter"]({ count: limit.length, limit: limit.max });
 }
 
 /** What the control is told: its id, its label and the notes that describe it. */

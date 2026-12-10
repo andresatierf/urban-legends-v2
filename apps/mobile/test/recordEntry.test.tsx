@@ -3,6 +3,7 @@ import type { Id } from "@urban-legends/backend/dataModel";
 import type { TestBackend } from "@urban-legends/backend/testing";
 import * as ImagePicker from "expo-image-picker";
 import { fireEvent, waitFor, within } from "expo-router/testing-library";
+import { expectAnnounced } from "./a11y";
 import { storeUploadsIn } from "./fakeUploadImage";
 import { renderAt } from "./renderAt";
 import { nameUser, remember, seedEntry, seedSeason, userIdOf } from "./seed";
@@ -95,6 +96,7 @@ test("a Player records a solo Entry with a picked day and a library photo, and l
   fireEvent.press(screen.getByRole("button", { name: "Record entry" }));
 
   await waitFor(() => expect(screen.getPathname()).toMatch(entryPath));
+  expectAnnounced("Entry recorded.");
   expect(await screen.findByRole("header", { name: "Urban Sports" })).toBeTruthy();
   expect(screen.getByText("Pending review")).toBeTruthy();
   expect(screen.getByText("Wall ride at the docks.")).toBeTruthy();

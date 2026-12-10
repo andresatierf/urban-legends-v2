@@ -35,7 +35,7 @@ function Profile() {
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
         <h1 className="text-heading font-semibold tracking-tight">{m["shell.profile"]()}</h1>
         <div className="flex flex-col gap-1">
-          <UserIdentity user={user} />
+          <UserIdentity user={user} size="large" />
           {user.email !== undefined && (
             <p className="text-body text-muted-foreground">{user.email}</p>
           )}

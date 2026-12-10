@@ -408,6 +408,8 @@ type LedgerRowView = {
   reason?: string;
   reversal: boolean;
   reversed: boolean;
+  /** The Reversal that undid this row, which the row links to. */
+  reversedBy?: Id<"ledger">;
   label?: string;
   href?: string;
 };
@@ -443,6 +445,7 @@ async function sourceTarget(
 
 async function ledgerRowView(ctx: QueryCtx, row: Doc<"ledger">): Promise<LedgerRowView> {
   const reason = reasonOf(row);
+  const reversedBy = (await reversalsOf(ctx, row._id))[0]?._id;
   return {
     ...(await sourceTarget(ctx, row)),
     ledgerId: row._id,
@@ -452,7 +455,8 @@ async function ledgerRowView(ctx: QueryCtx, row: Doc<"ledger">): Promise<LedgerR
     ...(row.userId !== undefined && { user: userIdentity(await ctx.db.get("users", row.userId)) }),
     ...(reason !== undefined && { reason }),
     reversal: row.reversalOf !== undefined,
-    reversed: (await reversalsOf(ctx, row._id)).length > 0,
+    reversed: reversedBy !== undefined,
+    ...(reversedBy !== undefined && { reversedBy }),
   };
 }
 

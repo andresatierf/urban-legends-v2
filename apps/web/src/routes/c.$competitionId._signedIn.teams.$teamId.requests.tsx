@@ -170,7 +170,7 @@ function InviteForm({ teamId, onDone }: { teamId: Id<"teams">; onDone: () => voi
 
   const send = (event: FormEvent) => {
     event.preventDefault();
-    const unpicked = chosen === undefined ? m["teams.invitePick"]() : null;
+    const unpicked = chosen === undefined ? m["teams.pickInviteeFirst"]() : null;
     const refused = messageError(message);
     setPickError(unpicked);
     setError(refused);

@@ -10,7 +10,7 @@ import { formatInstant } from "../competition/format";
 import { useCompetition } from "../competition/SelectedCompetitionProvider";
 import { EmptyState } from "../components/EmptyState";
 import { useHeldPage } from "../components/heldPage";
-import { LoadingView } from "../components/LoadingView";
+import { Loading } from "../components/Loading";
 import { ShowMore } from "../components/ShowMore";
 import { UserIdentity } from "../components/UserIdentity";
 
@@ -59,7 +59,7 @@ export function TeamLedger({
 }
 
 function LedgerRows({ page }: { page: Page | undefined }) {
-  if (page === undefined) return <LoadingView section />;
+  if (page === undefined) return <Loading section />;
   if (page.rows.length === 0) {
     return <EmptyState section title={m["ledger.emptyTitle"]()} body={m["ledger.emptyBody"]()} />;
   }

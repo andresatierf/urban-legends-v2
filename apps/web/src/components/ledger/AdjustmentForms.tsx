@@ -49,6 +49,15 @@ type Target = FunctionReturnType<typeof api.ledger.adjustmentTargets>[number];
  */
 type Person = { userId: Id<"users">; name: string };
 
+// The chosen person stays listed even when struck meanwhile: Base UI would
+// otherwise drop the choice to Whole team, and refusing it is the server's call.
+function withChosen(people: Person[], chosen: Person | undefined): Person[] {
+  if (chosen === undefined || people.some((person) => person.userId === chosen.userId)) {
+    return people;
+  }
+  return [...people, chosen];
+}
+
 function targetOptions(targets: Target[]): Person[] {
   const named = targets
     .filter((target) => !("deleted" in target.user))
@@ -91,13 +100,7 @@ export function PostForm({
     teamId === undefined ? "skip" : { teamId },
   );
 
-  // The chosen person stays listed even when struck meanwhile: Base UI would
-  // otherwise drop the choice to Whole team, and refusing it is the server's call.
-  const listed = targetOptions(targets ?? []);
-  const people =
-    user === undefined || listed.some((person) => person.userId === user.userId)
-      ? listed
-      : [...listed, user];
+  const people = withChosen(targetOptions(targets ?? []), user);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();

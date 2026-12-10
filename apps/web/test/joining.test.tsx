@@ -462,7 +462,7 @@ describe("the Requests page", () => {
     await waitFor(() =>
       expectInvalidFocus(
         dialog().getByRole("searchbox", { name: "Search by name or email" }),
-        "Search for someone and pick them to invite.",
+        "Pick someone to invite first.",
       ),
     );
 

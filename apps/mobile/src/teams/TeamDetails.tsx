@@ -8,7 +8,7 @@ import { Text, View } from "react-native";
 import { formatInstant } from "../competition/format";
 import { useCompetition } from "../competition/SelectedCompetitionProvider";
 import { EmptyState } from "../components/EmptyState";
-import { LoadingView } from "../components/LoadingView";
+import { Loading } from "../components/Loading";
 import { UserIdentity } from "../components/UserIdentity";
 import { TeamPoints } from "./TeamPoints";
 
@@ -39,7 +39,7 @@ export function TeamDetails({
   const team = useQuery(api.teams.get, { teamId });
   const points = useQuery(api.standings.forTeam, { teamId });
 
-  if (team === undefined || points === undefined) return <LoadingView />;
+  if (team === undefined || points === undefined) return <Loading />;
   // Ids never cross Competitions: another one's Team is not this one's.
   if (team.competitionId !== competition._id) {
     return <EmptyState title={m["shell.notFoundTitle"]()} body={m["shell.notFoundBody"]()} />;

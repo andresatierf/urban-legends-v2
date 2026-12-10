@@ -7,7 +7,7 @@ import { useRef } from "react";
 import { ScrollView } from "react-native";
 import { useCompetition } from "../../../competition/SelectedCompetitionProvider";
 import { membershipIn, teamIdIn } from "../../../competition/standing";
-import { LoadingView } from "../../../components/LoadingView";
+import { Loading } from "../../../components/Loading";
 import { CaptainJoinRequests } from "../../../teams/CaptainJoinRequests";
 import { MemberActions, MyTeamFooter } from "../../../teams/RosterActions";
 import { answersJoinRequests } from "../../../teams/roster";
@@ -27,7 +27,7 @@ export default function MyTeam() {
   const competition = useCompetition();
   const viewer = useQuery(api.users.viewer, { competitionId: competition._id });
 
-  if (viewer === undefined) return <LoadingView />;
+  if (viewer === undefined) return <Loading />;
   const teamId = teamIdIn(viewer);
   const membership = membershipIn(viewer);
   if (teamId === undefined || membership === undefined) return <Redirect href="/" />;

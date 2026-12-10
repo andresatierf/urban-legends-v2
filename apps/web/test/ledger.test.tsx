@@ -125,7 +125,7 @@ const rowWith = (rows: HTMLElement[], text: string) => {
 };
 
 describe("a Team's Ledger", () => {
-  test("signed in, lists the rows newest first, a Reversal beside its Reversed original", async () => {
+  test("signed in, lists the rows newest first, a Reversal beside its Reversed original, which links to it", async () => {
     const { t, seeded } = await renderAt(
       ({ c2026, alpha }: Seeded) => `/c/${c2026}/teams/${alpha}/entries`,
       {
@@ -141,12 +141,14 @@ describe("a Team's Ledger", () => {
     expect(reversal!.getByText("+7")).toBeTruthy();
     expect(reversal!.getByText("Wrong member")).toBeTruthy();
     expect(reversal!.getByText("Mia Costa")).toBeTruthy();
-    expect(reversal!.getByText("Adjustment")).toBeTruthy();
+    expect(reversal!.getByText("Reversal of Adjustment")).toBeTruthy();
     expect(reversal!.queryByText("Reversed")).toBeNull();
 
     expect(penalty!.getByText("-7")).toBeTruthy();
     expect(penalty!.getByText("Penalty")).toBeTruthy();
-    expect(penalty!.getByText("Reversed")).toBeTruthy();
+    const reversedLink = penalty!.getByRole("link", { name: "Reversed" });
+    const target = document.getElementById(reversedLink.getAttribute("href")!.slice(1));
+    expect(target).toBe(rows[0]);
     const occurredAt = await t.run(async (ctx) => (await ctx.db.get(seeded.penalty))!.occurredAt);
     expect(penalty!.getByText(formatInstant(occurredAt, TIMEZONE))).toBeTruthy();
 
@@ -382,13 +384,13 @@ describe("manage/ledger", () => {
     expect((await rowsOf(t, seeded.alpha)).some((row) => row.amount === 5)).toBe(false);
   });
 
-  test("a manager reverses an Adjustment with a reason, and the row is marked Reversed", async () => {
+  test("a manager reverses an Adjustment, named by its subject, with a reason, and the row is marked Reversed", async () => {
     const { t, seeded } = await openLedger();
     await filterTeam("Alpha");
     await waitFor(() => expect(listed().queryByText("Night Owls")).toBeNull());
 
     const filler = rowWith(main().getAllByRole("listitem"), "Filler 2");
-    fireEvent.click(filler.getByRole("button", { name: "Reverse" }));
+    fireEvent.click(filler.getByRole("button", { name: "Reverse Filler 2, +1 for Alpha" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Reverse this adjustment?" }));
     fireEvent.change(dialog.getByLabelText("Reason"), { target: { value: "Double counted" } });
     fireEvent.click(dialog.getByRole("button", { name: "Reverse" }));
@@ -397,10 +399,10 @@ describe("manage/ledger", () => {
     expect(await main().findByText("Double counted")).toBeTruthy();
     const rows = main().getAllByRole("listitem");
     expect(within(rows[0]!).getByText("-1")).toBeTruthy();
-    expect(within(rows[0]!).queryByRole("button", { name: "Reverse" })).toBeNull();
+    expect(within(rows[0]!).queryByRole("button", { name: /^Reverse / })).toBeNull();
     const reversed = rowWith(rows, "Filler 2");
     expect(reversed.getByText("Reversed")).toBeTruthy();
-    expect(reversed.queryByRole("button", { name: "Reverse" })).toBeNull();
+    expect(reversed.queryByRole("button", { name: /^Reverse / })).toBeNull();
     expect(await main().findByText("1 point")).toBeTruthy();
     expect(
       (await rowsOf(t, seeded.alpha)).filter((row) => row.reason === "Double counted"),
@@ -411,7 +413,7 @@ describe("manage/ledger", () => {
     const { t } = await openLedger();
 
     const filler = rowWith(await ledgerRows(), "Filler 1");
-    fireEvent.click(filler.getByRole("button", { name: "Reverse" }));
+    fireEvent.click(filler.getByRole("button", { name: /^Reverse / }));
     const dialog = within(await screen.findByRole("dialog", { name: "Reverse this adjustment?" }));
     // Reversed from another tab meanwhile.
     const fillerId = await t.run(async (ctx) => {
@@ -436,7 +438,7 @@ describe("manage/ledger", () => {
     const { mutation } = await openLedger();
 
     fireEvent.click(
-      rowWith(await ledgerRows(), "Filler 1").getByRole("button", { name: "Reverse" }),
+      rowWith(await ledgerRows(), "Filler 1").getByRole("button", { name: /^Reverse / }),
     );
     const dialog = within(await screen.findByRole("dialog", { name: "Reverse this adjustment?" }));
     fireEvent.change(dialog.getByLabelText("Reason"), { target: { value: "Double counted" } });
@@ -454,7 +456,7 @@ describe("manage/ledger", () => {
     const { mutation } = await openLedger();
 
     fireEvent.click(
-      rowWith(await ledgerRows(), "Filler 1").getByRole("button", { name: "Reverse" }),
+      rowWith(await ledgerRows(), "Filler 1").getByRole("button", { name: /^Reverse / }),
     );
     const dialog = within(await screen.findByRole("dialog", { name: "Reverse this adjustment?" }));
     fireEvent.click(dialog.getByRole("button", { name: "Reverse" }));
@@ -472,7 +474,7 @@ describe("manage/ledger", () => {
     // An Entry row names itself by its Tier label (here "Regular"), not its source.
     expect(rows.some((row) => within(row).queryByText("Regular") !== null)).toBe(true);
     const reversible = rows.filter(
-      (row) => within(row).queryByRole("button", { name: "Reverse" }) !== null,
+      (row) => within(row).queryByRole("button", { name: /^Reverse / }) !== null,
     );
     expect(reversible.map((row) => within(row).getByText(/^Filler/).textContent)).toEqual([
       "Filler 2",
@@ -495,7 +497,7 @@ describe("manage/ledger", () => {
     const adjustments = main().getAllByRole("listitem");
     expect(adjustments).toHaveLength(4);
     for (const row of adjustments) {
-      expect(within(row).getByText("Adjustment")).toBeTruthy();
+      expect(within(row).getByText(/^(Reversal of )?Adjustment$/)).toBeTruthy();
       expect(within(row).getByText("Alpha")).toBeTruthy();
     }
 
@@ -529,7 +531,7 @@ describe("manage/ledger", () => {
       main().getByText("This competition has ended, so its ledger can no longer change."),
     ).toBeTruthy();
     expect(main().queryByRole("button", { name: "Post adjustment" })).toBeNull();
-    expect(main().queryAllByRole("button", { name: "Reverse" })).toHaveLength(0);
+    expect(main().queryAllByRole("button", { name: /^Reverse / })).toHaveLength(0);
     expect(main().getByText("Penalty")).toBeTruthy();
   });
 

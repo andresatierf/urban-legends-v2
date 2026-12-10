@@ -442,7 +442,7 @@ describe("the Overview's membership card", () => {
 
       const open = await (await mainSoon()).findByRole("link", { name: "Open team" });
       expect(href(open)).toBe(`/c/${seeded.c2026}/teams/${seeded.team2026}`);
-      expect(main().getByText("Night Owls")).toBeTruthy();
+      expect(main().getByRole("heading", { level: 2, name: "Night Owls" })).toBeTruthy();
       expect(main().getByText("2 / 5")).toBeTruthy();
       expect(main().getByText(role)).toBeTruthy();
     });

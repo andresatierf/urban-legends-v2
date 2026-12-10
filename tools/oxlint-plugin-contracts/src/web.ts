@@ -2,10 +2,12 @@
 // Each rule lands with the ticket that builds the code it guards, with its test in test/web/<rule>.test.ts.
 import type { ContractsPlugin } from "./plugin.ts";
 import { noDisabledSubmit } from "./web/no-disabled-submit.ts";
+import spacingScale from "./web/spacing-scale.ts";
 
 export default {
   meta: { name: "contracts-web" },
   rules: {
     "no-disabled-submit": noDisabledSubmit,
+    "spacing-scale": spacingScale,
   },
 } satisfies ContractsPlugin;

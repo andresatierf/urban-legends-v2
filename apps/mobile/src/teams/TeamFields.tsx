@@ -1,6 +1,7 @@
 import { TEAM_NAME_MAX } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
-import { Pressable, Text, TextInput, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
+import { Field } from "../components/Field";
 
 export type JoinPolicy = "open" | "closed";
 
@@ -46,15 +47,12 @@ export function TeamFields({
 
   return (
     <>
-      <View className="gap-2">
-        <Text className="font-sans font-semibold text-foreground">{m["teams.name"]()}</Text>
-        <TextInput
-          accessibilityLabel={m["teams.name"]()}
-          value={name}
-          onChangeText={onChangeName}
-          className="rounded-lg border border-input bg-background px-3 py-2 font-sans font-regular text-foreground"
-        />
-      </View>
+      <Field
+        label={m["teams.name"]()}
+        limit={TEAM_NAME_MAX}
+        value={name}
+        onChangeText={onChangeName}
+      />
       <View accessibilityRole="radiogroup" className="gap-2">
         <Text className="font-sans font-semibold text-foreground">
           {m["teams.joinPolicyLegend"]()}

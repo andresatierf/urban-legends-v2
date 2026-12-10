@@ -76,13 +76,8 @@ function ManageLedger() {
               row={row}
               team={row.team.name}
               timeZone={competition.timezone}
-            >
-              {!ended && reversible(row) && (
-                <Button variant="outline" size="sm" onClick={() => setReversing(row)}>
-                  {m["ledger.reverse"]()}
-                </Button>
-              )}
-            </LedgerRow>
+              onReverse={!ended && reversible(row) ? () => setReversing(row) : undefined}
+            />
           )}
         />
       )}
