@@ -151,6 +151,15 @@
       "name": "@urban-legends/tokens",
       "version": "0.0.0",
     },
+    "tools/oxlint-plugin-contracts": {
+      "name": "@urban-legends/oxlint-plugin-contracts",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@types/node": "^22.20.3",
+        "oxlint": "1.95.0",
+        "typescript": "catalog:",
+      },
+    },
   },
   "patchedDependencies": {
     "convex-test@0.0.59": "patches/convex-test@0.0.59.patch",
@@ -1202,6 +1211,8 @@
     "@urban-legends/i18n": ["@urban-legends/i18n@workspace:packages/i18n"],
 
     "@urban-legends/mobile": ["@urban-legends/mobile@workspace:apps/mobile"],
+
+    "@urban-legends/oxlint-plugin-contracts": ["@urban-legends/oxlint-plugin-contracts@workspace:tools/oxlint-plugin-contracts"],
 
     "@urban-legends/tokens": ["@urban-legends/tokens@workspace:packages/tokens"],
 
