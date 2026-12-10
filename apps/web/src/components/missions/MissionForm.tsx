@@ -215,7 +215,7 @@ export function MissionForm({
       <Refusal refused={refused} />
       {!readOnly && (
         <div>
-          <Button type="submit" size="lg" disabled={pending}>
+          <Button type="submit" pending={pending}>
             {submitLabel}
           </Button>
         </div>

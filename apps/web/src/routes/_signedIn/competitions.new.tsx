@@ -129,7 +129,7 @@ function NewCompetitionForm({ userTimezone }: { userTimezone: string | undefined
       )}
       <Refusal refused={serverRefused} />
       <div>
-        <Button type="submit" size="lg" disabled={pending}>
+        <Button type="submit" pending={pending}>
           {m["newCompetition.create"]()}
         </Button>
       </div>

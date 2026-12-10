@@ -78,7 +78,7 @@ function NewTeamForm({ competition }: { competition: ScopedCompetition }) {
       )}
       <Refusal refused={serverRefused} />
       <div>
-        <Button type="submit" size="lg" disabled={pending}>
+        <Button type="submit" pending={pending}>
           {m["teams.submit"]()}
         </Button>
       </div>

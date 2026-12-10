@@ -12,6 +12,7 @@ import { MissionForm, missionValues } from "~/components/missions/MissionForm";
 import { MissionReadOnlyNote, pendingText } from "~/components/missions/MissionParts";
 import { LoadingView, NotFound } from "~/components/states";
 import { Badge } from "~/components/ui/badge";
+import { statusBadge } from "~/lib/statusBadge";
 import { Button } from "~/components/ui/button";
 import { useCompetitionScope } from "~/lib/competitionScope";
 
@@ -68,9 +69,7 @@ function ManageMission() {
       <header className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-heading font-semibold tracking-tight">{row.title}</h1>
-          <Badge variant={row.status === "open" ? "default" : "outline"}>
-            {m[`mission.status.${row.status}`]()}
-          </Badge>
+          {row.status !== "open" && <Badge {...statusBadge("mission", row.status)} />}
         </div>
         <p className="text-body text-muted-foreground">{pendingText(row.pendingClaims)}</p>
       </header>

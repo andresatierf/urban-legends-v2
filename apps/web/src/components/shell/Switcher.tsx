@@ -4,12 +4,13 @@ import { api } from "@urban-legends/backend/api";
 import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
 import { ChevronDown } from "lucide-react";
-import { StatusBadge } from "~/components/StatusBadge";
 import { competitionGroups } from "~/lib/competitionGroups";
 import type { ScopedCompetition } from "~/lib/competitionScope";
 import { rowGrants, switchTarget } from "~/lib/sections";
 import { MenuGroupLabel, MenuItem, MenuPopup, MenuSeparator } from "~/components/ui/menu";
 import { cn } from "~/lib/utils";
+import { Badge } from "~/components/ui/badge";
+import { statusBadge } from "~/lib/statusBadge";
 
 type Props = {
   /** The Competition the page is in; absent outside one. */
@@ -37,7 +38,9 @@ export function Switcher({ competition, compact = false }: Props) {
         )}
       >
         <span className="truncate">{competition?.name ?? m["shell.allCompetitions"]()}</span>
-        {competition !== undefined && !compact && <StatusBadge status={competition.status} />}
+        {competition !== undefined && !compact && (
+          <Badge {...statusBadge("competition", competition.status)} />
+        )}
         <ChevronDown aria-hidden="true" className="ml-auto size-4 shrink-0 text-muted-foreground" />
       </Menu.Trigger>
       <MenuPopup label={m["shell.switchCompetition"]()}>

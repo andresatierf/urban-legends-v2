@@ -2,9 +2,10 @@ import { Link } from "@tanstack/react-router";
 import { can } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { EmptyState, LoadingView } from "~/components/states";
-import { StatusBadge } from "~/components/StatusBadge";
 import { buttonVariants } from "~/components/ui/button";
 import { type CompetitionList, competitionGroups } from "~/lib/competitionGroups";
+import { Badge } from "~/components/ui/badge";
+import { statusBadge } from "~/lib/statusBadge";
 
 /** The Competitions home: the caller's visible Competitions, grouped by status. */
 export function CompetitionsHome({ list }: { list: CompetitionList | undefined }) {
@@ -21,7 +22,7 @@ export function CompetitionsHome({ list }: { list: CompetitionList | undefined }
           {m["competition.listTitle"]()}
         </h1>
         {can({ systemRoles: list.systemRoles }, "createCompetition") && (
-          <Link to="/competitions/new" className={buttonVariants({ size: "lg" })}>
+          <Link to="/competitions/new" className={buttonVariants()}>
             {m["page.newCompetition"]()}
           </Link>
         )}
@@ -50,7 +51,7 @@ export function CompetitionsHome({ list }: { list: CompetitionList | undefined }
                     className="flex items-center justify-between gap-3 px-4 py-3 hover:bg-muted"
                   >
                     <span className="truncate font-semibold">{row.name}</span>
-                    <StatusBadge status={row.status} />
+                    <Badge {...statusBadge("competition", row.status)} />
                   </Link>
                 </li>
               ))}

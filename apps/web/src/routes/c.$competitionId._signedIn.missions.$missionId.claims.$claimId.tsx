@@ -10,7 +10,6 @@ import { type FormEvent, useId, useState } from "react";
 import { toast } from "sonner";
 import { TextareaField } from "~/components/CompetitionDetailsFields";
 import { ConfirmDialog } from "~/components/ConfirmDialog";
-import { EntryStatusBadge } from "~/components/entries/EntryParts";
 import { EvidencePicker, type PickedImage } from "~/components/entries/EvidencePicker";
 import {
   EvidenceThumbnail,
@@ -19,12 +18,14 @@ import {
 } from "~/components/entries/EvidenceViewer";
 import { ClaimReviewActions } from "~/components/missions/ClaimReviewActions";
 import { LinkedEntriesPicker } from "~/components/missions/LinkedEntriesPicker";
-import { ClaimStatusBadge } from "~/components/missions/PlayerMissionParts";
 import { LoadingView, NotFound, RouteError } from "~/components/states";
 import { Button } from "~/components/ui/button";
 import { useCompetitionScope } from "~/lib/competitionScope";
 import { formatInstant, formatRelative } from "~/lib/datetime";
 import { useUploadImage } from "~/lib/uploadImage";
+import { Badge } from "~/components/ui/badge";
+import { statusBadge } from "~/lib/statusBadge";
+import { TextLink } from "~/components/ui/text-link";
 
 // Gated by `missionClaims.get`, not by Membership: the Team's members and its
 // Reviewers read any status, any signed-in User an approved claim (without its
@@ -69,15 +70,15 @@ function ClaimHeader({ claim }: { claim: Claim }) {
     <header className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-heading font-semibold tracking-tight">{m["missionClaim.heading"]()}</h1>
-        <ClaimStatusBadge status={claim.status} />
+        <Badge {...statusBadge("claim", claim.status)} />
       </div>
-      <Link
+      <TextLink
         to="/c/$competitionId/missions/$missionId"
         params={{ competitionId: claim.competitionId, missionId: claim.missionId }}
-        className="w-fit text-primary underline-offset-4 hover:underline"
+        className="w-fit"
       >
         {claim.missionTitle}
-      </Link>
+      </TextLink>
       <p className="flex flex-wrap gap-x-3 text-body text-muted-foreground">
         <span>
           {m["missionClaim.claimedAt"]({ date: formatRelative(claim.createdAt, Date.now()) })}
@@ -119,7 +120,7 @@ function LinkedEntries({ claim, timeZone }: { claim: Claim; timeZone: string }) 
               <span className="text-body text-muted-foreground">
                 {formatInstant(entry.occurredAt, timeZone)}
               </span>
-              <EntryStatusBadge status={entry.status} />
+              <Badge {...statusBadge("entry", entry.status)} />
             </li>
           ))}
         </ul>
@@ -194,7 +195,7 @@ function ClaimManagement({
           </Button>
         )}
         {claim.canWithdraw && (
-          <Button variant="destructive" onClick={() => setWithdrawing(true)}>
+          <Button variant="destructive-outline" onClick={() => setWithdrawing(true)}>
             {m["missionClaim.withdraw"]()}
           </Button>
         )}

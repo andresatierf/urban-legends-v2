@@ -5,12 +5,13 @@ import { m } from "@urban-legends/i18n";
 import type { FunctionReturnType } from "convex/server";
 import { useId } from "react";
 import { RecordCompletion } from "~/components/missions/RecordCompletion";
-import { ClaimStatusBadge, MissionWindow } from "~/components/missions/PlayerMissionParts";
+import { MissionWindow } from "~/components/missions/PlayerMissionParts";
 import { LoadingView, NotFound, RouteError } from "~/components/states";
 import { Badge } from "~/components/ui/badge";
 import { Button, buttonVariants } from "~/components/ui/button";
 import { formatRelative } from "~/lib/datetime";
 import { useScopedMission } from "~/lib/scopedMission";
+import { statusBadge } from "~/lib/statusBadge";
 
 // Public, as the list is: a draft, or a Mission of another Competition, is not-found.
 export const Route = createFileRoute("/c/$competitionId/missions/$missionId")({
@@ -36,9 +37,7 @@ function MissionPage() {
       <header className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-heading font-semibold tracking-tight">{mission.title}</h1>
-          {mission.status !== "open" && (
-            <Badge variant="outline">{m[`mission.status.${mission.status}`]()}</Badge>
-          )}
+          {mission.status !== "open" && <Badge {...statusBadge("mission", mission.status)} />}
         </div>
         <p className="flex flex-wrap gap-x-3 text-body text-muted-foreground">
           <span>{m["mission.points"]({ count: mission.points })}</span>
@@ -82,13 +81,13 @@ function TeamClaims({ mission, team }: { mission: Mission; team: Team }) {
           <Link
             to="/c/$competitionId/missions/$missionId/claims/new"
             params={params}
-            className={buttonVariants({ size: "lg" })}
+            className={buttonVariants()}
           >
             {m["mission.claim"]()}
           </Link>
         ) : (
           <>
-            <Button size="lg" disabled aria-describedby={reasonId}>
+            <Button disabled focusableWhenDisabled aria-describedby={reasonId}>
               {m["mission.claim"]()}
             </Button>
             {mission.claimBlockedBy !== undefined && (
@@ -122,7 +121,7 @@ function TeamClaims({ mission, team }: { mission: Mission; team: Team }) {
                 params={{ ...params, claimId: claim.claimId }}
                 className="flex flex-wrap items-center gap-3 px-4 py-3 hover:bg-muted"
               >
-                <ClaimStatusBadge status={claim.status} />
+                <Badge {...statusBadge("claim", claim.status)} />
                 <span className="text-body text-muted-foreground">
                   {m["missionClaim.claimedAt"]({
                     date: formatRelative(claim.createdAt, Date.now()),

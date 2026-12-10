@@ -1,7 +1,9 @@
-import { type ErrorComponentProps, Link, useRouter } from "@tanstack/react-router";
+import { type ErrorComponentProps, useRouter } from "@tanstack/react-router";
 import { m } from "@urban-legends/i18n";
 import type { ReactNode } from "react";
 import { Button } from "~/components/ui/button";
+import { Loading } from "~/components/ui/spinner";
+import { TextLink } from "~/components/ui/text-link";
 import { refusalMessage } from "~/lib/refusal";
 
 // The shared states a page's main column shows in place of its content.
@@ -19,12 +21,9 @@ function Centred({ children, role }: { children: ReactNode; role?: "status" | "a
   );
 }
 
+// Below the page's h1, never in place of it (docs/design/components.md#spinner--loading-both).
 export function LoadingView() {
-  return (
-    <Centred role="status">
-      <p className="text-muted-foreground">{m["common.loading"]()}</p>
-    </Centred>
-  );
+  return <Loading className="justify-center" />;
 }
 
 export function EmptyState({
@@ -52,13 +51,9 @@ export function NotFound() {
     <Centred>
       <h1 className={heading}>{m["page.notFoundTitle"]()}</h1>
       <p className="text-muted-foreground">{m["page.notFoundBody"]()}</p>
-      <Link
-        to="/"
-        search={{ all: true }}
-        className="text-primary underline-offset-4 hover:underline"
-      >
+      <TextLink to="/" search={{ all: true }}>
         {m["shell.allCompetitions"]()}
-      </Link>
+      </TextLink>
     </Centred>
   );
 }

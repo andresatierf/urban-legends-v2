@@ -7,7 +7,7 @@ import type { FunctionReturnType } from "convex/server";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { toast } from "sonner";
 import { EntryManagement, RosterMemberAction } from "~/components/entries/EntryEditing";
-import { EntryStatusBadge, FulfilledMark } from "~/components/entries/EntryParts";
+import { FulfilledMark } from "~/components/entries/EntryParts";
 import { EvidencePicker, type PickedImage } from "~/components/entries/EvidencePicker";
 import { Dialog, DialogActions } from "~/components/ui/dialog";
 import {
@@ -24,6 +24,8 @@ import { formatInstant } from "~/lib/datetime";
 import { entryRefusalText, refusalCode } from "@urban-legends/domain";
 import { useSession } from "~/lib/session";
 import { useUploadImage } from "~/lib/uploadImage";
+import { Badge } from "~/components/ui/badge";
+import { statusBadge } from "~/lib/statusBadge";
 
 // Gated by `entries.get`, not by Membership: the Team's members and its
 // Reviewers read any status, any signed-in User an approved Entry, and everyone
@@ -55,7 +57,7 @@ function EntryPage() {
       <header className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-heading font-semibold tracking-tight">{entry.tierLabel}</h1>
-          {entry.status !== "deleted" && <EntryStatusBadge status={entry.status} />}
+          {entry.status !== "deleted" && <Badge {...statusBadge("entry", entry.status)} />}
         </div>
         <p className="flex flex-wrap gap-x-3 text-body text-muted-foreground">
           <time dateTime={new Date(entry.occurredAt).toISOString()}>
