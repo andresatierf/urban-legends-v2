@@ -69,7 +69,7 @@ export function EntryManagement({ entry }: { entry: Entry }) {
             {m["entry.addMembers"]()}
           </Button>
         )}
-        <Button variant="destructive" onClick={() => setDeleting(true)}>
+        <Button variant="destructive-outline" onClick={() => setDeleting(true)}>
           {m["entry.delete"]()}
         </Button>
       </div>

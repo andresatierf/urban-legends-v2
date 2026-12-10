@@ -6,11 +6,12 @@ import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
 import { type ReactNode, useId } from "react";
 import { PageHeader } from "~/components/PageHeader";
-import { StatusBadge } from "~/components/StatusBadge";
 import { CancelRequest, InviteAnswer } from "~/components/teams/JoinActions";
 import { buttonVariants } from "~/components/ui/button";
 import { type CompetitionScope, useCompetitionScope } from "~/lib/competitionScope";
 import { formatInstant } from "~/lib/datetime";
+import { Badge } from "~/components/ui/badge";
+import { statusBadge } from "~/lib/statusBadge";
 
 export const Route = createFileRoute("/c/$competitionId/")({
   component: Overview,
@@ -29,7 +30,7 @@ function Overview() {
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 p-6">
       <PageHeader
         title={competition.name}
-        badge={<StatusBadge status={competition.status} />}
+        badge={<Badge {...statusBadge("competition", competition.status)} />}
         meta={competition.description}
       />
       <dl className="flex flex-col gap-1 text-body">

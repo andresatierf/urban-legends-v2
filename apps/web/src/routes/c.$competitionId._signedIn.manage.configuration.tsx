@@ -209,7 +209,7 @@ function Editor({
       <Refusal refused={refused} />
       {!ended && (
         <div>
-          <Button size="lg" disabled={issues.length > 0 || pending || conflict} onClick={onSave}>
+          <Button disabled={issues.length > 0 || pending || conflict} onClick={onSave}>
             {m["configuration.save"]()}
           </Button>
         </div>
@@ -250,13 +250,11 @@ function Snapshot({
         readOnly
       />
       <div className="flex gap-2">
-        <Button variant="outline" size="lg" onClick={onBack}>
+        <Button variant="outline" onClick={onBack}>
           {m["configuration.back"]()}
         </Button>
         {onRestore !== undefined && (
-          <Button size="lg" onClick={() => onRestore(snapshot.config)}>
-            {m["configuration.restore"]()}
-          </Button>
+          <Button onClick={() => onRestore(snapshot.config)}>{m["configuration.restore"]()}</Button>
         )}
       </div>
     </>

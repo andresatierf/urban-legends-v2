@@ -1,24 +1,10 @@
 import { Navigate } from "@tanstack/react-router";
-import { type EntryStatus, sectionVisible } from "@urban-legends/domain";
+import { sectionVisible } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { Check, Clock } from "lucide-react";
 import type { ReactNode } from "react";
-import { Badge } from "~/components/ui/badge";
 import { useCompetitionScope } from "~/lib/competitionScope";
 import { formatInstant } from "~/lib/datetime";
-
-const VARIANT = {
-  incomplete: "outline",
-  pending: "secondary",
-  approved: "default",
-  rejected: "destructive",
-  deleted: "outline",
-} as const satisfies Record<EntryStatus, string>;
-
-/** An Entry's status, translated. */
-export function EntryStatusBadge({ status }: { status: EntryStatus }) {
-  return <Badge variant={VARIANT[status]}>{m[`entry.status.${status}`]()}</Badge>;
-}
 
 /** When an Entry happened, in the Competition's time zone, at the end of its row. */
 export function OccurredAt({ at, timeZone }: { at: number; timeZone: string }) {
