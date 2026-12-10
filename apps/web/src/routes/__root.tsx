@@ -1,4 +1,10 @@
-import { createRootRouteWithContext, HeadContent, Outlet, Scripts, ScriptOnce } from "@tanstack/react-router";
+import {
+  createRootRouteWithContext,
+  HeadContent,
+  Outlet,
+  Scripts,
+  ScriptOnce,
+} from "@tanstack/react-router";
 import type { ComponentType, ReactNode } from "react";
 import { getLocale, m } from "@urban-legends/i18n";
 import { RouteError } from "~/components/states";

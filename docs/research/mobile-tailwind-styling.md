@@ -120,12 +120,12 @@ about styling libraries.
 
 ## Tailwind v4 compatibility
 
-| | Uniwind 1.12 | NativeWind 4.2.7 | NativeWind 5.0.0-rc.0 |
-|---|---|---|---|
-| Tailwind major | 4 only | 3 only (`~3` peer) | 4 (`>4.1.11`), docs pin 4.1.12 |
-| Config style | CSS (`@theme`, `@variant`, `@source`) | `tailwind.config.js` | CSS (`@theme`, `@custom-variant`, `@source`, `@plugin`, `@apply`) |
-| Tailwind engine used | its own `@tailwindcss/node 4.3.3` | app's Tailwind 3 | app's Tailwind 4 via PostCSS (`@tailwindcss/postcss`) |
-| Stability | stable | stable | "not intended for production use" |
+|                      | Uniwind 1.12                          | NativeWind 4.2.7     | NativeWind 5.0.0-rc.0                                             |
+| -------------------- | ------------------------------------- | -------------------- | ----------------------------------------------------------------- |
+| Tailwind major       | 4 only                                | 3 only (`~3` peer)   | 4 (`>4.1.11`), docs pin 4.1.12                                    |
+| Config style         | CSS (`@theme`, `@variant`, `@source`) | `tailwind.config.js` | CSS (`@theme`, `@custom-variant`, `@source`, `@plugin`, `@apply`) |
+| Tailwind engine used | its own `@tailwindcss/node 4.3.3`     | app's Tailwind 3     | app's Tailwind 4 via PostCSS (`@tailwindcss/postcss`)             |
+| Stability            | stable                                | stable               | "not intended for production use"                                 |
 
 Uniwind's quickstart: "Uniwind only supports **Tailwind 4**." Its migration guide from
 NativeWind: "Themes are defined in CSS files instead of `tailwind.config.js`", remove the
@@ -161,8 +161,14 @@ Documented theming shape ([Style based on themes](https://docs.uniwind.dev/themi
 ```css
 @layer theme {
   :root {
-    @variant light { --color-background: #ffffff; --color-foreground: #000000; }
-    @variant dark  { --color-background: #000000; --color-foreground: #ffffff; }
+    @variant light {
+      --color-background: #ffffff;
+      --color-foreground: #000000;
+    }
+    @variant dark {
+      --color-background: #000000;
+      --color-foreground: #ffffff;
+    }
   }
 }
 ```
@@ -216,18 +222,18 @@ documented shape and needs no Metro exclusion list; with NativeWind v5 every dar
 variable must also be enumerated in `inlineVariables.exclude`. Whether the web app keeps
 class-based dark mode on top of a media-query-based shared file (shadcn's newer
 `@custom-variant dark (&:where(.dark, .dark *))` form) is a follow-up to verify in a
-spike, not established here. ADR 0005 forbids a shared *component* package, not a shared
+spike, not established here. ADR 0005 forbids a shared _component_ package, not a shared
 CSS token file; where that file lives is a decision for the map.
 
 ## Dark mode
 
-| | Uniwind | NativeWind 4 | NativeWind 5 RC |
-|---|---|---|---|
-| API | `Uniwind.setTheme('light'\|'dark'\|'system')`, `useUniwind()` → `{ theme, hasAdaptiveThemes }` | `useColorScheme()` from `nativewind` with `setColorScheme`/`toggleColorScheme`, `darkMode: 'class'` in config | none of its own; `Appearance.setColorScheme('dark'\|'light'\|'unspecified')`, `useColorScheme` from `react-native` |
-| Provider | none | none | `VariableContextProvider` only for runtime variable overrides |
-| Mechanism | `prefers-color-scheme` media query mapped to theme state; `setTheme` "automatically calls React Native's `Appearance.setColorScheme`" | class-based or media | media query only on native; `:root.dark` is a compile error |
-| Multiple themes | `@variant name` + `extraThemes` | `vars()` | `VariableContextProvider` |
-| Expo config | none stated | `userInterfaceStyle: "automatic"` | `expo-system-ui` + `userInterfaceStyle: "automatic"`, rebuild native |
+|                 | Uniwind                                                                                                                               | NativeWind 4                                                                                                  | NativeWind 5 RC                                                                                                    |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| API             | `Uniwind.setTheme('light'\|'dark'\|'system')`, `useUniwind()` → `{ theme, hasAdaptiveThemes }`                                        | `useColorScheme()` from `nativewind` with `setColorScheme`/`toggleColorScheme`, `darkMode: 'class'` in config | none of its own; `Appearance.setColorScheme('dark'\|'light'\|'unspecified')`, `useColorScheme` from `react-native` |
+| Provider        | none                                                                                                                                  | none                                                                                                          | `VariableContextProvider` only for runtime variable overrides                                                      |
+| Mechanism       | `prefers-color-scheme` media query mapped to theme state; `setTheme` "automatically calls React Native's `Appearance.setColorScheme`" | class-based or media                                                                                          | media query only on native; `:root.dark` is a compile error                                                        |
+| Multiple themes | `@variant name` + `extraThemes`                                                                                                       | `vars()`                                                                                                      | `VariableContextProvider`                                                                                          |
+| Expo config     | none stated                                                                                                                           | `userInterfaceStyle: "automatic"`                                                                             | `expo-system-ui` + `userInterfaceStyle: "automatic"`, rebuild native                                               |
 
 ## Runtime cost
 
@@ -241,7 +247,7 @@ CSS token file; where that file lives is a decision for the map.
   Nitro Modules; priced $99/seat/year for the first three seats.
 - **NativeWind 4**: `nativewind/babel` preset plus `jsxImportSource: 'nativewind'` route
   every JSX element through `react-native-css-interop`; peer `react-native-reanimated
-  >=3.6.2`. The 0.86 LogBox breakage (#1834) is a symptom of this global wrapping.
+  > =3.6.2`. The 0.86 LogBox breakage (#1834) is a symptom of this global wrapping.
 - **NativeWind 5 RC**: "compiles your Tailwind CSS styles into `StyleSheet.create`
   objects" at build time, with "an efficient runtime system that applies the styles";
   Babel preset removed, but `withNativewind`'s `globalClassNamePolyfill` (default `true`)
@@ -261,18 +267,18 @@ CSS token file; where that file lives is a decision for the map.
 
 Numbers as of 2026-09-18.
 
-| | Uniwind (`uni-stack/uniwind`) | NativeWind (`nativewind/nativewind`) |
-|---|---|---|
-| Created | 2025-07-29 | 2022-04-02 |
-| Stars | 1,711 | 8,092 |
-| Open issues | 13 | 56 |
-| Weekly npm downloads | 592,164 | 1,612,868 |
-| Latest stable | 1.12.0 (2026-09-04) | 4.2.7 (2026-09-14), Tailwind 3 |
-| Pre-release | none current | 5.0.0-rc.0 (2026-09-13); previews since at least 5.0.0-preview.4 (2026-05-15) |
-| Release cadence | 1.7 → 1.12 in five monthly minors (May–Sep 2026) | 4.2.5 → 4.2.7 patches Jun–Sep 2026; v5 preview → RC over ~4 months |
-| Top contributors | Brentlok 342 commits, jpudysz 71 (Unistyles author), 3 others | marklawlor 1,428, danstepanov 105 (rest are bots) |
-| Funding | MIT OSS + commercial Pro tier | MIT OSS |
-| Licence | MIT | MIT |
+|                      | Uniwind (`uni-stack/uniwind`)                                 | NativeWind (`nativewind/nativewind`)                                          |
+| -------------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| Created              | 2025-07-29                                                    | 2022-04-02                                                                    |
+| Stars                | 1,711                                                         | 8,092                                                                         |
+| Open issues          | 13                                                            | 56                                                                            |
+| Weekly npm downloads | 592,164                                                       | 1,612,868                                                                     |
+| Latest stable        | 1.12.0 (2026-09-04)                                           | 4.2.7 (2026-09-14), Tailwind 3                                                |
+| Pre-release          | none current                                                  | 5.0.0-rc.0 (2026-09-13); previews since at least 5.0.0-preview.4 (2026-05-15) |
+| Release cadence      | 1.7 → 1.12 in five monthly minors (May–Sep 2026)              | 4.2.5 → 4.2.7 patches Jun–Sep 2026; v5 preview → RC over ~4 months            |
+| Top contributors     | Brentlok 342 commits, jpudysz 71 (Unistyles author), 3 others | marklawlor 1,428, danstepanov 105 (rest are bots)                             |
+| Funding              | MIT OSS + commercial Pro tier                                 | MIT OSS                                                                       |
+| Licence              | MIT                                                           | MIT                                                                           |
 
 Open blockers relevant to us:
 

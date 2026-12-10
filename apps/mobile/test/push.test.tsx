@@ -31,7 +31,9 @@ const mocked = {
   requestPermissionsAsync: jest.mocked(Notifications.requestPermissionsAsync),
   getExpoPushTokenAsync: jest.mocked(Notifications.getExpoPushTokenAsync),
   getLastNotificationResponse: jest.mocked(Notifications.getLastNotificationResponse),
-  addNotificationResponseReceivedListener: jest.mocked(Notifications.addNotificationResponseReceivedListener),
+  addNotificationResponseReceivedListener: jest.mocked(
+    Notifications.addNotificationResponseReceivedListener,
+  ),
   clearLastNotificationResponseAsync: jest.mocked(Notifications.clearLastNotificationResponseAsync),
 };
 
@@ -57,13 +59,19 @@ afterEach(() => {
 const grant = (status: PermissionStatus = "granted") =>
   mocked.getPermissionsAsync.mockResolvedValue(permission(status) as never);
 
-const issueToken = () => mocked.getExpoPushTokenAsync.mockResolvedValue({ type: "expo", data: TOKEN });
+const issueToken = () =>
+  mocked.getExpoPushTokenAsync.mockResolvedValue({ type: "expo", data: TOKEN });
 
 const silenceWarnings = () => jest.spyOn(console, "warn").mockImplementation(() => {});
 
 function tokenStatus(t: TestBackend, userId: Id<"users">) {
   return act(() =>
-    t.run((ctx) => ctx.runQuery(components.pushNotifications.public.getStatusForUser, { userId, logLevel: "ERROR" })),
+    t.run((ctx) =>
+      ctx.runQuery(components.pushNotifications.public.getStatusForUser, {
+        userId,
+        logLevel: "ERROR",
+      }),
+    ),
   );
 }
 
@@ -75,7 +83,9 @@ const callsTo = (mutation: Mutation, reference: Parameters<typeof getFunctionNam
 
 // Waits for the app's registerPushToken to be sent and to land.
 async function registered(mutation: Mutation) {
-  await waitFor(() => expect(callsTo(mutation, api.notifications.registerPushToken)).toHaveLength(1));
+  await waitFor(() =>
+    expect(callsTo(mutation, api.notifications.registerPushToken)).toHaveLength(1),
+  );
   const [{ call, index }] = callsTo(mutation, api.notifications.registerPushToken);
   await act(async () => {
     await mutation.mock.results[index]!.value;
@@ -100,22 +110,28 @@ test("an undetermined permission is asked for once", async () => {
   expect(mocked.requestPermissionsAsync).toHaveBeenCalledTimes(1);
 });
 
-test.each<PermissionStatus>(["granted", "denied"])("an already %s permission is never asked for", async (status) => {
-  silenceWarnings();
-  grant(status);
-  await renderAt("/", { as: "user_lia", seed: seedLia });
+test.each<PermissionStatus>(["granted", "denied"])(
+  "an already %s permission is never asked for",
+  async (status) => {
+    silenceWarnings();
+    grant(status);
+    await renderAt("/", { as: "user_lia", seed: seedLia });
 
-  await waitFor(() => expect(mocked.getPermissionsAsync).toHaveBeenCalled());
-  await settle();
-  expect(mocked.requestPermissionsAsync).not.toHaveBeenCalled();
-});
+    await waitFor(() => expect(mocked.getPermissionsAsync).toHaveBeenCalled());
+    await settle();
+    expect(mocked.requestPermissionsAsync).not.toHaveBeenCalled();
+  },
+);
 
 test("a granted permission registers the device's token for the signed-in User", async () => {
   constants.__rawManifest_TEST = WITH_PROJECT;
   grant();
   issueToken();
   let userId: Id<"users"> | undefined;
-  const { t, mutation } = await renderAt("/", { as: "user_lia", seed: async (t) => (userId = await seedLia(t)) });
+  const { t, mutation } = await renderAt("/", {
+    as: "user_lia",
+    seed: async (t) => (userId = await seedLia(t)),
+  });
 
   expect(await registered(mutation)).toEqual({ token: TOKEN });
   expect(mocked.getExpoPushTokenAsync).toHaveBeenCalledWith({ projectId: "test-project" });
@@ -128,7 +144,10 @@ test("a permission granted when asked registers the token", async () => {
   mocked.requestPermissionsAsync.mockResolvedValue(permission("granted") as never);
   issueToken();
   let userId: Id<"users"> | undefined;
-  const { t, mutation } = await renderAt("/", { as: "user_lia", seed: async (t) => (userId = await seedLia(t)) });
+  const { t, mutation } = await renderAt("/", {
+    as: "user_lia",
+    seed: async (t) => (userId = await seedLia(t)),
+  });
 
   await registered(mutation);
   expect((await tokenStatus(t, userId!)).hasToken).toBe(true);
@@ -138,7 +157,10 @@ test("a denied permission never fetches a token", async () => {
   constants.__rawManifest_TEST = WITH_PROJECT;
   issueToken();
   let userId: Id<"users"> | undefined;
-  const { t } = await renderAt("/", { as: "user_lia", seed: async (t) => (userId = await seedLia(t)) });
+  const { t } = await renderAt("/", {
+    as: "user_lia",
+    seed: async (t) => (userId = await seedLia(t)),
+  });
 
   await waitFor(() => expect(mocked.getPermissionsAsync).toHaveBeenCalled());
   await settle();
@@ -150,7 +172,10 @@ test("with no EAS projectId, it warns once, registers nothing, and Home still re
   const warn = silenceWarnings();
   grant();
   issueToken();
-  const { screen, mutation } = await renderAt("/", { as: "user_2026_member", seed: (t) => seedSeason(t, "2026") });
+  const { screen, mutation } = await renderAt("/", {
+    as: "user_2026_member",
+    seed: (t) => seedSeason(t, "2026"),
+  });
 
   expect(await screen.findByRole("header", { name: "Urban Legends 2026" })).toBeTruthy();
   await waitFor(() => expect(warn).toHaveBeenCalledTimes(1));
@@ -164,7 +189,10 @@ test("a token that cannot be fetched warns once and Home still renders", async (
   const warn = silenceWarnings();
   constants.__rawManifest_TEST = WITH_PROJECT;
   grant();
-  const { screen } = await renderAt("/", { as: "user_2026_member", seed: (t) => seedSeason(t, "2026") });
+  const { screen } = await renderAt("/", {
+    as: "user_2026_member",
+    seed: (t) => seedSeason(t, "2026"),
+  });
 
   expect(await screen.findByRole("header", { name: "Urban Legends 2026" })).toBeTruthy();
   await waitFor(() => expect(warn).toHaveBeenCalledTimes(1));
@@ -188,7 +216,9 @@ test("signing out removes the device's token first", async () => {
     as: "user_lia",
     seed: async (t) => {
       userId = await seedLia(t);
-      await t.withIdentity({ subject: "user_lia" }).mutation(api.notifications.registerPushToken, { token: TOKEN });
+      await t
+        .withIdentity({ subject: "user_lia" })
+        .mutation(api.notifications.registerPushToken, { token: TOKEN });
     },
   });
 
@@ -197,11 +227,16 @@ test("signing out removes the device's token first", async () => {
   await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
   expect((await tokenStatus(t, userId!)).hasToken).toBe(false);
   const [removal] = callsTo(mutation, api.notifications.removePushToken);
-  expect(mutation.mock.invocationCallOrder[removal!.index]).toBeLessThan(signOut.mock.invocationCallOrder[0]!);
+  expect(mutation.mock.invocationCallOrder[removal!.index]).toBeLessThan(
+    signOut.mock.invocationCallOrder[0]!,
+  );
 });
 
 test("signing out still signs out when the token cannot be removed", async () => {
-  const { screen, signOut, mutation } = await renderAt("/profile", { as: "user_lia", seed: seedLia });
+  const { screen, signOut, mutation } = await renderAt("/profile", {
+    as: "user_lia",
+    seed: seedLia,
+  });
 
   expect(await screen.findByRole("button", { name: "Sign out" })).toBeTruthy();
   mutation.mockRejectedValueOnce(new Error("offline"));
@@ -214,12 +249,18 @@ test("signing out still signs out when the token cannot be removed", async () =>
 
 type Response = Notifications.NotificationResponse;
 
-function responseTo(data: Record<string, unknown>, actionIdentifier = Notifications.DEFAULT_ACTION_IDENTIFIER) {
+function responseTo(
+  data: Record<string, unknown>,
+  actionIdentifier = Notifications.DEFAULT_ACTION_IDENTIFIER,
+) {
   return {
     actionIdentifier,
     notification: {
       date: 0,
-      request: { identifier: `push-${String(data.notificationId)}`, content: { title: "Title", body: "Body", data } },
+      request: {
+        identifier: `push-${String(data.notificationId)}`,
+        content: { title: "Title", body: "Body", data },
+      },
     },
   } as unknown as Response;
 }
@@ -243,7 +284,11 @@ type Tapped = { notificationId: Id<"notifications">; response: Response };
  */
 async function seedEnded(
   t: TestBackend,
-  { season = "2026", inbox = "user_2026_member", actionIdentifier }: {
+  {
+    season = "2026",
+    inbox = "user_2026_member",
+    actionIdentifier,
+  }: {
     season?: "2026" | "2025";
     inbox?: string;
     actionIdentifier?: string;
@@ -252,7 +297,9 @@ async function seedEnded(
   const competitionId = await seedSeason(t, season);
   const teamId = await firstTeam(t, competitionId);
   const event = { kind: "competitionEnded" as const, teamId, rank: 1, teamTotal: 50 };
-  const [notificationId] = await seedNotifications(t, await userIdOf(t, inbox), [{ competitionId, event }]);
+  const [notificationId] = await seedNotifications(t, await userIdOf(t, inbox), [
+    { competitionId, event },
+  ]);
   const data = { kind: event.kind, notificationId: notificationId!, competitionId, teamId };
   return { notificationId: notificationId!, response: responseTo(data, actionIdentifier) };
 }
@@ -316,7 +363,8 @@ test("a push from another Competition switches to it before opening its target",
     seed: async (t) => {
       await seedSeason(t, "2026");
       const tapped = await seedEnded(t, { season: "2025" });
-      y2025 = (tapped.response.notification.request.content.data as { competitionId: string }).competitionId;
+      y2025 = (tapped.response.notification.request.content.data as { competitionId: string })
+        .competitionId;
       mocked.getLastNotificationResponse.mockReturnValue(tapped.response);
     },
   });

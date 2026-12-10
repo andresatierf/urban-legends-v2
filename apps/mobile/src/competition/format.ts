@@ -5,5 +5,9 @@ import { getLocale } from "@urban-legends/i18n";
  * locale. Screens show the zone beside it (docs/layouts/web.md §7).
  */
 export function formatInstant(ms: number, timeZone: string): string {
-  return new Intl.DateTimeFormat(getLocale(), { dateStyle: "medium", timeStyle: "short", timeZone }).format(ms);
+  return new Intl.DateTimeFormat(getLocale(), {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone,
+  }).format(ms);
 }

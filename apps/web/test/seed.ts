@@ -1,6 +1,11 @@
 import type { Doc, Id } from "@urban-legends/backend/dataModel";
 import { type CompetitionStatus, JOIN_REQUEST_TTL_MS } from "@urban-legends/domain";
-import { type SeededRow, seedEndedStint, seedSeasonFixture, type TestBackend } from "@urban-legends/backend/testing";
+import {
+  type SeededRow,
+  seedEndedStint,
+  seedSeasonFixture,
+  type TestBackend,
+} from "@urban-legends/backend/testing";
 
 export { ledgerTotal, seedAdjustment } from "@urban-legends/backend/testing";
 
@@ -42,12 +47,20 @@ export function makeDraft(t: TestBackend, competitionId: Id<"competitions">) {
   return setStatus(t, competitionId, "draft");
 }
 
-export function setStatus(t: TestBackend, competitionId: Id<"competitions">, status: CompetitionStatus) {
+export function setStatus(
+  t: TestBackend,
+  competitionId: Id<"competitions">,
+  status: CompetitionStatus,
+) {
   return t.run((ctx) => ctx.db.patch(competitionId, { status }));
 }
 
 /** One pending Entry and one pending MissionClaim for `teamId`, created by its Captain. */
-export function seedPendingReviews(t: TestBackend, competitionId: Id<"competitions">, teamId: Id<"teams">) {
+export function seedPendingReviews(
+  t: TestBackend,
+  competitionId: Id<"competitions">,
+  teamId: Id<"teams">,
+) {
   return t.run(async (ctx) => {
     const captain = await ctx.db
       .query("users")
@@ -87,7 +100,13 @@ export function seedUser(
   fields: { firstName?: string; lastName?: string; email?: string } = {},
 ) {
   return t.run((ctx) =>
-    ctx.db.insert("users", { clerkUserId, firstName: "Sam", ...fields, clerkUpdatedAt: 1000, updatedAt: 1000 }),
+    ctx.db.insert("users", {
+      clerkUserId,
+      firstName: "Sam",
+      ...fields,
+      clerkUpdatedAt: 1000,
+      updatedAt: 1000,
+    }),
   );
 }
 
@@ -110,7 +129,9 @@ export async function seedTeam(
   name: string,
   { memberClerkIds = [], joinPolicy = "open", deletedAt }: SeededTeam = {},
 ) {
-  const captainId = await seedUser(t, `user_${name.replaceAll(" ", "_")}_captain`, { firstName: `${name} Lead` });
+  const captainId = await seedUser(t, `user_${name.replaceAll(" ", "_")}_captain`, {
+    firstName: `${name} Lead`,
+  });
   const memberIds: Id<"users">[] = [];
   for (const clerkUserId of memberClerkIds) memberIds.push(await seedUser(t, clerkUserId));
   return t.run(async (ctx) => {
@@ -177,21 +198,31 @@ export function seedJoinRequest(
 /** `user_admin`, holding the Admin System role. */
 export async function seedAdmin(t: TestBackend) {
   const userId = await seedUser(t, "user_admin");
-  await t.run((ctx) => ctx.db.insert("systemRoles", { userId, role: "admin", createdBy: userId, updatedAt: 1000 }));
+  await t.run((ctx) =>
+    ctx.db.insert("systemRoles", { userId, role: "admin", createdBy: userId, updatedAt: 1000 }),
+  );
 }
 
 /** `user_reviewer`, a Reviewer of `competitionId` and nothing else. */
 export async function seedReviewer(t: TestBackend, competitionId: Id<"competitions">) {
   const userId = await seedUser(t, "user_reviewer");
   await t.run((ctx) =>
-    ctx.db.insert("competitionRoles", { userId, competitionId, role: "reviewer", createdBy: userId, updatedAt: 1000 }),
+    ctx.db.insert("competitionRoles", {
+      userId,
+      competitionId,
+      role: "reviewer",
+      createdBy: userId,
+      updatedAt: 1000,
+    }),
   );
 }
 
 /** `user_organizer`, holding the Organizer System role. */
 export async function seedOrganizer(t: TestBackend) {
   const userId = await seedUser(t, "user_organizer");
-  await t.run((ctx) => ctx.db.insert("systemRoles", { userId, role: "organizer", createdBy: userId, updatedAt: 1000 }));
+  await t.run((ctx) =>
+    ctx.db.insert("systemRoles", { userId, role: "organizer", createdBy: userId, updatedAt: 1000 }),
+  );
 }
 
 export type SeededNotification = Pick<Doc<"notifications">, "competitionId" | "event" | "readAt">;
@@ -210,7 +241,8 @@ export function seedNotifications(t: TestBackend, clerkUserId: string, rows: See
       .unique();
     if (user === null) throw new Error(`no User ${clerkUserId}`);
     const ids: Id<"notifications">[] = [];
-    for (const row of rows) ids.push(await ctx.db.insert("notifications", { ...row, userId: user._id, updatedAt: 1000 }));
+    for (const row of rows)
+      ids.push(await ctx.db.insert("notifications", { ...row, userId: user._id, updatedAt: 1000 }));
     return ids;
   });
 }

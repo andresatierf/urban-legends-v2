@@ -95,7 +95,9 @@ function RecordForm({ mission }: { mission: Mission }) {
   const { grants } = useCompetitionScope();
   const record = useMutation(api.missionClaims.record);
   const listed = useQuery(api.teams.listForViewer, { competitionId: mission.competitionId });
-  const teams = (listed?.teams ?? []).filter((team) => can(grants, "review", { teamId: team.teamId }));
+  const teams = (listed?.teams ?? []).filter((team) =>
+    can(grants, "review", { teamId: team.teamId }),
+  );
   const [picked, setPicked] = useState<Id<"teams"> | undefined>(undefined);
   const teamId = picked ?? teams[0]?.teamId;
   const [note, setNote] = useState("");
@@ -162,7 +164,10 @@ function RecordForm({ mission }: { mission: Mission }) {
           onChange={setLinked}
         />
       )}
-      <DialogActions submit={m["mission.recordCompletion.submit"]()} disabled={pending || teamId === undefined} />
+      <DialogActions
+        submit={m["mission.recordCompletion.submit"]()}
+        disabled={pending || teamId === undefined}
+      />
     </form>
   );
 }

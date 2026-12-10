@@ -39,7 +39,9 @@ function Inbox() {
     <Shell>
       <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 p-6">
         <div className="flex items-center justify-between gap-4">
-          <h1 className="font-heading text-3xl font-semibold tracking-tight">{m["shell.inbox"]()}</h1>
+          <h1 className="font-heading text-3xl font-semibold tracking-tight">
+            {m["shell.inbox"]()}
+          </h1>
           {page !== undefined && page.items.length > 0 && (
             <Button variant="outline" onClick={() => void markAllRead().catch(toastRefusal)}>
               {m["inbox.markAllRead"]()}

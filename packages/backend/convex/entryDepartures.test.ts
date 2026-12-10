@@ -89,7 +89,14 @@ function seedTeam(
   extra: { deletedAt?: number } = {},
 ) {
   return t.run((ctx) =>
-    ctx.db.insert("teams", { competitionId, name, joinPolicy: "open", createdBy, updatedAt: 1000, ...extra }),
+    ctx.db.insert("teams", {
+      competitionId,
+      name,
+      joinPolicy: "open",
+      createdBy,
+      updatedAt: 1000,
+      ...extra,
+    }),
   );
 }
 
@@ -121,7 +128,13 @@ function seedCompetitionRole(
   role: Doc<"competitionRoles">["role"],
 ) {
   return t.run((ctx) =>
-    ctx.db.insert("competitionRoles", { userId, competitionId, role, createdBy: userId, updatedAt: 1000 }),
+    ctx.db.insert("competitionRoles", {
+      userId,
+      competitionId,
+      role,
+      createdBy: userId,
+      updatedAt: 1000,
+    }),
   );
 }
 
@@ -147,10 +160,9 @@ function objectExists(t: TestBackend, storageId: Id<"_storage">) {
   return t.run(async (ctx) => (await ctx.db.system.get("_storage", storageId)) !== null);
 }
 
-function rowsOf<Table extends "entries" | "participations" | "evidence" | "notifications" | "ledger">(
-  t: TestBackend,
-  table: Table,
-) {
+function rowsOf<
+  Table extends "entries" | "participations" | "evidence" | "notifications" | "ledger",
+>(t: TestBackend, table: Table) {
   return t.run((ctx) => ctx.db.query(table).collect());
 }
 
@@ -158,7 +170,10 @@ function rowsOf<Table extends "entries" | "participations" | "evidence" | "notif
 // Caio. Dan is on Early Birds; Eva holds nothing in the Competition.
 async function seedWorld(
   t: TestBackend,
-  { status = "active", config = NO_CAPS }: { status?: Doc<"competitions">["status"]; config?: Configuration } = {},
+  {
+    status = "active",
+    config = NO_CAPS,
+  }: { status?: Doc<"competitions">["status"]; config?: Configuration } = {},
 ) {
   const ownerId = await seedUser(t, "user_owner");
   const competitionId = await seedCompetition(t, ownerId, status, config);
@@ -203,7 +218,12 @@ async function record(
 
 const AUTO: Configuration = { ...NO_CAPS, review: { entries: "auto", missionClaims: "manual" } };
 
-function fulfil(t: TestBackend, clerkUserId: string, entryId: Id<"entries">, storageIds: Id<"_storage">[]) {
+function fulfil(
+  t: TestBackend,
+  clerkUserId: string,
+  entryId: Id<"entries">,
+  storageIds: Id<"_storage">[],
+) {
   return as(t, clerkUserId).mutation(api.entries.fulfil, { entryId, storageIds });
 }
 
@@ -241,7 +261,10 @@ describe("teams.leave", () => {
     await fulfil(t, "user_bia", fulfilledId, biaEvidence);
     // Bia created this one: it is deleted with everyone's Evidence.
     const biaOwn = await upload(t, "user_bia", 2);
-    const createdId = await record(t, "user_bia", competitionId, { roster: [caioId], storageIds: biaOwn });
+    const createdId = await record(t, "user_bia", competitionId, {
+      roster: [caioId],
+      storageIds: biaOwn,
+    });
     const before = (await rowsOf(t, "notifications")).length;
 
     await as(t, "user_bia").mutation(api.teams.leave, { teamId });
@@ -251,7 +274,11 @@ describe("teams.leave", () => {
     expect(await participantsOf(t, fulfilledId)).toEqual([anaId, biaId, caioId]);
     expect((await entryOf(t, fulfilledId)).status).toBe("incomplete");
     expect(await objectExists(t, biaEvidence[0]!)).toBe(true);
-    expect(await entryOf(t, createdId)).toMatchObject({ status: "deleted", deletedAt: NOW, deletedBy: biaId });
+    expect(await entryOf(t, createdId)).toMatchObject({
+      status: "deleted",
+      deletedAt: NOW,
+      deletedBy: biaId,
+    });
     for (const storageId of biaOwn) expect(await objectExists(t, storageId)).toBe(false);
     // Only the Captain's memberLeft: the Entry changes are silent.
     expect(await kindsAddedSince(t, before)).toEqual(["memberLeft"]);
@@ -265,7 +292,10 @@ describe("teams.removeMember", () => {
     const entryId = await record(t, "user_ana", competitionId, { roster: [biaId, caioId] });
     await fulfil(t, "user_bia", entryId, await upload(t, "user_bia"));
     const caioOwn = await upload(t, "user_caio");
-    const createdId = await record(t, "user_caio", competitionId, { roster: [anaId], storageIds: caioOwn });
+    const createdId = await record(t, "user_caio", competitionId, {
+      roster: [anaId],
+      storageIds: caioOwn,
+    });
 
     await as(t, "user_ana").mutation(api.teams.removeMember, { teamId, userId: caioId });
 
@@ -301,7 +331,11 @@ describe("teams.softDelete", () => {
     await as(t, "user_owner").mutation(api.teams.softDelete, { teamId });
 
     for (const entryId of [pendingId, incompleteId]) {
-      expect(await entryOf(t, entryId)).toMatchObject({ status: "deleted", deletedAt: NOW, deletedBy: ownerId });
+      expect(await entryOf(t, entryId)).toMatchObject({
+        status: "deleted",
+        deletedAt: NOW,
+        deletedBy: ownerId,
+      });
     }
     expect(await objectExists(t, pendingEvidence[0]!)).toBe(false);
     expect((await entryOf(t, approvedId)).status).toBe("approved");
@@ -350,7 +384,10 @@ describe("users.deleteFromClerk", () => {
     const fulfilledId = await record(t, "user_ana", competitionId, { roster: [biaId, caioId] });
     await fulfil(t, "user_bia", fulfilledId, await upload(t, "user_bia"));
     const biaOwn = await upload(t, "user_bia");
-    const createdId = await record(t, "user_bia", competitionId, { roster: [anaId], storageIds: biaOwn });
+    const createdId = await record(t, "user_bia", competitionId, {
+      roster: [anaId],
+      storageIds: biaOwn,
+    });
     const approvedEvidence = await upload(t, "user_bia");
     const approvedId = await record(t, "user_ana", competitionId, { roster: [biaId] });
     await fulfil(t, "user_bia", approvedId, approvedEvidence);
@@ -384,7 +421,9 @@ describe("users.deleteFromClerk", () => {
     expect(await entryOf(t, entryId)).toMatchObject({ status: "approved" });
     expect(await entryOf(t, entryId)).not.toHaveProperty("reviewedBy");
     // No actor: the ledger credits the departure to the Deleted User.
-    expect((await rowsOf(t, "ledger")).map((row) => [row.userId, row.createdBy])).toEqual([[anaId, biaId]]);
+    expect((await rowsOf(t, "ledger")).map((row) => [row.userId, row.createdBy])).toEqual([
+      [anaId, biaId],
+    ]);
   });
 
   test("a solo Captain's deletion disbands the Team and deletes its open Entries with deletedBy absent", async () => {
@@ -424,7 +463,10 @@ describe("users.deleteFromClerk", () => {
     const { competitionId, anaId, biaId, caioId } = await seedWorld(t);
     const waitingId = await record(t, "user_ana", competitionId, { roster: [biaId, caioId] });
     const biaOwn = await upload(t, "user_bia");
-    const createdId = await record(t, "user_bia", competitionId, { roster: [caioId], storageIds: biaOwn });
+    const createdId = await record(t, "user_bia", competitionId, {
+      roster: [caioId],
+      storageIds: biaOwn,
+    });
     const unattached = await upload(t, "user_bia");
     await t.run((ctx) => ctx.db.patch(competitionId, { status: "ended" }));
 
@@ -437,4 +479,3 @@ describe("users.deleteFromClerk", () => {
     expect(await objectExists(t, unattached[0]!)).toBe(false);
   });
 });
-

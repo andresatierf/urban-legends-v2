@@ -16,7 +16,10 @@ test("the push component runs under Jest", async () => {
   });
 
   const status = await t.run((ctx) =>
-    ctx.runQuery(components.pushNotifications.public.getStatusForUser, { userId, logLevel: "ERROR" }),
+    ctx.runQuery(components.pushNotifications.public.getStatusForUser, {
+      userId,
+      logLevel: "ERROR",
+    }),
   );
   expect(status).toEqual({ hasToken: true, paused: false });
 });

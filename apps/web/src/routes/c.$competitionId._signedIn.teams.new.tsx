@@ -20,7 +20,9 @@ function NewTeamGate() {
   const { competition, membership, teamId } = useCompetitionScope();
   const competitionId = competition._id;
   if (membership !== "spectator" && teamId !== undefined) {
-    return <Navigate to="/c/$competitionId/teams/$teamId" params={{ competitionId, teamId }} replace />;
+    return (
+      <Navigate to="/c/$competitionId/teams/$teamId" params={{ competitionId, teamId }} replace />
+    );
   }
   if (membership !== "spectator" || competition.status !== "registration") {
     return <Navigate to="/c/$competitionId/teams" params={{ competitionId }} replace />;
@@ -48,14 +50,18 @@ function NewTeamForm({ competition }: { competition: ScopedCompetition }) {
 
     setPending(true);
     create({ competitionId, name: name.trim(), joinPolicy })
-      .then((teamId) => navigate({ to: "/c/$competitionId/teams/$teamId", params: { competitionId, teamId } }))
+      .then((teamId) =>
+        navigate({ to: "/c/$competitionId/teams/$teamId", params: { competitionId, teamId } }),
+      )
       .catch(toastRefusal)
       .finally(() => setPending(false));
   };
 
   return (
     <form noValidate onSubmit={submit} className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
-      <h1 className="font-heading text-3xl font-semibold tracking-tight">{m["teams.newTitle"]()}</h1>
+      <h1 className="font-heading text-3xl font-semibold tracking-tight">
+        {m["teams.newTitle"]()}
+      </h1>
 
       <TeamFields
         id={id}

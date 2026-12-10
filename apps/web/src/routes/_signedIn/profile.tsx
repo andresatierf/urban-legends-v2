@@ -30,10 +30,14 @@ function Profile() {
   return (
     <Shell>
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
-        <h1 className="font-heading text-3xl font-semibold tracking-tight">{m["shell.profile"]()}</h1>
+        <h1 className="font-heading text-3xl font-semibold tracking-tight">
+          {m["shell.profile"]()}
+        </h1>
         <div className="flex flex-col gap-1">
           <UserIdentity user={user} />
-          {user.email !== undefined && <p className="text-sm text-muted-foreground">{user.email}</p>}
+          {user.email !== undefined && (
+            <p className="text-sm text-muted-foreground">{user.email}</p>
+          )}
         </div>
         <TimezoneField timezone={user.timezone} />
         <LanguageField />
@@ -60,7 +64,12 @@ function TimezoneField({ timezone }: { timezone: SignedInViewer["user"]["timezon
   const inputId = useId();
   const items = useMemo<ZoneItem[]>(
     () => [
-      { zone: null, label: m["profile.deviceTimezone"]({ zone: Intl.DateTimeFormat().resolvedOptions().timeZone }) },
+      {
+        zone: null,
+        label: m["profile.deviceTimezone"]({
+          zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        }),
+      },
       ...TIMEZONES.map((zone) => ({ zone, label: zone })),
     ],
     [],
@@ -148,7 +157,12 @@ function ThemeField() {
   return (
     <RadioGroup legend={m["profile.theme"]()}>
       {THEMES.map(({ preference, label }) => (
-        <Radio key={preference} name="theme" checked={theme === preference} onChange={() => choose(preference)}>
+        <Radio
+          key={preference}
+          name="theme"
+          checked={theme === preference}
+          onChange={() => choose(preference)}
+        >
           {label()}
         </Radio>
       ))}
@@ -168,7 +182,9 @@ function PushPreferencesField() {
   const mixed = on > 0 && !allOn;
 
   const setAll = () => {
-    const categories = Object.fromEntries(PUSH_PREFERENCE_CATEGORIES.map(({ category }) => [category, { push: !allOn }]));
+    const categories = Object.fromEntries(
+      PUSH_PREFERENCE_CATEGORIES.map(({ category }) => [category, { push: !allOn }]),
+    );
     setPreferences({ categories }).catch(toastRefusal);
   };
 
@@ -185,7 +201,9 @@ function PushPreferencesField() {
             key={category}
             checked={prefs[category].push}
             onChange={(event) =>
-              setPreferences({ categories: { [category]: { push: event.target.checked } } }).catch(toastRefusal)
+              setPreferences({ categories: { [category]: { push: event.target.checked } } }).catch(
+                toastRefusal,
+              )
             }
           >
             {label()}
@@ -218,7 +236,13 @@ function Radio({
 }) {
   return (
     <label className="flex items-center gap-2 text-sm">
-      <input type="radio" name={name} checked={checked} onChange={onChange} className="accent-primary" />
+      <input
+        type="radio"
+        name={name}
+        checked={checked}
+        onChange={onChange}
+        className="accent-primary"
+      />
       {children}
     </label>
   );

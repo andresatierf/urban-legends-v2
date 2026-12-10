@@ -24,11 +24,16 @@ type Row = Page["rows"][number];
 function ClaimQueue() {
   const { competition } = useCompetitionScope();
   const [limit, setLimit] = useState(PAGE);
-  const page = useHeldPage(useQuery(api.missionClaims.reviewQueue, { competitionId: competition._id, limit }), competition._id);
+  const page = useHeldPage(
+    useQuery(api.missionClaims.reviewQueue, { competitionId: competition._id, limit }),
+    competition._id,
+  );
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
-      <h1 className="font-heading text-3xl font-semibold tracking-tight">{m["section.reviewClaims"]()}</h1>
+      <h1 className="font-heading text-3xl font-semibold tracking-tight">
+        {m["section.reviewClaims"]()}
+      </h1>
 
       {page === undefined ? (
         <LoadingView />

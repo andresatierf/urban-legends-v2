@@ -87,7 +87,10 @@ export function ClaimForm({
 
   return (
     <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-6 p-6">
-      <Text accessibilityRole="header" className="font-heading text-2xl font-semibold text-foreground">
+      <Text
+        accessibilityRole="header"
+        className="font-heading text-2xl font-semibold text-foreground"
+      >
         {title}
       </Text>
 
@@ -102,7 +105,12 @@ export function ClaimForm({
         />
       </View>
 
-      <LinkedEntriesPicker competitionId={competitionId} timezone={timezone} value={linked} onChange={setLinked} />
+      <LinkedEntriesPicker
+        competitionId={competitionId}
+        timezone={timezone}
+        value={linked}
+        onChange={setLinked}
+      />
 
       {replacing ? (
         <NewEvidence
@@ -121,7 +129,11 @@ export function ClaimForm({
         <View className="gap-2">
           <Text className={fieldLabel}>{m["missionClaim.currentEvidence"]()}</Text>
           <EvidenceStrip evidenceIds={currentEvidenceIds} />
-          <ActionButton variant="outline" label={m["entry.replaceEvidence"]()} onPress={() => setReplacing(true)} />
+          <ActionButton
+            variant="outline"
+            label={m["entry.replaceEvidence"]()}
+            onPress={() => setReplacing(true)}
+          />
         </View>
       )}
 
@@ -149,7 +161,9 @@ function NewEvidence({
   return (
     <View className="gap-2">
       {onKeep !== undefined && (
-        <Text className="font-sans text-sm text-muted-foreground">{m["missionClaim.replaceHint"]()}</Text>
+        <Text className="font-sans text-sm text-muted-foreground">
+          {m["missionClaim.replaceHint"]()}
+        </Text>
       )}
       <EvidencePicker images={images} onChange={onChange} max={CLAIM_EVIDENCE_MAX} />
       {onKeep !== undefined && (
@@ -182,8 +196,14 @@ function LinkedEntriesPicker({
       <Text className={fieldLabel}>{m["missionClaim.linkEntries"]()}</Text>
       <LinkableRows page={page} timezone={timezone} value={value} onChange={onChange} />
       {page?.hasMore === true && (
-        <Pressable accessibilityRole="button" onPress={() => setLimit((current) => current + PAGE_SIZE)} className="py-2">
-          <Text className="font-sans font-medium text-foreground">{m["missionClaim.showMoreEntries"]()}</Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => setLimit((current) => current + PAGE_SIZE)}
+          className="py-2"
+        >
+          <Text className="font-sans font-medium text-foreground">
+            {m["missionClaim.showMoreEntries"]()}
+          </Text>
         </Pressable>
       )}
     </View>
@@ -203,12 +223,23 @@ function LinkableRows({
 }) {
   if (page === undefined) return null;
   if (page.rows.length === 0) {
-    return <Text className="font-sans text-muted-foreground">{m["missionClaim.noLinkable"]()}</Text>;
+    return (
+      <Text className="font-sans text-muted-foreground">{m["missionClaim.noLinkable"]()}</Text>
+    );
   }
   return page.rows.map((entry) => {
     const checked = value.includes(entry.entryId);
-    const toggle = () => onChange(checked ? value.filter((id) => id !== entry.entryId) : [...value, entry.entryId]);
-    return <LinkableEntry key={entry.entryId} entry={entry} timezone={timezone} checked={checked} onToggle={toggle} />;
+    const toggle = () =>
+      onChange(checked ? value.filter((id) => id !== entry.entryId) : [...value, entry.entryId]);
+    return (
+      <LinkableEntry
+        key={entry.entryId}
+        entry={entry}
+        timezone={timezone}
+        checked={checked}
+        onToggle={toggle}
+      />
+    );
   });
 }
 

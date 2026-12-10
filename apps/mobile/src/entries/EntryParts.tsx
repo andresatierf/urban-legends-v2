@@ -17,12 +17,20 @@ export const ENTRY_STATUS_LABEL: Record<EntryStatus, () => string> = {
  * One roster member with whether their Participation is fulfilled. `children`
  * goes under the mark, for the Entry screen's Evidence thumbnails.
  */
-export function RosterMark({ member, children }: { member: EntryRosterMember; children?: ReactNode }) {
+export function RosterMark({
+  member,
+  children,
+}: {
+  member: EntryRosterMember;
+  children?: ReactNode;
+}) {
   return (
     <View testID={`fulfilment-${member.userId}`} className="gap-2">
       <View className="flex-row items-center justify-between gap-3">
         <UserIdentity user={member.user} />
-        <Text className={`font-sans text-sm ${member.fulfilled ? "text-primary" : "text-muted-foreground"}`}>
+        <Text
+          className={`font-sans text-sm ${member.fulfilled ? "text-primary" : "text-muted-foreground"}`}
+        >
           {member.fulfilled ? m["entry.fulfilled"]() : m["entry.waiting"]()}
         </Text>
       </View>

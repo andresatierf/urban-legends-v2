@@ -22,7 +22,8 @@ export async function callerTeam(ctx: MutationCtx, competitionId: Id<"competitio
   if (teamMember === undefined) return refuse("forbidden");
   const team = await ctx.db.get("teams", teamMember.teamId);
   const competition = await ctx.db.get("competitions", competitionId);
-  if (team === null || team.deletedAt !== undefined || competition === null) return refuse("notFound");
+  if (team === null || team.deletedAt !== undefined || competition === null)
+    return refuse("notFound");
   return { user, team, competition };
 }
 

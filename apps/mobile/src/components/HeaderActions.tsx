@@ -17,14 +17,16 @@ export function HeaderActions() {
       <Link href="/inbox" asChild>
         <Pressable
           accessibilityRole="link"
-          accessibilityLabel={badge === undefined ? m["shell.inbox"]() : m["shell.inboxUnread"]({ count: badge })}
+          accessibilityLabel={
+            badge === undefined ? m["shell.inbox"]() : m["shell.inboxUnread"]({ count: badge })
+          }
           hitSlop={8}
         >
           <Text className="text-xl text-foreground">🔔</Text>
           {badge !== undefined && (
             <Text
               testID="inbox-badge"
-              className="absolute -right-2 -top-1 min-w-4 rounded-full bg-primary px-1 text-center font-sans text-xs text-primary-foreground"
+              className="absolute -top-1 -right-2 min-w-4 rounded-full bg-primary px-1 text-center font-sans text-xs text-primary-foreground"
             >
               {badge}
             </Text>

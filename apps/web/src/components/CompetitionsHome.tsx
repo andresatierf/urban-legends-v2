@@ -12,9 +12,14 @@ export function CompetitionsHome({ list }: { list: CompetitionList | undefined }
   const groups = competitionGroups(list.competitions);
 
   return (
-    <div data-testid="competitions-home" className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
+    <div
+      data-testid="competitions-home"
+      className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6"
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-heading text-3xl font-semibold tracking-tight">{m["competition.listTitle"]()}</h1>
+        <h1 className="font-heading text-3xl font-semibold tracking-tight">
+          {m["competition.listTitle"]()}
+        </h1>
         {can({ systemRoles: list.systemRoles }, "createCompetition") && (
           <Link to="/competitions/new" className={buttonVariants({ size: "lg" })}>
             {m["page.newCompetition"]()}
@@ -22,10 +27,17 @@ export function CompetitionsHome({ list }: { list: CompetitionList | undefined }
         )}
       </div>
       {groups.length === 0 ? (
-        <EmptyState title={m["competition.emptyTitle"]()} body={m["competition.emptyDescription"]()} />
+        <EmptyState
+          title={m["competition.emptyTitle"]()}
+          body={m["competition.emptyDescription"]()}
+        />
       ) : (
         groups.map((group) => (
-          <section key={group.key} aria-labelledby={`home-${group.key}`} className="flex flex-col gap-2">
+          <section
+            key={group.key}
+            aria-labelledby={`home-${group.key}`}
+            className="flex flex-col gap-2"
+          >
             <h2 id={`home-${group.key}`} className="font-heading text-lg font-semibold">
               {group.label}
             </h2>

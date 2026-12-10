@@ -4,7 +4,9 @@ import { checkMessages, type Catalogue } from "./checkMessages";
 // Hand-built catalogues: a table of rendered strings (or throwing functions) per locale.
 function fixture(table: Record<string, Record<string, string | (() => string)>>): Catalogue {
   return {
-    keys: Object.fromEntries(Object.entries(table).map(([locale, messages]) => [locale, Object.keys(messages)])),
+    keys: Object.fromEntries(
+      Object.entries(table).map(([locale, messages]) => [locale, Object.keys(messages)]),
+    ),
     render: (locale, key) => {
       const message = table[locale]?.[key];
       if (message === undefined) throw new Error(`fixture has no ${locale}/${key}`);
@@ -27,7 +29,9 @@ describe("checkMessages", () => {
       en: { "common.appName": "Urban Legends", "common.save": "Save" },
       pt: { "common.appName": "Urban Legends" },
     });
-    expect(checkMessages(catalogue)).toEqual([{ kind: "missing-key", key: "common.save", locale: "pt" }]);
+    expect(checkMessages(catalogue)).toEqual([
+      { kind: "missing-key", key: "common.save", locale: "pt" },
+    ]);
   });
 
   test("a rendered string containing a stray } fails", () => {
@@ -56,12 +60,16 @@ describe("checkMessages", () => {
       en: { "team.memberCount": "4 members" },
       pt: {
         "team.memberCount": () => {
-          throw new TypeError("undefined is not a constructor (evaluating 'new Intl.PluralRules(locale, options)')");
+          throw new TypeError(
+            "undefined is not a constructor (evaluating 'new Intl.PluralRules(locale, options)')",
+          );
         },
       },
     });
     const failures = checkMessages(catalogue);
-    expect(failures).toEqual([expect.objectContaining({ kind: "render", key: "team.memberCount", locale: "pt" })]);
+    expect(failures).toEqual([
+      expect.objectContaining({ kind: "render", key: "team.memberCount", locale: "pt" }),
+    ]);
     expect(failures[0]?.kind === "render" && failures[0].reason).toContain("Intl.PluralRules");
   });
 
@@ -82,7 +90,11 @@ describe("checkMessages", () => {
         "push.entryApproved": "A tua entrada para undefined foi aprovada",
       },
     });
-    const failures = checkMessages(catalogue).map(({ kind, key, locale }) => ({ kind, key, locale }));
+    const failures = checkMessages(catalogue).map(({ kind, key, locale }) => ({
+      kind,
+      key,
+      locale,
+    }));
     expect(failures).toHaveLength(5);
     expect(failures).toEqual(
       expect.arrayContaining([

@@ -12,7 +12,10 @@ function withTiers(config: Configuration, tiers: Tier[]): Configuration {
 /** Appends a Tier keyed from `label`, unique among the draft's keys. Its key never changes after. */
 export function addTier(config: Configuration, label: string): Configuration {
   const { tiers } = config.scoring;
-  const key = tierKey(label, tiers.map((tier) => tier.key));
+  const key = tierKey(
+    label,
+    tiers.map((tier) => tier.key),
+  );
   return withTiers(config, [...tiers, { key, label, points: { individual: 1, group: 10 } }]);
 }
 
@@ -34,7 +37,10 @@ export function removeTier(config: Configuration, index: number): Configuration 
 }
 
 export function addCap(config: Configuration): Configuration {
-  return { ...config, caps: [...config.caps, { scope: "team", window: "day", max: 1, counts: "all" }] };
+  return {
+    ...config,
+    caps: [...config.caps, { scope: "team", window: "day", max: 1, counts: "all" }],
+  };
 }
 
 export function removeCap(config: Configuration, index: number): Configuration {
@@ -63,6 +69,9 @@ export function restoreRemovedTiers(
 }
 
 /** The issue reported at exactly `path`, if any. */
-export function issueAt(issues: readonly ConfigurationIssue[], path: string): ConfigurationIssue | undefined {
+export function issueAt(
+  issues: readonly ConfigurationIssue[],
+  path: string,
+): ConfigurationIssue | undefined {
   return issues.find((issue) => issue.path === path);
 }

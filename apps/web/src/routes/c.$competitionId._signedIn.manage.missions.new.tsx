@@ -33,7 +33,9 @@ function NewMission() {
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
-      <h1 className="font-heading text-3xl font-semibold tracking-tight">{m["mission.manage.new"]()}</h1>
+      <h1 className="font-heading text-3xl font-semibold tracking-tight">
+        {m["mission.manage.new"]()}
+      </h1>
       {competition.status === "ended" ? (
         <MissionReadOnlyNote />
       ) : (

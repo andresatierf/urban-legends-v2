@@ -2,7 +2,13 @@ import { can, CLAIM_EVIDENCE_MAX, claimBlock, ENTRY_DESCRIPTION_MAX } from "@urb
 import { v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
-import { type DatabaseReader, mutation, type MutationCtx, query, type QueryCtx } from "./_generated/server";
+import {
+  type DatabaseReader,
+  mutation,
+  type MutationCtx,
+  query,
+  type QueryCtx,
+} from "./_generated/server";
 import { type LoadedGrants, loadGrants } from "./authority";
 import { ENTRY_LIST_MAX, reviewQueueViewer, teamEntriesNewestFirst, tierLabel } from "./entries";
 import { consumeUploads } from "./evidence";
@@ -64,7 +70,9 @@ async function checkLimit(
   teamId: Id<"teams">,
   excluding?: Id<"missionClaims">,
 ) {
-  const claims = (await claimsOfTeam(db, mission._id, teamId)).filter((claim) => claim._id !== excluding);
+  const claims = (await claimsOfTeam(db, mission._id, teamId)).filter(
+    (claim) => claim._id !== excluding,
+  );
   const { limit, approvedCount } = teamStanding(mission, claims);
   if (limit !== null && approvedCount >= limit) refuse("completionLimitReached");
 }
@@ -87,13 +95,15 @@ async function checkedLinks(
   const unique = [...new Set(entryIds)];
   for (const entryId of unique) {
     const entry = await db.get("entries", entryId);
-    if (entry === null || entry.teamId !== teamId || !isLinkable(entry)) refuse("invalidLinkedEntry");
+    if (entry === null || entry.teamId !== teamId || !isLinkable(entry))
+      refuse("invalidLinkedEntry");
   }
   return unique;
 }
 
 function checkEvidenceCount(count: number) {
-  if (count > CLAIM_EVIDENCE_MAX) refuse({ code: "invalidEvidenceCount", min: 0, max: CLAIM_EVIDENCE_MAX });
+  if (count > CLAIM_EVIDENCE_MAX)
+    refuse({ code: "invalidEvidenceCount", min: 0, max: CLAIM_EVIDENCE_MAX });
 }
 
 function evidenceOf(db: DatabaseReader, claimId: Id<"missionClaims">) {
@@ -200,7 +210,10 @@ export const create = mutation({
     const block = claimBlock({
       competitionStatus: competition.status,
       missionStatus: mission.status,
-      team: team === null ? undefined : teamStanding(mission, await claimsOfTeam(ctx.db, mission._id, team._id)),
+      team:
+        team === null
+          ? undefined
+          : teamStanding(mission, await claimsOfTeam(ctx.db, mission._id, team._id)),
     });
     if (block !== undefined || team === null) return refuse(block ?? "notOnTeam");
 
@@ -248,7 +261,11 @@ async function readableClaim(ctx: QueryCtx, claimId: Id<"missionClaims">, userId
 
 // Who may edit or withdraw a claim: its creator, or anyone with `captainTeam`
 // on its Team (the Captain, or an Admin).
-function managesClaim(user: Doc<"users">, claim: Doc<"missionClaims">, grants: LoadedGrants): boolean {
+function managesClaim(
+  user: Doc<"users">,
+  claim: Doc<"missionClaims">,
+  grants: LoadedGrants,
+): boolean {
   return claim.createdBy === user._id || can(grants, "captainTeam", { teamId: claim.teamId });
 }
 
@@ -335,7 +352,11 @@ export const withdraw = mutation({
  * Team, the Competition-status refusals, then `invalidTransition` when `from`
  * is not the stored status.
  */
-async function reviewableClaim(ctx: MutationCtx, claimId: Id<"missionClaims">, from: Doc<"missionClaims">["status"]) {
+async function reviewableClaim(
+  ctx: MutationCtx,
+  claimId: Id<"missionClaims">,
+  from: Doc<"missionClaims">["status"],
+) {
   const user = await requireUser(ctx);
   const { claim, competition, grants } = await readableClaim(ctx, claimId, user._id);
   if (!can(grants, "review", { teamId: claim.teamId })) return refuse("forbidden");
@@ -351,10 +372,14 @@ async function reviewableClaim(ctx: MutationCtx, claimId: Id<"missionClaims">, f
  * clears the rejection reason.
  */
 export const approve = mutation({
-  args: { claimId: v.id("missionClaims"), from: v.union(v.literal("pending"), v.literal("rejected")) },
+  args: {
+    claimId: v.id("missionClaims"),
+    from: v.union(v.literal("pending"), v.literal("rejected")),
+  },
   handler: async (ctx, { claimId, from }): Promise<null> => {
     const { user, claim } = await reviewableClaim(ctx, claimId, from);
-    if (from === "rejected") await ctx.db.patch("missionClaims", claimId, { rejectionReason: undefined });
+    if (from === "rejected")
+      await ctx.db.patch("missionClaims", claimId, { rejectionReason: undefined });
     await approveMissionClaim(ctx, claim, { reviewedBy: user._id, createdBy: user._id });
     return null;
   },
@@ -508,7 +533,11 @@ function claimNotes(claim: Doc<"missionClaims">) {
 }
 
 // The linked Entries that still exist, in link order, with their current status.
-async function linkedEntriesView(db: DatabaseReader, competition: Doc<"competitions">, entryIds: Id<"entries">[]) {
+async function linkedEntriesView(
+  db: DatabaseReader,
+  competition: Doc<"competitions">,
+  entryIds: Id<"entries">[],
+) {
   const linked = [];
   for (const entryId of entryIds) {
     const entry = await db.get("entries", entryId);
@@ -537,7 +566,9 @@ export const reviewQueue = query({
     const { page, hasMore } = await takePage(
       ctx.db
         .query("missionClaims")
-        .withIndex("by_competition_and_status", (q) => q.eq("competitionId", competitionId).eq("status", "pending")),
+        .withIndex("by_competition_and_status", (q) =>
+          q.eq("competitionId", competitionId).eq("status", "pending"),
+        ),
       clampLimit(limit, ENTRY_LIST_MAX),
       (claim) => (claim.teamId === ownTeamId ? null : claim),
     );
@@ -562,7 +593,11 @@ export const reviewQueue = query({
 
 // The Team whose Entries the caller may link: `named`, or their own, which
 // they are on or hold `review` on.
-async function linkingTeam(ctx: QueryCtx, competitionId: Id<"competitions">, named: Id<"teams"> | undefined) {
+async function linkingTeam(
+  ctx: QueryCtx,
+  competitionId: Id<"competitions">,
+  named: Id<"teams"> | undefined,
+) {
   const user = await requireUser(ctx);
   const grants = await loadGrants(ctx.db, user._id, competitionId);
   const competition = await ctx.db.get("competitions", competitionId);
@@ -586,7 +621,11 @@ function mayLinkFor(grants: LoadedGrants, teamId: Id<"teams">) {
  * named Team's. One row past the limit is read to learn whether more remain.
  */
 export const linkableEntries = query({
-  args: { competitionId: v.id("competitions"), teamId: v.optional(v.id("teams")), limit: v.number() },
+  args: {
+    competitionId: v.id("competitions"),
+    teamId: v.optional(v.id("teams")),
+    limit: v.number(),
+  },
   handler: async (ctx, { competitionId, teamId: named, limit }) => {
     const { competition, teamId } = await linkingTeam(ctx, competitionId, named);
 

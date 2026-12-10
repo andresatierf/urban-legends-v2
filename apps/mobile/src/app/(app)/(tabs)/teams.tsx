@@ -31,14 +31,22 @@ export default function Teams() {
   if (list === undefined) return <LoadingView />;
 
   const canCreate = canJoinTeams(competition.status, viewer);
-  const create = canCreate ? <LinkButton href="/teams/new" label={m["teams.create"]()} /> : undefined;
+  const create = canCreate ? (
+    <LinkButton href="/teams/new" label={m["teams.create"]()} />
+  ) : undefined;
 
   if (list.teams.length === 0) {
-    return <EmptyState title={m["teams.emptyTitle"]()} body={m["teams.emptyBody"]()} actions={create} />;
+    return (
+      <EmptyState title={m["teams.emptyTitle"]()} body={m["teams.emptyBody"]()} actions={create} />
+    );
   }
 
   return (
-    <ScrollView ref={scrollRef} className="flex-1 bg-background" contentContainerClassName="gap-3 p-6">
+    <ScrollView
+      ref={scrollRef}
+      className="flex-1 bg-background"
+      contentContainerClassName="gap-3 p-6"
+    >
       {create}
       {list.teams.map((row) => {
         const highlighted = isInvite(row, invite);
@@ -48,7 +56,9 @@ export default function Teams() {
             row={row}
             canJoin={canCreate}
             highlighted={highlighted}
-            onLayout={highlighted ? (y) => scrollRef.current?.scrollTo({ y, animated: true }) : undefined}
+            onLayout={
+              highlighted ? (y) => scrollRef.current?.scrollTo({ y, animated: true }) : undefined
+            }
           />
         );
       })}
@@ -84,7 +94,9 @@ function TeamRow({
             <Text className="font-sans text-muted-foreground">
               {m["teams.memberCount"]({ count: row.memberCount, max: row.max })}
             </Text>
-            <Text className="font-sans text-muted-foreground">{m[`teams.joinPolicy.${row.joinPolicy}`]()}</Text>
+            <Text className="font-sans text-muted-foreground">
+              {m[`teams.joinPolicy.${row.joinPolicy}`]()}
+            </Text>
           </View>
         </Pressable>
       </Link>
@@ -110,13 +122,15 @@ function RelationAction({ row }: { row: Row }) {
       />
     );
   }
-  if (relation.kind === "requested") return <RequestedActions joinRequestId={relation.joinRequestId} />;
+  if (relation.kind === "requested")
+    return <RequestedActions joinRequestId={relation.joinRequestId} />;
   return <SettledRelation kind={relation.kind} row={row} />;
 }
 
 // A relation with nothing pending: refused, already on the Team, or none yet.
 function SettledRelation({ kind, row }: { kind: "rejected" | "member" | "none"; row: Row }) {
-  if (kind === "rejected") return <Text className="font-sans text-muted-foreground">{m["teams.rejected"]()}</Text>;
+  if (kind === "rejected")
+    return <Text className="font-sans text-muted-foreground">{m["teams.rejected"]()}</Text>;
   if (kind === "member") return null;
   return <JoinOption row={row} />;
 }
@@ -125,12 +139,23 @@ function JoinOption({ row }: { row: Row }) {
   const [requesting, setRequesting] = useState(false);
   const option = joinOption(row);
 
-  if (option === "full") return <Text className="font-sans text-muted-foreground">{m["teams.full"]()}</Text>;
+  if (option === "full")
+    return <Text className="font-sans text-muted-foreground">{m["teams.full"]()}</Text>;
   if (option === "none") return null;
   return (
     <>
-      <ActionButton label={m["teams.requestToJoin"]()} variant="outline" onPress={() => setRequesting(true)} />
-      {requesting && <RequestSheet teamId={row.teamId} teamName={row.name} onClose={() => setRequesting(false)} />}
+      <ActionButton
+        label={m["teams.requestToJoin"]()}
+        variant="outline"
+        onPress={() => setRequesting(true)}
+      />
+      {requesting && (
+        <RequestSheet
+          teamId={row.teamId}
+          teamName={row.name}
+          onClose={() => setRequesting(false)}
+        />
+      )}
     </>
   );
 }

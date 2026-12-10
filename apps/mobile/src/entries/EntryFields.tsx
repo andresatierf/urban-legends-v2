@@ -36,8 +36,12 @@ export function EntryFields({
   const [picking, setPicking] = useState<"date" | "time" | null>(null);
   const set = (fields: Partial<EntryDraft>) => onChange({ ...value, ...fields });
   const shown = {
-    date: new Intl.DateTimeFormat(getLocale(), { dateStyle: "medium", timeZone }).format(value.occurredAt),
-    time: new Intl.DateTimeFormat(getLocale(), { timeStyle: "short", timeZone }).format(value.occurredAt),
+    date: new Intl.DateTimeFormat(getLocale(), { dateStyle: "medium", timeZone }).format(
+      value.occurredAt,
+    ),
+    time: new Intl.DateTimeFormat(getLocale(), { timeStyle: "short", timeZone }).format(
+      value.occurredAt,
+    ),
   };
   const whenButton = (mode: "date" | "time") => {
     const label = mode === "date" ? m["entry.date"]() : m["entry.time"]();
@@ -89,7 +93,9 @@ export function EntryFields({
             onClose={() => setPicking(null)}
           />
         )}
-        <Text className="font-sans text-sm text-muted-foreground">{m["competition.timesIn"]({ timezone: timeZone })}</Text>
+        <Text className="font-sans text-sm text-muted-foreground">
+          {m["competition.timesIn"]({ timezone: timeZone })}
+        </Text>
       </View>
 
       <View className="gap-2">
@@ -150,7 +156,10 @@ function WhenPicker({
   );
 }
 
-type Teammate = { userId: string; user: DeletedUser | { displayName: string; imageUrl?: string | undefined } };
+type Teammate = {
+  userId: string;
+  user: DeletedUser | { displayName: string; imageUrl?: string | undefined };
+};
 
 /**
  * Who took part, from the live Team: the viewer first and fixed, then a
@@ -195,8 +204,11 @@ export function RosterPicker({
   return (
     <View className="gap-2">
       <Text className={fieldLabel}>{label}</Text>
-      {viewer !== undefined && row(viewer, true, true, m["entry.you"]({ name: displayName(viewer.user) }))}
-      {teammates.map((member) => row(member, value.includes(member.userId), false, displayName(member.user)))}
+      {viewer !== undefined &&
+        row(viewer, true, true, m["entry.you"]({ name: displayName(viewer.user) }))}
+      {teammates.map((member) =>
+        row(member, value.includes(member.userId), false, displayName(member.user)),
+      )}
     </View>
   );
 }

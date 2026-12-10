@@ -4,7 +4,15 @@ import type { TestBackend } from "@urban-legends/backend/testing";
 import { act, fireEvent, waitFor, within } from "expo-router/testing-library";
 import { ScrollView } from "react-native";
 import { renderAt } from "./renderAt";
-import { nameUser, remember, seedAdjustment, seedMission, seedSeason, seedTeam, seedUser } from "./seed";
+import {
+  nameUser,
+  remember,
+  seedAdjustment,
+  seedMission,
+  seedSeason,
+  seedTeam,
+  seedUser,
+} from "./seed";
 
 // A Team 'Alpha' in the 2026 fixture's active Competition, with its Captain Al
 // and the viewer, member Sam, on the roster. Its rows are posted by the
@@ -25,7 +33,12 @@ async function seedAlpha(t: TestBackend) {
   const competitionId = await seedSeason(t, "2026");
   const al = await seedUser(t, "user_alpha", { firstName: "Al" });
   const sam = await seedUser(t, "user_sam", { firstName: "Sam" });
-  const alpha = await seedTeam(t, competitionId, { name: "Alpha", joinPolicy: "open", captainId: al, memberIds: [sam] });
+  const alpha = await seedTeam(t, competitionId, {
+    name: "Alpha",
+    joinPolicy: "open",
+    captainId: al,
+    memberIds: [sam],
+  });
   await remember(competitionId);
   return { competitionId, alpha, al, sam };
 }
@@ -58,7 +71,8 @@ async function ledgerRows(screen: Screen) {
   await screen.findAllByTestId(/^ledger-row-/);
   return screen.getAllByTestId(/^ledger-row-/);
 }
-const idsOf = (rows: Awaited<ReturnType<typeof ledgerRows>>) => rows.map((row) => row.props.testID as string);
+const idsOf = (rows: Awaited<ReturnType<typeof ledgerRows>>) =>
+  rows.map((row) => row.props.testID as string);
 // A count, not the rows: a failing poll would otherwise pretty-print the whole tree, for seconds.
 const rowCount = (screen: Screen) => screen.queryAllByTestId(/^ledger-row-/).length;
 
@@ -72,7 +86,11 @@ test("My Team lists its Ledger newest first: a Reversal, a User's penalty, and t
 
   expect(await screen.findByRole("header", { name: "Points history" })).toBeTruthy();
   const rows = await ledgerRows(screen);
-  expect(idsOf(rows)).toEqual([`ledger-row-${reversal}`, `ledger-row-${penalty}`, `ledger-row-${bonus}`]);
+  expect(idsOf(rows)).toEqual([
+    `ledger-row-${reversal}`,
+    `ledger-row-${penalty}`,
+    `ledger-row-${bonus}`,
+  ]);
   const [undo, fine, original] = rows.map((row) => within(row));
 
   expect(undo!.getByText("Team")).toBeTruthy();
@@ -111,9 +129,12 @@ test("a Mission row opens its MissionClaim", async () => {
         startsAt: 0,
         endsAt: Date.UTC(2099, 0, 1),
       });
-      claimId = await t
-        .withIdentity(MANAGER)
-        .mutation(api.missionClaims.record, { missionId, teamId: alpha, note: "Seen it.", linkedEntryIds: [] });
+      claimId = await t.withIdentity(MANAGER).mutation(api.missionClaims.record, {
+        missionId,
+        teamId: alpha,
+        note: "Seen it.",
+        linkedEntryIds: [],
+      });
     },
   });
 
@@ -176,20 +197,32 @@ test("a new Adjustment appears at the top without a reload", async () => {
 });
 
 test("?focus=ledger scrolls My Team to the Ledger once it is laid out", async () => {
-  const { screen } = await renderAt("/team?focus=ledger", { as: "user_sam", seed: seedPostedAndReversed });
+  const { screen } = await renderAt("/team?focus=ledger", {
+    as: "user_sam",
+    seed: seedPostedAndReversed,
+  });
 
   const ledger = await screen.findByTestId("team-ledger");
-  fireEvent(ledger, "layout", { nativeEvent: { layout: { x: 0, y: 640, width: 320, height: 400 } } });
+  fireEvent(ledger, "layout", {
+    nativeEvent: { layout: { x: 0, y: 640, width: 320, height: 400 } },
+  });
 
   expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ y: 640 }));
 });
 
 test("?focus=ledger scrolls once: a later layout (Show more, a new row) leaves the scroll alone", async () => {
-  const { screen } = await renderAt("/team?focus=ledger", { as: "user_sam", seed: seedPostedAndReversed });
+  const { screen } = await renderAt("/team?focus=ledger", {
+    as: "user_sam",
+    seed: seedPostedAndReversed,
+  });
 
   const ledger = await screen.findByTestId("team-ledger");
-  fireEvent(ledger, "layout", { nativeEvent: { layout: { x: 0, y: 640, width: 320, height: 400 } } });
-  fireEvent(ledger, "layout", { nativeEvent: { layout: { x: 0, y: 700, width: 320, height: 800 } } });
+  fireEvent(ledger, "layout", {
+    nativeEvent: { layout: { x: 0, y: 640, width: 320, height: 400 } },
+  });
+  fireEvent(ledger, "layout", {
+    nativeEvent: { layout: { x: 0, y: 700, width: 320, height: 800 } },
+  });
 
   expect(scrollTo).toHaveBeenCalledTimes(1);
   expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ y: 640 }));
@@ -199,7 +232,9 @@ test("without ?focus=ledger, My Team stays at the top", async () => {
   const { screen } = await renderAt("/team", { as: "user_sam", seed: seedPostedAndReversed });
 
   const ledger = await screen.findByTestId("team-ledger");
-  fireEvent(ledger, "layout", { nativeEvent: { layout: { x: 0, y: 640, width: 320, height: 400 } } });
+  fireEvent(ledger, "layout", {
+    nativeEvent: { layout: { x: 0, y: 640, width: 320, height: 400 } },
+  });
 
   expect(scrollTo).not.toHaveBeenCalled();
 });
@@ -210,9 +245,12 @@ test("tapping an adjustmentPosted inbox item lands on My Team, scrolled to the L
     seed: async (t) => {
       const { alpha, sam } = await seedAlpha(t);
       await nameUser(t, "user_sam", "Sam");
-      await t
-        .withIdentity(MANAGER)
-        .mutation(api.ledger.postAdjustment, { teamId: alpha, userId: sam, amount: 8, reason: "Helped a rival" });
+      await t.withIdentity(MANAGER).mutation(api.ledger.postAdjustment, {
+        teamId: alpha,
+        userId: sam,
+        amount: 8,
+        reason: "Helped a rival",
+      });
     },
   });
 
@@ -222,6 +260,8 @@ test("tapping an adjustmentPosted inbox item lands on My Team, scrolled to the L
   expect(screen.getSearchParams()).toEqual({ focus: "ledger" });
   const ledger = await screen.findByTestId("team-ledger");
   expect(await within(ledger).findByText("Helped a rival")).toBeTruthy();
-  fireEvent(ledger, "layout", { nativeEvent: { layout: { x: 0, y: 720, width: 320, height: 400 } } });
+  fireEvent(ledger, "layout", {
+    nativeEvent: { layout: { x: 0, y: 720, width: 320, height: 400 } },
+  });
   expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ y: 720 }));
 });

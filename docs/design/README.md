@@ -4,15 +4,15 @@ The locked design for Urban Legends on web and mobile: **modern, clean, quiet**,
 
 Decided on the [design system map](https://github.com/andresatierf/urban-legends-v2/issues/238). Each file links the tickets that hold the reasoning. Terms follow `CONTEXT.md`; product truth for design work is in [`PRODUCT.md`](../../PRODUCT.md).
 
-| File | What it fixes |
-|---|---|
-| [`principles.md`](principles.md) | The twelve rules that define "quiet", each with a check |
-| [`tokens.md`](tokens.md) | Every token in [`packages/tokens/tokens.css`](../../packages/tokens/tokens.css), its use, the per-app values and the contrast pairs |
-| [`components.md`](components.md) | The component inventory: primitives, patterns, domain components, shell |
-| [`accessibility-web.md`](accessibility-web.md) | The keyboard and focus contract every web screen honours |
-| [`accessibility-mobile.md`](accessibility-mobile.md) | The accessibility contract every mobile screen honours |
-| [`screens.md`](screens.md) | Per-screen-family direction, with the prototypes linked |
-| [`enforcement.md`](enforcement.md) | How AA and the contracts are kept from regressing, with the manual checklists |
+| File                                                 | What it fixes                                                                                                                       |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| [`principles.md`](principles.md)                     | The twelve rules that define "quiet", each with a check                                                                             |
+| [`tokens.md`](tokens.md)                             | Every token in [`packages/tokens/tokens.css`](../../packages/tokens/tokens.css), its use, the per-app values and the contrast pairs |
+| [`components.md`](components.md)                     | The component inventory: primitives, patterns, domain components, shell                                                             |
+| [`accessibility-web.md`](accessibility-web.md)       | The keyboard and focus contract every web screen honours                                                                            |
+| [`accessibility-mobile.md`](accessibility-mobile.md) | The accessibility contract every mobile screen honours                                                                              |
+| [`screens.md`](screens.md)                           | Per-screen-family direction, with the prototypes linked                                                                             |
+| [`enforcement.md`](enforcement.md)                   | How AA and the contracts are kept from regressing, with the manual checklists                                                       |
 
 Related decisions: [ADR-0005](../adr/0005-no-shared-ui-package-yet.md) (no shared UI package), [ADR-0008](../adr/0008-tailwind-v4-uniwind-and-shared-tokens.md) and [ADR-0012](../adr/0012-shared-tokens-beyond-colour.md) (shared tokens), [ADR-0013](../adr/0013-base-ui-form-controls-on-web.md) (Base UI form controls on web). Screen trees and navigation live in [`docs/layouts/`](../layouts/) and stand.
 
@@ -31,12 +31,12 @@ A jet-age ticket wallet, chosen in [Prototype: visual direction in light and dar
 
 The principles speak of an **accent** and a **danger** colour; the tokens keep shadcn's names because every shadcn and Base UI component reads them.
 
-| Principle term | Token | Note |
-|---|---|---|
-| accent (interactive, selected) | `--primary` | Buttons, links, focus ring, selection marks |
-| hover / highlight tint | `--accent` | Not the principle's accent: a neutral-blue tint for hover, highlighted items and the active rail link |
-| danger | `--destructive` | The VOID red; focus ring `--ring-danger` |
-| success, warning, info | `--success`, `--warning`, `--info` | Each with `-subtle` |
+| Principle term                 | Token                              | Note                                                                                                  |
+| ------------------------------ | ---------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| accent (interactive, selected) | `--primary`                        | Buttons, links, focus ring, selection marks                                                           |
+| hover / highlight tint         | `--accent`                         | Not the principle's accent: a neutral-blue tint for hover, highlighted items and the active rail link |
+| danger                         | `--destructive`                    | The VOID red; focus ring `--ring-danger`                                                              |
+| success, warning, info         | `--success`, `--warning`, `--info` | Each with `-subtle`                                                                                   |
 
 ## Platform split
 

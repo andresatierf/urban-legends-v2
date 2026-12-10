@@ -45,14 +45,18 @@ type LiveQuery = {
  * write through it, or through the returned `t`, re-runs every live query.
  * Pagination, optimistic updates and connection state are not implemented.
  */
-export function createTestClient(backend: TestBackend): { client: ConvexReactClient; t: TestBackend } {
+export function createTestClient(backend: TestBackend): {
+  client: ConvexReactClient;
+  t: TestBackend;
+} {
   const live = new Map<string, LiveQuery>();
   let identity: string | null = null;
   // Settled whenever no `setAuth` is in flight; every query run waits on it, so
   // nothing runs anonymously while a token is being fetched.
   let authReady: Promise<void> = Promise.resolve();
 
-  const current = (): Accessor => (identity === null ? backend : backend.withIdentity({ subject: identity }));
+  const current = (): Accessor =>
+    identity === null ? backend : backend.withIdentity({ subject: identity });
 
   async function run(key: string, entry: LiveQuery) {
     const runId = ++entry.runs;
@@ -126,8 +130,9 @@ export function createTestClient(backend: TestBackend): { client: ConvexReactCli
       };
     },
 
-    mutation: refreshing((mutation: FunctionReference<"mutation">, args: Record<string, Value> = {}) =>
-      current().mutation(mutation, args),
+    mutation: refreshing(
+      (mutation: FunctionReference<"mutation">, args: Record<string, Value> = {}) =>
+        current().mutation(mutation, args),
     ),
 
     action: refreshing((action: FunctionReference<"action">, args: Record<string, Value> = {}) =>

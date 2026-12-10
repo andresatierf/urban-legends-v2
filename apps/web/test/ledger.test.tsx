@@ -8,7 +8,14 @@ import { toast } from "sonner";
 import { afterEach, describe, expect, test } from "vitest";
 import { formatInstant } from "~/lib/datetime";
 import { renderAt } from "./renderAt";
-import { seedFixtures, seedFormerMember, seedReviewer, seedTeam, seedUser, setStatus } from "./seed";
+import {
+  seedFixtures,
+  seedFormerMember,
+  seedReviewer,
+  seedTeam,
+  seedUser,
+  setStatus,
+} from "./seed";
 
 afterEach(() => {
   toast.dismiss();
@@ -50,7 +57,10 @@ function userId(t: TestBackend, clerkUserId: string) {
 // Reviewer, and beside Night Owls an 'Alpha' with a member (Mia Costa) and a
 // former member (Leo Former), and a 'bravo'. Alpha's Ledger, oldest first:
 // `fillers` Team-wide +1s, a -7 'Penalty' on Mia, and its Reversal 'Wrong member'.
-function seeding({ status = "active", fillers = 2 }: { status?: CompetitionStatus; fillers?: number } = {}) {
+function seeding({
+  status = "active",
+  fillers = 2,
+}: { status?: CompetitionStatus; fillers?: number } = {}) {
   return async (t: TestBackend): Promise<Seeded> => {
     const ids = await seedFixtures(t);
     await seedUser(t, "user_plain");
@@ -69,7 +79,10 @@ function seeding({ status = "active", fillers = 2 }: { status?: CompetitionStatu
         updatedAt: 1000,
       });
     });
-    const former = await seedFormerMember(t, alpha, "user_alpha_former", { firstName: "Leo", lastName: "Former" });
+    const former = await seedFormerMember(t, alpha, "user_alpha_former", {
+      firstName: "Leo",
+      lastName: "Former",
+    });
 
     const creator = await userId(t, MANAGER);
     await t.run(async (ctx) => {
@@ -90,7 +103,10 @@ function seeding({ status = "active", fillers = 2 }: { status?: CompetitionStatu
       amount: -7,
       reason: "Penalty",
     });
-    await manager.mutation(api.ledger.reverseAdjustment, { ledgerId: penalty, reason: "Wrong member" });
+    await manager.mutation(api.ledger.reverseAdjustment, {
+      ledgerId: penalty,
+      reason: "Wrong member",
+    });
     await setStatus(t, ids.c2026, status);
     return { ...ids, alpha, bravo, member, former, penalty };
   };
@@ -109,10 +125,13 @@ const rowWith = (rows: HTMLElement[], text: string) => {
 
 describe("a Team's Ledger", () => {
   test("signed in, lists the rows newest first, a Reversal beside its Reversed original", async () => {
-    const { t, seeded } = await renderAt(({ c2026, alpha }: Seeded) => `/c/${c2026}/teams/${alpha}/entries`, {
-      as: "user_plain",
-      seed: seeding(),
-    });
+    const { t, seeded } = await renderAt(
+      ({ c2026, alpha }: Seeded) => `/c/${c2026}/teams/${alpha}/entries`,
+      {
+        as: "user_plain",
+        seed: seeding(),
+      },
+    );
 
     const rows = await ledgerRows();
     expect(rows).toHaveLength(4);
@@ -154,9 +173,12 @@ describe("a Team's Ledger", () => {
   });
 
   test("signed out, a sign-in prompt stands in for the rows", async () => {
-    const { seeded } = await renderAt(({ c2026, alpha }: Seeded) => `/c/${c2026}/teams/${alpha}/entries`, {
-      seed: seeding(),
-    });
+    const { seeded } = await renderAt(
+      ({ c2026, alpha }: Seeded) => `/c/${c2026}/teams/${alpha}/entries`,
+      {
+        seed: seeding(),
+      },
+    );
 
     const signIn = await (await mainSoon()).findByRole("link", { name: "Sign in" });
     expect(signIn.getAttribute("href")).toBe(
@@ -170,9 +192,12 @@ describe("a Team's Ledger", () => {
 
 describe("manage/ledger", () => {
   const called = (mutation: { mock: { calls: unknown[][] } }) =>
-    mutation.mock.calls.map(([reference]) => getFunctionName(reference as FunctionReference<"mutation">));
+    mutation.mock.calls.map(([reference]) =>
+      getFunctionName(reference as FunctionReference<"mutation">),
+    );
   const dialogClosed = () => waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-  const select = (field: HTMLElement, value: string) => fireEvent.change(field, { target: { value } });
+  const select = (field: HTMLElement, value: string) =>
+    fireEvent.change(field, { target: { value } });
   const optionNames = (field: HTMLElement) =>
     within(field)
       .getAllByRole("option")
@@ -266,7 +291,14 @@ describe("manage/ledger", () => {
     const post = await openPost();
     select(post.getByLabelText("Team"), seeded.alpha);
     const user = post.getByLabelText("User");
-    await waitFor(() => expect(optionNames(user)).toEqual(["Whole team", "Alpha Lead", "Deleted user 1", "Deleted user 2"]));
+    await waitFor(() =>
+      expect(optionNames(user)).toEqual([
+        "Whole team",
+        "Alpha Lead",
+        "Deleted user 1",
+        "Deleted user 2",
+      ]),
+    );
     const values = within(user)
       .getAllByRole("option")
       .slice(2)
@@ -283,7 +315,9 @@ describe("manage/ledger", () => {
     select(post.getByLabelText("User"), seeded.member);
     select(post.getByLabelText("Team"), seeded.bravo);
 
-    await waitFor(() => expect(optionNames(post.getByLabelText("User"))).toEqual(["Whole team", "bravo Lead"]));
+    await waitFor(() =>
+      expect(optionNames(post.getByLabelText("User"))).toEqual(["Whole team", "bravo Lead"]),
+    );
     expect((post.getByLabelText("User") as HTMLSelectElement).value).toBe("");
   });
 
@@ -294,7 +328,9 @@ describe("manage/ledger", () => {
     for (const amount of ["0", "1.5", "10001", "-10001", "", "1e3", "0x10", "+-5", "5."]) {
       fillPost(post, { amount, reason: "Fine" });
       expect(
-        await post.findByText("An adjustment needs a non-zero whole number of points, up to 10,000 either way."),
+        await post.findByText(
+          "An adjustment needs a non-zero whole number of points, up to 10,000 either way.",
+        ),
       ).toBeTruthy();
       expect(post.queryByText("A reason needs 1 to 200 characters.")).toBeNull();
     }
@@ -318,7 +354,8 @@ describe("manage/ledger", () => {
     // Struck from the roster history while the dialog was open.
     await t.run(async (ctx) => {
       const stints = await ctx.db.query("teamMembers").collect();
-      for (const stint of stints.filter((row) => row.userId === seeded.former)) await ctx.db.delete(stint._id);
+      for (const stint of stints.filter((row) => row.userId === seeded.former))
+        await ctx.db.delete(stint._id);
     });
     fillPost(post, { amount: "5", reason: "Bonus" });
 
@@ -347,7 +384,9 @@ describe("manage/ledger", () => {
     expect(reversed.getByText("Reversed")).toBeTruthy();
     expect(reversed.queryByRole("button", { name: "Reverse" })).toBeNull();
     expect(await main().findByText("1 point")).toBeTruthy();
-    expect((await rowsOf(t, seeded.alpha)).filter((row) => row.reason === "Double counted")).toHaveLength(1);
+    expect(
+      (await rowsOf(t, seeded.alpha)).filter((row) => row.reason === "Double counted"),
+    ).toHaveLength(1);
   });
 
   test("a stale second Reverse dialog is an alreadyReversed toast", async () => {
@@ -359,7 +398,9 @@ describe("manage/ledger", () => {
     // Reversed from another tab meanwhile.
     const fillerId = await t.run(async (ctx) => {
       const rows = await ctx.db.query("ledger").collect();
-      return rows.find((row) => row.source.kind === "adjustment" && row.source.reason === "Filler 1")!._id;
+      return rows.find(
+        (row) => row.source.kind === "adjustment" && row.source.reason === "Filler 1",
+      )!._id;
     });
     await t.withIdentity({ subject: MANAGER }).mutation(api.ledger.reverseAdjustment, {
       ledgerId: fillerId,
@@ -376,7 +417,9 @@ describe("manage/ledger", () => {
   test("a Reverse that fails for no known reason is a toast, and the dialog keeps the typed reason", async () => {
     const { mutation } = await openLedger();
 
-    fireEvent.click(rowWith(await ledgerRows(), "Filler 1").getByRole("button", { name: "Reverse" }));
+    fireEvent.click(
+      rowWith(await ledgerRows(), "Filler 1").getByRole("button", { name: "Reverse" }),
+    );
     const dialog = within(await screen.findByRole("dialog", { name: "Reverse this adjustment?" }));
     fireEvent.change(dialog.getByLabelText("Reason"), { target: { value: "Double counted" } });
     mutation.mockImplementationOnce(async () => {
@@ -392,7 +435,9 @@ describe("manage/ledger", () => {
   test("a Reverse with no reason is refused on its field", async () => {
     const { mutation } = await openLedger();
 
-    fireEvent.click(rowWith(await ledgerRows(), "Filler 1").getByRole("button", { name: "Reverse" }));
+    fireEvent.click(
+      rowWith(await ledgerRows(), "Filler 1").getByRole("button", { name: "Reverse" }),
+    );
     const dialog = within(await screen.findByRole("dialog", { name: "Reverse this adjustment?" }));
     fireEvent.click(dialog.getByRole("button", { name: "Reverse" }));
 
@@ -408,8 +453,13 @@ describe("manage/ledger", () => {
     const rows = await ledgerRows();
     // An Entry row names itself by its Tier label (here "Regular"), not its source.
     expect(rows.some((row) => within(row).queryByText("Regular") !== null)).toBe(true);
-    const reversible = rows.filter((row) => within(row).queryByRole("button", { name: "Reverse" }) !== null);
-    expect(reversible.map((row) => within(row).getByText(/^Filler/).textContent)).toEqual(["Filler 2", "Filler 1"]);
+    const reversible = rows.filter(
+      (row) => within(row).queryByRole("button", { name: "Reverse" }) !== null,
+    );
+    expect(reversible.map((row) => within(row).getByText(/^Filler/).textContent)).toEqual([
+      "Filler 2",
+      "Filler 1",
+    ]);
   });
 
   test("filters by Team and by source", async () => {
@@ -444,9 +494,11 @@ describe("manage/ledger", () => {
     filterTeam(seeded.alpha);
 
     // Before the new read lands: no Night Owls row, and the filters stay up.
-    expect(main().queryAllByRole("listitem").some((row) => within(row).queryByText("Night Owls") !== null)).toBe(
-      false,
-    );
+    expect(
+      main()
+        .queryAllByRole("listitem")
+        .some((row) => within(row).queryByText("Night Owls") !== null),
+    ).toBe(false);
     expect(main().getByLabelText("Team")).toBeTruthy();
     await waitFor(() => expect(listed().queryAllByText("Alpha").length).toBeGreaterThan(0));
     expect(listed().queryByText("Night Owls")).toBeNull();
@@ -455,16 +507,23 @@ describe("manage/ledger", () => {
   test("once ended, the Ledger is read-only: no Post and no Reverse", async () => {
     await openLedger(MANAGER, "ended");
 
-    expect(main().getByText("This competition has ended, so its ledger can no longer change.")).toBeTruthy();
+    expect(
+      main().getByText("This competition has ended, so its ledger can no longer change."),
+    ).toBeTruthy();
     expect(main().queryByRole("button", { name: "Post adjustment" })).toBeNull();
     expect(main().queryAllByRole("button", { name: "Reverse" })).toHaveLength(0);
     expect(main().getByText("Penalty")).toBeTruthy();
   });
 
   test("a Reviewer gets the forbidden page", async () => {
-    await renderAt(({ c2026 }: Seeded) => `/c/${c2026}/manage/ledger`, { as: "user_reviewer", seed: seeding() });
+    await renderAt(({ c2026 }: Seeded) => `/c/${c2026}/manage/ledger`, {
+      as: "user_reviewer",
+      seed: seeding(),
+    });
 
-    expect(await screen.findByRole("heading", { level: 1, name: "You can't open this page" })).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "You can't open this page" }),
+    ).toBeTruthy();
     expect(screen.queryByRole("list", { name: "Points history" })).toBeNull();
   });
 
@@ -478,9 +537,12 @@ describe("manage/ledger", () => {
         .first();
       return row!._id;
     });
-    const links = (await ledgerRows()).flatMap((row) => within(row).queryAllByRole("link", { name: "Regular" }));
+    const links = (await ledgerRows()).flatMap((row) =>
+      within(row).queryAllByRole("link", { name: "Regular" }),
+    );
     expect(links.length).toBeGreaterThan(0);
-    for (const link of links) expect(link.getAttribute("href")).toBe(`/c/${seeded.c2026}/entries/${entry}`);
+    for (const link of links)
+      expect(link.getAttribute("href")).toBe(`/c/${seeded.c2026}/entries/${entry}`);
   });
 
   test("an approved MissionClaim's row shows the Mission's title and links to the claim", async () => {
@@ -516,7 +578,9 @@ describe("manage/ledger", () => {
           });
           return { missionId, claimId };
         });
-        await t.withIdentity({ subject: MANAGER }).mutation(api.missionClaims.approve, { claimId, from: "pending" });
+        await t
+          .withIdentity({ subject: MANAGER })
+          .mutation(api.missionClaims.approve, { claimId, from: "pending" });
         return { ...ids, missionId, claimId };
       },
     });
@@ -539,8 +603,12 @@ describe("a Team's approved Entries", () => {
   type Approved = Seeded & { approved: Id<"entries">; pending: Id<"entries"> };
 
   async function upload(t: TestBackend, clerkUserId: string) {
-    const storageId = await t.run((ctx) => ctx.storage.store(new Blob([new Uint8Array(16)], { type: "image/jpeg" })));
-    await t.withIdentity({ subject: clerkUserId }).action(api.evidence.registerUpload, { storageId });
+    const storageId = await t.run((ctx) =>
+      ctx.storage.store(new Blob([new Uint8Array(16)], { type: "image/jpeg" })),
+    );
+    await t
+      .withIdentity({ subject: clerkUserId })
+      .action(api.evidence.registerUpload, { storageId });
     return [storageId];
   }
 
@@ -552,7 +620,12 @@ describe("a Team's approved Entries", () => {
   function seedingApproved({ older = 0 }: { older?: number } = {}) {
     return async (t: TestBackend): Promise<Approved> => {
       const seeded = await seeding()(t);
-      await t.run((ctx) => ctx.db.patch(seeded.c2026, { startsAt: Date.UTC(2026, 0, 1), endsAt: Date.UTC(2099, 0, 1) }));
+      await t.run((ctx) =>
+        ctx.db.patch(seeded.c2026, {
+          startsAt: Date.UTC(2026, 0, 1),
+          endsAt: Date.UTC(2099, 0, 1),
+        }),
+      );
       const captain = await userId(t, CAPTAIN);
       const mia = t.withIdentity({ subject: MEMBER });
       const approved = await mia.mutation(api.entries.create, {
@@ -593,13 +666,18 @@ describe("a Team's approved Entries", () => {
     };
   }
 
-  const approvedList = async () => (await mainSoon()).findByRole("list", { name: "Approved entries" });
-  const approvedRows = async () => within(await approvedList()).getAllByRole("listitem", { name: /Regular|Urban/ });
+  const approvedList = async () =>
+    (await mainSoon()).findByRole("list", { name: "Approved entries" });
+  const approvedRows = async () =>
+    within(await approvedList()).getAllByRole("listitem", { name: /Regular|Urban/ });
 
   test("signed out, lists the approved Entries with Tier, date, roster and points, and no Evidence", async () => {
-    const { seeded } = await renderAt(({ c2026, alpha }: Approved) => `/c/${c2026}/teams/${alpha}/entries`, {
-      seed: seedingApproved(),
-    });
+    const { seeded } = await renderAt(
+      ({ c2026, alpha }: Approved) => `/c/${c2026}/teams/${alpha}/entries`,
+      {
+        seed: seedingApproved(),
+      },
+    );
 
     const rows = await approvedRows();
     expect(rows.map((row) => row.getAttribute("aria-label"))).toEqual(["Regular"]);
@@ -617,12 +695,17 @@ describe("a Team's approved Entries", () => {
   });
 
   test("signed in, lists them above the Ledger, whose Entry rows show the Tier label and link to the Entry", async () => {
-    const { seeded } = await renderAt(({ c2026, alpha }: Approved) => `/c/${c2026}/teams/${alpha}/entries`, {
-      as: "user_plain",
-      seed: seedingApproved(),
-    });
+    const { seeded } = await renderAt(
+      ({ c2026, alpha }: Approved) => `/c/${c2026}/teams/${alpha}/entries`,
+      {
+        as: "user_plain",
+        seed: seedingApproved(),
+      },
+    );
 
-    expect((await approvedRows()).map((row) => row.getAttribute("aria-label"))).toEqual(["Regular"]);
+    expect((await approvedRows()).map((row) => row.getAttribute("aria-label"))).toEqual([
+      "Regular",
+    ]);
     const headings = main()
       .getAllByRole("heading", { level: 2 })
       .map((heading) => heading.textContent);
@@ -630,7 +713,9 @@ describe("a Team's approved Entries", () => {
     expect(headings.indexOf("Approved entries")).toBeLessThan(headings.indexOf("Points history"));
 
     // Mia's and Alpha Lead's Awards for the Entry, beside the seeded Adjustments.
-    const awards = (await ledgerRows()).filter((row) => within(row).queryByText("Regular") !== null);
+    const awards = (await ledgerRows()).filter(
+      (row) => within(row).queryByText("Regular") !== null,
+    );
     expect(awards).toHaveLength(2);
     for (const award of awards) {
       expect(within(award).getByRole("link", { name: "Regular" }).getAttribute("href")).toBe(
@@ -640,7 +725,9 @@ describe("a Team's approved Entries", () => {
   });
 
   test("a Team with no approved Entry says so", async () => {
-    await renderAt(({ c2026, alpha }: Seeded) => `/c/${c2026}/teams/${alpha}/entries`, { seed: seeding() });
+    await renderAt(({ c2026, alpha }: Seeded) => `/c/${c2026}/teams/${alpha}/entries`, {
+      seed: seeding(),
+    });
 
     expect(await (await mainSoon()).findByText("No approved entries yet")).toBeTruthy();
     expect(main().queryByRole("list", { name: "Approved entries" })).toBeNull();
@@ -657,7 +744,9 @@ describe("a Team's approved Entries", () => {
     const section = within(main().getByRole("region", { name: "Approved entries" }));
     fireEvent.click(section.getByRole("button", { name: "Show more" }));
 
-    await waitFor(() => expect(section.getAllByRole("listitem", { name: "Regular" })).toHaveLength(PAGE + 1));
+    await waitFor(() =>
+      expect(section.getAllByRole("listitem", { name: "Regular" })).toHaveLength(PAGE + 1),
+    );
     expect(main().getByText("Jan 2, 2026, 10:00 AM")).toBeTruthy();
     expect(section.queryByRole("button", { name: "Show more" })).toBeNull();
   });

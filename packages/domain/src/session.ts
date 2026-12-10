@@ -14,7 +14,9 @@ export type SessionState<Viewer> =
  * token and answers, so a signed-in page never flashes the anonymous
  * `signedOut` answer on the way.
  */
-export function sessionState<Viewer extends { session: "signedOut" | "provisioning" | "deleted" | "signedIn" }>({
+export function sessionState<
+  Viewer extends { session: "signedOut" | "provisioning" | "deleted" | "signedIn" },
+>({
   authLoaded,
   signedIn,
   convexLoading,
@@ -32,6 +34,8 @@ export function sessionState<Viewer extends { session: "signedOut" | "provisioni
   return { state: viewer.session as Exclude<Viewer["session"], "signedIn"> };
 }
 
-function isSignedIn<Viewer extends { session: string }>(viewer: Viewer): viewer is SignedIn<Viewer> {
+function isSignedIn<Viewer extends { session: string }>(
+  viewer: Viewer,
+): viewer is SignedIn<Viewer> {
   return viewer.session === "signedIn";
 }

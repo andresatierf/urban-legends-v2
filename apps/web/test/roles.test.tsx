@@ -22,7 +22,11 @@ async function openRoles(extra?: (t: TestBackend, seeded: Seeded) => Promise<unk
     as: CREATOR,
     seed: async (t) => {
       const ids = await seedFixtures(t);
-      const rita = await seedUser(t, "user_rita", { firstName: "Rita", lastName: "Reis", email: "rita@example.com" });
+      const rita = await seedUser(t, "user_rita", {
+        firstName: "Rita",
+        lastName: "Reis",
+        email: "rita@example.com",
+      });
       const seeded = { ...ids, rita };
       await extra?.(t, seeded);
       return seeded;
@@ -33,9 +37,19 @@ async function openRoles(extra?: (t: TestBackend, seeded: Seeded) => Promise<unk
   return rendered;
 }
 
-function grantRole(t: TestBackend, { c2026, rita }: Seeded, role: "reviewer" | "competition_manager") {
+function grantRole(
+  t: TestBackend,
+  { c2026, rita }: Seeded,
+  role: "reviewer" | "competition_manager",
+) {
   return t.run((ctx) =>
-    ctx.db.insert("competitionRoles", { userId: rita, competitionId: c2026, role, createdBy: rita, updatedAt: 1000 }),
+    ctx.db.insert("competitionRoles", {
+      userId: rita,
+      competitionId: c2026,
+      role,
+      createdBy: rita,
+      updatedAt: 1000,
+    }),
   );
 }
 
@@ -48,7 +62,8 @@ function ritaRoles(t: TestBackend, { c2026, rita }: Seeded) {
   );
 }
 
-const live = <Row extends { revokedAt?: number }>(rows: Row[]) => rows.filter((row) => row.revokedAt === undefined);
+const live = <Row extends { revokedAt?: number }>(rows: Row[]) =>
+  rows.filter((row) => row.revokedAt === undefined);
 
 // Rita can sit in both lists, so every lookup is scoped to one of them.
 const holders = () => within(screen.getByRole("list", { name: "People with a role" }));
@@ -57,7 +72,9 @@ const ritaHolder = () => within(holders().getByRole("group", { name: "Rita Reis"
 const roleSelect = () => ritaHolder().getByRole("combobox", { name: "Role" }) as HTMLSelectElement;
 
 function search(query: string) {
-  fireEvent.change(screen.getByRole("searchbox", { name: "Search by name or email" }), { target: { value: query } });
+  fireEvent.change(screen.getByRole("searchbox", { name: "Search by name or email" }), {
+    target: { value: query },
+  });
 }
 
 async function addRitaFromSearch() {
@@ -81,7 +98,10 @@ describe("the Roles page", COLD_START, () => {
     const rows = await ritaRoles(t, seeded);
     expect(rows).toHaveLength(1);
     expect(live(rows).map((row) => row.role)).toEqual(["reviewer"]);
-    expect((screen.getByRole("searchbox", { name: "Search by name or email" }) as HTMLInputElement).value).toBe("");
+    expect(
+      (screen.getByRole("searchbox", { name: "Search by name or email" }) as HTMLInputElement)
+        .value,
+    ).toBe("");
   });
 
   test("changing a holder's role revokes the old row and writes the new one", async () => {
@@ -97,7 +117,9 @@ describe("the Roles page", COLD_START, () => {
   });
 
   test("Revoke removes the holder and leaves no live row", async () => {
-    const { t, seeded } = await openRoles((t, seeded) => grantRole(t, seeded, "competition_manager"));
+    const { t, seeded } = await openRoles((t, seeded) =>
+      grantRole(t, seeded, "competition_manager"),
+    );
     await holders().findByRole("group", { name: "Rita Reis" });
 
     fireEvent.click(ritaHolder().getByRole("button", { name: "Revoke" }));

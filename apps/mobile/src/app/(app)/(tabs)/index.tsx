@@ -6,7 +6,10 @@ import { Link } from "expo-router";
 import type { ReactNode } from "react";
 import { Linking, Pressable, ScrollView, Text, View } from "react-native";
 import { formatInstant } from "../../../competition/format";
-import { type CompetitionRow, useCompetition } from "../../../competition/SelectedCompetitionProvider";
+import {
+  type CompetitionRow,
+  useCompetition,
+} from "../../../competition/SelectedCompetitionProvider";
 import {
   hasCompetitionRoleOrAdmin,
   homeCards,
@@ -30,10 +33,15 @@ export default function Home() {
   return (
     <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-4 p-6">
       <View className="gap-1">
-        <Text accessibilityRole="header" className="font-heading text-2xl font-semibold text-foreground">
+        <Text
+          accessibilityRole="header"
+          className="font-heading text-2xl font-semibold text-foreground"
+        >
           {competition.name}
         </Text>
-        <Text className="font-sans text-muted-foreground">{STATUS_LABEL[competition.status]()}</Text>
+        <Text className="font-sans text-muted-foreground">
+          {STATUS_LABEL[competition.status]()}
+        </Text>
       </View>
 
       <View className="gap-1">
@@ -44,9 +52,14 @@ export default function Home() {
           })}
         </Text>
         <Text className="font-sans text-foreground">
-          {m["competition.scoringWindow"]({ start: at(competition.startsAt), end: at(competition.endsAt) })}
+          {m["competition.scoringWindow"]({
+            start: at(competition.startsAt),
+            end: at(competition.endsAt),
+          })}
         </Text>
-        <Text className="font-sans text-muted-foreground">{m["competition.timesIn"]({ timezone })}</Text>
+        <Text className="font-sans text-muted-foreground">
+          {m["competition.timesIn"]({ timezone })}
+        </Text>
       </View>
 
       <MembershipCard competition={competition} viewer={viewer} />
@@ -63,7 +76,8 @@ export default function Home() {
 // Reviewing and managing live on the web; the phone only points there.
 function OpenOnWeb({ competitionId }: { competitionId: Id<"competitions"> }) {
   // Static `process.env.EXPO_PUBLIC_*` access: Expo inlines only that exact form.
-  const openOnWeb = () => void Linking.openURL(`${process.env.EXPO_PUBLIC_WEB_URL}/c/${competitionId}`);
+  const openOnWeb = () =>
+    void Linking.openURL(`${process.env.EXPO_PUBLIC_WEB_URL}/c/${competitionId}`);
 
   return (
     <View className="gap-2 rounded-lg border border-border bg-card p-4">
@@ -77,13 +91,21 @@ function OpenOnWeb({ competitionId }: { competitionId: Id<"competitions"> }) {
 
 // The viewer's own Team, or for a Spectator the way into one while registration
 // is open and a read-only line after it. Nothing until the Membership is known.
-function MembershipCard({ competition, viewer }: { competition: CompetitionRow; viewer: Viewer | undefined }) {
+function MembershipCard({
+  competition,
+  viewer,
+}: {
+  competition: CompetitionRow;
+  viewer: Viewer | undefined;
+}) {
   const membership = membershipIn(viewer);
   const teamId = teamIdIn(viewer);
   if (membership === undefined) return null;
   if (teamId !== undefined) return <TeamCard teamId={teamId} captain={membership === "captain"} />;
   if (competition.status !== "registration") {
-    return <Text className="font-sans text-muted-foreground">{m["overview.spectatorReadOnly"]()}</Text>;
+    return (
+      <Text className="font-sans text-muted-foreground">{m["overview.spectatorReadOnly"]()}</Text>
+    );
   }
   return <JoinCard competitionId={competition._id} />;
 }
@@ -97,7 +119,9 @@ function JoinCard({ competitionId }: { competitionId: Id<"competitions"> }) {
   return (
     <View className="gap-3 rounded-lg border border-border bg-card p-4">
       <View className="gap-1">
-        <Text className="font-sans font-medium text-card-foreground">{m["overview.joinTitle"]()}</Text>
+        <Text className="font-sans font-medium text-card-foreground">
+          {m["overview.joinTitle"]()}
+        </Text>
         <Text className="font-sans text-muted-foreground">{m["overview.joinBody"]()}</Text>
       </View>
       <PendingList heading={m["overview.invitesHeading"]()}>
@@ -134,7 +158,15 @@ function PendingList({ heading, children }: { heading: string; children: ReactNo
   );
 }
 
-function PendingTeam({ testID, name, children }: { testID: string; name: string; children: ReactNode }) {
+function PendingTeam({
+  testID,
+  name,
+  children,
+}: {
+  testID: string;
+  name: string;
+  children: ReactNode;
+}) {
   return (
     <View testID={testID} className="gap-2 rounded-md border border-border p-3">
       <Text className="font-sans font-medium text-card-foreground">{name}</Text>
@@ -155,7 +187,10 @@ function NeedsYou({ teamId }: { teamId: Id<"teams"> }) {
       <Text accessibilityRole="header" className="font-sans font-medium text-card-foreground">
         {m["home.needsYou"]()}
       </Text>
-      <LinkButton href="/team" label={m["home.pendingRequests"]({ count: pending.requests.length })} />
+      <LinkButton
+        href="/team"
+        label={m["home.pendingRequests"]({ count: pending.requests.length })}
+      />
     </View>
   );
 }
@@ -164,7 +199,11 @@ function NeedsYou({ teamId }: { teamId: Id<"teams"> }) {
 // Entries still missing their Fulfilment, each opening Fulfil Participation.
 // Mounted only with a live Team, since listForTeam refuses anyone without one.
 function EntriesNeedingYou({ competition }: { competition: CompetitionRow }) {
-  const page = useQuery(api.entries.listForTeam, { competitionId: competition._id, filter: "needsMe", limit: 3 });
+  const page = useQuery(api.entries.listForTeam, {
+    competitionId: competition._id,
+    filter: "needsMe",
+    limit: 3,
+  });
   if (page === undefined || page.rows.length === 0) return null;
 
   return (
@@ -192,7 +231,10 @@ function EntriesNeedingYou({ competition }: { competition: CompetitionRow }) {
           </Link>
         );
       })}
-      <LinkButton href={{ pathname: "/entries", params: { needsMe: "1" } }} label={m["entry.seeAll"]()} />
+      <LinkButton
+        href={{ pathname: "/entries", params: { needsMe: "1" } }}
+        label={m["entry.seeAll"]()}
+      />
     </View>
   );
 }

@@ -52,7 +52,9 @@ function LocaleSync() {
     }
     if (written.current === userId) return;
     written.current = userId;
-    updateProfile({ locale: getLocale() }).catch((error: unknown) => console.error("storing the locale failed", error));
+    updateProfile({ locale: getLocale() }).catch((error: unknown) =>
+      console.error("storing the locale failed", error),
+    );
   }, [userId, locale, updateProfile]);
 
   return null;

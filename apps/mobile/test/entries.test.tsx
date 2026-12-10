@@ -27,7 +27,9 @@ async function seedNightOwls(t: TestBackend): Promise<Season> {
   await nameUser(t, "user_2026_captain", "Casey");
   await nameUser(t, "user_2026_member", "Morgan");
   await remember(competitionId);
-  const team = await t.run(async (ctx) => (await ctx.db.query("teams").collect()).find((row) => row.name === "Night Owls"));
+  const team = await t.run(async (ctx) =>
+    (await ctx.db.query("teams").collect()).find((row) => row.name === "Night Owls"),
+  );
   const approved = await t.run(async (ctx) => (await ctx.db.query("entries").collect())[0]);
   return {
     competitionId,
@@ -83,8 +85,12 @@ test("the Entries tab lists the Team's Entries newest first, with status, roster
   expect(open.getByText("Urban Sports")).toBeTruthy();
   expect(open.getByText("Incomplete")).toBeTruthy();
   expect(open.getByText(/Oct 1, 2026/)).toBeTruthy();
-  expect(within(open.getByTestId(`fulfilment-${seeded!.caseyId}`)).getByText("Fulfilled")).toBeTruthy();
-  expect(within(open.getByTestId(`fulfilment-${seeded!.morganId}`)).getByText("Waiting")).toBeTruthy();
+  expect(
+    within(open.getByTestId(`fulfilment-${seeded!.caseyId}`)).getByText("Fulfilled"),
+  ).toBeTruthy();
+  expect(
+    within(open.getByTestId(`fulfilment-${seeded!.morganId}`)).getByText("Waiting"),
+  ).toBeTruthy();
 
   const rejected = within(screen.getByTestId(`entry-${rejectedId}`));
   expect(rejected.getByText("Rejected")).toBeTruthy();
@@ -112,7 +118,10 @@ test("Needs me keeps only the open Entries waiting on the viewer's Fulfilment, a
 });
 
 test("with nothing waiting on the viewer, Needs me says so", async () => {
-  const { screen } = await renderAt("/entries?needsMe=1", { as: "user_2026_captain", seed: seedOpenWork });
+  const { screen } = await renderAt("/entries?needsMe=1", {
+    as: "user_2026_captain",
+    seed: seedOpenWork,
+  });
 
   expect(await screen.findByText("Nothing is waiting on your evidence.")).toBeTruthy();
   expect(screen.queryAllByTestId(/^entry-/)).toHaveLength(0);
@@ -125,7 +134,12 @@ test("Show more loads the next page and goes once nothing is left", async () => 
       const { teamId, morganId } = await seedNightOwls(t);
       // Ten more beside the fixture's one: a page and one over.
       for (let day = 1; day <= 10; day++) {
-        await seedEntry(t, { teamId, occurredAt: at(10, day), status: "pending", roster: [{ userId: morganId, evidence: 1 }] });
+        await seedEntry(t, {
+          teamId,
+          occurredAt: at(10, day),
+          status: "pending",
+          roster: [{ userId: morganId, evidence: 1 }],
+        });
       }
     },
   });
@@ -166,7 +180,9 @@ test("a member sees an open Entry's roster, status and Evidence, and can fulfil 
 
   const casey = within(screen.getByTestId(`fulfilment-${seeded!.caseyId}`));
   expect(casey.getByText("Fulfilled")).toBeTruthy();
-  await waitFor(() => expect(casey.getAllByRole("link", { name: /^Open evidence/ })).toHaveLength(2));
+  await waitFor(() =>
+    expect(casey.getAllByRole("link", { name: /^Open evidence/ })).toHaveLength(2),
+  );
   const morgan = within(screen.getByTestId(`fulfilment-${seeded!.morganId}`));
   expect(morgan.getByText("Waiting")).toBeTruthy();
   expect(morgan.queryAllByRole("link", { name: /^Open evidence/ })).toHaveLength(0);
@@ -176,7 +192,10 @@ test("a member sees an open Entry's roster, status and Evidence, and can fulfil 
 });
 
 test("a rejected Entry shows its reason and offers nothing to fulfil or replace", async () => {
-  const { screen } = await renderAt((s) => `/entries/${s!.rejectedId}`, { as: "user_2026_member", seed: seedOpenWork });
+  const { screen } = await renderAt((s) => `/entries/${s!.rejectedId}`, {
+    as: "user_2026_member",
+    seed: seedOpenWork,
+  });
 
   expect(await screen.findByText("Reason: The photos are too blurry.")).toBeTruthy();
   expect(screen.getByText("Rejected")).toBeTruthy();
@@ -185,7 +204,10 @@ test("a rejected Entry shows its reason and offers nothing to fulfil or replace"
 });
 
 test("an open Entry's fulfilled member can replace their Evidence", async () => {
-  const { screen } = await renderAt((s) => `/entries/${s!.openId}`, { as: "user_2026_captain", seed: seedOpenWork });
+  const { screen } = await renderAt((s) => `/entries/${s!.openId}`, {
+    as: "user_2026_captain",
+    seed: seedOpenWork,
+  });
 
   expect(await screen.findByRole("link", { name: "Replace evidence" })).toBeTruthy();
   expect(screen.queryByRole("link", { name: "Fulfil" })).toBeNull();
@@ -205,8 +227,12 @@ test("a stranger sees an approved Entry's roster and status, but no Evidence", a
   expect(await screen.findByRole("header", { name: "Regular" })).toBeTruthy();
   expect(screen.getByText("Approved")).toBeTruthy();
   expect(screen.getByText("Sunrise 5k along the river.")).toBeTruthy();
-  expect(within(screen.getByTestId(`fulfilment-${seeded!.caseyId}`)).getByText("Fulfilled")).toBeTruthy();
-  expect(within(screen.getByTestId(`fulfilment-${seeded!.morganId}`)).getByText("Fulfilled")).toBeTruthy();
+  expect(
+    within(screen.getByTestId(`fulfilment-${seeded!.caseyId}`)).getByText("Fulfilled"),
+  ).toBeTruthy();
+  expect(
+    within(screen.getByTestId(`fulfilment-${seeded!.morganId}`)).getByText("Fulfilled"),
+  ).toBeTruthy();
   expect(screen.queryAllByRole("link", { name: /^Open evidence/ })).toHaveLength(0);
   expect(screen.queryByRole("link", { name: "Fulfil" })).toBeNull();
   expect(screen.queryByRole("link", { name: "Replace evidence" })).toBeNull();
@@ -290,7 +316,9 @@ test("a thumbnail opens the Evidence viewer with that image", async () => {
   fireEvent.press(await casey.findByRole("link", { name: "Open evidence 1" }));
 
   const evidence = await act(() =>
-    t.run(async (ctx) => (await ctx.db.query("evidence").collect()).find((row) => row.createdBy === seeded!.caseyId)!),
+    t.run(async (ctx) =>
+      (await ctx.db.query("evidence").collect()).find((row) => row.createdBy === seeded!.caseyId)!,
+    ),
   );
   await waitFor(() => expect(screen.getPathname()).toBe(`/evidence/${evidence._id}`));
   const url = await act(() => t.run((ctx) => ctx.storage.getUrl(evidence.storageId)));
@@ -299,15 +327,18 @@ test("a thumbnail opens the Evidence viewer with that image", async () => {
 });
 
 test("the Evidence viewer says so when the image is gone", async () => {
-  const { screen } = await renderAt<{ evidenceId: Id<"evidence"> }>((s) => `/evidence/${s!.evidenceId}`, {
-    as: "user_2026_member",
-    seed: async (t) => {
-      await seedNightOwls(t);
-      const evidence = (await t.run((ctx) => ctx.db.query("evidence").first()))!;
-      await t.run((ctx) => ctx.storage.delete(evidence.storageId));
-      return { evidenceId: evidence._id };
+  const { screen } = await renderAt<{ evidenceId: Id<"evidence"> }>(
+    (s) => `/evidence/${s!.evidenceId}`,
+    {
+      as: "user_2026_member",
+      seed: async (t) => {
+        await seedNightOwls(t);
+        const evidence = (await t.run((ctx) => ctx.db.query("evidence").first()))!;
+        await t.run((ctx) => ctx.storage.delete(evidence.storageId));
+        return { evidenceId: evidence._id };
+      },
     },
-  });
+  );
 
   expect(await screen.findByText("This image is no longer available.")).toBeTruthy();
 });

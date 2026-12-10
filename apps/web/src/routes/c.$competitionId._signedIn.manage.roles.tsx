@@ -27,7 +27,8 @@ const ROLES = Object.keys(ROLE_NAME) as Role[];
 const sectionHeading = "font-heading text-lg font-semibold";
 const input =
   "h-9 w-full max-w-sm rounded-md border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30";
-const row = "flex flex-wrap items-center justify-between gap-3 rounded-md p-3 ring-1 ring-foreground/10";
+const row =
+  "flex flex-wrap items-center justify-between gap-3 rounded-md p-3 ring-1 ring-foreground/10";
 
 // Nothing checks the status: roles stay editable once a Competition has ended.
 // Every control reads the live list, so a refused write snaps it back by itself.
@@ -44,7 +45,13 @@ function Roles() {
   );
 }
 
-function Holders({ competitionId, holders }: { competitionId: Id<"competitions">; holders: Holder[] | undefined }) {
+function Holders({
+  competitionId,
+  holders,
+}: {
+  competitionId: Id<"competitions">;
+  holders: Holder[] | undefined;
+}) {
   const set = useMutation(api.competitionRoles.set);
   const revoke = useMutation(api.competitionRoles.revoke);
   const headingId = useId();
@@ -67,11 +74,15 @@ function Holders({ competitionId, holders }: { competitionId: Id<"competitions">
                 <RoleSelect
                   label={m["roles.role"]()}
                   value={holder.role}
-                  onChange={(role) => set({ competitionId, userId: holder.userId, role }).catch(toastRefusal)}
+                  onChange={(role) =>
+                    set({ competitionId, userId: holder.userId, role }).catch(toastRefusal)
+                  }
                 />
                 <Button
                   variant="outline"
-                  onClick={() => revoke({ competitionId, userId: holder.userId }).catch(toastRefusal)}
+                  onClick={() =>
+                    revoke({ competitionId, userId: holder.userId }).catch(toastRefusal)
+                  }
                 >
                   {m["roles.revoke"]()}
                 </Button>
@@ -86,11 +97,20 @@ function Holders({ competitionId, holders }: { competitionId: Id<"competitions">
 
 // Holders are left out of the results: their role changes with their own select,
 // so Add never silently changes one.
-function AddPerson({ competitionId, holders }: { competitionId: Id<"competitions">; holders: Holder[] | undefined }) {
+function AddPerson({
+  competitionId,
+  holders,
+}: {
+  competitionId: Id<"competitions">;
+  holders: Holder[] | undefined;
+}) {
   const set = useMutation(api.competitionRoles.set);
   const [query, setQuery] = useState("");
   const [role, setRole] = useState<Role>("reviewer");
-  const found = useQuery(api.competitionRoles.searchUsers, query.trim() === "" ? "skip" : { competitionId, query });
+  const found = useQuery(
+    api.competitionRoles.searchUsers,
+    query.trim() === "" ? "skip" : { competitionId, query },
+  );
   const headingId = useId();
   const searchId = useId();
 
@@ -142,7 +162,9 @@ function Person({ person }: { person: { displayName: string; email?: string } })
   return (
     <div className="flex min-w-0 flex-col gap-1">
       <UserIdentity user={person} />
-      {person.email !== undefined && <p className="truncate text-sm text-muted-foreground">{person.email}</p>}
+      {person.email !== undefined && (
+        <p className="truncate text-sm text-muted-foreground">{person.email}</p>
+      )}
     </div>
   );
 }

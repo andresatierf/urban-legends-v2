@@ -63,7 +63,13 @@ export function RowAction({ team }: { team: TeamRow }) {
   return <RequestDialog teamId={team.teamId} name={team.name} />;
 }
 
-function Answer({ joinRequestId, rejectLabel }: { joinRequestId: JoinRequestId; rejectLabel: string }) {
+function Answer({
+  joinRequestId,
+  rejectLabel,
+}: {
+  joinRequestId: JoinRequestId;
+  rejectLabel: string;
+}) {
   const accept = useMutation(api.joinRequests.accept);
   const reject = useMutation(api.joinRequests.reject);
   const [pending, run] = usePendingWrite();
@@ -72,7 +78,11 @@ function Answer({ joinRequestId, rejectLabel }: { joinRequestId: JoinRequestId; 
       <Button disabled={pending} onClick={() => run(() => accept({ joinRequestId }))}>
         {m["teams.accept"]()}
       </Button>
-      <Button variant="outline" disabled={pending} onClick={() => run(() => reject({ joinRequestId }))}>
+      <Button
+        variant="outline"
+        disabled={pending}
+        onClick={() => run(() => reject({ joinRequestId }))}
+      >
         {rejectLabel}
       </Button>
     </div>
@@ -94,12 +104,15 @@ export function CancelRequest({ joinRequestId }: { joinRequestId: JoinRequestId 
   const cancel = useMutation(api.joinRequests.cancel);
   const [pending, run] = usePendingWrite();
   return (
-    <Button variant="outline" disabled={pending} onClick={() => run(() => cancel({ joinRequestId }))}>
+    <Button
+      variant="outline"
+      disabled={pending}
+      onClick={() => run(() => cancel({ joinRequestId }))}
+    >
       {m["common.cancel"]()}
     </Button>
   );
 }
-
 
 /** The inline refusal for a JoinRequest message, checked trimmed as the server counts it. */
 export function messageError(raw: string): string | null {
@@ -147,7 +160,12 @@ export function MessageField({
 function RequestDialog({ teamId, name }: { teamId: Id<"teams">; name: string }) {
   const [open, setOpen] = useState(false);
   return (
-    <FormDialog trigger={m["teams.request"]()} title={m["teams.requestTitle"]({ name })} open={open} onOpenChange={setOpen}>
+    <FormDialog
+      trigger={m["teams.request"]()}
+      title={m["teams.requestTitle"]({ name })}
+      open={open}
+      onOpenChange={setOpen}
+    >
       <RequestForm teamId={teamId} onDone={() => setOpen(false)} />
     </FormDialog>
   );

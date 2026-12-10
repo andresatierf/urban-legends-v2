@@ -14,12 +14,12 @@ a headless machine can take it. The i18next fallback named in [#41](https://gith
 is not needed. Nothing found here forces a workaround; the adjustments below are
 configuration, not escape hatches.
 
-| Step | Result |
-| --- | --- |
-| 1. Hermes / `import.meta` | **Pass.** No `import.meta` anywhere in the compiled output or in the Metro bundle; hermesc compiled the whole bundle to bytecode. |
-| 2. `Intl.PluralRules` polyfill | **Pass, simulated.** `polyfill-force.js` + `en`/`pt` data restores correct `one`/`other` for both locales. Not yet run on a real device. |
-| 3. Convex runtime | **Pass, better than expected.** The default runtime has `Intl.PluralRules`, `DateTimeFormat` and `NumberFormat`, with real `pt` data. No backend polyfill needed. |
-| 4. Expo bundling | **Pass.** `@urban-legends/i18n` resolves through Metro with Bun workspaces, no resolver changes. |
+| Step                           | Result                                                                                                                                                            |
+| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1. Hermes / `import.meta`      | **Pass.** No `import.meta` anywhere in the compiled output or in the Metro bundle; hermesc compiled the whole bundle to bytecode.                                 |
+| 2. `Intl.PluralRules` polyfill | **Pass, simulated.** `polyfill-force.js` + `en`/`pt` data restores correct `one`/`other` for both locales. Not yet run on a real device.                          |
+| 3. Convex runtime              | **Pass, better than expected.** The default runtime has `Intl.PluralRules`, `DateTimeFormat` and `NumberFormat`, with real `pt` data. No backend polyfill needed. |
+| 4. Expo bundling               | **Pass.** `@urban-legends/i18n` resolves through Metro with Bun workspaces, no resolver changes.                                                                  |
 
 ## What was built
 
@@ -69,10 +69,10 @@ Simulated by deleting `Intl.PluralRules` from a live VM and importing the messag
 - Before the polyfill: `TypeError: undefined is not a constructor (evaluating 'new Intl.PluralRules(locale, options)')`. It throws at **call** time, not import time, because `registry.js` only touches `Intl` inside function bodies. A missing polyfill therefore fails on the first plural rendered, not at startup.
 - After `@formatjs/intl-pluralrules/polyfill-force.js` + `locale-data/en.js` + `locale-data/pt.js`: `Intl.PluralRules.polyfilled === true` and every case is right.
 
-| locale | count 0 | count 1 | count 4 |
-| --- | --- | --- | --- |
-| `en` | 0 members | 1 member | 4 members |
-| `pt` | 0 membro | 1 membro | 4 membros |
+| locale | count 0   | count 1  | count 4   |
+| ------ | --------- | -------- | --------- |
+| `en`   | 0 members | 1 member | 4 members |
+| `pt`   | 0 membro  | 1 membro | 4 membros |
 
 `pt` selects `one` for zero — that is correct CLDR, and it is the kind of thing that looks
 like a bug in review. Worth a line in the spec so nobody "fixes" it.

@@ -31,7 +31,11 @@ type World = Awaited<ReturnType<typeof seedFixtures>> & {
 async function seedWorld(t: TestBackend): Promise<World> {
   const ids = await seedFixtures(t);
   await t.run((ctx) =>
-    ctx.db.patch(ids.c2026, { startsAt: Date.UTC(2026, 0, 1), endsAt: Date.UTC(2099, 0, 1), status: "active" }),
+    ctx.db.patch(ids.c2026, {
+      startsAt: Date.UTC(2026, 0, 1),
+      endsAt: Date.UTC(2099, 0, 1),
+      status: "active",
+    }),
   );
   const alpha = await seedTeam(t, ids.c2026, "Alpha", { memberClerkIds: [SAM] });
   const bravo = await seedTeam(t, ids.c2026, "Bravo");
@@ -49,8 +53,12 @@ async function seedWorld(t: TestBackend): Promise<World> {
 async function upload(t: TestBackend, clerkUserId: string, count: number) {
   const ids: Id<"_storage">[] = [];
   for (let i = 0; i < count; i++) {
-    const storageId = await t.run((ctx) => ctx.storage.store(new Blob([new Uint8Array(16)], { type: "image/jpeg" })));
-    await t.withIdentity({ subject: clerkUserId }).action(api.evidence.registerUpload, { storageId });
+    const storageId = await t.run((ctx) =>
+      ctx.storage.store(new Blob([new Uint8Array(16)], { type: "image/jpeg" })),
+    );
+    await t
+      .withIdentity({ subject: clerkUserId })
+      .action(api.evidence.registerUpload, { storageId });
     ids.push(storageId);
   }
   return ids;
@@ -140,10 +148,16 @@ describe("the review queue", () => {
   });
 
   test("a Reviewer who plays is not offered their own Team's Entries", async () => {
-    await renderAt(({ c2026 }: World) => `/c/${c2026}/review/entries`, { as: SAM, seed: seedQueue });
+    await renderAt(({ c2026 }: World) => `/c/${c2026}/review/entries`, {
+      as: SAM,
+      seed: seedQueue,
+    });
 
     await (await mainSoon()).findByRole("list", { name: "Entries to review" });
-    expect(queueRows().map((row) => within(row).getByRole("link").textContent)).toEqual(["Regular", "Urban Sports"]);
+    expect(queueRows().map((row) => within(row).getByRole("link").textContent)).toEqual([
+      "Regular",
+      "Urban Sports",
+    ]);
     expect(main().queryByText("Alpha")).toBeNull();
   });
 
@@ -162,7 +176,10 @@ describe("the review queue", () => {
   });
 
   test("an empty queue says so", async () => {
-    await renderAt(({ c2026 }: World) => `/c/${c2026}/review/entries`, { as: REVIEWER, seed: seedWorld });
+    await renderAt(({ c2026 }: World) => `/c/${c2026}/review/entries`, {
+      as: REVIEWER,
+      seed: seedWorld,
+    });
 
     expect(await (await mainSoon()).findByText("Nothing to review")).toBeTruthy();
   });
@@ -195,25 +212,43 @@ describe("reviewing on the Entry detail", () => {
   // on Mar 12 that Sam has fulfilled too, so pending and group.
   async function seedPending(t: TestBackend): Promise<Seeded> {
     const world = await seedWorld(t);
-    const solo = await recordEntry(t, ALPHA_LEAD, world.c2026, { occurredAt: march(10), tier: "urbanSports" });
-    const withSam = await recordEntry(t, ALPHA_LEAD, world.c2026, { occurredAt: march(12), roster: [world.samId] });
+    const solo = await recordEntry(t, ALPHA_LEAD, world.c2026, {
+      occurredAt: march(10),
+      tier: "urbanSports",
+    });
+    const withSam = await recordEntry(t, ALPHA_LEAD, world.c2026, {
+      occurredAt: march(12),
+      roster: [world.samId],
+    });
     const storageIds = await upload(t, SAM, 1);
-    await t.withIdentity({ subject: SAM }).mutation(api.entries.fulfil, { entryId: withSam, storageIds });
+    await t
+      .withIdentity({ subject: SAM })
+      .mutation(api.entries.fulfil, { entryId: withSam, storageIds });
     return { ...world, solo, withSam };
   }
 
   /** `seedPending`, with the solo Entry approved by the Reviewer. */
   async function seedApproved(t: TestBackend): Promise<Seeded> {
     const seeded = await seedPending(t);
-    await t.withIdentity({ subject: REVIEWER }).mutation(api.entries.approve, { entryId: seeded.solo, from: "pending" });
+    await t
+      .withIdentity({ subject: REVIEWER })
+      .mutation(api.entries.approve, { entryId: seeded.solo, from: "pending" });
     return seeded;
   }
 
-  function openAt(entry: "solo" | "withSam", seed: (t: TestBackend) => Promise<Seeded>, as = REVIEWER) {
-    return renderAt((seeded: Seeded) => `/c/${seeded.c2026}/entries/${seeded[entry]}`, { as, seed });
+  function openAt(
+    entry: "solo" | "withSam",
+    seed: (t: TestBackend) => Promise<Seeded>,
+    as = REVIEWER,
+  ) {
+    return renderAt((seeded: Seeded) => `/c/${seeded.c2026}/entries/${seeded[entry]}`, {
+      as,
+      seed,
+    });
   }
 
-  const entryOf = (t: TestBackend, entryId: Id<"entries">) => t.run((ctx) => ctx.db.get("entries", entryId));
+  const entryOf = (t: TestBackend, entryId: Id<"entries">) =>
+    t.run((ctx) => ctx.db.get("entries", entryId));
   const reviewActions = () => main().getByRole("group", { name: "Review" });
 
   test("approving shows what it awards, then lands the points", async () => {
@@ -258,7 +293,10 @@ describe("reviewing on the Entry detail", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(await main().findByText("Rejected")).toBeTruthy();
     expect(main().getByText("Reason: Blurry photos")).toBeTruthy();
-    expect(await entryOf(t, seeded.solo)).toMatchObject({ status: "rejected", rejectionReason: "Blurry photos" });
+    expect(await entryOf(t, seeded.solo)).toMatchObject({
+      status: "rejected",
+      rejectionReason: "Blurry photos",
+    });
   });
 
   test("rejecting an approved Entry reverses its points, and approving it again restores them", async () => {
@@ -269,8 +307,12 @@ describe("reviewing on the Entry detail", () => {
 
     fireEvent.click(within(reviewActions()).getByRole("button", { name: "Reject" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Reject this entry" }));
-    expect(dialog.getByText("Rejecting reverses its points. The team sees your reason.")).toBeTruthy();
-    fireEvent.change(dialog.getByLabelText("Reason"), { target: { value: "Same run as yesterday" } });
+    expect(
+      dialog.getByText("Rejecting reverses its points. The team sees your reason."),
+    ).toBeTruthy();
+    fireEvent.change(dialog.getByLabelText("Reason"), {
+      target: { value: "Same run as yesterday" },
+    });
     fireEvent.click(dialog.getByRole("button", { name: "Reject" }));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -278,7 +320,9 @@ describe("reviewing on the Entry detail", () => {
     expect(await ledgerTotal(t, seeded.alpha)).toBe(0);
 
     fireEvent.click(within(reviewActions()).getByRole("button", { name: "Approve again" }));
-    const confirm = within(await screen.findByRole("alertdialog", { name: "Approve this entry again?" }));
+    const confirm = within(
+      await screen.findByRole("alertdialog", { name: "Approve this entry again?" }),
+    );
     expect(confirm.getByText("Approving awards 3 points (individual: 1 of 2).")).toBeTruthy();
     fireEvent.click(confirm.getByRole("button", { name: "Approve again" }));
 
@@ -310,8 +354,13 @@ describe("reviewing on the Entry detail", () => {
     });
     fireEvent.click(dialog.getByRole("button", { name: "Approve" }));
 
-    expect(await screen.findByText("This entry changed in the meantime. Check it and try again.")).toBeTruthy();
-    expect(mutation.mock.calls.map(([, args]) => args)).toContainEqual({ entryId: seeded.solo, from: "pending" });
+    expect(
+      await screen.findByText("This entry changed in the meantime. Check it and try again."),
+    ).toBeTruthy();
+    expect(mutation.mock.calls.map(([, args]) => args)).toContainEqual({
+      entryId: seeded.solo,
+      from: "pending",
+    });
     expect((await entryOf(t, seeded.solo))!.status).toBe("rejected");
   });
 
@@ -330,11 +379,15 @@ describe("reviewing on the Entry detail", () => {
     await mainHeading("Urban Sports");
 
     fireEvent.click(within(reviewActions()).getByRole("button", { name: "Approve again" }));
-    const confirm = within(await screen.findByRole("alertdialog", { name: "Approve this entry again?" }));
+    const confirm = within(
+      await screen.findByRole("alertdialog", { name: "Approve this entry again?" }),
+    );
     fireEvent.click(confirm.getByRole("button", { name: "Approve again" }));
 
     expect(
-      await screen.findByText("Alpha Lead already has 1 entry on Mar 10 (limit: 1 per person per day)."),
+      await screen.findByText(
+        "Alpha Lead already has 1 entry on Mar 10 (limit: 1 per person per day).",
+      ),
     ).toBeTruthy();
     expect((await entryOf(t, seeded.solo))!.status).toBe("rejected");
   });

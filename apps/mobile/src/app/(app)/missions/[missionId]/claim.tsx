@@ -48,6 +48,8 @@ export default function ClaimMission() {
 // Why the Team cannot claim the Mission, as the card says it.
 function CannotClaim({ blockedBy }: { blockedBy: ClaimBlock | undefined }) {
   const body =
-    blockedBy === undefined || blockedBy === "notOnTeam" ? m["missionClaim.joinTeamFirst"]() : claimBlockedText(blockedBy);
+    blockedBy === undefined || blockedBy === "notOnTeam"
+      ? m["missionClaim.joinTeamFirst"]()
+      : claimBlockedText(blockedBy);
   return <EmptyState title={m["missionClaim.cannotClaim"]()} body={body} />;
 }

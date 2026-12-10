@@ -15,7 +15,10 @@ import { nameUser, remember, seedSeason, seedTeam, seedUser, userIdOf } from "./
 type Screen = Awaited<ReturnType<typeof renderAt>>["screen"];
 type Mutation = Awaited<ReturnType<typeof renderAt>>["mutation"];
 
-async function seedNamedSeason(t: TestBackend, status: "registration" | "active" | "ended" = "active") {
+async function seedNamedSeason(
+  t: TestBackend,
+  status: "registration" | "active" | "ended" = "active",
+) {
   const competitionId = await seedSeason(t, "2026", status);
   await nameUser(t, "user_2026_captain", "Casey");
   await nameUser(t, "user_2026_member", "Morgan");
@@ -43,10 +46,12 @@ function nightOwls(t: TestBackend) {
 function stintOf(t: TestBackend, teamId: Id<"teams">, userId: Id<"users">) {
   return act(() =>
     t.run(async (ctx) =>
-      (await ctx.db
-        .query("teamMembers")
-        .withIndex("by_team", (q) => q.eq("teamId", teamId))
-        .collect()).find((row) => row.userId === userId),
+      (
+        await ctx.db
+          .query("teamMembers")
+          .withIndex("by_team", (q) => q.eq("teamId", teamId))
+          .collect()
+      ).find((row) => row.userId === userId),
     ),
   );
 }
@@ -54,10 +59,12 @@ function stintOf(t: TestBackend, teamId: Id<"teams">, userId: Id<"users">) {
 function liveCaptains(t: TestBackend, teamId: Id<"teams">) {
   return act(() =>
     t.run(async (ctx) =>
-      (await ctx.db
-        .query("teamMembers")
-        .withIndex("by_team", (q) => q.eq("teamId", teamId))
-        .collect())
+      (
+        await ctx.db
+          .query("teamMembers")
+          .withIndex("by_team", (q) => q.eq("teamId", teamId))
+          .collect()
+      )
         .filter((row) => row.leftAt === undefined && row.role === "captain")
         .map((row) => row.userId),
     ),
@@ -91,12 +98,20 @@ async function expectHome(screen: Screen) {
 // --- Leave ---
 
 test("a member leaves their Team after confirming, and lands on Home", async () => {
-  const { screen, t, mutation } = await renderAt("/team", { as: "user_2026_member", seed: (t) => seedNamedSeason(t) });
+  const { screen, t, mutation } = await renderAt("/team", {
+    as: "user_2026_member",
+    seed: (t) => seedNamedSeason(t),
+  });
 
   const leave = await screen.findByRole("button", { name: "Leave team" });
   expect(leave.props.accessibilityState).toMatchObject({ disabled: false });
   fireEvent.press(leave);
-  await confirmSheet(screen, "Leave Night Owls?", "You stop being a member of this Team.", "Leave team");
+  await confirmSheet(
+    screen,
+    "Leave Night Owls?",
+    "You stop being a member of this Team.",
+    "Leave team",
+  );
 
   await expectHome(screen);
   expect(sent(mutation)).toContain(getFunctionName(api.teams.leave));
@@ -106,7 +121,10 @@ test("a member leaves their Team after confirming, and lands on Home", async () 
 });
 
 test("a Captain with others on the Team must transfer captaincy before leaving", async () => {
-  const { screen, mutation } = await renderAt("/team", { as: "user_2026_captain", seed: (t) => seedNamedSeason(t) });
+  const { screen, mutation } = await renderAt("/team", {
+    as: "user_2026_captain",
+    seed: (t) => seedNamedSeason(t),
+  });
 
   const leave = await screen.findByRole("button", { name: "Leave team" });
   expect(leave.props.accessibilityState).toMatchObject({ disabled: true });
@@ -143,7 +161,10 @@ test("a Captain alone on the Team leaves and disbands it, and lands on Home", as
 // --- The Captain's roster actions ---
 
 test("the Captain transfers captaincy to a member, and the actions leave with it", async () => {
-  const { screen, t } = await renderAt("/team", { as: "user_2026_captain", seed: (t) => seedNamedSeason(t) });
+  const { screen, t } = await renderAt("/team", {
+    as: "user_2026_captain",
+    seed: (t) => seedNamedSeason(t),
+  });
 
   const morgan = await rosterRow(screen, t, "user_2026_member");
   const casey = await rosterRow(screen, t, "user_2026_captain");
@@ -152,19 +173,31 @@ test("the Captain transfers captaincy to a member, and the actions leave with it
   expect(casey.queryByRole("button", { name: "Remove" })).toBeNull();
 
   fireEvent.press(morgan.getByRole("button", { name: "Transfer captaincy" }));
-  await confirmSheet(screen, "Make Morgan the Captain?", "You stay on the Team as a member.", "Transfer captaincy");
+  await confirmSheet(
+    screen,
+    "Make Morgan the Captain?",
+    "You stay on the Team as a member.",
+    "Transfer captaincy",
+  );
 
   await waitFor(() => expect(morgan.queryByText("Captain")).not.toBeNull());
   expect(casey.queryByText("Captain")).toBeNull();
   const team = await nightOwls(t);
-  expect(await liveCaptains(t, team._id)).toEqual([await act(() => userIdOf(t, "user_2026_member"))]);
-  await waitFor(() => expect(screen.queryByRole("button", { name: "Transfer captaincy" })).toBeNull());
+  expect(await liveCaptains(t, team._id)).toEqual([
+    await act(() => userIdOf(t, "user_2026_member")),
+  ]);
+  await waitFor(() =>
+    expect(screen.queryByRole("button", { name: "Transfer captaincy" })).toBeNull(),
+  );
   expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
   expect(screen.queryByRole("link", { name: "Edit team" })).toBeNull();
 });
 
 test("the Captain removes a member, who leaves the roster", async () => {
-  const { screen, t } = await renderAt("/team", { as: "user_2026_captain", seed: (t) => seedNamedSeason(t) });
+  const { screen, t } = await renderAt("/team", {
+    as: "user_2026_captain",
+    seed: (t) => seedNamedSeason(t),
+  });
 
   const morgan = await rosterRow(screen, t, "user_2026_member");
   fireEvent.press(morgan.getByRole("button", { name: "Remove" }));
@@ -183,7 +216,10 @@ test("the Captain removes a member, who leaves the roster", async () => {
 });
 
 test("a member sees no Captain's actions on My Team", async () => {
-  const { screen } = await renderAt("/team", { as: "user_2026_member", seed: (t) => seedNamedSeason(t) });
+  const { screen } = await renderAt("/team", {
+    as: "user_2026_member",
+    seed: (t) => seedNamedSeason(t),
+  });
 
   expect(await screen.findByRole("button", { name: "Leave team" })).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Transfer captaincy" })).toBeNull();
@@ -192,7 +228,10 @@ test("a member sees no Captain's actions on My Team", async () => {
 });
 
 test("a member removed from another client is taken to Home", async () => {
-  const { screen, t } = await renderAt("/team", { as: "user_2026_member", seed: (t) => seedNamedSeason(t) });
+  const { screen, t } = await renderAt("/team", {
+    as: "user_2026_member",
+    seed: (t) => seedNamedSeason(t),
+  });
 
   expect(await screen.findByRole("header", { name: "Night Owls" })).toBeTruthy();
   const team = await nightOwls(t);
@@ -210,13 +249,18 @@ test("a member removed from another client is taken to Home", async () => {
 // --- Edit Team ---
 
 test("the Captain edits the Team's name and join policy", async () => {
-  const { screen, t } = await renderAt("/team", { as: "user_2026_captain", seed: (t) => seedNamedSeason(t) });
+  const { screen, t } = await renderAt("/team", {
+    as: "user_2026_captain",
+    seed: (t) => seedNamedSeason(t),
+  });
 
   fireEvent.press(await screen.findByRole("link", { name: "Edit team" }));
   await waitFor(() => expect(screen.getPathname()).toBe("/team/edit"));
   const name = await screen.findByLabelText("Name");
   expect(name.props.value).toBe("Night Owls");
-  expect(screen.getByRole("radio", { name: /Open/ }).props.accessibilityState).toMatchObject({ checked: true });
+  expect(screen.getByRole("radio", { name: /Open/ }).props.accessibilityState).toMatchObject({
+    checked: true,
+  });
 
   fireEvent.changeText(name, "Night Hawks");
   fireEvent.press(screen.getByRole("radio", { name: /Invite only/ }));
@@ -226,7 +270,9 @@ test("the Captain edits the Team's name and join policy", async () => {
   expect(await screen.findByRole("header", { name: "Night Hawks" })).toBeTruthy();
   expect(screen.getByText("Invite only")).toBeTruthy();
   const team = await act(() =>
-    t.run(async (ctx) => (await ctx.db.query("teams").collect()).find((row) => row.name === "Night Hawks")),
+    t.run(async (ctx) =>
+      (await ctx.db.query("teams").collect()).find((row) => row.name === "Night Hawks"),
+    ),
   );
   expect(team?.joinPolicy).toBe("closed");
 });
@@ -249,7 +295,10 @@ test.each([
 });
 
 test("a name another Team holds is refused inline under Save", async () => {
-  const { screen } = await renderAt("/team/edit", { as: "user_2026_captain", seed: (t) => seedAardvarks(t) });
+  const { screen } = await renderAt("/team/edit", {
+    as: "user_2026_captain",
+    seed: (t) => seedAardvarks(t),
+  });
 
   fireEvent.changeText(await screen.findByLabelText("Name"), "aardvarks");
   fireEvent.press(screen.getByRole("button", { name: "Save" }));
@@ -260,14 +309,23 @@ test("a name another Team holds is refused inline under Save", async () => {
 
 // --- Below the minimum, and after the Competition ends ---
 
-test.each(["registration", "active"] as const)("My Team says a Team is below the minimum during %s", async (status) => {
-  const { screen } = await renderAt("/team", { as: "user_2026_member", seed: (t) => seedNamedSeason(t, status) });
+test.each(["registration", "active"] as const)(
+  "My Team says a Team is below the minimum during %s",
+  async (status) => {
+    const { screen } = await renderAt("/team", {
+      as: "user_2026_member",
+      seed: (t) => seedNamedSeason(t, status),
+    });
 
-  expect(await screen.findByText("Below the minimum of 3: 1 more needed")).toBeTruthy();
-});
+    expect(await screen.findByText("Below the minimum of 3: 1 more needed")).toBeTruthy();
+  },
+);
 
 test("once the Competition has ended, My Team shows the roster and no actions", async () => {
-  const { screen, t } = await renderAt("/team", { as: "user_2026_captain", seed: (t) => seedNamedSeason(t, "ended") });
+  const { screen, t } = await renderAt("/team", {
+    as: "user_2026_captain",
+    seed: (t) => seedNamedSeason(t, "ended"),
+  });
 
   expect(await screen.findByRole("header", { name: "Night Owls" })).toBeTruthy();
   expect(await rosterRow(screen, t, "user_2026_member")).toBeTruthy();

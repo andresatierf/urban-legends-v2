@@ -36,7 +36,9 @@ export function TeamFields({
         onPress={() => onChangeJoinPolicy(value)}
         className={`gap-1 rounded-md border bg-card px-4 py-3 ${checked ? "border-primary" : "border-border"}`}
       >
-        <Text className="font-sans font-medium text-card-foreground">{m[`teams.joinPolicy.${value}`]()}</Text>
+        <Text className="font-sans font-medium text-card-foreground">
+          {m[`teams.joinPolicy.${value}`]()}
+        </Text>
         <Text className="font-sans text-muted-foreground">{DESCRIPTION[value]()}</Text>
       </Pressable>
     );
@@ -54,7 +56,9 @@ export function TeamFields({
         />
       </View>
       <View accessibilityRole="radiogroup" className="gap-2">
-        <Text className="font-sans font-medium text-foreground">{m["teams.joinPolicyLegend"]()}</Text>
+        <Text className="font-sans font-medium text-foreground">
+          {m["teams.joinPolicyLegend"]()}
+        </Text>
         {option("open")}
         {option("closed")}
       </View>

@@ -26,7 +26,10 @@ type Seeded = Ids & {
 // Night Owls (open, 2/5): 'Alpha' (open, 2/5), 'bravo' (closed, 1/5), 'Charlie'
 // and 'Delta' (open, 1/5) and 'Echo' (open, 5/5). `extra` adds the JoinRequests
 // a test needs once they exist.
-function seeding(status: CompetitionStatus, extra?: (t: TestBackend, seeded: Seeded) => Promise<unknown>) {
+function seeding(
+  status: CompetitionStatus,
+  extra?: (t: TestBackend, seeded: Seeded) => Promise<unknown>,
+) {
   return async (t: TestBackend): Promise<Seeded> => {
     const ids = await seedFixtures(t);
     await setStatus(t, ids.c2026, status);
@@ -56,7 +59,8 @@ const dialog = () => within(screen.getByRole("dialog"));
 const click = (element: HTMLElement) => fireEvent.click(element);
 
 // A list row, found by its Team's link.
-const row = (name: string) => within(main().getByRole("link", { name }).closest("li") as HTMLElement);
+const row = (name: string) =>
+  within(main().getByRole("link", { name }).closest("li") as HTMLElement);
 const rowSoon = async (name: string) => {
   await (await mainSoon()).findByRole("link", { name });
   return row(name);
@@ -109,7 +113,10 @@ describe("the Teams list's join actions", () => {
 
     const charlie = row("Charlie");
     expect(charlie.getByText("Invited")).toBeTruthy();
-    expect(charlie.getAllByRole("button").map((button) => button.textContent)).toEqual(["Accept", "Decline"]);
+    expect(charlie.getAllByRole("button").map((button) => button.textContent)).toEqual([
+      "Accept",
+      "Decline",
+    ]);
 
     const delta = row("Delta");
     expect(delta.getByText("Rejected")).toBeTruthy();
@@ -137,11 +144,14 @@ describe("the Teams list's join actions", () => {
     test(`${as ?? "signed out"} in ${status} gets no row actions`, async () => {
       await renderAt(({ c2026 }: Seeded) => `/c/${c2026}/teams`, {
         as,
-        seed: seeding(status, (t, { charlie }) => seedJoinRequest(t, charlie, "user_plain", { initiator: "team" })),
+        seed: seeding(status, (t, { charlie }) =>
+          seedJoinRequest(t, charlie, "user_plain", { initiator: "team" }),
+        ),
       });
 
       await rowSoon("Night Owls");
-      for (const item of main().getAllByRole("listitem")) expect(within(item).queryAllByRole("button")).toHaveLength(0);
+      for (const item of main().getAllByRole("listitem"))
+        expect(within(item).queryAllByRole("button")).toHaveLength(0);
     });
   }
 
@@ -153,7 +163,9 @@ describe("the Teams list's join actions", () => {
 
     click((await rowSoon("Night Owls")).getByRole("button", { name: "Request" }));
     expect(await screen.findByRole("dialog", { name: "Ask to join Night Owls" })).toBeTruthy();
-    fireEvent.change(dialog().getByLabelText("Message (optional)"), { target: { value: "  hi  " } });
+    fireEvent.change(dialog().getByLabelText("Message (optional)"), {
+      target: { value: "  hi  " },
+    });
     click(dialog().getByRole("button", { name: "Send" }));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -164,7 +176,12 @@ describe("the Teams list's join actions", () => {
 
     const plain = await userId(t, "user_plain");
     const [sent] = (await joinRequests(t)).filter((request) => request.userId === plain);
-    expect(sent).toMatchObject({ teamId: seeded.team2026, initiator: "user", status: "pending", message: "hi" });
+    expect(sent).toMatchObject({
+      teamId: seeded.team2026,
+      initiator: "user",
+      status: "pending",
+      message: "hi",
+    });
   });
 
   test("a 281-character message is refused inline without calling the server", async () => {
@@ -175,10 +192,14 @@ describe("the Teams list's join actions", () => {
 
     click((await rowSoon("Night Owls")).getByRole("button", { name: "Request" }));
     await screen.findByRole("dialog");
-    fireEvent.change(dialog().getByLabelText("Message (optional)"), { target: { value: "x".repeat(281) } });
+    fireEvent.change(dialog().getByLabelText("Message (optional)"), {
+      target: { value: "x".repeat(281) },
+    });
     click(dialog().getByRole("button", { name: "Send" }));
 
-    expect((await dialog().findByRole("alert")).textContent).toBe("The message can be at most 280 characters.");
+    expect((await dialog().findByRole("alert")).textContent).toBe(
+      "The message can be at most 280 characters.",
+    );
     expect(called(mutation, "joinRequests:request")).toBe(false);
   });
 
@@ -213,11 +234,14 @@ describe("the Teams list's join actions", () => {
     await (await rowSoon("Alpha")).findByRole("button", { name: "Cancel" });
     expect(main().getByRole("link", { name: "Create a Team" })).toBeTruthy();
 
-    await t.withIdentity({ subject: "user_Alpha_captain" }).mutation(api.joinRequests.accept, { joinRequestId: request! });
+    await t
+      .withIdentity({ subject: "user_Alpha_captain" })
+      .mutation(api.joinRequests.accept, { joinRequestId: request! });
 
     expect((await screen.findAllByRole("link", { name: "My Team" })).length).toBeGreaterThan(0);
     await waitFor(() => expect(main().queryByRole("link", { name: "Create a Team" })).toBeNull());
-    for (const item of main().getAllByRole("listitem")) expect(within(item).queryAllByRole("button")).toHaveLength(0);
+    for (const item of main().getAllByRole("listitem"))
+      expect(within(item).queryAllByRole("button")).toHaveLength(0);
   });
 });
 
@@ -228,7 +252,10 @@ describe("the Overview's create-or-join card", () => {
     const rendered = renderAt(({ c2026 }: Seeded) => `/c/${c2026}`, {
       as: "user_plain",
       seed: seeding("registration", async (t, { alpha, team2026 }) => {
-        invite = await seedJoinRequest(t, alpha, "user_plain", { initiator: "team", message: "Come run with us" });
+        invite = await seedJoinRequest(t, alpha, "user_plain", {
+          initiator: "team",
+          message: "Come run with us",
+        });
         request = await seedJoinRequest(t, team2026, "user_plain");
       }),
     });
@@ -241,7 +268,9 @@ describe("the Overview's create-or-join card", () => {
     const { seeded } = await openOverview();
 
     await (await mainSoon()).findByRole("region", { name: "Invitations" });
-    expect(href(invitations().getByRole("link", { name: "Alpha" }))).toBe(`/c/${seeded.c2026}/teams/${seeded.alpha}`);
+    expect(href(invitations().getByRole("link", { name: "Alpha" }))).toBe(
+      `/c/${seeded.c2026}/teams/${seeded.alpha}`,
+    );
     expect(invitations().getByText("Come run with us")).toBeTruthy();
     expect(invitations().getByRole("button", { name: "Accept" })).toBeTruthy();
     expect(invitations().getByRole("button", { name: "Decline" })).toBeTruthy();
@@ -295,7 +324,10 @@ describe("the Team page's Requests link", () => {
 
   for (const as of ["user_alpha_member", null]) {
     test(`${as ?? "signed out"} does not`, async () => {
-      await renderAt(({ c2026, alpha }: Seeded) => `/c/${c2026}/teams/${alpha}`, { as, seed: seeding("registration") });
+      await renderAt(({ c2026, alpha }: Seeded) => `/c/${c2026}/teams/${alpha}`, {
+        as,
+        seed: seeding("registration"),
+      });
 
       await (await mainSoon()).findByRole("heading", { level: 1, name: "Alpha" });
       expect(main().queryByRole("link", { name: "Requests" })).toBeNull();
@@ -304,15 +336,18 @@ describe("the Team page's Requests link", () => {
 
   // An Admin holds captainTeam on every Team, a deleted one included.
   test("a deleted Team's page has none, even for an Admin", async () => {
-    await renderAt(({ c2026, ghosts }: Ids & { ghosts: Id<"teams"> }) => `/c/${c2026}/teams/${ghosts}`, {
-      as: "user_admin",
-      seed: async (t) => {
-        const ids = await seedFixtures(t);
-        await setStatus(t, ids.c2026, "registration");
-        await seedAdmin(t);
-        return { ...ids, ghosts: await seedTeam(t, ids.c2026, "Ghosts", { deletedAt: 5000 }) };
+    await renderAt(
+      ({ c2026, ghosts }: Ids & { ghosts: Id<"teams"> }) => `/c/${c2026}/teams/${ghosts}`,
+      {
+        as: "user_admin",
+        seed: async (t) => {
+          const ids = await seedFixtures(t);
+          await setStatus(t, ids.c2026, "registration");
+          await seedAdmin(t);
+          return { ...ids, ghosts: await seedTeam(t, ids.c2026, "Ghosts", { deletedAt: 5000 }) };
+        },
       },
-    });
+    );
 
     await (await mainSoon()).findByRole("heading", { level: 1, name: "Ghosts" });
     expect(main().queryByRole("link", { name: "Requests" })).toBeNull();
@@ -330,7 +365,9 @@ describe("the Requests page", () => {
     test(`${as} is forbidden`, async () => {
       await renderAt(url, { as, seed: seeding("registration") });
 
-      expect(await screen.findByRole("heading", { level: 1, name: "You can't open this page" })).toBeTruthy();
+      expect(
+        await screen.findByRole("heading", { level: 1, name: "You can't open this page" }),
+      ).toBeTruthy();
       expect(main().queryByRole("heading", { name: "Requests" })).toBeNull();
     });
   }
@@ -346,7 +383,9 @@ describe("the Requests page", () => {
     const { router, seeded } = await renderAt(url, {
       as: "user_Alpha_captain",
       seed: seeding("registration", (t, { alpha }) =>
-        t.withIdentity({ subject: "user_plain" }).mutation(api.joinRequests.request, { teamId: alpha, message: "Let me in" }),
+        t
+          .withIdentity({ subject: "user_plain" })
+          .mutation(api.joinRequests.request, { teamId: alpha, message: "Let me in" }),
       ),
     });
 
@@ -363,7 +402,9 @@ describe("the Requests page", () => {
     expect(router.state.location.pathname).toBe(url(seeded));
 
     click(main().getByRole("link", { name: "Alpha" }));
-    await waitFor(() => expect(router.state.location.pathname).toBe(`/c/${seeded.c2026}/teams/${seeded.alpha}`));
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(`/c/${seeded.c2026}/teams/${seeded.alpha}`),
+    );
     await screen.findByRole("heading", { level: 1, name: "Alpha" });
     const names = main()
       .getAllByRole("listitem")
@@ -424,7 +465,9 @@ describe("the Requests page", () => {
 
     click(rita);
     expect(rita.getAttribute("aria-pressed")).toBe("true");
-    fireEvent.change(dialog().getByLabelText("Message (optional)"), { target: { value: "Join us" } });
+    fireEvent.change(dialog().getByLabelText("Message (optional)"), {
+      target: { value: "Join us" },
+    });
     expect(send().disabled).toBe(false);
     click(send());
 
@@ -432,9 +475,16 @@ describe("the Requests page", () => {
     expect(await sent().findByText("Rita")).toBeTruthy();
     const ritaId = await userId(t, "user_rita");
     const [invite] = (await joinRequests(t)).filter((request) => request.userId === ritaId);
-    expect(invite).toMatchObject({ teamId: seeded.alpha, initiator: "team", status: "pending", message: "Join us" });
+    expect(invite).toMatchObject({
+      teamId: seeded.alpha,
+      initiator: "team",
+      status: "pending",
+      message: "Join us",
+    });
 
-    await t.withIdentity({ subject: "user_rita" }).mutation(api.joinRequests.accept, { joinRequestId: invite!._id });
+    await t
+      .withIdentity({ subject: "user_rita" })
+      .mutation(api.joinRequests.accept, { joinRequestId: invite!._id });
 
     await main().findByText("3 / 5");
     await sent().findByText("No invites are waiting for an answer.");

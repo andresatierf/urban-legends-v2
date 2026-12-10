@@ -5,7 +5,11 @@ import { getLocale } from "@urban-legends/i18n";
  * shows beside it (docs/layouts/web.md section 7).
  */
 export function formatInstant(ms: number, timeZone: string, locale: string = getLocale()): string {
-  return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeStyle: "short", timeZone }).format(ms);
+  return new Intl.DateTimeFormat(locale, {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone,
+  }).format(ms);
 }
 
 const WALL_TIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
@@ -23,8 +27,16 @@ function zoneOffset(instant: number, timeZone: string): number {
     minute: "2-digit",
     second: "2-digit",
   }).formatToParts(instant);
-  const part = (type: Intl.DateTimeFormatPartTypes) => Number(parts.find((p) => p.type === type)?.value);
-  const clock = Date.UTC(part("year"), part("month") - 1, part("day"), part("hour"), part("minute"), part("second"));
+  const part = (type: Intl.DateTimeFormatPartTypes) =>
+    Number(parts.find((p) => p.type === type)?.value);
+  const clock = Date.UTC(
+    part("year"),
+    part("month") - 1,
+    part("day"),
+    part("hour"),
+    part("minute"),
+    part("second"),
+  );
   return clock - instant;
 }
 
@@ -66,7 +78,12 @@ const RELATIVE_UNITS: [unit: Intl.RelativeTimeFormatUnit, size: number, below: n
  * A personal timestamp ("now", "5 minutes ago"), dated in the viewer's zone once
  * it is a week old (docs/layouts/web.md section 7). `timeZone` absent is the device's.
  */
-export function formatRelative(ms: number, now: number, timeZone?: string, locale: string = getLocale()): string {
+export function formatRelative(
+  ms: number,
+  now: number,
+  timeZone?: string,
+  locale: string = getLocale(),
+): string {
   // A clock running ahead of the server's reads as now, never as the future.
   const elapsed = Math.max(now - ms, 0);
   const relative = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });

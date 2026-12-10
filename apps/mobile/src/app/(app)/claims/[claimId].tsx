@@ -42,21 +42,31 @@ function ClaimHeader({ claim }: { claim: Claim }) {
   return (
     <View className="gap-1">
       <View className="flex-row items-start justify-between gap-3">
-        <Link href={{ pathname: "/missions/[missionId]", params: { missionId: claim.missionId } }} asChild>
+        <Link
+          href={{ pathname: "/missions/[missionId]", params: { missionId: claim.missionId } }}
+          asChild
+        >
           <Pressable
             accessibilityRole="link"
             accessibilityLabel={m["missionClaim.openMission"]({ title: claim.missionTitle })}
             className="flex-1"
           >
-            <Text accessibilityRole="header" className="font-heading text-2xl font-semibold text-foreground">
+            <Text
+              accessibilityRole="header"
+              className="font-heading text-2xl font-semibold text-foreground"
+            >
               {claim.missionTitle}
             </Text>
           </Pressable>
         </Link>
-        <Text className="font-sans font-medium text-foreground">{CLAIM_STATUS_LABEL[claim.status]()}</Text>
+        <Text className="font-sans font-medium text-foreground">
+          {CLAIM_STATUS_LABEL[claim.status]()}
+        </Text>
       </View>
       {claim.initiator === "reviewer" && (
-        <Text className="font-sans text-sm text-muted-foreground">{m["missionClaim.recordedByReviewer"]()}</Text>
+        <Text className="font-sans text-sm text-muted-foreground">
+          {m["missionClaim.recordedByReviewer"]()}
+        </Text>
       )}
     </View>
   );
@@ -81,18 +91,29 @@ function LinkedEntries({ entries }: { entries: Claim["linkedEntries"] }) {
 
   return (
     <View className="gap-3">
-      <Text accessibilityRole="header" className="font-heading text-lg font-semibold text-foreground">
+      <Text
+        accessibilityRole="header"
+        className="font-heading text-lg font-semibold text-foreground"
+      >
         {m["missionClaim.linkedEntries"]()}
       </Text>
       {entries.map((entry) => (
-        <Link key={entry.entryId} href={{ pathname: "/entries/[entryId]", params: { entryId: entry.entryId } }} asChild>
+        <Link
+          key={entry.entryId}
+          href={{ pathname: "/entries/[entryId]", params: { entryId: entry.entryId } }}
+          asChild
+        >
           <Pressable
             testID={`linked-${entry.entryId}`}
             accessibilityRole="link"
             className="flex-row items-center justify-between gap-3 rounded-lg border border-border bg-card p-4"
           >
-            <Text className="flex-1 font-sans font-medium text-card-foreground">{entry.tierLabel}</Text>
-            <Text className="font-sans text-sm text-card-foreground">{ENTRY_STATUS_LABEL[entry.status]()}</Text>
+            <Text className="flex-1 font-sans font-medium text-card-foreground">
+              {entry.tierLabel}
+            </Text>
+            <Text className="font-sans text-sm text-card-foreground">
+              {ENTRY_STATUS_LABEL[entry.status]()}
+            </Text>
           </Pressable>
         </Link>
       ))}
@@ -105,7 +126,10 @@ function ClaimEvidence({ evidence }: { evidence: Claim["evidence"] }) {
 
   return (
     <View className="gap-3">
-      <Text accessibilityRole="header" className="font-heading text-lg font-semibold text-foreground">
+      <Text
+        accessibilityRole="header"
+        className="font-heading text-lg font-semibold text-foreground"
+      >
         {m["entry.evidence"]()}
       </Text>
       <EvidenceStrip evidenceIds={evidence.map(({ evidenceId }) => evidenceId)} />
@@ -115,7 +139,9 @@ function ClaimEvidence({ evidence }: { evidence: Claim["evidence"] }) {
 
 // A claim reviewed or withdrawn since the screen loaded is `invalidTransition`.
 function withdrawRefusal(error: unknown): string {
-  return refusalCode(error) === "invalidTransition" ? m["missionClaim.changedMeanwhile"]() : refusalMessage(error);
+  return refusalCode(error) === "invalidTransition"
+    ? m["missionClaim.changedMeanwhile"]()
+    : refusalMessage(error);
 }
 
 /**
@@ -138,7 +164,11 @@ function ClaimActions({ claim }: { claim: Claim }) {
         />
       )}
       {claim.canWithdraw && (
-        <ActionButton label={m["missionClaim.withdraw"]()} variant="outline" onPress={() => setConfirming(true)} />
+        <ActionButton
+          label={m["missionClaim.withdraw"]()}
+          variant="outline"
+          onPress={() => setConfirming(true)}
+        />
       )}
       {confirming && (
         <ConfirmSheet

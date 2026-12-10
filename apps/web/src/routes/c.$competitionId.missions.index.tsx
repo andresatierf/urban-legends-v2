@@ -26,20 +26,32 @@ function MissionsList() {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 p-6">
       <div className="flex flex-col gap-1">
-        <h1 className="font-heading text-3xl font-semibold tracking-tight">{m["section.missions"]()}</h1>
-        <p className="text-sm text-muted-foreground">{m["competition.timesIn"]({ timezone: competition.timezone })}</p>
+        <h1 className="font-heading text-3xl font-semibold tracking-tight">
+          {m["section.missions"]()}
+        </h1>
+        <p className="text-sm text-muted-foreground">
+          {m["competition.timesIn"]({ timezone: competition.timezone })}
+        </p>
       </div>
       {missions === undefined ? (
         <LoadingView />
       ) : missions.length === 0 ? (
         <EmptyState title={m["mission.emptyTitle"]()} body={m["mission.emptyBody"]()} />
       ) : (
-        <ul aria-label={m["section.missions"]()} className="flex flex-col divide-y rounded-lg ring-1 ring-foreground/10">
+        <ul
+          aria-label={m["section.missions"]()}
+          className="flex flex-col divide-y rounded-lg ring-1 ring-foreground/10"
+        >
           {missions.map((mission) => {
             const state = mission.claimState;
-            const showState = state !== undefined && (mission.status === "open" || state.kind !== "claimable");
+            const showState =
+              state !== undefined && (mission.status === "open" || state.kind !== "claimable");
             return (
-              <li key={mission.missionId} aria-label={mission.title} className="flex flex-col gap-1 px-4 py-3">
+              <li
+                key={mission.missionId}
+                aria-label={mission.title}
+                className="flex flex-col gap-1 px-4 py-3"
+              >
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                   <Link
                     to="/c/$competitionId/missions/$missionId"
@@ -48,16 +60,25 @@ function MissionsList() {
                   >
                     {mission.title}
                   </Link>
-                  {mission.status === "closed" && <Badge variant="outline">{m["mission.status.closed"]()}</Badge>}
+                  {mission.status === "closed" && (
+                    <Badge variant="outline">{m["mission.status.closed"]()}</Badge>
+                  )}
                   {showState && (
-                    <Badge variant={state.kind === "completed" ? "default" : "secondary"} data-testid="claim-state">
+                    <Badge
+                      variant={state.kind === "completed" ? "default" : "secondary"}
+                      data-testid="claim-state"
+                    >
                       {teamClaimStateText(state)}
                     </Badge>
                   )}
                 </div>
                 <p className="flex flex-wrap gap-x-3 text-sm text-muted-foreground">
                   <span>{m["mission.points"]({ count: mission.points })}</span>
-                  <MissionWindow startsAt={mission.startsAt} endsAt={mission.endsAt} timeZone={competition.timezone} />
+                  <MissionWindow
+                    startsAt={mission.startsAt}
+                    endsAt={mission.endsAt}
+                    timeZone={competition.timezone}
+                  />
                 </p>
               </li>
             );

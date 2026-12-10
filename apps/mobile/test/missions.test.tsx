@@ -4,7 +4,16 @@ import type { TestBackend } from "@urban-legends/backend/testing";
 import type { CompetitionStatus } from "@urban-legends/domain";
 import { act, fireEvent, waitFor, within } from "expo-router/testing-library";
 import { renderAt } from "./renderAt";
-import { nameUser, remember, seedClaim, seedMission, seedSeason, seedTeam, seedUser, userIdOf } from "./seed";
+import {
+  nameUser,
+  remember,
+  seedClaim,
+  seedMission,
+  seedSeason,
+  seedTeam,
+  seedUser,
+  userIdOf,
+} from "./seed";
 
 // The 2026 fixture's Night Owls has Casey (`user_2026_captain`, Captain) and
 // Morgan (`user_2026_member`) on its roster, one approved 'Regular' Entry, and
@@ -154,7 +163,8 @@ test("as a Spectator, the Missions tab lists open Missions ending soonest first,
   expect(row.getByText("30 points")).toBeTruthy();
   expect(row.getByText(/Oct 1, 2026.*Oct 15, 2026/)).toBeTruthy();
   expect(within(screen.getByTestId(`mission-${museum}`)).getByText("Closed")).toBeTruthy();
-  for (const state of ["Claimable", "Pending", "Completed", /left$/]) expect(screen.queryByText(state)).toBeNull();
+  for (const state of ["Claimable", "Pending", "Completed", /left$/])
+    expect(screen.queryByText(state)).toBeNull();
   expect(screen.getByText("Times in Europe/Lisbon")).toBeTruthy();
 });
 
@@ -169,7 +179,9 @@ test("as a Player, each Mission row shows the Team's state: N left, Pending, Com
   const { bridge, harbour, fixtureMission, museum } = seeded!;
   expect(within(screen.getByTestId(`mission-${bridge}`)).getByText("2 left")).toBeTruthy();
   expect(within(screen.getByTestId(`mission-${harbour}`)).getByText("Pending")).toBeTruthy();
-  expect(within(screen.getByTestId(`mission-${fixtureMission}`)).getByText("Completed")).toBeTruthy();
+  expect(
+    within(screen.getByTestId(`mission-${fixtureMission}`)).getByText("Completed"),
+  ).toBeTruthy();
   expect(within(screen.getByTestId(`mission-${museum}`)).getByText("Claimable")).toBeTruthy();
 });
 
@@ -212,10 +224,20 @@ test("the Mission card shows the criterion, window, points, completions and the 
 
 test.each<[string, "harbour" | "fixtureMission" | "museum" | "bridge", CompetitionStatus, string]>([
   ["a pending claim", "harbour", "active", "Your team already has a claim awaiting review."],
-  ["every completion used", "fixtureMission", "active", "Your team has no completions of this mission left."],
+  [
+    "every completion used",
+    "fixtureMission",
+    "active",
+    "Your team has no completions of this mission left.",
+  ],
   ["a closed Mission", "museum", "active", "This mission isn't open for claims."],
   ["an ended Competition", "bridge", "ended", "The competition has ended."],
-  ["a Competition still in registration", "bridge", "registration", "Missions can be claimed only while the competition is running."],
+  [
+    "a Competition still in registration",
+    "bridge",
+    "registration",
+    "Missions can be claimed only while the competition is running.",
+  ],
 ])("with %s, Claim is disabled with its reason", async (_case, mission, status, reason) => {
   const { screen } = await renderAt((s: Seeded | undefined) => `/missions/${s![mission]}`, {
     as: "user_2026_member",
@@ -223,7 +245,9 @@ test.each<[string, "harbour" | "fixtureMission" | "museum" | "bridge", Competiti
   });
 
   expect(await screen.findByText(reason)).toBeTruthy();
-  expect(screen.getByRole("button", { name: "Claim mission" }).props.accessibilityState).toMatchObject({
+  expect(
+    screen.getByRole("button", { name: "Claim mission" }).props.accessibilityState,
+  ).toMatchObject({
     disabled: true,
   });
 });
@@ -299,7 +323,8 @@ test("a Team member's MissionClaim screen shows the status, Mission, note, linke
   expect(screen.getByRole("link", { name: "Open evidence 1" })).toBeTruthy();
   expect(screen.getByRole("link", { name: "Open evidence 2" })).toBeTruthy();
   expect(screen.getByRole("button", { name: "Withdraw claim" })).toBeTruthy();
-  for (const review of ["Approve", "Reject", "Re-approve"]) expect(screen.queryByRole("button", { name: review })).toBeNull();
+  for (const review of ["Approve", "Reject", "Re-approve"])
+    expect(screen.queryByRole("button", { name: review })).toBeNull();
 });
 
 test("a linked Entry opens its Entry screen", async () => {
@@ -410,10 +435,14 @@ test("a Withdraw on a claim reviewed meanwhile is refused inside the sheet", asy
 
   fireEvent.press(await screen.findByRole("button", { name: "Withdraw claim" }));
   expect(await screen.findByText("Withdraw this claim?")).toBeTruthy();
-  await act(() => t.run((ctx) => ctx.db.patch(seeded!.harbourPending, { status: "approved", reviewedAt: 3 })));
+  await act(() =>
+    t.run((ctx) => ctx.db.patch(seeded!.harbourPending, { status: "approved", reviewedAt: 3 })),
+  );
   await waitFor(() => expect(screen.queryByText("Pending review")).toBeNull());
   fireEvent.press(screen.getByRole("button", { name: "Withdraw claim" }));
 
-  expect(await screen.findByText("This claim changed in the meantime. Check it and try again.")).toBeTruthy();
+  expect(
+    await screen.findByText("This claim changed in the meantime. Check it and try again."),
+  ).toBeTruthy();
   expect((await t.run((ctx) => ctx.db.get(seeded!.harbourPending)))?.status).toBe("approved");
 });

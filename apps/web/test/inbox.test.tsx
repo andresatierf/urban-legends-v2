@@ -26,7 +26,9 @@ const started = (competitionId: Id<"competitions">, readAt?: number): SeededNoti
   event: { kind: "competitionStarted" },
   ...(readAt !== undefined && { readAt }),
 });
-const adminGranted: SeededNotification = { event: { kind: "roleGranted", grant: { scope: "system", role: "admin" } } };
+const adminGranted: SeededNotification = {
+  event: { kind: "roleGranted", grant: { scope: "system", role: "admin" } },
+};
 
 // jsdom applies no CSS, so the rail and the phone header are both in the DOM:
 // every query is scoped to its landmark.
@@ -35,7 +37,8 @@ const banner = () => within(screen.getByRole("banner"));
 const main = () => within(screen.getByRole("main"));
 // The shell mounts once the session resolves; until then there are no landmarks.
 const shellReady = () => screen.findByRole("main");
-const bells = () => [sidebar(), banner()].map((landmark) => landmark.getByRole("link", { name: /^Inbox/ }));
+const bells = () =>
+  [sidebar(), banner()].map((landmark) => landmark.getByRole("link", { name: /^Inbox/ }));
 
 const readAts = (t: TestBackend, ids: Id<"notifications">[]) =>
   t.run(async (ctx) => Promise.all(ids.map(async (id) => (await ctx.db.get(id))?.readAt)));
@@ -112,7 +115,10 @@ test("with no rows it shows the empty state and no actions", async () => {
 test("Show more reveals the older rows and goes once there are none", async () => {
   await renderAt("/inbox", {
     as: MEMBER,
-    seed: seeding(({ c2026 }) => [adminGranted, ...Array.from({ length: 20 }, () => started(c2026))]),
+    seed: seeding(({ c2026 }) => [
+      adminGranted,
+      ...Array.from({ length: 20 }, () => started(c2026)),
+    ]),
   });
   await shellReady();
 

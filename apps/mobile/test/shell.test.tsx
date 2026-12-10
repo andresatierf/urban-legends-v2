@@ -51,25 +51,32 @@ test("a Spectator opens on the Registration that opened most recently", async ()
 test.each([
   ["every visible Competition has ended", (t: TestBackend) => seedSeason(t, "2026", "ended")],
   ["there are no Competitions", async () => {}],
-])("with no Competition open (%s), the User sees No competition open and no tabs", async (_, seedCompetitions) => {
-  const { screen } = await renderAt("/", {
-    as: "user_2026_member",
-    seed: async (t) => {
-      await seedCompetitions(t);
-      // The fixture's own member, or a plain User when nothing was seeded.
-      if ((await t.run((ctx) => ctx.db.query("users").collect())).length === 0) await seedUser(t, "user_2026_member");
-    },
-  });
+])(
+  "with no Competition open (%s), the User sees No competition open and no tabs",
+  async (_, seedCompetitions) => {
+    const { screen } = await renderAt("/", {
+      as: "user_2026_member",
+      seed: async (t) => {
+        await seedCompetitions(t);
+        // The fixture's own member, or a plain User when nothing was seeded.
+        if ((await t.run((ctx) => ctx.db.query("users").collect())).length === 0)
+          await seedUser(t, "user_2026_member");
+      },
+    });
 
-  expect(await screen.findByRole("header", { name: "No competition open" })).toBeTruthy();
-  expect(screen.queryByTestId("tab-home")).toBeNull();
+    expect(await screen.findByRole("header", { name: "No competition open" })).toBeTruthy();
+    expect(screen.queryByTestId("tab-home")).toBeNull();
 
-  fireEvent.press(screen.getByRole("link", { name: "Switch competition" }));
-  await waitFor(() => expect(screen.getPathname()).toBe("/switch-competition"));
-});
+    fireEvent.press(screen.getByRole("link", { name: "Switch competition" }));
+    await waitFor(() => expect(screen.getPathname()).toBe("/switch-competition"));
+  },
+);
 
 test("No competition open links to Profile", async () => {
-  const { screen } = await renderAt("/", { as: "user_fresh", seed: (t) => seedUser(t, "user_fresh") });
+  const { screen } = await renderAt("/", {
+    as: "user_fresh",
+    seed: (t) => seedUser(t, "user_fresh"),
+  });
 
   fireEvent.press(await screen.findByRole("link", { name: "Profile" }));
   await waitFor(() => expect(screen.getPathname()).toBe("/profile"));
@@ -77,7 +84,14 @@ test("No competition open links to Profile", async () => {
 
 const PLAYER_TABS = ["tab-home", "tab-entries", "tab-missions", "tab-team", "tab-standings"];
 const SPECTATOR_TABS = ["tab-home", "tab-missions", "tab-teams", "tab-standings"];
-const ALL_TABS = ["tab-home", "tab-entries", "tab-missions", "tab-team", "tab-teams", "tab-standings"];
+const ALL_TABS = [
+  "tab-home",
+  "tab-entries",
+  "tab-missions",
+  "tab-team",
+  "tab-teams",
+  "tab-standings",
+];
 
 function expectTabs(screen: Awaited<ReturnType<typeof renderAt>>["screen"], shown: string[]) {
   for (const testID of ALL_TABS) {
@@ -100,7 +114,10 @@ test("a Spectator gets Teams but not Entries or My Team", async () => {
 });
 
 test("a Player gets Entries and My Team but not Teams", async () => {
-  const { screen } = await renderAt("/", { as: "user_2026_member", seed: (t) => seedSeason(t, "2026") });
+  const { screen } = await renderAt("/", {
+    as: "user_2026_member",
+    seed: (t) => seedSeason(t, "2026"),
+  });
 
   await waitFor(() => expect(screen.queryByTestId("tab-entries")).not.toBeNull());
   expectTabs(screen, PLAYER_TABS);
@@ -259,7 +276,10 @@ describe("the role-holder line", () => {
   });
 
   test("is absent for a Player", async () => {
-    const { screen } = await renderAt("/", { as: "user_2026_member", seed: (t) => seedSeason(t, "2026") });
+    const { screen } = await renderAt("/", {
+      as: "user_2026_member",
+      seed: (t) => seedSeason(t, "2026"),
+    });
 
     expect(await homeHeader(screen, "Urban Legends 2026")).toBeTruthy();
     await waitFor(() => expect(screen.queryByTestId("tab-entries")).not.toBeNull());
@@ -286,10 +306,12 @@ describe("every tab's header", () => {
   ];
 
   test.each(
-    TABS.flatMap(([url, as, seed]): [url: string, label: string, target: string, as: string, seed: Seed][] => [
-      [url, "Inbox", "/inbox", as, seed],
-      [url, "Profile", "/profile", as, seed],
-    ]),
+    TABS.flatMap(
+      ([url, as, seed]): [url: string, label: string, target: string, as: string, seed: Seed][] => [
+        [url, "Inbox", "/inbox", as, seed],
+        [url, "Profile", "/profile", as, seed],
+      ],
+    ),
   )("on %s has a %s link to %s", async (url, label, target, as, seed) => {
     const { screen } = await renderAt(url, { as, seed });
 

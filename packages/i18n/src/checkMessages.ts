@@ -37,7 +37,12 @@ export function checkMessages({ keys, render }: Catalogue): Failure[] {
       }
       const leaked = SILENTLY_WRONG.filter((fragment) => output.includes(fragment));
       if (leaked.length > 0) {
-        failures.push({ kind: "render", key, locale, reason: `rendered ${JSON.stringify(output)}, containing ${leaked.join(" and ")}` });
+        failures.push({
+          kind: "render",
+          key,
+          locale,
+          reason: `rendered ${JSON.stringify(output)}, containing ${leaked.join(" and ")}`,
+        });
       }
     }
   }

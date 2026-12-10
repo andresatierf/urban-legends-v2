@@ -38,7 +38,13 @@ export function EvidenceThumbnail({
 }
 
 /** One item of Evidence at full size. */
-export function EvidenceViewer({ viewing, onClose }: { viewing: Viewing | null; onClose: () => void }) {
+export function EvidenceViewer({
+  viewing,
+  onClose,
+}: {
+  viewing: Viewing | null;
+  onClose: () => void;
+}) {
   return (
     <Dialog.Root open={viewing !== null} onOpenChange={(next) => !next && onClose()}>
       <Dialog.Portal>
@@ -46,10 +52,14 @@ export function EvidenceViewer({ viewing, onClose }: { viewing: Viewing | null; 
         <Dialog.Popup className={`${popup} w-3xl`}>
           {viewing !== null && (
             <>
-              <Dialog.Title className="font-heading text-lg font-semibold">{viewing.title}</Dialog.Title>
+              <Dialog.Title className="font-heading text-lg font-semibold">
+                {viewing.title}
+              </Dialog.Title>
               <FullImage evidenceId={viewing.evidenceId} alt={viewing.alt} />
               <div className="flex justify-end">
-                <Dialog.Close className={buttonVariants({ variant: "outline" })}>{m["entry.close"]()}</Dialog.Close>
+                <Dialog.Close className={buttonVariants({ variant: "outline" })}>
+                  {m["entry.close"]()}
+                </Dialog.Close>
               </div>
             </>
           )}
@@ -62,5 +72,11 @@ export function EvidenceViewer({ viewing, onClose }: { viewing: Viewing | null; 
 function FullImage({ evidenceId, alt }: { evidenceId: Id<"evidence">; alt: string }) {
   const url = useQuery(api.evidence.url, { evidenceId });
   if (url === undefined) return <p className="text-muted-foreground">{m["common.loading"]()}</p>;
-  return <img src={url ?? undefined} alt={alt} className="max-h-[70vh] w-full rounded-md object-contain" />;
+  return (
+    <img
+      src={url ?? undefined}
+      alt={alt}
+      className="max-h-[70vh] w-full rounded-md object-contain"
+    />
+  );
 }

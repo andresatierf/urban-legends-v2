@@ -46,7 +46,10 @@ export function switchTarget(
   target: { _id: string; status: CompetitionStatus; grants: Grants },
 ): string {
   const key = sectionFromPath(pathname);
-  return sectionHref(target._id, sectionVisible(key, target.grants, target.status) ? key : "overview");
+  return sectionHref(
+    target._id,
+    sectionVisible(key, target.grants, target.status) ? key : "overview",
+  );
 }
 
 /** The fields of a `competitions.listForViewer` row that name the caller's grants in it. */

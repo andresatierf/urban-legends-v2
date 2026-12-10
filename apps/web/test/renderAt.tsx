@@ -1,6 +1,11 @@
 import { createMemoryHistory, createRouter, RouterProvider } from "@tanstack/react-router";
 import { render } from "@testing-library/react";
-import { createTestClient, fakeUseAuth, type TestBackend, testConvex } from "@urban-legends/backend/testing";
+import {
+  createTestClient,
+  fakeUseAuth,
+  type TestBackend,
+  testConvex,
+} from "@urban-legends/backend/testing";
 import { modules } from "@urban-legends/backend/testing/modules.vite";
 import type { FunctionReference } from "convex/server";
 import type { ReactNode } from "react";

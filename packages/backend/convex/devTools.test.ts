@@ -134,8 +134,16 @@ test("seed loads both Presets' seasons once the variable is exactly true", async
   const entries = await t.run((ctx) => ctx.db.query("entries").collect());
   for (const competition of tables.competitions) {
     const own = entries.filter((row) => row.competitionId === competition._id);
-    expect(own.map((row) => row.status).sort()).toEqual(["approved", "deleted", "incomplete", "pending", "rejected"]);
-    expect(new Set(own.map((row) => new Date(row.occurredAt).toISOString().slice(0, 10))).size).toBe(5);
+    expect(own.map((row) => row.status).sort()).toEqual([
+      "approved",
+      "deleted",
+      "incomplete",
+      "pending",
+      "rejected",
+    ]);
+    expect(
+      new Set(own.map((row) => new Date(row.occurredAt).toISOString().slice(0, 10))).size,
+    ).toBe(5);
   }
   // The seeded blobs are images the Evidence viewer can show.
   const types = await t.run(async (ctx) =>
@@ -145,7 +153,9 @@ test("seed loads both Presets' seasons once the variable is exactly true", async
 
   const competitionOf = (presetKey: string) =>
     tables.competitions.find((row) => row.presetKey === presetKey)?._id;
-  expect(new Set(tables.missions.map((row) => row.competitionId))).toEqual(new Set([competitionOf("2026")]));
+  expect(new Set(tables.missions.map((row) => row.competitionId))).toEqual(
+    new Set([competitionOf("2026")]),
+  );
 
   // Every Evidence and pending upload points at a blob the action stored.
   const storageIds = [...tables.evidence, ...tables.pendingUploads].map((row) => row.storageId);
@@ -194,8 +204,12 @@ test("seed gives the 2026 season six placeholder Missions in every status, with 
   await t.action(internal.devTools.seed, {});
 
   const { competition, missions, claims, evidence, ledger } = await t.run(async (ctx) => {
-    const competition = (await ctx.db.query("competitions").collect()).find((row) => row.presetKey === "2026")!;
-    const missions = (await ctx.db.query("missions").collect()).filter((row) => row.title.startsWith("Seed:"));
+    const competition = (await ctx.db.query("competitions").collect()).find(
+      (row) => row.presetKey === "2026",
+    )!;
+    const missions = (await ctx.db.query("missions").collect()).filter((row) =>
+      row.title.startsWith("Seed:"),
+    );
     const claims = (await ctx.db.query("missionClaims").collect()).filter((row) =>
       missions.some((mission) => mission._id === row.missionId),
     );
@@ -216,23 +230,32 @@ test("seed gives the 2026 season six placeholder Missions in every status, with 
   const draftIds = missions.filter((row) => row.status === "draft").map((row) => row._id);
   expect(claims.some((row) => draftIds.includes(row.missionId))).toBe(false);
 
-  expect(new Set(claims.map((row) => row.status))).toEqual(new Set(["pending", "approved", "rejected", "withdrawn"]));
-  expect(claims.some((row) => row.initiator === "reviewer" && row.status === "approved")).toBe(true);
+  expect(new Set(claims.map((row) => row.status))).toEqual(
+    new Set(["pending", "approved", "rejected", "withdrawn"]),
+  );
+  expect(claims.some((row) => row.initiator === "reviewer" && row.status === "approved")).toBe(
+    true,
+  );
   expect(claims.find((row) => row.status === "rejected")?.rejectionReason).toMatch(/^Seed:/);
 
   // Pending and reviewed Team claims keep stored placeholder Evidence; a
   // withdrawn claim's is gone.
   const evidenceOf = (claimId: string) =>
-    evidence.filter((row) => row.owner.kind === "missionClaim" && row.owner.missionClaimId === claimId);
+    evidence.filter(
+      (row) => row.owner.kind === "missionClaim" && row.owner.missionClaimId === claimId,
+    );
   for (const claim of claims) {
     const own = evidenceOf(claim._id);
-    if (claim.initiator === "team" && claim.status !== "withdrawn") expect(own.length).toBeGreaterThan(0);
+    if (claim.initiator === "team" && claim.status !== "withdrawn")
+      expect(own.length).toBeGreaterThan(0);
     if (claim.status === "withdrawn" || claim.initiator === "reviewer") expect(own).toEqual([]);
   }
 
   // Each approved claim stands in the Ledger at its Mission's points.
   for (const claim of claims.filter((row) => row.status === "approved")) {
-    const rows = ledger.filter((row) => row.source.kind === "missionClaim" && row.source.missionClaimId === claim._id);
+    const rows = ledger.filter(
+      (row) => row.source.kind === "missionClaim" && row.source.missionClaimId === claim._id,
+    );
     const mission = missions.find((row) => row._id === claim.missionId)!;
     expect(rows.map((row) => row.amount)).toEqual([mission.points]);
   }
@@ -250,7 +273,9 @@ test("a second seed skips both Presets and changes no table", async () => {
   });
   expect(await rowCounts(t)).toEqual(before);
   // The blobs stored for the skipped Presets are deleted again.
-  expect(await storedFileCount(t)).toBe(SEASON_FIXTURE_FILES["2025"] + SEASON_FIXTURE_FILES["2026"]);
+  expect(await storedFileCount(t)).toBe(
+    SEASON_FIXTURE_FILES["2025"] + SEASON_FIXTURE_FILES["2026"],
+  );
 });
 
 test.each([
@@ -262,9 +287,7 @@ test.each([
     const t = testConvex(modules);
     allowDestructiveDevTools();
     const storageIds = await t.run((ctx) =>
-      Promise.all(
-        Array.from({ length: fileCount }, () => ctx.storage.store(new Blob(["seed"]))),
-      ),
+      Promise.all(Array.from({ length: fileCount }, () => ctx.storage.store(new Blob(["seed"])))),
     );
 
     await expect(

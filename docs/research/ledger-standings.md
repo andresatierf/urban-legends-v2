@@ -58,8 +58,8 @@ Results come out sorted by the index columns, so `withIndex(...).order("desc").t
 is the efficient "top n" pattern. Source:
 [Indexes](https://docs.convex.dev/database/reading-data/indexes/).
 
-Consequence for us: an index can sort ledger rows, but it cannot sort *teams by the sum
-of their rows*. A ranked-by-total query always needs either a stored total or an
+Consequence for us: an index can sort ledger rows, but it cannot sort _teams by the sum
+of their rows_. A ranked-by-total query always needs either a stored total or an
 aggregate structure.
 
 ### Reactivity and read sets
@@ -98,7 +98,7 @@ runs may be skipped if a previous run overruns. Source:
 `.paginate()` is cursor based and "completely reactive"; `maximumRowsRead` and
 `maximumBytesRead` can cap a page. Source:
 [Paginated queries](https://docs.convex.dev/database/pagination). Pagination is the
-right tool for *listing* ledger rows (a team's history), not for computing totals.
+right tool for _listing_ ledger rows (a team's history), not for computing totals.
 
 ## The `@convex-dev/aggregate` component
 
@@ -122,7 +122,7 @@ mutations are running in parallel." The README also notes that component operati
 atomic within the mutation, which fixes the classic read-then-patch lost-update bug of a
 hand-written counter when two increments run in the same mutation.
 
-Maintenance: "It's important that *every* modification to the table also updates the
+Maintenance: "It's important that _every_ modification to the table also updates the
 associated aggregate." The recommended mechanism is convex-helpers Triggers:
 `triggers.register("ledger", aggregate.trigger())` and export a wrapped `mutation`.
 Triggers "run within the same mutation that changes the data, so they run atomically",
@@ -190,7 +190,7 @@ ledger row, as v1 did with `teams.points` + `by_tournament_and_points`.
   use; a plain `ctx.db.insert` in an unwrapped mutation silently desyncs the aggregate.
 - Con: shared internal nodes mean some spurious reruns/conflicts between teams within
   one competition. At tens of teams and a few awards per minute this is noise.
-- Con: the component ranks by *key*, not by *sum*. It does not give "teams ordered by
+- Con: the component ranks by _key_, not by _sum_. It does not give "teams ordered by
   total" directly; we compute that in JS over tens of teams, which is trivial.
 
 ### D. Scheduled recomputation
@@ -215,7 +215,7 @@ A cron or `runAfter` job recomputes a `standingsSnapshot` document from the ledg
      per-team timeline range is wanted). Team total = `sum({ namespace, prefix: [teamId] })`.
    - `ledgerByTeamUser`: `sortKey: [doc.teamId, doc.userId ?? ""]`. Per-user total inside a
      team = `sum({ namespace, prefix: [teamId, userId] })`.
-   Do **not** use `_creationTime` as the leading key.
+     Do **not** use `_creationTime` as the leading key.
 3. Attach via convex-helpers Triggers so that every write to `ledger` updates both
    aggregates in the same transaction; export the wrapped `mutation` from a single
    `functions.ts` and lint against importing `mutation` from `_generated/server`.

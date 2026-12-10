@@ -17,7 +17,9 @@ export function storeUploadsIn(t: TestBackend) {
   backend = t;
 }
 
-export function useUploadImage(competitionId: Id<"competitions">): (image: PickedImage) => Promise<Id<"_storage">> {
+export function useUploadImage(
+  competitionId: Id<"competitions">,
+): (image: PickedImage) => Promise<Id<"_storage">> {
   const generateUploadUrl = useMutation(api.evidence.generateUploadUrl);
   const registerUpload = useAction(api.evidence.registerUpload);
 

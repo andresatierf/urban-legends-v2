@@ -16,7 +16,9 @@ type Preview = NonNullable<Entry["preview"]>;
 
 // Each action carries the status the page showed when it was opened, so a
 // review of an Entry that changed meanwhile is refused rather than misapplied.
-type Opened = { kind: "approve"; from: "pending" | "rejected" } | { kind: "reject"; from: "pending" | "approved" };
+type Opened =
+  | { kind: "approve"; from: "pending" | "rejected" }
+  | { kind: "reject"; from: "pending" | "approved" };
 
 /** What approving awards, e.g. "Approving awards 20 points (group: 3 of 4)." */
 function previewSentence({ points, groupQualified, fulfilledCount, teamSize }: Preview): string {
@@ -52,14 +54,21 @@ export function ReviewActions({ entry }: { entry: Entry }) {
   return (
     <div role="group" aria-label={m["review.actions"]()} className="flex flex-wrap gap-2">
       {entry.canApprove && (
-        <Button onClick={() => setOpened({ kind: "approve", from: again ? "rejected" : "pending" })}>
+        <Button
+          onClick={() => setOpened({ kind: "approve", from: again ? "rejected" : "pending" })}
+        >
           {again ? m["review.approveAgain"]() : m["review.approve"]()}
         </Button>
       )}
       {entry.canReject && (
         <Button
           variant="destructive"
-          onClick={() => setOpened({ kind: "reject", from: entry.status === "approved" ? "approved" : "pending" })}
+          onClick={() =>
+            setOpened({
+              kind: "reject",
+              from: entry.status === "approved" ? "approved" : "pending",
+            })
+          }
         >
           {m["review.reject"]()}
         </Button>
@@ -67,9 +76,13 @@ export function ReviewActions({ entry }: { entry: Entry }) {
 
       <ConfirmDialog
         open={opened?.kind === "approve"}
-        title={opened?.from === "rejected" ? m["review.approveAgainTitle"]() : m["review.approveTitle"]()}
+        title={
+          opened?.from === "rejected" ? m["review.approveAgainTitle"]() : m["review.approveTitle"]()
+        }
         body={entry.preview === undefined ? "" : previewSentence(entry.preview)}
-        confirmLabel={opened?.from === "rejected" ? m["review.approveAgain"]() : m["review.approve"]()}
+        confirmLabel={
+          opened?.from === "rejected" ? m["review.approveAgain"]() : m["review.approve"]()
+        }
         onConfirm={async () => {
           if (opened?.kind !== "approve") return;
           try {
@@ -81,7 +94,11 @@ export function ReviewActions({ entry }: { entry: Entry }) {
         }}
         onClose={close}
       />
-      <RejectDialog opened={opened?.kind === "reject" ? opened : null} entry={entry} onClose={close} />
+      <RejectDialog
+        opened={opened?.kind === "reject" ? opened : null}
+        entry={entry}
+        onClose={close}
+      />
     </div>
   );
 }
@@ -141,14 +158,20 @@ function RejectDialog({
       <Dialog.Portal>
         <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/40" />
         <Dialog.Popup className="fixed top-1/2 left-1/2 z-50 flex w-md max-w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col gap-4 rounded-lg bg-background p-6 shadow-lg ring-1 ring-foreground/10 outline-none">
-          <Dialog.Title className="font-heading text-lg font-semibold">{m["review.rejectTitle"]()}</Dialog.Title>
+          <Dialog.Title className="font-heading text-lg font-semibold">
+            {m["review.rejectTitle"]()}
+          </Dialog.Title>
           <Dialog.Description className="text-sm text-muted-foreground">
-            {opened?.from === "approved" ? m["review.rejectApprovedBody"]() : m["review.rejectBody"]()}
+            {opened?.from === "approved"
+              ? m["review.rejectApprovedBody"]()
+              : m["review.rejectBody"]()}
           </Dialog.Description>
           <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
             <ReasonField id={id} value={reason} onChange={setReason} error={error} />
             <div className="flex justify-end gap-2">
-              <Dialog.Close className={buttonVariants({ variant: "outline" })}>{m["common.cancel"]()}</Dialog.Close>
+              <Dialog.Close className={buttonVariants({ variant: "outline" })}>
+                {m["common.cancel"]()}
+              </Dialog.Close>
               <Button type="submit" variant="destructive" disabled={pending}>
                 {m["review.reject"]()}
               </Button>

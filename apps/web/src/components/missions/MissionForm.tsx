@@ -1,4 +1,9 @@
-import { type MissionDraft, type MissionField, type MissionIssue, missionIssues } from "@urban-legends/domain";
+import {
+  type MissionDraft,
+  type MissionField,
+  type MissionIssue,
+  missionIssues,
+} from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { type FormEvent, type ReactNode, useId, useState } from "react";
 import { Field } from "~/components/CompetitionDetailsFields";
@@ -75,7 +80,8 @@ export function MissionForm({ initial, timeZone, submitLabel, onSubmit, readOnly
   const [issues, setIssues] = useState<MissionIssue[]>([]);
   const [pending, setPending] = useState(false);
 
-  const set = (change: Partial<MissionValues>) => setValues((current) => ({ ...current, ...change }));
+  const set = (change: Partial<MissionValues>) =>
+    setValues((current) => ({ ...current, ...change }));
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -93,8 +99,12 @@ export function MissionForm({ initial, timeZone, submitLabel, onSubmit, readOnly
   };
   // The control's error wiring, so the refusal is read with the field.
   const described = (field: MissionField) =>
-    issueOf(field) === null ? {} : { "aria-invalid": true, "aria-describedby": `${id}-${field}-error` };
-  const error = (field: MissionField) => <FieldError id={`${id}-${field}-error`} error={issueOf(field)} />;
+    issueOf(field) === null
+      ? {}
+      : { "aria-invalid": true, "aria-describedby": `${id}-${field}-error` };
+  const error = (field: MissionField) => (
+    <FieldError id={`${id}-${field}-error`} error={issueOf(field)} />
+  );
 
   return (
     <form noValidate onSubmit={submit} className="flex flex-col gap-6">
@@ -126,7 +136,9 @@ export function MissionForm({ initial, timeZone, submitLabel, onSubmit, readOnly
       </FieldWithError>
 
       <div className="flex flex-col gap-3">
-        <p className="text-sm text-muted-foreground">{m["competition.timesIn"]({ timezone: timeZone })}</p>
+        <p className="text-sm text-muted-foreground">
+          {m["competition.timesIn"]({ timezone: timeZone })}
+        </p>
         <div className="grid gap-4 sm:grid-cols-2">
           {(["startsAt", "endsAt"] as const).map((key) => (
             <Field key={key} id={`${id}-${key}`} label={m[`mission.manage.${key}`]()}>

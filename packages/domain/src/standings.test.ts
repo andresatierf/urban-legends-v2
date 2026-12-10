@@ -5,10 +5,22 @@ const team = (name: string, total: number) => ({ teamId: `team_${name}`, name, t
 
 describe("rankStandings", () => {
   test.each<[number[], number[]]>([
-    [[30, 30, 10], [1, 1, 3]],
-    [[5, -3], [1, 2]],
-    [[10, 20, 30], [1, 2, 3]],
-    [[7, 7, 7], [1, 1, 1]],
+    [
+      [30, 30, 10],
+      [1, 1, 3],
+    ],
+    [
+      [5, -3],
+      [1, 2],
+    ],
+    [
+      [10, 20, 30],
+      [1, 2, 3],
+    ],
+    [
+      [7, 7, 7],
+      [1, 1, 1],
+    ],
   ])("ranks totals %p as %p", (totals, ranks) => {
     const rows = rankStandings(totals.map((total, i) => team(`T${i}`, total)));
 
@@ -16,8 +28,14 @@ describe("rankStandings", () => {
   });
 
   test.each<[number[], (number | undefined)[]]>([
-    [[50, 40, 40, 10], [undefined, 10, 0, 30]],
-    [[5, -3], [undefined, 8]],
+    [
+      [50, 40, 40, 10],
+      [undefined, 10, 0, 30],
+    ],
+    [
+      [5, -3],
+      [undefined, 8],
+    ],
   ])("gives totals %p the gaps %p", (totals, gaps) => {
     const rows = rankStandings(totals.map((total, i) => team(`T${i}`, total)));
 

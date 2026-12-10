@@ -35,7 +35,9 @@ export function FormDialog({
 }) {
   return (
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
-      {trigger !== undefined && <Dialog.Trigger className={buttonVariants()}>{trigger}</Dialog.Trigger>}
+      {trigger !== undefined && (
+        <Dialog.Trigger className={buttonVariants()}>{trigger}</Dialog.Trigger>
+      )}
       <Dialog.Portal>
         <Dialog.Backdrop className={dialogBackdrop} />
         <Dialog.Popup className={dialogPopup}>

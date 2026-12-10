@@ -49,7 +49,10 @@ function targetOptions(targets: Target[]): { userId: Id<"users">; name: string }
   const deleted = targets
     .filter((target) => "deleted" in target.user)
     .sort((a, b) => a.userId.localeCompare(b.userId))
-    .map((target, index) => ({ userId: target.userId, name: m["ledger.deletedUser"]({ index: index + 1 }) }));
+    .map((target, index) => ({
+      userId: target.userId,
+      name: m["ledger.deletedUser"]({ index: index + 1 }),
+    }));
   return [...named, ...deleted];
 }
 
@@ -99,7 +102,10 @@ export function PostForm({
   const [reason, setReason] = useState("");
   const [errors, setErrors] = useState<FieldErrors>({ amount: null, reason: null });
   const [pending, setPending] = useState(false);
-  const targets = useQuery(api.ledger.adjustmentTargets, teamId === undefined ? "skip" : { teamId });
+  const targets = useQuery(
+    api.ledger.adjustmentTargets,
+    teamId === undefined ? "skip" : { teamId },
+  );
   const id = useId();
 
   const people = targetOptions(targets ?? []);
@@ -111,7 +117,12 @@ export function PostForm({
     if (teamId === undefined || refused.amount !== null || refused.reason !== null) return;
 
     setPending(true);
-    post({ teamId, ...(userId !== undefined && { userId }), amount: Number(amount), reason: reason.trim() })
+    post({
+      teamId,
+      ...(userId !== undefined && { userId }),
+      amount: Number(amount),
+      reason: reason.trim(),
+    })
       .then(onDone)
       .catch((error: unknown) => {
         const onField = refusedField(refusalCode(error));

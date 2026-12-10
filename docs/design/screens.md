@@ -6,11 +6,11 @@ How each screen family applies the Coupon language and the [component inventory]
 
 Throwaway branches, never merged; open them to see the decisions below rendered.
 
-| Prototype | Branch | Run |
-|---|---|---|
-| Visual direction (Coupon vs the alternatives) | [`prototype/visual-direction`](https://github.com/andresatierf/urban-legends-v2/tree/prototype/visual-direction) | `bun run dev:web`, any route, `?variant=coupon`; `T` toggles the theme |
-| Screen families, web | [`prototype/screen-families`](https://github.com/andresatierf/urban-legends-v2/tree/prototype/screen-families) | `bun run dev:web`, open `/prototype/screens`; ←/→ variants, `S` data state, `T` theme, `L` language |
-| Screen families, mobile | same branch | `cd apps/mobile && bunx expo start --web --port 8099`, open `/prototype-screens` (or deep-link `urbanlegends:///prototype-screens`) |
+| Prototype                                     | Branch                                                                                                           | Run                                                                                                                                 |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Visual direction (Coupon vs the alternatives) | [`prototype/visual-direction`](https://github.com/andresatierf/urban-legends-v2/tree/prototype/visual-direction) | `bun run dev:web`, any route, `?variant=coupon`; `T` toggles the theme                                                              |
+| Screen families, web                          | [`prototype/screen-families`](https://github.com/andresatierf/urban-legends-v2/tree/prototype/screen-families)   | `bun run dev:web`, open `/prototype/screens`; ←/→ variants, `S` data state, `T` theme, `L` language                                 |
+| Screen families, mobile                       | same branch                                                                                                      | `cd apps/mobile && bunx expo start --web --port 8099`, open `/prototype-screens` (or deep-link `urbanlegends:///prototype-screens`) |
 
 The chosen variants: Lists **B** (grouped by status) for your own work and **A** (flat with filters) otherwise, Detail **A** (one column), Forms **B** (side labels) and **C** (short form as dialog), Review **B** (split pane), Standings **B** (your team pinned), Ledger **B** (grouped by day).
 

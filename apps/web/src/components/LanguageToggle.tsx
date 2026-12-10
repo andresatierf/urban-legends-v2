@@ -13,7 +13,11 @@ export function LanguageToggle() {
   const current = getLocale();
 
   return (
-    <div role="group" aria-label={m["language.label"]()} className="flex items-center rounded-md text-xs font-medium">
+    <div
+      role="group"
+      aria-label={m["language.label"]()}
+      className="flex items-center rounded-md text-xs font-medium"
+    >
       {locales.map((locale: Locale) => (
         <button
           key={locale}

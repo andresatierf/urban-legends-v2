@@ -62,7 +62,8 @@ function teamNamed(t: TestBackend, name: string) {
 async function seedBeavers(t: TestBackend, competitionId: Id<"competitions">, members = 0) {
   const captainId = await seedUser(t, "user_beaver", { firstName: "Blair" });
   const memberIds: Id<"users">[] = [];
-  for (let index = 0; index < members; index++) memberIds.push(await seedUser(t, `user_beaver_${index}`));
+  for (let index = 0; index < members; index++)
+    memberIds.push(await seedUser(t, `user_beaver_${index}`));
   return seedTeam(t, competitionId, { name: "Beavers", joinPolicy: "open", captainId, memberIds });
 }
 
@@ -92,14 +93,20 @@ beforeEach(() => {
 // --- Teams tab ---
 
 test("the Teams tab offers a Spectator Request to join on an open Team with room", async () => {
-  const { screen, t } = await renderAt("/teams", { as: "user_fresh", seed: (t) => seedSpectator(t) });
+  const { screen, t } = await renderAt("/teams", {
+    as: "user_fresh",
+    seed: (t) => seedSpectator(t),
+  });
 
   const row = await teamRow(screen, t, "Night Owls");
   expect(row.getByRole("button", { name: "Request to join" })).toBeTruthy();
 });
 
 test("a closed Team shows its Invite only label once and no Request to join", async () => {
-  const { screen, t } = await renderAt("/teams", { as: "user_fresh", seed: (t) => seedSpectator(t) });
+  const { screen, t } = await renderAt("/teams", {
+    as: "user_fresh",
+    seed: (t) => seedSpectator(t),
+  });
 
   const row = await teamRow(screen, t, "Aardvarks");
   expect(row.getAllByText("Invite only")).toHaveLength(1);
@@ -127,7 +134,13 @@ test("a Team that invited the Spectator shows its message with Accept and Declin
     seed: async (t) => {
       await seedSpectator(t);
       const teamId = await teamNamed(t, "Night Owls");
-      await inviteUser(t, "user_2026_captain", teamId, await userIdOf(t, "user_fresh"), "Come run with us");
+      await inviteUser(
+        t,
+        "user_2026_captain",
+        teamId,
+        await userIdOf(t, "user_fresh"),
+        "Come run with us",
+      );
     },
   });
 
@@ -171,7 +184,11 @@ test("once registration has closed, no row offers a way to join", async () => {
       const competitionId = await seedSpectator(t);
       await requestToJoin(t, "user_fresh", await teamNamed(t, "Night Owls"));
       const captainId = await seedUser(t, "user_beaver", { firstName: "Blair" });
-      const beavers = await seedTeam(t, competitionId, { name: "Beavers", joinPolicy: "open", captainId });
+      const beavers = await seedTeam(t, competitionId, {
+        name: "Beavers",
+        joinPolicy: "open",
+        captainId,
+      });
       await inviteUser(t, "user_beaver", beavers, await userIdOf(t, "user_fresh"));
       await seedTeam(t, competitionId, {
         name: "Crows",
@@ -189,7 +206,10 @@ test("once registration has closed, no row offers a way to join", async () => {
 });
 
 test("Request to join opens a sheet whose Send request writes the request and flips the row", async () => {
-  const { screen, t } = await renderAt("/teams", { as: "user_fresh", seed: (t) => seedSpectator(t) });
+  const { screen, t } = await renderAt("/teams", {
+    as: "user_fresh",
+    seed: (t) => seedSpectator(t),
+  });
 
   const row = await teamRow(screen, t, "Night Owls");
   fireEvent.press(row.getByRole("button", { name: "Request to join" }));
@@ -203,10 +223,14 @@ test("Request to join opens a sheet whose Send request writes the request and fl
   const userId = await act(() => userIdOf(t, "user_fresh"));
   const rows = await act(() =>
     t.run(async (ctx) =>
-      (await ctx.db.query("joinRequests").collect()).filter((r) => r.userId === userId && r.teamId === teamId),
+      (await ctx.db.query("joinRequests").collect()).filter(
+        (r) => r.userId === userId && r.teamId === teamId,
+      ),
     ),
   );
-  expect(rows).toEqual([expect.objectContaining({ initiator: "user", status: "pending", message: "Hi" })]);
+  expect(rows).toEqual([
+    expect.objectContaining({ initiator: "user", status: "pending", message: "Hi" }),
+  ]);
 });
 
 test("Cancel request withdraws the request and offers Request to join again", async () => {
@@ -241,7 +265,9 @@ test("accepting an invite on the Teams tab puts the Spectator on the Team and op
 
   await waitFor(() => expect(screen.getPathname()).toBe("/team"));
   const teamId = await teamNamed(t, "Night Owls");
-  expect(await stintsOf(t, await act(() => userIdOf(t, "user_fresh")))).toEqual([{ teamId, role: "member" }]);
+  expect(await stintsOf(t, await act(() => userIdOf(t, "user_fresh")))).toEqual([
+    { teamId, role: "member" },
+  ]);
 });
 
 test("?invite= selects the invited row and scrolls to it once laid out", async () => {
@@ -259,7 +285,9 @@ test("?invite= selects the invited row and scrolls to it once laid out", async (
   expect(nightOwls.props.accessibilityState).toMatchObject({ selected: true });
   expect(aardvarks.props.accessibilityState?.selected).toBeFalsy();
 
-  fireEvent(nightOwls, "layout", { nativeEvent: { layout: { x: 0, y: 480, width: 320, height: 120 } } });
+  fireEvent(nightOwls, "layout", {
+    nativeEvent: { layout: { x: 0, y: 480, width: 320, height: 120 } },
+  });
   expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ y: 480 }));
 });
 
@@ -270,7 +298,12 @@ async function seedInvitedAndRequesting(t: TestBackend) {
   const competitionId = await seedSpectator(t);
   const beavers = await seedBeavers(t, competitionId);
   const frankieId = await userIdOf(t, "user_fresh");
-  const invite = await inviteUser(t, "user_2026_captain", await teamNamed(t, "Night Owls"), frankieId);
+  const invite = await inviteUser(
+    t,
+    "user_2026_captain",
+    await teamNamed(t, "Night Owls"),
+    frankieId,
+  );
   const request = await requestToJoin(t, "user_fresh", beavers);
   return { invite, request };
 }
@@ -319,7 +352,9 @@ test("accepting an invite on Home swaps the join block for the Team card", async
   expect(screen.queryByText("Join the competition")).toBeNull();
   expect(screen.getPathname()).toBe("/");
   const teamId = await teamNamed(t, "Night Owls");
-  expect(await stintsOf(t, await act(() => userIdOf(t, "user_fresh")))).toEqual([{ teamId, role: "member" }]);
+  expect(await stintsOf(t, await act(() => userIdOf(t, "user_fresh")))).toEqual([
+    { teamId, role: "member" },
+  ]);
 });
 
 test("declining an invite on Home rejects it and drops it from the block", async () => {
@@ -353,7 +388,10 @@ test("Home shows a Captain a Needs you card counting pending join requests, link
 });
 
 test("Home shows a member no Needs you card", async () => {
-  const { screen } = await renderAt("/", { as: "user_2026_member", seed: (t) => seedNamedSeason(t, "registration") });
+  const { screen } = await renderAt("/", {
+    as: "user_2026_member",
+    seed: (t) => seedNamedSeason(t, "registration"),
+  });
 
   expect(await screen.findByText("Night Owls")).toBeTruthy();
   expect(screen.queryByText("Needs you")).toBeNull();
@@ -367,7 +405,12 @@ test("the Captain accepts a join request on My Team, and the requester joins the
     as: "user_2026_captain",
     seed: async (t) => {
       await seedSpectator(t);
-      joinRequestId = await requestToJoin(t, "user_fresh", await teamNamed(t, "Night Owls"), "Let me in");
+      joinRequestId = await requestToJoin(
+        t,
+        "user_fresh",
+        await teamNamed(t, "Night Owls"),
+        "Let me in",
+      );
     },
   });
 
@@ -390,7 +433,12 @@ test("the Captain rejects a join request on My Team", async () => {
     as: "user_2026_captain",
     seed: async (t) => {
       await seedSpectator(t);
-      joinRequestId = await requestToJoin(t, "user_fresh", await teamNamed(t, "Night Owls"), "Let me in");
+      joinRequestId = await requestToJoin(
+        t,
+        "user_fresh",
+        await teamNamed(t, "Night Owls"),
+        "Let me in",
+      );
     },
   });
 
@@ -408,7 +456,12 @@ test("the Captain sees Sent invites on My Team and can cancel one", async () => 
     seed: async (t) => {
       await seedSpectator(t);
       const teamId = await teamNamed(t, "Night Owls");
-      joinRequestId = await inviteUser(t, "user_2026_captain", teamId, await userIdOf(t, "user_fresh"));
+      joinRequestId = await inviteUser(
+        t,
+        "user_2026_captain",
+        teamId,
+        await userIdOf(t, "user_fresh"),
+      );
     },
   });
 
@@ -422,7 +475,10 @@ test("the Captain sees Sent invites on My Team and can cancel one", async () => 
 });
 
 test("the Captain finds a Spectator in the Send invite sheet and invites them", async () => {
-  const { screen, t } = await renderAt("/team", { as: "user_2026_captain", seed: (t) => seedSpectator(t) });
+  const { screen, t } = await renderAt("/team", {
+    as: "user_2026_captain",
+    seed: (t) => seedSpectator(t),
+  });
 
   fireEvent.press(await screen.findByRole("button", { name: "Send invite" }));
   expect(await screen.findByLabelText("Search by name or email")).toBeTruthy();
@@ -431,7 +487,9 @@ test("the Captain finds a Spectator in the Send invite sheet and invites them", 
 
   fireEvent.changeText(screen.getByLabelText("Search by name or email"), "Frank");
   fireEvent.press(await screen.findByRole("radio", { name: "Frankie" }));
-  expect(screen.getByRole("radio", { name: "Frankie" }).props.accessibilityState).toMatchObject({ checked: true });
+  expect(screen.getByRole("radio", { name: "Frankie" }).props.accessibilityState).toMatchObject({
+    checked: true,
+  });
   expect(send().props.accessibilityState).toMatchObject({ disabled: false });
   fireEvent.changeText(screen.getByLabelText("Message (optional)"), "Join the owls");
   fireEvent.press(send());
@@ -439,15 +497,22 @@ test("the Captain finds a Spectator in the Send invite sheet and invites them", 
   await waitFor(() => expect(screen.queryByLabelText("Search by name or email")).toBeNull());
   const frankieId = await act(() => userIdOf(t, "user_fresh"));
   const rows = await act(() =>
-    t.run(async (ctx) => (await ctx.db.query("joinRequests").collect()).filter((row) => row.userId === frankieId)),
+    t.run(async (ctx) =>
+      (await ctx.db.query("joinRequests").collect()).filter((row) => row.userId === frankieId),
+    ),
   );
-  expect(rows).toEqual([expect.objectContaining({ initiator: "team", status: "pending", message: "Join the owls" })]);
+  expect(rows).toEqual([
+    expect.objectContaining({ initiator: "team", status: "pending", message: "Join the owls" }),
+  ]);
   const invite = within(await screen.findByTestId(`invite-${rows[0]!._id}`));
   expect(invite.getByLabelText("Frankie")).toBeTruthy();
 });
 
 test("changing the search after a pick leaves the Send invite submit disabled", async () => {
-  const { screen, mutation } = await renderAt("/team", { as: "user_2026_captain", seed: (t) => seedSpectator(t) });
+  const { screen, mutation } = await renderAt("/team", {
+    as: "user_2026_captain",
+    seed: (t) => seedSpectator(t),
+  });
 
   fireEvent.press(await screen.findByRole("button", { name: "Send invite" }));
   const search = await screen.findByLabelText("Search by name or email");
@@ -469,7 +534,10 @@ test("changing the search after a pick leaves the Send invite submit disabled", 
 });
 
 test("the Send invite sheet says so when no one matches", async () => {
-  const { screen } = await renderAt("/team", { as: "user_2026_captain", seed: (t) => seedSpectator(t) });
+  const { screen } = await renderAt("/team", {
+    as: "user_2026_captain",
+    seed: (t) => seedSpectator(t),
+  });
 
   fireEvent.press(await screen.findByRole("button", { name: "Send invite" }));
   fireEvent.changeText(await screen.findByLabelText("Search by name or email"), "zzzz");
@@ -483,7 +551,9 @@ test("a member's My Team shows no Captain section", async () => {
     seed: (t) => seedNamedSeason(t, "registration"),
   });
 
-  expect(await screen.findByTestId(`roster-${await act(() => userIdOf(t, "user_2026_member"))}`)).toBeTruthy();
+  expect(
+    await screen.findByTestId(`roster-${await act(() => userIdOf(t, "user_2026_member"))}`),
+  ).toBeTruthy();
   expect(screen.queryByText("Join requests")).toBeNull();
   expect(screen.queryByText("Sent invites")).toBeNull();
   expect(screen.queryByRole("button", { name: "Send invite" })).toBeNull();
@@ -532,9 +602,14 @@ async function seedClosedCaptain(t: TestBackend) {
 }
 
 test("once registration has closed, the Captain's My Team shows no Captain section", async () => {
-  const { screen, t } = await renderAt("/team", { as: "user_2026_captain", seed: seedClosedCaptain });
+  const { screen, t } = await renderAt("/team", {
+    as: "user_2026_captain",
+    seed: seedClosedCaptain,
+  });
 
-  expect(await screen.findByTestId(`roster-${await act(() => userIdOf(t, "user_2026_captain"))}`)).toBeTruthy();
+  expect(
+    await screen.findByTestId(`roster-${await act(() => userIdOf(t, "user_2026_captain"))}`),
+  ).toBeTruthy();
   expect(screen.queryByText("Join requests")).toBeNull();
   expect(screen.queryByText("Sent invites")).toBeNull();
   expect(screen.queryByRole("button", { name: "Send invite" })).toBeNull();

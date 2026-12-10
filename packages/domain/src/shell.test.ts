@@ -73,12 +73,7 @@ describe("webLandingCompetition", () => {
 
 describe("mobileDefaultCompetition", () => {
   const cases: [string, ShellCompetition[], string | null | undefined, string | null][] = [
-    [
-      "a remembered non-draft id wins",
-      [row("a", "active", player), row("b", "ended")],
-      "b",
-      "b",
-    ],
+    ["a remembered non-draft id wins", [row("a", "active", player), row("b", "ended")], "b", "b"],
     [
       "a remembered draft id is skipped",
       [row("d", "draft", manager), row("a", "active", player)],

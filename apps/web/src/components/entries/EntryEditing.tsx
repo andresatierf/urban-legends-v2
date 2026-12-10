@@ -29,7 +29,8 @@ type Team = FunctionReturnType<typeof api.teams.get>;
 function refusalText(thrown: unknown, entry: Entry, team?: Team): string {
   const memberName = (userId: string) => {
     const member =
-      team?.roster.find((row) => row.userId === userId) ?? entry.participations.find((row) => row.userId === userId);
+      team?.roster.find((row) => row.userId === userId) ??
+      entry.participations.find((row) => row.userId === userId);
     return member === undefined ? undefined : userName(member.user);
   };
   return entryRefusalText(thrown, { timeZone: entry.timezone, memberName });
@@ -62,7 +63,10 @@ export function EntryManagement({ entry }: { entry: Entry }) {
   const deleteEntry = async () => {
     if (!(await settle(remove({ entryId: entry.entryId }), entry, team))) return;
     toast.success(m["entry.deleted"]());
-    await navigate({ to: "/c/$competitionId/entries", params: { competitionId: entry.competitionId } });
+    await navigate({
+      to: "/c/$competitionId/entries",
+      params: { competitionId: entry.competitionId },
+    });
   };
 
   return (
@@ -109,7 +113,15 @@ type EntryChanges = { tier?: string; description?: string; occurredAt?: number }
 // `occurredAt` is never rewritten at the field's minute precision nor checked
 // against the window and Caps again. A refusal (a Cap, the window, an Entry
 // someone else moved on) stays in the form.
-function EditEntryForm({ entry, team, onDone }: { entry: Entry; team: Team | undefined; onDone: () => void }) {
+function EditEntryForm({
+  entry,
+  team,
+  onDone,
+}: {
+  entry: Entry;
+  team: Team | undefined;
+  onDone: () => void;
+}) {
   const id = useId();
   const options = useQuery(api.entries.formOptions, { competitionId: entry.competitionId });
   const update = useMutation(api.entries.update);
@@ -162,7 +174,12 @@ function EditEntryForm({ entry, team, onDone }: { entry: Entry; team: Team | und
         tiers={options?.tiers ?? [{ key: entry.tier, label: entry.tierLabel }]}
       />
 
-      <OccurredAtField id={`${id}-when`} value={when} onChange={setWhen} timeZone={entry.timezone} />
+      <OccurredAtField
+        id={`${id}-when`}
+        value={when}
+        onChange={setWhen}
+        timeZone={entry.timezone}
+      />
 
       <TextareaField
         id={`${id}-description`}
@@ -310,7 +327,11 @@ export function RosterMemberAction({
   if (entry.canEdit && participation.userId !== entry.createdBy) {
     return (
       <>
-        <Button variant="ghost" aria-label={m["entry.removeMember"]({ name })} onClick={() => setConfirming(true)}>
+        <Button
+          variant="ghost"
+          aria-label={m["entry.removeMember"]({ name })}
+          onClick={() => setConfirming(true)}
+        >
           {m["entry.removeMemberConfirm"]()}
         </Button>
         <ConfirmDialog
@@ -318,7 +339,9 @@ export function RosterMemberAction({
           title={m["entry.removeMemberTitle"]({ name })}
           body={m["entry.removeMemberBody"]()}
           confirmLabel={m["entry.removeMemberConfirm"]()}
-          onConfirm={() => settle(removeMember({ entryId: entry.entryId, userId: participation.userId }), entry)}
+          onConfirm={() =>
+            settle(removeMember({ entryId: entry.entryId, userId: participation.userId }), entry)
+          }
           onClose={() => setConfirming(false)}
         />
       </>

@@ -58,7 +58,8 @@ export function usePushRegistration(): void {
 }
 
 function easProjectId(): string | undefined {
-  const projectId: unknown = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
+  const projectId: unknown =
+    Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
   return typeof projectId === "string" ? projectId : undefined;
 }
 
@@ -78,7 +79,11 @@ export function usePushBridge(): void {
 
   useEffect(() => {
     const handle = async (response: Notifications.NotificationResponse | null) => {
-      if (response === null || response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
+      if (
+        response === null ||
+        response.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER
+      )
+        return;
       const { identifier, content } = response.notification.request;
       if (handled.current.has(identifier)) return;
       handled.current.add(identifier);
@@ -95,7 +100,9 @@ export function usePushBridge(): void {
     };
 
     void handle(Notifications.getLastNotificationResponse());
-    const subscription = Notifications.addNotificationResponseReceivedListener((response) => void handle(response));
+    const subscription = Notifications.addNotificationResponseReceivedListener(
+      (response) => void handle(response),
+    );
     return () => subscription.remove();
   }, []);
 }

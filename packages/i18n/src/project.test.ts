@@ -25,11 +25,16 @@ describe("the committed compiled output", () => {
   // codegen runs on every root typecheck and test, from any checkout path.
   test("does not record where the package was compiled", () => {
     const outdir = join(packageDir, "src/paraglide");
-    const files = readdirSync(outdir, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile());
+    const files = readdirSync(outdir, { recursive: true, withFileTypes: true }).filter((entry) =>
+      entry.isFile(),
+    );
     expect(files.length).toBeGreaterThan(0);
     for (const file of files) {
       const path = join(file.parentPath, file.name);
-      expect({ path, recordsCheckout: readFileSync(path, "utf8").includes(packageDir) }).toEqual({ path, recordsCheckout: false });
+      expect({ path, recordsCheckout: readFileSync(path, "utf8").includes(packageDir) }).toEqual({
+        path,
+        recordsCheckout: false,
+      });
     }
   });
 });

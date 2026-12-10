@@ -26,13 +26,18 @@ export default function Missions() {
       </Text>
       {missions.length === 0 ? (
         <View className="gap-1">
-          <Text accessibilityRole="header" className="font-heading text-lg font-semibold text-foreground">
+          <Text
+            accessibilityRole="header"
+            className="font-heading text-lg font-semibold text-foreground"
+          >
             {m["mission.emptyTitle"]()}
           </Text>
           <Text className="font-sans text-muted-foreground">{m["mission.emptyBody"]()}</Text>
         </View>
       ) : (
-        missions.map((row) => <MissionRow key={row.missionId} row={row} timezone={competition.timezone} />)
+        missions.map((row) => (
+          <MissionRow key={row.missionId} row={row} timezone={competition.timezone} />
+        ))
       )}
     </ScrollView>
   );
@@ -40,7 +45,10 @@ export default function Missions() {
 
 function MissionRow({ row, timezone }: { row: Row; timezone: string }) {
   return (
-    <Link href={{ pathname: "/missions/[missionId]", params: { missionId: row.missionId } }} asChild>
+    <Link
+      href={{ pathname: "/missions/[missionId]", params: { missionId: row.missionId } }}
+      asChild
+    >
       <Pressable
         testID={`mission-${row.missionId}`}
         accessibilityRole="link"
@@ -52,11 +60,17 @@ function MissionRow({ row, timezone }: { row: Row; timezone: string }) {
             {m["mission.points"]({ count: row.points })}
           </Text>
         </View>
-        <Text className="font-sans text-sm text-muted-foreground">{missionWindow(row, timezone)}</Text>
+        <Text className="font-sans text-sm text-muted-foreground">
+          {missionWindow(row, timezone)}
+        </Text>
         <View className="flex-row items-center justify-between gap-3">
-          <Text className="font-sans text-sm text-muted-foreground">{MISSION_STATUS_LABEL[row.status]()}</Text>
+          <Text className="font-sans text-sm text-muted-foreground">
+            {MISSION_STATUS_LABEL[row.status]()}
+          </Text>
           {row.claimState !== undefined && (
-            <Text className="font-sans text-sm font-medium text-primary">{teamClaimStateText(row.claimState)}</Text>
+            <Text className="font-sans text-sm font-medium text-primary">
+              {teamClaimStateText(row.claimState)}
+            </Text>
           )}
         </View>
       </Pressable>

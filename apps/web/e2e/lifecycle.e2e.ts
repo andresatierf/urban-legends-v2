@@ -101,7 +101,11 @@ test("the MVP lifecycle: 2026 Preset to Final standings", async ({ browser }) =>
   const teamId = await createdId(player, "teams");
 
   await teammate.goto(`/c/${competitionId}/teams`);
-  await teammate.getByRole("listitem").filter({ hasText: "Night Owls" }).getByRole("button", { name: "Request" }).click();
+  await teammate
+    .getByRole("listitem")
+    .filter({ hasText: "Night Owls" })
+    .getByRole("button", { name: "Request" })
+    .click();
   await teammate.getByRole("dialog").getByRole("button", { name: "Send" }).click();
   await expect(teammate.getByText("Requested", { exact: true })).toBeVisible();
 
@@ -130,8 +134,14 @@ test("the MVP lifecycle: 2026 Preset to Final standings", async ({ browser }) =>
   await expect(fulfil).toBeHidden();
 
   await admin.goto(`/c/${competitionId}/entries/${entryId}`);
-  await admin.getByRole("group", { name: "Review" }).getByRole("button", { name: "Approve", exact: true }).click();
-  const preview = await admin.getByRole("alertdialog").getByText(/Approving awards \d+ points?/).textContent();
+  await admin
+    .getByRole("group", { name: "Review" })
+    .getByRole("button", { name: "Approve", exact: true })
+    .click();
+  const preview = await admin
+    .getByRole("alertdialog")
+    .getByText(/Approving awards \d+ points?/)
+    .textContent();
   const entryAwards = Number(/awards (\d+) point/.exec(preview ?? "")?.[1]);
   expect(entryAwards).toBeGreaterThan(0);
   await confirm(admin, "Approve");
@@ -159,7 +169,10 @@ test("the MVP lifecycle: 2026 Preset to Final standings", async ({ browser }) =>
 
   // 7. The Reviewer approves the claim.
   await admin.goto(`/c/${competitionId}/missions/${missionId}/claims/${claimId}`);
-  await admin.getByRole("group", { name: "Review" }).getByRole("button", { name: "Approve", exact: true }).click();
+  await admin
+    .getByRole("group", { name: "Review" })
+    .getByRole("button", { name: "Approve", exact: true })
+    .click();
   await confirm(admin, "Approve");
   await expect(admin.getByText("Claim approved.")).toBeVisible();
 

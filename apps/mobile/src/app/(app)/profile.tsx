@@ -20,7 +20,11 @@ export default function Profile() {
   const { user } = session.viewer;
 
   return (
-    <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-6 p-6" keyboardShouldPersistTaps="handled">
+    <ScrollView
+      className="flex-1 bg-background"
+      contentContainerClassName="gap-6 p-6"
+      keyboardShouldPersistTaps="handled"
+    >
       <View className="gap-3">
         <UserIdentity user={user} />
         {user.email !== undefined && (
@@ -71,7 +75,10 @@ function TimezonePicker({ timezone }: { timezone: string | undefined }) {
 
   return (
     <View className="gap-3">
-      <Text accessibilityRole="header" className="font-heading text-lg font-semibold text-foreground">
+      <Text
+        accessibilityRole="header"
+        className="font-heading text-lg font-semibold text-foreground"
+      >
         {m["profile.timezone"]()}
       </Text>
       <Text testID="timezone-current" className="font-sans text-muted-foreground">

@@ -1,4 +1,8 @@
-import { EVIDENCE_CONTENT_TYPES, EVIDENCE_MAX_BYTES, isEvidenceContentType } from "@urban-legends/domain";
+import {
+  EVIDENCE_CONTENT_TYPES,
+  EVIDENCE_MAX_BYTES,
+  isEvidenceContentType,
+} from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { X } from "lucide-react";
 import { useEffect, useId, useState } from "react";
@@ -26,7 +30,9 @@ export function EvidencePicker({
 
   const pick = (files: FileList | null) => {
     const picked = [...(files ?? [])];
-    const accepted = picked.filter((file) => isEvidenceContentType(file.type) && file.size <= EVIDENCE_MAX_BYTES);
+    const accepted = picked.filter(
+      (file) => isEvidenceContentType(file.type) && file.size <= EVIDENCE_MAX_BYTES,
+    );
     setRefused(picked.filter((file) => !accepted.includes(file)).map((file) => file.name));
     onChange((current) => [...current, ...accepted.map((file) => ({ key: nextKey++, file }))]);
   };
@@ -87,5 +93,11 @@ function Thumbnail({ file }: { file: File }) {
     return () => URL.revokeObjectURL(url);
   }, [file]);
 
-  return <img src={src} alt={file.name} className="size-20 rounded-md object-cover ring-1 ring-foreground/10" />;
+  return (
+    <img
+      src={src}
+      alt={file.name}
+      className="size-20 rounded-md object-cover ring-1 ring-foreground/10"
+    />
+  );
 }

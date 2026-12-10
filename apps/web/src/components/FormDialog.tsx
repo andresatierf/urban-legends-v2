@@ -35,7 +35,11 @@ export function FormDialog({
         <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/40" />
         <Dialog.Popup className={popup}>
           <Dialog.Title className="font-heading text-lg font-semibold">{title}</Dialog.Title>
-          <form noValidate onSubmit={(event) => void onSubmit(event)} className="flex flex-col gap-4">
+          <form
+            noValidate
+            onSubmit={(event) => void onSubmit(event)}
+            className="flex flex-col gap-4"
+          >
             {children}
             {error !== null && (
               <p role="alert" className="text-sm text-destructive">
@@ -43,7 +47,9 @@ export function FormDialog({
               </p>
             )}
             <div className="flex justify-end gap-2">
-              <Dialog.Close className={buttonVariants({ variant: "outline" })}>{m["common.cancel"]()}</Dialog.Close>
+              <Dialog.Close className={buttonVariants({ variant: "outline" })}>
+                {m["common.cancel"]()}
+              </Dialog.Close>
               <Button type="submit" disabled={submitDisabled}>
                 {submitLabel}
               </Button>

@@ -24,7 +24,10 @@ export const NO_DETAILS: Details = {
 };
 
 /** The instants the wall-time `dates` name in `timeZone`; NaN for an empty one. */
-export function detailsInstants(dates: Details["dates"], timeZone: string): Record<DateKey, number> {
+export function detailsInstants(
+  dates: Details["dates"],
+  timeZone: string,
+): Record<DateKey, number> {
   return {
     registrationOpensAt: zonedInstant(dates.registrationOpensAt, timeZone),
     registrationClosesAt: zonedInstant(dates.registrationClosesAt, timeZone),
@@ -131,7 +134,10 @@ export function CompetitionDetailsFields({
                 value={value.dates[key]}
                 disabled={disabled}
                 onChange={(e) =>
-                  onChange((current) => ({ ...current, dates: { ...current.dates, [key]: e.target.value } }))
+                  onChange((current) => ({
+                    ...current,
+                    dates: { ...current.dates, [key]: e.target.value },
+                  }))
                 }
                 className={`${input} h-9`}
               />

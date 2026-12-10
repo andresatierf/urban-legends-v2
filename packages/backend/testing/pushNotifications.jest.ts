@@ -10,14 +10,18 @@ import type { GenericSchema, SchemaDefinition } from "convex/server";
 import schema from "../node_modules/@convex-dev/expo-push-notifications/dist/component/schema.js";
 
 const modules: Record<string, () => Promise<unknown>> = {
-  "../node_modules/@convex-dev/expo-push-notifications/dist/component/_generated/api.js": async () =>
-    require("../node_modules/@convex-dev/expo-push-notifications/dist/component/_generated/api.js"),
-  "../node_modules/@convex-dev/expo-push-notifications/dist/component/_generated/component.js": async () =>
-    require("../node_modules/@convex-dev/expo-push-notifications/dist/component/_generated/component.js"),
-  "../node_modules/@convex-dev/expo-push-notifications/dist/component/_generated/dataModel.js": async () =>
-    require("../node_modules/@convex-dev/expo-push-notifications/dist/component/_generated/dataModel.js"),
-  "../node_modules/@convex-dev/expo-push-notifications/dist/component/_generated/server.js": async () =>
-    require("../node_modules/@convex-dev/expo-push-notifications/dist/component/_generated/server.js"),
+  "../node_modules/@convex-dev/expo-push-notifications/dist/component/_generated/api.js":
+    async () =>
+      require("../node_modules/@convex-dev/expo-push-notifications/dist/component/_generated/api.js"),
+  "../node_modules/@convex-dev/expo-push-notifications/dist/component/_generated/component.js":
+    async () =>
+      require("../node_modules/@convex-dev/expo-push-notifications/dist/component/_generated/component.js"),
+  "../node_modules/@convex-dev/expo-push-notifications/dist/component/_generated/dataModel.js":
+    async () =>
+      require("../node_modules/@convex-dev/expo-push-notifications/dist/component/_generated/dataModel.js"),
+  "../node_modules/@convex-dev/expo-push-notifications/dist/component/_generated/server.js":
+    async () =>
+      require("../node_modules/@convex-dev/expo-push-notifications/dist/component/_generated/server.js"),
   "../node_modules/@convex-dev/expo-push-notifications/dist/component/convex.config.js": async () =>
     require("../node_modules/@convex-dev/expo-push-notifications/dist/component/convex.config.js"),
   "../node_modules/@convex-dev/expo-push-notifications/dist/component/functions.js": async () =>

@@ -35,10 +35,7 @@ import { requireUser } from "./users";
 // rather than imported back from it (that would be an import cycle). They are
 // the same literals as `systemRoles.role` and `competitionRoles.role`.
 const systemRoleValidator = v.union(v.literal("admin"), v.literal("organizer"));
-const competitionRoleValidator = v.union(
-  v.literal("competition_manager"),
-  v.literal("reviewer"),
-);
+const competitionRoleValidator = v.union(v.literal("competition_manager"), v.literal("reviewer"));
 
 // The grant a `roleGranted`/`roleRevoked` row is about, as a `scope`-discriminated
 // union: the two role vocabularies are disjoint, and `scope: "system"` is the one
@@ -161,8 +158,8 @@ export type NotificationKind = NotificationEvent["kind"];
 
 // The domain's `notificationText` restates this union; every stored event must
 // render, and the renderer may not word a kind the validator lacks.
-true satisfies (NotificationEvent extends RenderedEvent ? true : false);
-true satisfies ([RenderedKind] extends [NotificationKind] ? true : false);
+true satisfies NotificationEvent extends RenderedEvent ? true : false;
+true satisfies [RenderedKind] extends [NotificationKind] ? true : false;
 
 // Every key optional: an absent key, like an absent row, means the default.
 // The per-category object is kept so a future Channel is an added key rather
@@ -177,9 +174,7 @@ export const notificationPreferencesCategoriesValidator = v.object({
 
 // The category list has one source: the validator above. Adding a category is a
 // key there plus an entry in each of the two records below — never a backfill.
-type NotificationCategory = keyof Infer<
-  typeof notificationPreferencesCategoriesValidator
->;
+type NotificationCategory = keyof Infer<typeof notificationPreferencesCategoriesValidator>;
 
 // Exhaustive by construction: `satisfies` makes a missing, renamed or misspelt
 // kind a typecheck failure here, while keeping the literal value types a caller

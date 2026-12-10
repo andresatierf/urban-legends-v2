@@ -36,7 +36,9 @@ const ACTIONS: Record<Status, Action[]> = {
  * manager stepped or deleted the Mission since this page loaded.
  */
 function missionRefusalText(error: unknown): string {
-  return refusalCode(error) === "invalidTransition" ? m["mission.changedMeanwhile"]() : refusalMessage(error);
+  return refusalCode(error) === "invalidTransition"
+    ? m["mission.changedMeanwhile"]()
+    : refusalMessage(error);
 }
 
 // One Mission's form and status steps, read from the manager's list so the
@@ -50,7 +52,9 @@ function ManageMission() {
 
   if (groups === undefined) return <LoadingView />;
   // Ids never cross Competitions: another one's Mission is not found here.
-  const row = [...groups.draft, ...groups.open, ...groups.closed].find((mission) => mission.missionId === missionId);
+  const row = [...groups.draft, ...groups.open, ...groups.closed].find(
+    (mission) => mission.missionId === missionId,
+  );
   if (row === undefined) return <NotFound />;
   const ended = competition.status === "ended";
 
@@ -64,7 +68,9 @@ function ManageMission() {
       <header className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="font-heading text-3xl font-semibold tracking-tight">{row.title}</h1>
-          <Badge variant={row.status === "open" ? "default" : "outline"}>{m[`mission.status.${row.status}`]()}</Badge>
+          <Badge variant={row.status === "open" ? "default" : "outline"}>
+            {m[`mission.status.${row.status}`]()}
+          </Badge>
         </div>
         <p className="text-sm text-muted-foreground">{pendingText(row.pendingClaims)}</p>
       </header>
@@ -123,7 +129,9 @@ function StatusSteps({ row }: { row: Row }) {
           <Button
             key={action}
             variant={action === "remove" ? "destructive" : "default"}
-            onClick={() => setConfirming({ action, from: row.status, pendingClaims: row.pendingClaims })}
+            onClick={() =>
+              setConfirming({ action, from: row.status, pendingClaims: row.pendingClaims })
+            }
           >
             {m[`mission.manage.action.${action}`]()}
           </Button>

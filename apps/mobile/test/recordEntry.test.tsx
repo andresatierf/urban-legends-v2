@@ -33,7 +33,9 @@ async function seedNightOwls(t: TestBackend): Promise<Season> {
   await nameUser(t, "user_2026_captain", "Casey");
   await nameUser(t, "user_2026_member", "Morgan");
   await remember(competitionId);
-  const team = await t.run(async (ctx) => (await ctx.db.query("teams").collect()).find((row) => row.name === "Night Owls"));
+  const team = await t.run(async (ctx) =>
+    (await ctx.db.query("teams").collect()).find((row) => row.name === "Night Owls"),
+  );
   return {
     competitionId,
     teamId: team!._id,
@@ -47,20 +49,31 @@ const OCT_1_10AM_LISBON = Date.UTC(2026, 9, 1, 9);
 function pickedFromLibrary(count: number) {
   jest.mocked(ImagePicker.launchImageLibraryAsync).mockResolvedValueOnce({
     canceled: false,
-    assets: Array.from({ length: count }, (_, i) => ({ uri: `file:///library-${i + 1}.jpg`, width: 4032, height: 3024 })),
+    assets: Array.from({ length: count }, (_, i) => ({
+      uri: `file:///library-${i + 1}.jpg`,
+      width: 4032,
+      height: 3024,
+    })),
   });
 }
 
 async function pickDay(screen: Screen, instant: number) {
   fireEvent.press(await screen.findByRole("button", { name: /^Date/ }));
-  fireEvent(await screen.findByTestId("date-picker-date"), "valueChange", { nativeEvent: { timestamp: instant } }, new Date(instant));
+  fireEvent(
+    await screen.findByTestId("date-picker-date"),
+    "valueChange",
+    { nativeEvent: { timestamp: instant } },
+    new Date(instant),
+  );
 }
 
 async function addFromLibrary(screen: Screen, count: number) {
   pickedFromLibrary(count);
   fireEvent.press(await screen.findByRole("button", { name: "Add evidence" }));
   fireEvent.press(await screen.findByRole("button", { name: "Choose from library" }));
-  await waitFor(() => expect(screen.getAllByRole("button", { name: /^Remove image/ }).length).toBeGreaterThan(0));
+  await waitFor(() =>
+    expect(screen.getAllByRole("button", { name: /^Remove image/ }).length).toBeGreaterThan(0),
+  );
 }
 
 const entryPath = /^\/entries\/(?!new$)[^/]+$/;
@@ -68,7 +81,10 @@ const entryPath = /^\/entries\/(?!new$)[^/]+$/;
 // --- Record Entry ---
 
 test("a Player records a solo Entry with a picked day and a library photo, and lands on it", async () => {
-  const { screen } = await renderAt("/entries/new", { as: "user_2026_member", seed: seedNightOwls });
+  const { screen } = await renderAt("/entries/new", {
+    as: "user_2026_member",
+    seed: seedNightOwls,
+  });
 
   fireEvent.press(await screen.findByRole("radio", { name: "Urban Sports" }));
   await pickDay(screen, OCT_1_10AM_LISBON);
@@ -104,8 +120,12 @@ test("a Player records a multi-member Entry, which waits on the teammate's evide
   expect(await screen.findByText("Incomplete")).toBeTruthy();
   const casey = within(screen.getByTestId(`fulfilment-${seeded!.caseyId}`));
   expect(casey.getByText("Fulfilled")).toBeTruthy();
-  await waitFor(() => expect(casey.getAllByRole("link", { name: /^Open evidence/ })).toHaveLength(2));
-  expect(within(screen.getByTestId(`fulfilment-${seeded!.morganId}`)).getByText("Waiting")).toBeTruthy();
+  await waitFor(() =>
+    expect(casey.getAllByRole("link", { name: /^Open evidence/ })).toHaveLength(2),
+  );
+  expect(
+    within(screen.getByTestId(`fulfilment-${seeded!.morganId}`)).getByText("Waiting"),
+  ).toBeTruthy();
 });
 
 test("a Cap the Entry would break is refused inline as a sentence naming the member, the day and the limit", async () => {
@@ -127,21 +147,31 @@ test("a Cap the Entry would break is refused inline as a sentence naming the mem
   await addFromLibrary(screen, 1);
   fireEvent.press(screen.getByRole("button", { name: "Record entry" }));
 
-  expect(await screen.findByText("Morgan already has 1 entry on Oct 1 (limit: 1 per person per day).")).toBeTruthy();
+  expect(
+    await screen.findByText("Morgan already has 1 entry on Oct 1 (limit: 1 per person per day)."),
+  ).toBeTruthy();
   expect(screen.getPathname()).toBe("/entries/new");
 });
 
 test("recording with no evidence asks for the Competition's range and sends nothing", async () => {
-  const { screen, mutation } = await renderAt("/entries/new", { as: "user_2026_member", seed: seedNightOwls });
+  const { screen, mutation } = await renderAt("/entries/new", {
+    as: "user_2026_member",
+    seed: seedNightOwls,
+  });
 
   fireEvent.press(await screen.findByRole("button", { name: "Record entry" }));
 
   expect(await screen.findByText("Add 1 to 5 images.")).toBeTruthy();
-  expect(mutation.mock.calls.some(([, args]) => args !== undefined && "storageIds" in args)).toBe(false);
+  expect(mutation.mock.calls.some(([, args]) => args !== undefined && "storageIds" in args)).toBe(
+    false,
+  );
 });
 
 test("the picker offers only what is left of the allowance, and Add evidence goes once it is used up", async () => {
-  const { screen } = await renderAt("/entries/new", { as: "user_2026_member", seed: seedNightOwls });
+  const { screen } = await renderAt("/entries/new", {
+    as: "user_2026_member",
+    seed: seedNightOwls,
+  });
 
   await addFromLibrary(screen, 2);
   expect(ImagePicker.launchImageLibraryAsync).toHaveBeenLastCalledWith(
@@ -150,8 +180,12 @@ test("the picker offers only what is left of the allowance, and Add evidence goe
 
   // A library that ignores the limit still only fills the three places left.
   await addFromLibrary(screen, 4);
-  expect(ImagePicker.launchImageLibraryAsync).toHaveBeenLastCalledWith(expect.objectContaining({ selectionLimit: 3 }));
-  await waitFor(() => expect(screen.getAllByRole("button", { name: /^Remove image/ })).toHaveLength(5));
+  expect(ImagePicker.launchImageLibraryAsync).toHaveBeenLastCalledWith(
+    expect.objectContaining({ selectionLimit: 3 }),
+  );
+  await waitFor(() =>
+    expect(screen.getAllByRole("button", { name: /^Remove image/ })).toHaveLength(5),
+  );
   expect(screen.getByText("5 of 5 images")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Add evidence" })).toBeNull();
 
@@ -164,7 +198,9 @@ test("the picker offers only what is left of the allowance, and Add evidence goe
   });
   fireEvent.press(screen.getByRole("button", { name: "Add evidence" }));
   fireEvent.press(await screen.findByRole("button", { name: "Take photo" }));
-  await waitFor(() => expect(screen.getAllByRole("button", { name: /^Remove image/ })).toHaveLength(5));
+  await waitFor(() =>
+    expect(screen.getAllByRole("button", { name: /^Remove image/ })).toHaveLength(5),
+  );
 });
 
 // --- Fulfil Participation ---
@@ -198,7 +234,9 @@ test("a roster member fulfils their part, and the Entry goes to review", async (
   expect(await screen.findByText("Pending review")).toBeTruthy();
   const morgan = within(screen.getByTestId(`fulfilment-${seeded!.morganId}`));
   expect(morgan.getByText("Fulfilled")).toBeTruthy();
-  await waitFor(() => expect(morgan.getAllByRole("link", { name: /^Open evidence/ })).toHaveLength(1));
+  await waitFor(() =>
+    expect(morgan.getAllByRole("link", { name: /^Open evidence/ })).toHaveLength(1),
+  );
 });
 
 test("a fulfilled member replaces their evidence with a new set", async () => {
@@ -214,7 +252,9 @@ test("a fulfilled member replaces their evidence with a new set", async () => {
 
   await waitFor(() => expect(screen.getPathname()).toBe(`/entries/${seeded!.openId}`));
   const casey = within(await screen.findByTestId(`fulfilment-${seeded!.caseyId}`));
-  await waitFor(() => expect(casey.getAllByRole("link", { name: /^Open evidence/ })).toHaveLength(1));
+  await waitFor(() =>
+    expect(casey.getAllByRole("link", { name: /^Open evidence/ })).toHaveLength(1),
+  );
   expect(screen.getByText("Incomplete")).toBeTruthy();
 });
 
@@ -231,19 +271,22 @@ test("fulfilling with no evidence asks for the Competition's range and stays put
 });
 
 test("an Entry with nothing left for the viewer to fulfil says so", async () => {
-  const { screen } = await renderAt<OpenEntry & { approvedId: Id<"entries"> }>((s) => `/entries/${s!.approvedId}/fulfil`, {
-    as: "user_2026_member",
-    seed: async (t) => {
-      const seeded = await seedOpenEntry(t);
-      const approvedId = await seedEntry(t, {
-        teamId: seeded.teamId,
-        occurredAt: Date.UTC(2026, 9, 2, 9),
-        status: "approved",
-        roster: [{ userId: seeded.morganId, evidence: 1 }],
-      });
-      return { ...seeded, approvedId };
+  const { screen } = await renderAt<OpenEntry & { approvedId: Id<"entries"> }>(
+    (s) => `/entries/${s!.approvedId}/fulfil`,
+    {
+      as: "user_2026_member",
+      seed: async (t) => {
+        const seeded = await seedOpenEntry(t);
+        const approvedId = await seedEntry(t, {
+          teamId: seeded.teamId,
+          occurredAt: Date.UTC(2026, 9, 2, 9),
+          status: "approved",
+          roster: [{ userId: seeded.morganId, evidence: 1 }],
+        });
+        return { ...seeded, approvedId };
+      },
     },
-  });
+  );
 
   expect(await screen.findByText("There is nothing for you to fulfil on this entry.")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Submit evidence" })).toBeNull();

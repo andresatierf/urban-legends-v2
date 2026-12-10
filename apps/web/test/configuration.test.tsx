@@ -51,9 +51,11 @@ function versionRows(t: TestBackend, competitionId: Id<"competitions">) {
 async function saveElsewhere(t: TestBackend, competitionId: Id<"competitions">) {
   const { config } = await stored(t, competitionId);
   const changed: Configuration = { ...config, teamSize: { ...config.teamSize, max: 6 } };
-  return t
-    .withIdentity({ subject: CREATOR_2026 })
-    .mutation(api.competitions.updateConfiguration, { competitionId, expectedVersion: 1, config: changed });
+  return t.withIdentity({ subject: CREATOR_2026 }).mutation(api.competitions.updateConfiguration, {
+    competitionId,
+    expectedVersion: 1,
+    config: changed,
+  });
 }
 
 // Labels repeat across sections, so every field is found inside its named group.
@@ -91,7 +93,9 @@ describe("editing the Configuration", () => {
     setField("Team size", "Minimum", "6");
 
     expect(field("Team size", "Minimum").getAttribute("aria-invalid")).toBe("true");
-    expect(within(group("Team size")).getByText("The minimum can't be above the maximum.")).toBeTruthy();
+    expect(
+      within(group("Team size")).getByText("The minimum can't be above the maximum."),
+    ).toBeTruthy();
     expect(saveButton().disabled).toBe(true);
     fireEvent.click(saveButton());
     expect(await versionRows(t, seeded.c2026)).toHaveLength(1);
@@ -107,7 +111,9 @@ describe("editing the Configuration", () => {
     fireEvent.click(saveButton());
 
     const banner = await screen.findByRole("alert");
-    expect(banner.textContent).toContain("Someone else saved a new version while you were editing.");
+    expect(banner.textContent).toContain(
+      "Someone else saved a new version while you were editing.",
+    );
     expect(field("Tier 1", "Individual points").value).toBe("7");
     expect(saveButton().disabled).toBe(true);
     const competition = await stored(t, seeded.c2026);
@@ -144,7 +150,9 @@ describe("editing the Configuration", () => {
 
     const zone = screen.getByRole("combobox", { name: "Time zone" }) as HTMLSelectElement;
     expect(zone.disabled).toBe(true);
-    expect(screen.getByText("The time zone can only change while the competition is a draft.")).toBeTruthy();
+    expect(
+      screen.getByText("The time zone can only change while the competition is a draft."),
+    ).toBeTruthy();
   });
 
   test("the time zone can change on a draft", async () => {
@@ -152,7 +160,9 @@ describe("editing the Configuration", () => {
 
     const zone = screen.getByRole("combobox", { name: "Time zone" }) as HTMLSelectElement;
     expect(zone.disabled).toBe(false);
-    expect(screen.queryByText("The time zone can only change while the competition is a draft.")).toBeNull();
+    expect(
+      screen.queryByText("The time zone can only change while the competition is a draft."),
+    ).toBeNull();
   });
 
   test("an ended Competition's Configuration is read-only, its versions viewable but not restorable", async () => {
@@ -165,7 +175,9 @@ describe("editing the Configuration", () => {
     for (const name of ["Save", "Add tier", "Add cap"]) {
       expect(screen.queryByRole("button", { name })).toBeNull();
     }
-    expect(screen.getByText("This competition has ended, so its configuration is read-only.")).toBeTruthy();
+    expect(
+      screen.getByText("This competition has ended, so its configuration is read-only."),
+    ).toBeTruthy();
     expect(versionNames()).toEqual(["Version 1"]);
 
     fireEvent.click(within(versions()).getByRole("button", { name: "View version 1" }));
@@ -181,7 +193,9 @@ describe("editing the Configuration", () => {
     expect(field("Tier 1", "Label").value).toBe("Urban Sports");
     fireEvent.click(saveButton());
 
-    expect(await screen.findByText("Entries still use Regular, so the removed tiers were put back.")).toBeTruthy();
+    expect(
+      await screen.findByText("Entries still use Regular, so the removed tiers were put back."),
+    ).toBeTruthy();
     expect(field("Tier 1", "Label").value).toBe("Regular");
     expect(field("Tier 2", "Label").value).toBe("Urban Sports");
     expect(await versionRows(t, seeded.c2026)).toHaveLength(1);

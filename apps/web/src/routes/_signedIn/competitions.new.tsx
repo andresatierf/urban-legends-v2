@@ -1,6 +1,13 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { api } from "@urban-legends/backend/api";
-import { can, DEFAULT_TIMEZONE, isTimezone, PRESET_KEYS, PRESETS, type PresetKey } from "@urban-legends/domain";
+import {
+  can,
+  DEFAULT_TIMEZONE,
+  isTimezone,
+  PRESET_KEYS,
+  PRESETS,
+  type PresetKey,
+} from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useMutation } from "convex/react";
 import { type FormEvent, useId, useState } from "react";
@@ -65,7 +72,12 @@ function NewCompetitionForm({ userTimezone }: { userTimezone: string | undefined
     if (refused !== null) return;
 
     setPending(true);
-    create({ name, description, start: start === "blank" ? { blank: true } : { preset: start }, ...at })
+    create({
+      name,
+      description,
+      start: start === "blank" ? { blank: true } : { preset: start },
+      ...at,
+    })
       .then((competitionId) =>
         navigate(
           start === "blank"
@@ -79,7 +91,9 @@ function NewCompetitionForm({ userTimezone }: { userTimezone: string | undefined
 
   return (
     <form noValidate onSubmit={submit} className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
-      <h1 className="font-heading text-3xl font-semibold tracking-tight">{m["page.newCompetition"]()}</h1>
+      <h1 className="font-heading text-3xl font-semibold tracking-tight">
+        {m["page.newCompetition"]()}
+      </h1>
 
       <fieldset className="flex flex-col gap-3">
         <legend className="mb-2 text-sm font-medium">{m["newCompetition.startingPoint"]()}</legend>

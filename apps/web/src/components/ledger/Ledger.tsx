@@ -56,27 +56,32 @@ export function LedgerRow({
   const target = ledgerTarget(competition._id, row.href);
   return (
     <li className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
-      <span className={cn("w-16 font-medium tabular-nums", row.reversal && "text-muted-foreground")}>
+      <span
+        className={cn("w-16 font-medium tabular-nums", row.reversal && "text-muted-foreground")}
+      >
         {signedAmount(row.amount)}
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           {team !== undefined && <span className="font-medium">{team}</span>}
-          {row.user === undefined ? <span>{m["ledger.team"]()}</span> : <UserIdentity user={row.user} />}
+          {row.user === undefined ? (
+            <span>{m["ledger.team"]()}</span>
+          ) : (
+            <UserIdentity user={row.user} />
+          )}
           {target === undefined ? (
             <span className="text-sm text-muted-foreground">{source}</span>
           ) : (
-            <Link
-              to={target}
-              className="text-sm text-primary underline-offset-4 hover:underline"
-            >
+            <Link to={target} className="text-sm text-primary underline-offset-4 hover:underline">
               {source}
             </Link>
           )}
           {row.reversed && <Badge variant="secondary">{m["ledger.reversed"]()}</Badge>}
         </div>
         {row.reason !== undefined && <p className="text-sm break-words">{row.reason}</p>}
-        <span className="text-xs text-muted-foreground">{formatInstant(row.occurredAt, timeZone)}</span>
+        <span className="text-xs text-muted-foreground">
+          {formatInstant(row.occurredAt, timeZone)}
+        </span>
       </div>
       {children}
     </li>
@@ -96,10 +101,14 @@ export function LedgerList<Row extends LedgerRowView>({
   onShowMore: () => void;
   renderRow: (row: Row) => ReactNode;
 }) {
-  if (page.rows.length === 0) return <EmptyState title={m["ledger.emptyTitle"]()} body={m["ledger.emptyBody"]()} />;
+  if (page.rows.length === 0)
+    return <EmptyState title={m["ledger.emptyTitle"]()} body={m["ledger.emptyBody"]()} />;
   return (
     <>
-      <ul aria-label={m["ledger.title"]()} className="flex flex-col divide-y rounded-lg ring-1 ring-foreground/10">
+      <ul
+        aria-label={m["ledger.title"]()}
+        className="flex flex-col divide-y rounded-lg ring-1 ring-foreground/10"
+      >
         {page.rows.map(renderRow)}
       </ul>
       {page.hasMore && (

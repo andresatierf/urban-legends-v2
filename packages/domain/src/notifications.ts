@@ -39,7 +39,13 @@ export type NotificationEvent =
       groupQualified: boolean;
     }
   | { kind: "entryRejected"; entryId: string; teamId: string; reason: string; reversed: boolean }
-  | { kind: "missionClaimApproved"; missionClaimId: string; missionId: string; teamId: string; amount: number }
+  | {
+      kind: "missionClaimApproved";
+      missionClaimId: string;
+      missionId: string;
+      teamId: string;
+      amount: number;
+    }
   | {
       kind: "missionClaimRejected";
       missionClaimId: string;
@@ -48,7 +54,14 @@ export type NotificationEvent =
       reason: string;
       reversed: boolean;
     }
-  | { kind: "adjustmentPosted"; ledgerId: string; teamId: string; amount: number; reason: string; reversal: boolean }
+  | {
+      kind: "adjustmentPosted";
+      ledgerId: string;
+      teamId: string;
+      amount: number;
+      reason: string;
+      reversal: boolean;
+    }
   // ── competition ──
   | { kind: "missionOpened"; missionId: string }
   | { kind: "competitionStarted" }
@@ -116,109 +129,119 @@ type Render = (event: NotificationEvent, resolve: Resolve) => NotificationText;
 
 // One renderer per kind. A mapped type, so a kind added to the union fails the
 // typecheck here until it has its text.
-const TEXT: { [K in NotificationKind]: (event: EventOf<K>, resolve: Resolve) => NotificationText } = {
-  joinRequestReceived: (_, { locale, user, team }) => ({
-    title: m["notification.joinRequestReceived.title"]({}, { locale }),
-    body: m["notification.joinRequestReceived.body"]({ user: user(), team: team() }, { locale }),
-  }),
-  inviteReceived: (_, { locale, team }) => ({
-    title: m["notification.inviteReceived.title"]({}, { locale }),
-    body: m["notification.inviteReceived.body"]({ team: team() }, { locale }),
-  }),
-  joinRequestAccepted: (_, { locale, team }) => ({
-    title: m["notification.joinRequestAccepted.title"]({}, { locale }),
-    body: m["notification.joinRequestAccepted.body"]({ team: team() }, { locale }),
-  }),
-  joinRequestRejected: (_, { locale, team }) => ({
-    title: m["notification.joinRequestRejected.title"]({}, { locale }),
-    body: m["notification.joinRequestRejected.body"]({ team: team() }, { locale }),
-  }),
-  inviteAccepted: (_, { locale, user, team }) => ({
-    title: m["notification.inviteAccepted.title"]({}, { locale }),
-    body: m["notification.inviteAccepted.body"]({ user: user(), team: team() }, { locale }),
-  }),
-  memberJoined: (_, { locale, user, team }) => ({
-    title: m["notification.memberJoined.title"]({}, { locale }),
-    body: m["notification.memberJoined.body"]({ user: user(), team: team() }, { locale }),
-  }),
-  memberLeft: (_, { locale, user, team }) => ({
-    title: m["notification.memberLeft.title"]({}, { locale }),
-    body: m["notification.memberLeft.body"]({ user: user(), team: team() }, { locale }),
-  }),
-  memberRemoved: (_, { locale, team }) => ({
-    title: m["notification.memberRemoved.title"]({}, { locale }),
-    body: m["notification.memberRemoved.body"]({ team: team() }, { locale }),
-  }),
-  captaincyTransferred: (_, { locale, team }) => ({
-    title: m["notification.captaincyTransferred.title"]({}, { locale }),
-    body: m["notification.captaincyTransferred.body"]({ team: team() }, { locale }),
-  }),
-  teamDeleted: (_, { locale, team }) => ({
-    title: m["notification.teamDeleted.title"]({}, { locale }),
-    body: m["notification.teamDeleted.body"]({ team: team() }, { locale }),
-  }),
-  participationRequested: (_, { locale, team }) => ({
-    title: m["notification.participationRequested.title"]({}, { locale }),
-    body: m["notification.participationRequested.body"]({ team: team() }, { locale }),
-  }),
-  entryApproved: (event, { locale, team }) => ({
-    title: m["notification.entryApproved.title"]({}, { locale }),
-    body: m["notification.entryApproved.body"](
-      { ...points(event.amount, locale), team: team() },
-      { locale },
-    ),
-  }),
-  entryRejected: (event, { locale, team }) => ({
-    title: m["notification.entryRejected.title"]({}, { locale }),
-    body: m["notification.entryRejected.body"]({ team: team(), reason: event.reason }, { locale }),
-  }),
-  missionClaimApproved: (event, { locale, team, mission }) => ({
-    title: m["notification.missionClaimApproved.title"]({}, { locale }),
-    body: m["notification.missionClaimApproved.body"](
-      { ...points(event.amount, locale), team: team(), mission: mission() },
-      { locale },
-    ),
-  }),
-  missionClaimRejected: (event, { locale, mission }) => ({
-    title: m["notification.missionClaimRejected.title"]({}, { locale }),
-    body: m["notification.missionClaimRejected.body"]({ mission: mission(), reason: event.reason }, { locale }),
-  }),
-  adjustmentPosted: (event, { locale, team }) => ({
-    title: m["notification.adjustmentPosted.title"]({}, { locale }),
-    body: m["notification.adjustmentPosted.body"](
-      { ...points(event.amount, locale, true), team: team(), reason: event.reason },
-      { locale },
-    ),
-  }),
-  missionOpened: (_, { locale, mission, competition }) => ({
-    title: m["notification.missionOpened.title"]({}, { locale }),
-    body: m["notification.missionOpened.body"]({ mission: mission(), competition: competition() }, { locale }),
-  }),
-  competitionStarted: (_, { locale, competition }) => ({
-    title: m["notification.competitionStarted.title"]({}, { locale }),
-    body: m["notification.competitionStarted.body"]({ competition: competition() }, { locale }),
-  }),
-  competitionEnded: (event, { locale, team, competition }) => ({
-    title: m["notification.competitionEnded.title"]({}, { locale }),
-    body: m["notification.competitionEnded.body"](
-      {
-        ...points(event.teamTotal, locale),
-        rank: formatNumber(event.rank, locale),
-        team: team(),
-        competition: competition(),
-      },
-      { locale },
-    ),
-  }),
-  roleGranted: (event, { locale, role }) => ({
-    title: m["notification.roleGranted.title"]({}, { locale }),
-    body: m["notification.roleGranted.body"](role(event.grant), { locale }),
-  }),
-  roleRevoked: (event, { locale, role }) => ({
-    title: m["notification.roleRevoked.title"]({}, { locale }),
-    body: m["notification.roleRevoked.body"](role(event.grant), { locale }),
-  }),
-};
+const TEXT: { [K in NotificationKind]: (event: EventOf<K>, resolve: Resolve) => NotificationText } =
+  {
+    joinRequestReceived: (_, { locale, user, team }) => ({
+      title: m["notification.joinRequestReceived.title"]({}, { locale }),
+      body: m["notification.joinRequestReceived.body"]({ user: user(), team: team() }, { locale }),
+    }),
+    inviteReceived: (_, { locale, team }) => ({
+      title: m["notification.inviteReceived.title"]({}, { locale }),
+      body: m["notification.inviteReceived.body"]({ team: team() }, { locale }),
+    }),
+    joinRequestAccepted: (_, { locale, team }) => ({
+      title: m["notification.joinRequestAccepted.title"]({}, { locale }),
+      body: m["notification.joinRequestAccepted.body"]({ team: team() }, { locale }),
+    }),
+    joinRequestRejected: (_, { locale, team }) => ({
+      title: m["notification.joinRequestRejected.title"]({}, { locale }),
+      body: m["notification.joinRequestRejected.body"]({ team: team() }, { locale }),
+    }),
+    inviteAccepted: (_, { locale, user, team }) => ({
+      title: m["notification.inviteAccepted.title"]({}, { locale }),
+      body: m["notification.inviteAccepted.body"]({ user: user(), team: team() }, { locale }),
+    }),
+    memberJoined: (_, { locale, user, team }) => ({
+      title: m["notification.memberJoined.title"]({}, { locale }),
+      body: m["notification.memberJoined.body"]({ user: user(), team: team() }, { locale }),
+    }),
+    memberLeft: (_, { locale, user, team }) => ({
+      title: m["notification.memberLeft.title"]({}, { locale }),
+      body: m["notification.memberLeft.body"]({ user: user(), team: team() }, { locale }),
+    }),
+    memberRemoved: (_, { locale, team }) => ({
+      title: m["notification.memberRemoved.title"]({}, { locale }),
+      body: m["notification.memberRemoved.body"]({ team: team() }, { locale }),
+    }),
+    captaincyTransferred: (_, { locale, team }) => ({
+      title: m["notification.captaincyTransferred.title"]({}, { locale }),
+      body: m["notification.captaincyTransferred.body"]({ team: team() }, { locale }),
+    }),
+    teamDeleted: (_, { locale, team }) => ({
+      title: m["notification.teamDeleted.title"]({}, { locale }),
+      body: m["notification.teamDeleted.body"]({ team: team() }, { locale }),
+    }),
+    participationRequested: (_, { locale, team }) => ({
+      title: m["notification.participationRequested.title"]({}, { locale }),
+      body: m["notification.participationRequested.body"]({ team: team() }, { locale }),
+    }),
+    entryApproved: (event, { locale, team }) => ({
+      title: m["notification.entryApproved.title"]({}, { locale }),
+      body: m["notification.entryApproved.body"](
+        { ...points(event.amount, locale), team: team() },
+        { locale },
+      ),
+    }),
+    entryRejected: (event, { locale, team }) => ({
+      title: m["notification.entryRejected.title"]({}, { locale }),
+      body: m["notification.entryRejected.body"](
+        { team: team(), reason: event.reason },
+        { locale },
+      ),
+    }),
+    missionClaimApproved: (event, { locale, team, mission }) => ({
+      title: m["notification.missionClaimApproved.title"]({}, { locale }),
+      body: m["notification.missionClaimApproved.body"](
+        { ...points(event.amount, locale), team: team(), mission: mission() },
+        { locale },
+      ),
+    }),
+    missionClaimRejected: (event, { locale, mission }) => ({
+      title: m["notification.missionClaimRejected.title"]({}, { locale }),
+      body: m["notification.missionClaimRejected.body"](
+        { mission: mission(), reason: event.reason },
+        { locale },
+      ),
+    }),
+    adjustmentPosted: (event, { locale, team }) => ({
+      title: m["notification.adjustmentPosted.title"]({}, { locale }),
+      body: m["notification.adjustmentPosted.body"](
+        { ...points(event.amount, locale, true), team: team(), reason: event.reason },
+        { locale },
+      ),
+    }),
+    missionOpened: (_, { locale, mission, competition }) => ({
+      title: m["notification.missionOpened.title"]({}, { locale }),
+      body: m["notification.missionOpened.body"](
+        { mission: mission(), competition: competition() },
+        { locale },
+      ),
+    }),
+    competitionStarted: (_, { locale, competition }) => ({
+      title: m["notification.competitionStarted.title"]({}, { locale }),
+      body: m["notification.competitionStarted.body"]({ competition: competition() }, { locale }),
+    }),
+    competitionEnded: (event, { locale, team, competition }) => ({
+      title: m["notification.competitionEnded.title"]({}, { locale }),
+      body: m["notification.competitionEnded.body"](
+        {
+          ...points(event.teamTotal, locale),
+          rank: formatNumber(event.rank, locale),
+          team: team(),
+          competition: competition(),
+        },
+        { locale },
+      ),
+    }),
+    roleGranted: (event, { locale, role }) => ({
+      title: m["notification.roleGranted.title"]({}, { locale }),
+      body: m["notification.roleGranted.body"](role(event.grant), { locale }),
+    }),
+    roleRevoked: (event, { locale, role }) => ({
+      title: m["notification.roleRevoked.title"]({}, { locale }),
+      body: m["notification.roleRevoked.body"](role(event.grant), { locale }),
+    }),
+  };
 
 function resolver(event: NotificationEvent, names: NotificationNames, locale: Locale): Resolve {
   const need = <F extends keyof NotificationNames>(field: F): NonNullable<NotificationNames[F]> => {
@@ -249,6 +272,7 @@ export function notificationText(
   { locale }: { locale: Locale },
 ): NotificationText {
   const render = TEXT[event.kind] as Render | undefined;
-  if (render === undefined) throw new Error(`notificationText: unhandled kind ${JSON.stringify(event)}`);
+  if (render === undefined)
+    throw new Error(`notificationText: unhandled kind ${JSON.stringify(event)}`);
   return render(event, resolver(event, names, locale));
 }

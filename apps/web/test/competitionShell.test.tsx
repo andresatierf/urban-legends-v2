@@ -53,13 +53,17 @@ describe("not-found and drafts", () => {
       }),
     });
 
-    expect(await screen.findByRole("heading", { level: 1, name: "Urban Legends 2026" })).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Urban Legends 2026" }),
+    ).toBeTruthy();
   });
 
   test("the draft's Competition manager sees its Overview", async () => {
     await renderAt(({ c2026 }: Ids) => `/c/${c2026}`, { as: "user_2026_creator", seed: draft });
 
-    expect(await screen.findByRole("heading", { level: 1, name: "Urban Legends 2026" })).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Urban Legends 2026" }),
+    ).toBeTruthy();
   });
 });
 
@@ -71,7 +75,9 @@ describe("the remembered Competition", () => {
     });
 
     await screen.findByRole("heading", { level: 1, name: "Urban Legends 2026" });
-    await waitFor(() => expect(localStorage.getItem(REMEMBERED_COMPETITION_KEY)).toBe(seeded.c2026));
+    await waitFor(() =>
+      expect(localStorage.getItem(REMEMBERED_COMPETITION_KEY)).toBe(seeded.c2026),
+    );
   });
 
   test("is not written on not-found", async () => {
@@ -177,7 +183,9 @@ describe("the phone tabs", () => {
 
 describe("the switcher", () => {
   async function pick(name: string) {
-    fireEvent.click(await within(sidebar()).findByRole("button", { name: /Urban Legends 2026|All competitions/ }));
+    fireEvent.click(
+      await within(sidebar()).findByRole("button", { name: /Urban Legends 2026|All competitions/ }),
+    );
     fireEvent.click(await screen.findByRole("menuitem", { name }));
   }
 
@@ -190,11 +198,16 @@ describe("the switcher", () => {
 
     await pick("Urban Legends 2025");
 
-    await waitFor(() => expect(router.state.location.pathname).toBe(`/c/${seeded.c2025}/standings`));
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(`/c/${seeded.c2025}/standings`),
+    );
   });
 
   test("opens a Competition's Overview from outside one, and offers All competitions", async () => {
-    const { router, seeded } = await renderAt(() => "/profile", { as: "user_2026_creator", seed: seeding() });
+    const { router, seeded } = await renderAt(() => "/profile", {
+      as: "user_2026_creator",
+      seed: seeding(),
+    });
     await screen.findByRole("heading", { name: "Profile" });
 
     fireEvent.click(within(sidebar()).getByRole("button", { name: /All competitions/ }));
@@ -216,5 +229,7 @@ test("the Overview shows the description, status and dates in the Competition's 
   expect(main.getByText(competition.description)).toBeTruthy();
   expect(main.getByText("Active")).toBeTruthy();
   expect(main.getByText(/Europe\/Lisbon/)).toBeTruthy();
-  expect(main.getByText(new RegExp(formatInstant(competition.startsAt, "Europe/Lisbon")))).toBeTruthy();
+  expect(
+    main.getByText(new RegExp(formatInstant(competition.startsAt, "Europe/Lisbon"))),
+  ).toBeTruthy();
 });

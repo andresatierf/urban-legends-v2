@@ -49,7 +49,11 @@ export function LinkedEntriesPicker({
       {page === undefined ? (
         <p className="text-sm text-muted-foreground">{m["common.loading"]()}</p>
       ) : page.rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{teamId === undefined ? m["missionClaim.noLinkable"]() : m["mission.recordCompletion.noLinkable"]()}</p>
+        <p className="text-sm text-muted-foreground">
+          {teamId === undefined
+            ? m["missionClaim.noLinkable"]()
+            : m["mission.recordCompletion.noLinkable"]()}
+        </p>
       ) : (
         page.rows.map((entry) => (
           <label key={entry.entryId} className="inline-flex flex-wrap items-center gap-2 text-sm">
@@ -58,19 +62,28 @@ export function LinkedEntriesPicker({
               checked={value.includes(entry.entryId)}
               onChange={(event) =>
                 onChange((current) =>
-                  event.target.checked ? [...current, entry.entryId] : current.filter((id) => id !== entry.entryId),
+                  event.target.checked
+                    ? [...current, entry.entryId]
+                    : current.filter((id) => id !== entry.entryId),
                 )
               }
             />
             <span className="font-medium">{entry.tierLabel}</span>
-            <span className="text-muted-foreground">{formatInstant(entry.occurredAt, timeZone)}</span>
+            <span className="text-muted-foreground">
+              {formatInstant(entry.occurredAt, timeZone)}
+            </span>
             <EntryStatusBadge status={entry.status} />
           </label>
         ))
       )}
       {page?.hasMore === true && (
         <div>
-          <Button type="button" variant="outline" size="sm" onClick={() => setLimit((current) => current + PAGE)}>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setLimit((current) => current + PAGE)}
+          >
             {m["entry.showMore"]()}
           </Button>
         </div>

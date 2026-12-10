@@ -4,7 +4,10 @@ import { useMutation } from "convex/react";
 import { type ErrorBoundaryProps, Stack } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
-import { SelectedCompetitionProvider, useSelectedCompetition } from "../../competition/SelectedCompetitionProvider";
+import {
+  SelectedCompetitionProvider,
+  useSelectedCompetition,
+} from "../../competition/SelectedCompetitionProvider";
 import { LoadingView } from "../../components/LoadingView";
 import { useLocale } from "../../i18n/I18nProvider";
 import { usePushBridge, usePushRegistration } from "../../notifications/push";
@@ -38,7 +41,11 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
       <Text accessibilityLiveRegion="polite" className="text-center font-sans text-foreground">
         {refusalMessage(error)}
       </Text>
-      <Pressable accessibilityRole="button" onPress={() => void retry()} className="rounded-md bg-primary px-4 py-3">
+      <Pressable
+        accessibilityRole="button"
+        onPress={() => void retry()}
+        className="rounded-md bg-primary px-4 py-3"
+      >
         <Text className="font-sans font-medium text-primary-foreground">{m["common.retry"]()}</Text>
       </Pressable>
     </View>
@@ -58,7 +65,11 @@ function Provisioning() {
     ensureCurrent().catch((error: unknown) => setError(error));
   }, [ensureCurrent]);
 
-  return <LoadingView>{error === undefined ? m["session.settingUp"]() : refusalMessage(error)}</LoadingView>;
+  return (
+    <LoadingView>
+      {error === undefined ? m["session.settingUp"]() : refusalMessage(error)}
+    </LoadingView>
+  );
 }
 
 // The User was deleted while still signed in to Clerk. Mark it first: once signed
@@ -87,7 +98,8 @@ function SignedIn({ locale: userLocale }: { locale: string | undefined }) {
   usePushRegistration();
 
   useEffect(() => {
-    if (userLocale !== undefined && isLocale(userLocale) && userLocale !== locale) setLocale(userLocale);
+    if (userLocale !== undefined && isLocale(userLocale) && userLocale !== locale)
+      setLocale(userLocale);
   }, [userLocale, locale, setLocale]);
 
   // A User with no locale yet (a first sign-in) takes the one the app opened in.
@@ -142,26 +154,41 @@ function ShellNavigator() {
           name="evidence/[evidenceId]"
           options={{ ...pushed, presentation: "modal", title: m["entry.evidence"]() }}
         />
-        <Stack.Screen name="missions/[missionId]" options={{ ...pushed, title: m["shell.mission"]() }} />
+        <Stack.Screen
+          name="missions/[missionId]"
+          options={{ ...pushed, title: m["shell.mission"]() }}
+        />
         <Stack.Screen
           name="missions/[missionId]/claim"
           options={{ ...pushed, presentation: "modal", title: m["mission.claim"]() }}
         />
-        <Stack.Screen name="claims/[claimId]" options={{ ...pushed, title: m["shell.missionClaim"]() }} />
+        <Stack.Screen
+          name="claims/[claimId]"
+          options={{ ...pushed, title: m["shell.missionClaim"]() }}
+        />
         <Stack.Screen
           name="claims/[claimId]/edit"
           options={{ ...pushed, presentation: "modal", title: m["missionClaim.edit"]() }}
         />
         <Stack.Screen name="teams/[teamId]" options={{ ...pushed, title: m["shell.team"]() }} />
-        <Stack.Screen name="teams/new" options={{ ...pushed, presentation: "modal", title: m["teams.newTitle"]() }} />
-        <Stack.Screen name="team/edit" options={{ ...pushed, presentation: "modal", title: m["teams.edit"]() }} />
+        <Stack.Screen
+          name="teams/new"
+          options={{ ...pushed, presentation: "modal", title: m["teams.newTitle"]() }}
+        />
+        <Stack.Screen
+          name="team/edit"
+          options={{ ...pushed, presentation: "modal", title: m["teams.edit"]() }}
+        />
       </Stack.Protected>
       <Stack.Protected guard={competition === null}>
         <Stack.Screen name="no-competition" />
       </Stack.Protected>
       <Stack.Screen name="profile" options={{ ...pushed, title: m["shell.profile"]() }} />
       <Stack.Screen name="settings" options={{ ...pushed, title: m["shell.settings"]() }} />
-      <Stack.Screen name="switch-competition" options={{ ...pushed, title: m["shell.switchCompetition"]() }} />
+      <Stack.Screen
+        name="switch-competition"
+        options={{ ...pushed, title: m["shell.switchCompetition"]() }}
+      />
       <Stack.Screen name="inbox" options={{ ...pushed, title: m["shell.inbox"]() }} />
     </Stack>
   );

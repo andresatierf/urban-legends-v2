@@ -25,7 +25,9 @@ export function UserIdentity({ user, variant = "full" }: Props) {
   } else {
     avatar = (
       <View className="size-8 items-center justify-center rounded-full bg-muted">
-        <Text className="font-sans font-medium text-muted-foreground">{name.charAt(0).toUpperCase()}</Text>
+        <Text className="font-sans font-medium text-muted-foreground">
+          {name.charAt(0).toUpperCase()}
+        </Text>
       </View>
     );
   }

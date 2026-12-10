@@ -29,8 +29,7 @@ export type SeededRow = {
 // so a read-back mismatch names which one it came from.
 function seasonClock(presetKey: PresetKey) {
   const year = Number(presetKey);
-  const at = (month: number, day: number, hour = 0) =>
-    Date.UTC(year, month, day, hour);
+  const at = (month: number, day: number, hour = 0) => Date.UTC(year, month, day, hour);
 
   return {
     competitionWrittenAt: at(6, 20),

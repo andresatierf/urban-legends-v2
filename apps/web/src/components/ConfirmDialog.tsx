@@ -2,7 +2,12 @@ import { AlertDialog } from "@base-ui/react/alert-dialog";
 import { m } from "@urban-legends/i18n";
 import { useState } from "react";
 import { Button, buttonVariants } from "~/components/ui/button";
-import { dialogBackdrop, dialogDescription, dialogPopup, dialogTitle } from "~/components/ui/dialog";
+import {
+  dialogBackdrop,
+  dialogDescription,
+  dialogPopup,
+  dialogTitle,
+} from "~/components/ui/dialog";
 import { toastRefusal } from "~/lib/refusal";
 
 type Props = {

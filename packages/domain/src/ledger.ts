@@ -16,12 +16,21 @@ export type AdjustmentIssues = { amount: "invalidAmount" | null; reason: "invali
  * an optional sign and digits, so "1e3", "0x10" and "5." never pass for whole
  * numbers; a Reversal passes no amount. Both are checked trimmed.
  */
-export function adjustmentIssues({ amount, reason }: { amount?: string; reason: string }): AdjustmentIssues {
-  const points = amount !== undefined && /^[+-]?\d+$/.test(amount.trim()) ? Number(amount) : Number.NaN;
+export function adjustmentIssues({
+  amount,
+  reason,
+}: {
+  amount?: string;
+  reason: string;
+}): AdjustmentIssues {
+  const points =
+    amount !== undefined && /^[+-]?\d+$/.test(amount.trim()) ? Number(amount) : Number.NaN;
   const trimmed = reason.trim();
   return {
     amount:
-      amount === undefined || (points !== 0 && Math.abs(points) <= ADJUSTMENT_AMOUNT_MAX) ? null : "invalidAmount",
+      amount === undefined || (points !== 0 && Math.abs(points) <= ADJUSTMENT_AMOUNT_MAX)
+        ? null
+        : "invalidAmount",
     reason: trimmed === "" || trimmed.length > ADJUSTMENT_REASON_MAX ? "invalidReason" : null,
   };
 }

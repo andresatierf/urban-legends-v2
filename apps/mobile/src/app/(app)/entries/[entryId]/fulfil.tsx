@@ -40,15 +40,33 @@ function EntryToFulfil({ entry }: { entry: Entry }) {
   return <OwnParticipation entry={entry} options={options} viewerId={session.viewer.user._id} />;
 }
 
-function OwnParticipation({ entry, options, viewerId }: { entry: Entry; options: Options; viewerId: Id<"users"> }) {
+function OwnParticipation({
+  entry,
+  options,
+  viewerId,
+}: {
+  entry: Entry;
+  options: Options;
+  viewerId: Id<"users">;
+}) {
   const own = entry.participations.find((p) => p.userId === viewerId);
   if (!entry.canFulfil || own === undefined) {
-    return <EmptyState title={m["shell.fulfilParticipation"]()} body={m["entry.nothingToFulfil"]()} />;
+    return (
+      <EmptyState title={m["shell.fulfilParticipation"]()} body={m["entry.nothingToFulfil"]()} />
+    );
   }
   return <FulfilForm entry={entry} options={options} replacing={own.fulfilled} />;
 }
 
-function FulfilForm({ entry, options, replacing }: { entry: Entry; options: Options; replacing: boolean }) {
+function FulfilForm({
+  entry,
+  options,
+  replacing,
+}: {
+  entry: Entry;
+  options: Options;
+  replacing: boolean;
+}) {
   const router = useRouter();
   const fulfil = useMutation(api.entries.fulfil);
   const uploadImage = useUploadImage(entry.competitionId);
@@ -71,7 +89,9 @@ function FulfilForm({ entry, options, replacing }: { entry: Entry; options: Opti
       router.dismissTo({ pathname: "/entries/[entryId]", params: { entryId: entry.entryId } });
     } catch (error) {
       // Fulfil names no member: a Cap is never checked here.
-      setMessage(entryRefusalText(error, { timeZone: entry.timezone, memberName: () => undefined }));
+      setMessage(
+        entryRefusalText(error, { timeZone: entry.timezone, memberName: () => undefined }),
+      );
       setPending(false);
     }
   };
@@ -79,7 +99,10 @@ function FulfilForm({ entry, options, replacing }: { entry: Entry; options: Opti
   return (
     <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-6 p-6">
       <View className="gap-1">
-        <Text accessibilityRole="header" className="font-heading text-2xl font-semibold text-foreground">
+        <Text
+          accessibilityRole="header"
+          className="font-heading text-2xl font-semibold text-foreground"
+        >
           {title}
         </Text>
         <Text className="font-sans text-muted-foreground">
@@ -88,7 +111,11 @@ function FulfilForm({ entry, options, replacing }: { entry: Entry; options: Opti
       </View>
       <EvidencePicker images={images} onChange={setImages} max={max} />
       <View className="gap-2">
-        <ActionButton label={m["entry.submitEvidence"]()} pending={pending} onPress={() => void submit()} />
+        <ActionButton
+          label={m["entry.submitEvidence"]()}
+          pending={pending}
+          onPress={() => void submit()}
+        />
         <InlineRefusal message={message} />
       </View>
     </ScrollView>

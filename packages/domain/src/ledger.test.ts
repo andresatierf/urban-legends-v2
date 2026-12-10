@@ -1,5 +1,10 @@
 import { describe, expect, test } from "bun:test";
-import { ADJUSTMENT_AMOUNT_MAX, ADJUSTMENT_REASON_MAX, adjustmentIssues, splitAward } from "./ledger";
+import {
+  ADJUSTMENT_AMOUNT_MAX,
+  ADJUSTMENT_REASON_MAX,
+  adjustmentIssues,
+  splitAward,
+} from "./ledger";
 
 describe("splitAward", () => {
   // `toEqual` tells -0 from 0, so the negative rows also prove no share is -0.
@@ -35,19 +40,39 @@ describe("adjustmentIssues", () => {
     expect(adjustmentIssues({ amount, reason: "Bonus" })).toEqual({ amount: null, reason: null });
   });
 
-  test.each(["", "0", "-0", "1.5", "5.", "10001", "-10001", "1e3", "0x10", "0b1", "+-5", "five", "Infinity"])(
-    "refuses %p points",
-    (amount) => {
-      expect(adjustmentIssues({ amount, reason: "Bonus" })).toEqual({ amount: "invalidAmount", reason: null });
-    },
-  );
+  test.each([
+    "",
+    "0",
+    "-0",
+    "1.5",
+    "5.",
+    "10001",
+    "-10001",
+    "1e3",
+    "0x10",
+    "0b1",
+    "+-5",
+    "five",
+    "Infinity",
+  ])("refuses %p points", (amount) => {
+    expect(adjustmentIssues({ amount, reason: "Bonus" })).toEqual({
+      amount: "invalidAmount",
+      reason: null,
+    });
+  });
 
   test.each(["", "   ", "x".repeat(201)])("refuses the reason %p", (reason) => {
     expect(adjustmentIssues({ amount: "5", reason }).reason).toBe("invalidReason");
   });
 
   test("a reason is checked trimmed, and a Reversal's alone carries no amount", () => {
-    expect(adjustmentIssues({ reason: `  ${"x".repeat(200)}  ` })).toEqual({ amount: null, reason: null });
-    expect(adjustmentIssues({ amount: "0", reason: "" })).toEqual({ amount: "invalidAmount", reason: "invalidReason" });
+    expect(adjustmentIssues({ reason: `  ${"x".repeat(200)}  ` })).toEqual({
+      amount: null,
+      reason: null,
+    });
+    expect(adjustmentIssues({ amount: "0", reason: "" })).toEqual({
+      amount: "invalidAmount",
+      reason: "invalidReason",
+    });
   });
 });

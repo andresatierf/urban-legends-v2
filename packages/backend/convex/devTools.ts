@@ -32,17 +32,21 @@ const PRESET_KEYS: PresetKey[] = ["2025", "2026"];
 
 // A 1×1 grey PNG: every seeded blob is a placeholder image the Evidence viewer
 // can show.
-const PLACEHOLDER_PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGPo6uoCAANAAZ/jRRJXAAAAAElFTkSuQmCC";
+const PLACEHOLDER_PNG =
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGPo6uoCAANAAZ/jRRJXAAAAAElFTkSuQmCC";
 
 function placeholderImage() {
-  return new Blob([Uint8Array.from(atob(PLACEHOLDER_PNG), (c) => c.charCodeAt(0))], { type: "image/png" });
+  return new Blob([Uint8Array.from(atob(PLACEHOLDER_PNG), (c) => c.charCodeAt(0))], {
+    type: "image/png",
+  });
 }
 
 // The fixture Team's Competition and the Users who play its parts.
 async function fixtureCast(ctx: MutationCtx, presetKey: PresetKey, teamId: Id<"teams">) {
   const team = (await ctx.db.get("teams", teamId))!;
   const competition = (await ctx.db.get("competitions", team.competitionId))!;
-  const handle = async (name: string) => (await findByClerkUserId(ctx.db, fixtureClerkUserId(presetKey, name)))!._id;
+  const handle = async (name: string) =>
+    (await findByClerkUserId(ctx.db, fixtureClerkUserId(presetKey, name)))!._id;
   return {
     competition,
     creatorId: await handle("creator"),
@@ -145,10 +149,12 @@ async function seedMissions(
   newStorageId: () => Promise<Id<"_storage">>,
 ) {
   const { competition, creatorId, captainId, memberId } = await fixtureCast(ctx, presetKey, teamId);
-  const linkable = (await ctx.db
-    .query("entries")
-    .withIndex("by_team_and_occurredAt", (q) => q.eq("teamId", teamId))
-    .collect()).filter((entry) => entry.status === "pending" || entry.status === "approved");
+  const linkable = (
+    await ctx.db
+      .query("entries")
+      .withIndex("by_team_and_occurredAt", (q) => q.eq("teamId", teamId))
+      .collect()
+  ).filter((entry) => entry.status === "pending" || entry.status === "approved");
 
   const mission = (title: string, status: Doc<"missions">["status"], points: number) =>
     ctx.db.insert("missions", {
@@ -165,7 +171,8 @@ async function seedMissions(
     });
   const claim = async (
     missionId: Id<"missions">,
-    fields: Pick<Doc<"missionClaims">, "status" | "initiator" | "createdBy"> & Partial<Doc<"missionClaims">>,
+    fields: Pick<Doc<"missionClaims">, "status" | "initiator" | "createdBy"> &
+      Partial<Doc<"missionClaims">>,
     evidence = 0,
   ) => {
     const claimId = await ctx.db.insert("missionClaims", {
@@ -218,7 +225,11 @@ async function seedMissions(
     },
     1,
   );
-  const approved = await claim(approvedId, { status: "pending", initiator: "team", createdBy: captainId }, 1);
+  const approved = await claim(
+    approvedId,
+    { status: "pending", initiator: "team", createdBy: captainId },
+    1,
+  );
   await approveMissionClaim(ctx, approved, { reviewedBy: creatorId, createdBy: creatorId });
 
   const recordedId = await mission("Cheer at the night market", "closed", 20);

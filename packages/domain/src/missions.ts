@@ -99,7 +99,10 @@ export function teamClaimState({
 }): TeamClaimState {
   if (limit !== null && approvedCount >= limit) return { kind: "completed" };
   if (pending) return { kind: "pending" };
-  return { kind: "claimable", completionsLeft: limit === null || limit === 1 ? null : limit - approvedCount };
+  return {
+    kind: "claimable",
+    completionsLeft: limit === null || limit === 1 ? null : limit - approvedCount,
+  };
 }
 
 /** A Team's claim state as the Missions row's one word: Claimable, "N left", Pending or Completed. */

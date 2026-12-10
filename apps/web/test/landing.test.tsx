@@ -8,7 +8,12 @@ import { makeDraft, seedFixtures, seedUser } from "./seed";
 const HOME = "[data-testid=competitions-home]";
 
 // Both fixtures, then `extra` (a draft, a User, the remembered id) before the first render.
-function seeding(extra?: (t: TestBackend, ids: Awaited<ReturnType<typeof seedFixtures>>) => Promise<unknown> | void) {
+function seeding(
+  extra?: (
+    t: TestBackend,
+    ids: Awaited<ReturnType<typeof seedFixtures>>,
+  ) => Promise<unknown> | void,
+) {
   return async (t: TestBackend) => {
     const ids = await seedFixtures(t);
     await extra?.(t, ids);
@@ -53,7 +58,10 @@ test("a remembered Competition the User can no longer see falls back to the one 
 });
 
 test("signed in with no TeamMember, no role and nothing remembered, / stays the home", async () => {
-  const { router } = await renderAt("/", { as: "user_plain", seed: seeding((t) => seedUser(t, "user_plain")) });
+  const { router } = await renderAt("/", {
+    as: "user_plain",
+    seed: seeding((t) => seedUser(t, "user_plain")),
+  });
 
   const home = await screen.findByTestId("competitions-home");
   expect(within(home).getByText("Urban Legends 2025")).toBeTruthy();
@@ -78,7 +86,8 @@ test("the signed-in redirect never paints the home on its way", async () => {
   const check = (records: MutationRecord[]) => {
     for (const record of records) {
       for (const node of record.addedNodes) {
-        if (node instanceof Element && (node.matches(HOME) || node.querySelector(HOME) !== null)) painted = true;
+        if (node instanceof Element && (node.matches(HOME) || node.querySelector(HOME) !== null))
+          painted = true;
       }
     }
   };

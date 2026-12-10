@@ -4,7 +4,14 @@ import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
 import { useId, useState } from "react";
 import { Field } from "~/components/CompetitionDetailsFields";
 import { Button } from "~/components/ui/button";
-import { addCap, addTier, issueAt, moveTier, removeCap, removeTier } from "~/lib/configurationDraft";
+import {
+  addCap,
+  addTier,
+  issueAt,
+  moveTier,
+  removeCap,
+  removeTier,
+} from "~/lib/configurationDraft";
 
 type Props = {
   value: Configuration;
@@ -51,9 +58,17 @@ export function ConfigurationForm({ value, onChange, issues, timezoneLocked, rea
       "aria-describedby": issue === undefined ? undefined : `${id}-${path}-issue`,
     };
   };
-  const issueText = (path: string) => <IssueText id={`${id}-${path}-issue`} issue={issueAt(issues, path)} />;
+  const issueText = (path: string) => (
+    <IssueText id={`${id}-${path}-issue`} issue={issueAt(issues, path)} />
+  );
 
-  const numberField = (path: string, label: string, current: number, set: (n: number) => void, step = "1") => (
+  const numberField = (
+    path: string,
+    label: string,
+    current: number,
+    set: (n: number) => void,
+    step = "1",
+  ) => (
     <Field id={`${id}-${path}`} label={label}>
       <input
         {...fieldProps(path)}
@@ -68,7 +83,10 @@ export function ConfigurationForm({ value, onChange, issues, timezoneLocked, rea
   );
 
   const setTier = (index: number, tier: (typeof tiers)[number]) =>
-    change({ ...value, scoring: { ...value.scoring, tiers: tiers.map((t, i) => (i === index ? tier : t)) } });
+    change({
+      ...value,
+      scoring: { ...value.scoring, tiers: tiers.map((t, i) => (i === index ? tier : t)) },
+    });
   const setCap = (index: number, cap: Cap) =>
     change({ ...value, caps: value.caps.map((c, i) => (i === index ? cap : c)) });
 
@@ -91,7 +109,9 @@ export function ConfigurationForm({ value, onChange, issues, timezoneLocked, rea
             value={value.timezone}
             disabled={timezoneLocked}
             aria-invalid={timezoneIssue === undefined ? undefined : true}
-            aria-describedby={timezoneDescribedBy.length > 0 ? timezoneDescribedBy.join(" ") : undefined}
+            aria-describedby={
+              timezoneDescribedBy.length > 0 ? timezoneDescribedBy.join(" ") : undefined
+            }
             onChange={(e) => change({ ...value, timezone: e.target.value })}
             className={`${input} h-9`}
           >
@@ -117,7 +137,12 @@ export function ConfigurationForm({ value, onChange, issues, timezoneLocked, rea
           const path = `scoring.tiers.${index}`;
           return (
             // Tier labels are authored data, never translated.
-            <div key={tier.key} role="group" aria-label={m["configuration.tier"]({ n: index + 1 })} className={row}>
+            <div
+              key={tier.key}
+              role="group"
+              aria-label={m["configuration.tier"]({ n: index + 1 })}
+              className={row}
+            >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm font-medium">{m["configuration.tier"]({ n: index + 1 })}</p>
                 {!locked && (
@@ -165,11 +190,17 @@ export function ConfigurationForm({ value, onChange, issues, timezoneLocked, rea
                 {issueText(`${path}.label`)}
               </Field>
               <div className={grid}>
-                {numberField(`${path}.points.individual`, m["configuration.individualPoints"](), tier.points.individual, (n) =>
-                  setTier(index, { ...tier, points: { ...tier.points, individual: n } }),
+                {numberField(
+                  `${path}.points.individual`,
+                  m["configuration.individualPoints"](),
+                  tier.points.individual,
+                  (n) => setTier(index, { ...tier, points: { ...tier.points, individual: n } }),
                 )}
-                {numberField(`${path}.points.group`, m["configuration.groupPoints"](), tier.points.group, (n) =>
-                  setTier(index, { ...tier, points: { ...tier.points, group: n } }),
+                {numberField(
+                  `${path}.points.group`,
+                  m["configuration.groupPoints"](),
+                  tier.points.group,
+                  (n) => setTier(index, { ...tier, points: { ...tier.points, group: n } }),
                 )}
               </div>
             </div>
@@ -190,7 +221,10 @@ export function ConfigurationForm({ value, onChange, issues, timezoneLocked, rea
                 if (kind === groupRule.kind) return;
                 change({
                   ...value,
-                  scoring: { ...value.scoring, groupRule: kind === "ratio" ? { kind, min: 0.5 } : { kind, min: 2 } },
+                  scoring: {
+                    ...value.scoring,
+                    groupRule: kind === "ratio" ? { kind, min: 0.5 } : { kind, min: 2 },
+                  },
                 });
               }}
               className={`${input} h-9`}
@@ -203,7 +237,8 @@ export function ConfigurationForm({ value, onChange, issues, timezoneLocked, rea
             "scoring.groupRule.min",
             m["configuration.minimum"](),
             groupRule.min,
-            (min) => change({ ...value, scoring: { ...value.scoring, groupRule: { ...groupRule, min } } }),
+            (min) =>
+              change({ ...value, scoring: { ...value.scoring, groupRule: { ...groupRule, min } } }),
             groupRule.kind === "ratio" ? "any" : "1",
           )}
         </div>
@@ -212,11 +247,25 @@ export function ConfigurationForm({ value, onChange, issues, timezoneLocked, rea
       <fieldset className={section}>
         <legend className={legend}>{m["configuration.section.evidence"]()}</legend>
         <div className={grid}>
-          {numberField("entry.evidencePerParticipation.min", m["configuration.minimum"](), evidence.min, (min) =>
-            change({ ...value, entry: { ...value.entry, evidencePerParticipation: { ...evidence, min } } }),
+          {numberField(
+            "entry.evidencePerParticipation.min",
+            m["configuration.minimum"](),
+            evidence.min,
+            (min) =>
+              change({
+                ...value,
+                entry: { ...value.entry, evidencePerParticipation: { ...evidence, min } },
+              }),
           )}
-          {numberField("entry.evidencePerParticipation.max", m["configuration.maximum"](), evidence.max, (max) =>
-            change({ ...value, entry: { ...value.entry, evidencePerParticipation: { ...evidence, max } } }),
+          {numberField(
+            "entry.evidencePerParticipation.max",
+            m["configuration.maximum"](),
+            evidence.max,
+            (max) =>
+              change({
+                ...value,
+                entry: { ...value.entry, evidencePerParticipation: { ...evidence, max } },
+              }),
           )}
         </div>
       </fieldset>
@@ -235,7 +284,13 @@ export function ConfigurationForm({ value, onChange, issues, timezoneLocked, rea
                 id={`${id}-review-${key}`}
                 value={value.review[key]}
                 onChange={(e) =>
-                  change({ ...value, review: { ...value.review, [key]: e.target.value === "auto" ? "auto" : "manual" } })
+                  change({
+                    ...value,
+                    review: {
+                      ...value.review,
+                      [key]: e.target.value === "auto" ? "auto" : "manual",
+                    },
+                  })
                 }
                 className={`${input} h-9`}
               >
@@ -254,7 +309,12 @@ export function ConfigurationForm({ value, onChange, issues, timezoneLocked, rea
           const path = `caps.${index}`;
           return (
             // Caps have no key of their own, so a row is its position.
-            <div key={index} role="group" aria-label={m["configuration.cap"]({ n })} className={row}>
+            <div
+              key={index}
+              role="group"
+              aria-label={m["configuration.cap"]({ n })}
+              className={row}
+            >
               <div className="flex items-center justify-between gap-2">
                 <p className="text-sm font-medium">{m["configuration.cap"]({ n })}</p>
                 {!locked && (
@@ -273,7 +333,9 @@ export function ConfigurationForm({ value, onChange, issues, timezoneLocked, rea
                   <select
                     id={`${id}-${path}.scope`}
                     value={cap.scope}
-                    onChange={(e) => setCap(index, { ...cap, scope: e.target.value === "user" ? "user" : "team" })}
+                    onChange={(e) =>
+                      setCap(index, { ...cap, scope: e.target.value === "user" ? "user" : "team" })
+                    }
                     className={`${input} h-9`}
                   >
                     <option value="team">{m["configuration.capScope.team"]()}</option>
@@ -284,19 +346,28 @@ export function ConfigurationForm({ value, onChange, issues, timezoneLocked, rea
                   <select
                     id={`${id}-${path}.window`}
                     value={cap.window}
-                    onChange={(e) => setCap(index, { ...cap, window: e.target.value === "week" ? "week" : "day" })}
+                    onChange={(e) =>
+                      setCap(index, { ...cap, window: e.target.value === "week" ? "week" : "day" })
+                    }
                     className={`${input} h-9`}
                   >
                     <option value="day">{m["configuration.capWindow.day"]()}</option>
                     <option value="week">{m["configuration.capWindow.week"]()}</option>
                   </select>
                 </Field>
-                {numberField(`${path}.max`, m["configuration.maximum"](), cap.max, (max) => setCap(index, { ...cap, max }))}
+                {numberField(`${path}.max`, m["configuration.maximum"](), cap.max, (max) =>
+                  setCap(index, { ...cap, max }),
+                )}
                 <Field id={`${id}-${path}.counts`} label={m["configuration.capCounts"]()}>
                   <select
                     id={`${id}-${path}.counts`}
                     value={cap.counts}
-                    onChange={(e) => setCap(index, { ...cap, counts: e.target.value === "group" ? "group" : "all" })}
+                    onChange={(e) =>
+                      setCap(index, {
+                        ...cap,
+                        counts: e.target.value === "group" ? "group" : "all",
+                      })
+                    }
                     className={`${input} h-9`}
                   >
                     <option value="all">{m["configuration.capCounts.all"]()}</option>
@@ -338,7 +409,12 @@ function NewTier({ onAdd }: { onAdd: (label: string) => void }) {
   return (
     <div className="flex flex-wrap items-end gap-2">
       <Field id={id} label={m["configuration.newTierLabel"]()}>
-        <input id={id} value={label} onChange={(e) => setLabel(e.target.value)} className={`${input} h-9`} />
+        <input
+          id={id}
+          value={label}
+          onChange={(e) => setLabel(e.target.value)}
+          className={`${input} h-9`}
+        />
       </Field>
       <Button
         variant="outline"

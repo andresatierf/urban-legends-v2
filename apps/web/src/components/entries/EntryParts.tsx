@@ -33,7 +33,9 @@ export function OccurredAt({ at, timeZone }: { at: number; timeZone: string }) {
 export function FulfilledMark({ fulfilled }: { fulfilled: boolean }) {
   const Icon = fulfilled ? Check : Clock;
   return (
-    <span className={`inline-flex items-center gap-1 text-xs ${fulfilled ? "text-foreground" : "text-muted-foreground"}`}>
+    <span
+      className={`inline-flex items-center gap-1 text-xs ${fulfilled ? "text-foreground" : "text-muted-foreground"}`}
+    >
       <Icon className="size-3.5" aria-hidden="true" />
       {fulfilled ? m["entry.fulfilled"]() : m["entry.waiting"]()}
     </span>

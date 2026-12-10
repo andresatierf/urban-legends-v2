@@ -90,7 +90,14 @@ function seedTeam(
   extra: { deletedAt?: number } = {},
 ) {
   return t.run((ctx) =>
-    ctx.db.insert("teams", { competitionId, name, joinPolicy: "open", createdBy, updatedAt: 1000, ...extra }),
+    ctx.db.insert("teams", {
+      competitionId,
+      name,
+      joinPolicy: "open",
+      createdBy,
+      updatedAt: 1000,
+      ...extra,
+    }),
   );
 }
 
@@ -116,7 +123,9 @@ function seedTeamMember(
 }
 
 function seedSystemRole(t: TestBackend, userId: Id<"users">, role: Doc<"systemRoles">["role"]) {
-  return t.run((ctx) => ctx.db.insert("systemRoles", { userId, role, createdBy: userId, updatedAt: 1000 }));
+  return t.run((ctx) =>
+    ctx.db.insert("systemRoles", { userId, role, createdBy: userId, updatedAt: 1000 }),
+  );
 }
 
 function seedCompetitionRole(
@@ -126,7 +135,13 @@ function seedCompetitionRole(
   role: Doc<"competitionRoles">["role"],
 ) {
   return t.run((ctx) =>
-    ctx.db.insert("competitionRoles", { userId, competitionId, role, createdBy: userId, updatedAt: 1000 }),
+    ctx.db.insert("competitionRoles", {
+      userId,
+      competitionId,
+      role,
+      createdBy: userId,
+      updatedAt: 1000,
+    }),
   );
 }
 
@@ -161,10 +176,9 @@ function objectExists(t: TestBackend, storageId: Id<"_storage">) {
   return t.run(async (ctx) => (await ctx.db.system.get("_storage", storageId)) !== null);
 }
 
-function rowsOf<Table extends "entries" | "participations" | "evidence" | "notifications" | "ledger">(
-  t: TestBackend,
-  table: Table,
-) {
+function rowsOf<
+  Table extends "entries" | "participations" | "evidence" | "notifications" | "ledger",
+>(t: TestBackend, table: Table) {
   return t.run((ctx) => ctx.db.query(table).collect());
 }
 
@@ -172,7 +186,10 @@ function rowsOf<Table extends "entries" | "participations" | "evidence" | "notif
 // Caio. Dan is on Early Birds; Eva holds nothing in the Competition.
 async function seedWorld(
   t: TestBackend,
-  { status = "active", config = NO_CAPS }: { status?: Doc<"competitions">["status"]; config?: Configuration } = {},
+  {
+    status = "active",
+    config = NO_CAPS,
+  }: { status?: Doc<"competitions">["status"]; config?: Configuration } = {},
 ) {
   const ownerId = await seedUser(t, "user_owner");
   const competitionId = await seedCompetition(t, ownerId, status, config);
@@ -221,7 +238,10 @@ describe("entries.create", () => {
     const { competitionId, teamId, anaId } = await seedWorld(t);
     const storageIds = await upload(t, "user_ana", 2);
 
-    const entryId = await record(t, "user_ana", competitionId, { description: "  Ran the river loop  ", storageIds });
+    const entryId = await record(t, "user_ana", competitionId, {
+      description: "  Ran the river loop  ",
+      storageIds,
+    });
 
     const [entry] = await rowsOf(t, "entries");
     expect(entry).toMatchObject({
@@ -235,10 +255,21 @@ describe("entries.create", () => {
       createdBy: anaId,
     });
     const [participation] = await rowsOf(t, "participations");
-    expect(participation).toMatchObject({ entryId, userId: anaId, teamId, competitionId, fulfilledAt: NOW });
+    expect(participation).toMatchObject({
+      entryId,
+      userId: anaId,
+      teamId,
+      competitionId,
+      fulfilledAt: NOW,
+    });
     const evidence = await rowsOf(t, "evidence");
     expect(evidence.map((row) => row.storageId)).toEqual(storageIds);
-    expect(evidence.every((row) => row.owner.kind === "participation" && row.owner.participationId === participation!._id)).toBe(true);
+    expect(
+      evidence.every(
+        (row) =>
+          row.owner.kind === "participation" && row.owner.participationId === participation!._id,
+      ),
+    ).toBe(true);
     // The uploads were consumed.
     expect(await t.run((ctx) => ctx.db.query("pendingUploads").collect())).toEqual([]);
     expect(await rowsOf(t, "notifications")).toEqual([]);
@@ -252,7 +283,13 @@ describe("entries.create refusals", () => {
 
     expect(
       await refusalOf(
-        t.mutation(api.entries.create, { competitionId, tier: "regular", occurredAt: AN_HOUR_AGO, roster: [], storageIds: [] }),
+        t.mutation(api.entries.create, {
+          competitionId,
+          tier: "regular",
+          occurredAt: AN_HOUR_AGO,
+          roster: [],
+          storageIds: [],
+        }),
       ),
     ).toEqual({ code: "unauthenticated" });
   });
@@ -266,7 +303,9 @@ describe("entries.create refusals", () => {
     await seedSystemRole(t, await seedUser(t, "user_admin"), "admin");
 
     for (const caller of ["user_eva", "user_leaver", "user_reviewer", "user_admin"]) {
-      expect(await refusalOf(record(t, caller, competitionId, { storageIds: [] }))).toEqual({ code: "forbidden" });
+      expect(await refusalOf(record(t, caller, competitionId, { storageIds: [] }))).toEqual({
+        code: "forbidden",
+      });
     }
   });
 
@@ -274,9 +313,15 @@ describe("entries.create refusals", () => {
     const t = testConvex(modules);
     const { ownerId, competitionId } = await seedWorld(t);
     const ghostId = await seedUser(t, "user_ghost");
-    await seedTeamMember(t, ghostId, await seedTeam(t, competitionId, ownerId, "Gone", { deletedAt: 1500 }));
+    await seedTeamMember(
+      t,
+      ghostId,
+      await seedTeam(t, competitionId, ownerId, "Gone", { deletedAt: 1500 }),
+    );
 
-    expect(await refusalOf(record(t, "user_ghost", competitionId, { storageIds: [] }))).toEqual({ code: "notFound" });
+    expect(await refusalOf(record(t, "user_ghost", competitionId, { storageIds: [] }))).toEqual({
+      code: "notFound",
+    });
   });
 
   test("refuses an ended Competition, then any other status but active, after Authority", async () => {
@@ -285,8 +330,12 @@ describe("entries.create refusals", () => {
     const storageIds = await upload(t, "user_ana");
     await t.run((ctx) => ctx.db.patch(competitionId, { status: "ended" }));
 
-    expect(await refusalOf(record(t, "user_eva", competitionId, { storageIds: [] }))).toEqual({ code: "forbidden" });
-    expect(await refusalOf(record(t, "user_ana", competitionId, { storageIds }))).toEqual({ code: "competitionEnded" });
+    expect(await refusalOf(record(t, "user_eva", competitionId, { storageIds: [] }))).toEqual({
+      code: "forbidden",
+    });
+    expect(await refusalOf(record(t, "user_ana", competitionId, { storageIds }))).toEqual({
+      code: "competitionEnded",
+    });
     await t.run((ctx) => ctx.db.patch(competitionId, { status: "registration" }));
     expect(await refusalOf(record(t, "user_ana", competitionId, { storageIds }))).toEqual({
       code: "competitionNotActive",
@@ -332,7 +381,9 @@ describe("entries.create refusals", () => {
     const t = testConvex(modules);
     const { competitionId } = await seedWorld(t);
 
-    expect(await refusalOf(record(t, "user_ana", competitionId, { description: "x".repeat(281) }))).toEqual({
+    expect(
+      await refusalOf(record(t, "user_ana", competitionId, { description: "x".repeat(281) })),
+    ).toEqual({
       code: "invalidDescription",
     });
     await record(t, "user_ana", competitionId, { description: `  ${"x".repeat(280)}  ` });
@@ -349,7 +400,9 @@ describe("entries.create refusals", () => {
     await seedTeamMember(t, leaverId, teamId, { leftAt: 2000 });
 
     for (const pick of [danId, evaId, leaverId]) {
-      expect(await refusalOf(record(t, "user_ana", competitionId, { roster: [pick] }))).toEqual({ code: "notOnTeam" });
+      expect(await refusalOf(record(t, "user_ana", competitionId, { roster: [pick] }))).toEqual({
+        code: "notOnTeam",
+      });
     }
   });
 
@@ -379,7 +432,9 @@ describe("entries.create refusals", () => {
     const { competitionId } = await seedWorld(t);
     const [biasUpload] = await upload(t, "user_bia");
 
-    expect(await refusalOf(record(t, "user_ana", competitionId, { storageIds: [biasUpload!] }))).toEqual({
+    expect(
+      await refusalOf(record(t, "user_ana", competitionId, { storageIds: [biasUpload!] })),
+    ).toEqual({
       code: "invalidUpload",
     });
     expect(await rowsOf(t, "entries")).toEqual([]);
@@ -391,7 +446,9 @@ describe("entries.create refusals", () => {
       config: { ...NO_CAPS, caps: [{ scope: "user", window: "day", max: 1, counts: "all" }] },
     });
     await record(t, "user_bia", competitionId);
-    const unregistered = await t.run((ctx) => ctx.storage.store(new Blob(["x"], { type: "image/jpeg" })));
+    const unregistered = await t.run((ctx) =>
+      ctx.storage.store(new Blob(["x"], { type: "image/jpeg" })),
+    );
 
     const steps: [string, Parameters<typeof record>[3]][] = [
       ["occurredOutsideWindow", { occurredAt: AN_HOUR_AGO }],
@@ -427,7 +484,9 @@ describe("entries.create Caps", () => {
 
   test("a user-scope day Cap names the roster member it caught and the day", async () => {
     const t = testConvex(modules);
-    const { competitionId, anaId } = await seedWorld(t, { config: { ...NO_CAPS, caps: [USER_DAY] } });
+    const { competitionId, anaId } = await seedWorld(t, {
+      config: { ...NO_CAPS, caps: [USER_DAY] },
+    });
     await record(t, "user_ana", competitionId);
 
     expect(await refusalOf(record(t, "user_bia", competitionId, { roster: [anaId] }))).toEqual({
@@ -456,7 +515,10 @@ describe("entries.create Caps", () => {
     });
     await seedTeamMember(t, biaId, otherTeamId);
 
-    expect(await refusalOf(record(t, "user_bia", competitionId))).toMatchObject({ code: "capReached", userId: biaId });
+    expect(await refusalOf(record(t, "user_bia", competitionId))).toMatchObject({
+      code: "capReached",
+      userId: biaId,
+    });
   });
 
   test("rejected and deleted Entries do not count", async () => {
@@ -487,17 +549,27 @@ describe("entries.create Caps", () => {
     await record(t, "user_caio", competitionId);
     // The next ISO week is a fresh allowance.
     vi.setSystemTime(ENDS_AT);
-    await record(t, "user_caio", competitionId, { roster: [anaId], occurredAt: WEEK_START + 7 * DAY() });
+    await record(t, "user_caio", competitionId, {
+      roster: [anaId],
+      occurredAt: WEEK_START + 7 * DAY(),
+    });
     expect(await rowsOf(t, "entries")).toHaveLength(3);
   });
 
   test("an approved Entry counts as group by its Basis", async () => {
     const t = testConvex(modules);
     const { competitionId, anaId, biaId } = await seedWorld(t, {
-      config: { ...NO_CAPS, caps: [TEAM_GROUP_WEEK], review: { entries: "auto", missionClaims: "manual" } },
+      config: {
+        ...NO_CAPS,
+        caps: [TEAM_GROUP_WEEK],
+        review: { entries: "auto", missionClaims: "manual" },
+      },
     });
     const entryId = await record(t, "user_ana", competitionId, { roster: [biaId] });
-    await as(t, "user_bia").mutation(api.entries.fulfil, { entryId, storageIds: await upload(t, "user_bia") });
+    await as(t, "user_bia").mutation(api.entries.fulfil, {
+      entryId,
+      storageIds: await upload(t, "user_bia"),
+    });
     // Tighten the rule: two declared members are no longer group, but the
     // approved Entry's Basis says it was.
     await t.run(async (ctx) => {
@@ -507,7 +579,9 @@ describe("entries.create Caps", () => {
       });
     });
 
-    expect(await refusalOf(record(t, "user_caio", competitionId, { roster: [anaId, biaId] }))).toMatchObject({
+    expect(
+      await refusalOf(record(t, "user_caio", competitionId, { roster: [anaId, biaId] })),
+    ).toMatchObject({
       code: "capReached",
       cap: TEAM_GROUP_WEEK,
     });
@@ -516,7 +590,12 @@ describe("entries.create Caps", () => {
 
 const AUTO: Configuration = { ...NO_CAPS, review: { entries: "auto", missionClaims: "manual" } };
 
-function fulfil(t: TestBackend, clerkUserId: string, entryId: Id<"entries">, storageIds: Id<"_storage">[]) {
+function fulfil(
+  t: TestBackend,
+  clerkUserId: string,
+  entryId: Id<"entries">,
+  storageIds: Id<"_storage">[],
+) {
   return as(t, clerkUserId).mutation(api.entries.fulfil, { entryId, storageIds });
 }
 
@@ -569,7 +648,8 @@ describe("Fulfilment", () => {
     const participation = (await rowsOf(t, "participations")).find((p) => p.userId === biaId)!;
     expect(participation.fulfilledAt).toBe(NOW);
     const evidence = (await rowsOf(t, "evidence")).filter(
-      (row) => row.owner.kind === "participation" && row.owner.participationId === participation._id,
+      (row) =>
+        row.owner.kind === "participation" && row.owner.participationId === participation._id,
     );
     expect(evidence.map((row) => row.storageId)).toEqual(second);
     expect((await entryOf(t, entryId)).status).toBe("pending");
@@ -616,29 +696,42 @@ describe("Fulfilment", () => {
     const storageIds = await upload(t, "user_bia");
 
     await t.run((ctx) => ctx.db.patch(competitionId, { status: "ended" }));
-    expect(await refusalOf(fulfil(t, "user_bia", entryId, storageIds))).toEqual({ code: "competitionEnded" });
+    expect(await refusalOf(fulfil(t, "user_bia", entryId, storageIds))).toEqual({
+      code: "competitionEnded",
+    });
     await t.run((ctx) => ctx.db.patch(competitionId, { status: "registration" }));
-    expect(await refusalOf(fulfil(t, "user_bia", entryId, storageIds))).toEqual({ code: "competitionNotActive" });
-  });
-
-  test.each(["approved", "rejected"] as const)("refuses a %s Entry as invalidTransition", async (status) => {
-    const t = testConvex(modules);
-    const { competitionId } = await seedWorld(t);
-    const entryId = await record(t, "user_ana", competitionId);
-    await t.run((ctx) => ctx.db.patch(entryId, { status }));
-
-    expect(await refusalOf(fulfil(t, "user_ana", entryId, await upload(t, "user_ana")))).toEqual({
-      code: "invalidTransition",
+    expect(await refusalOf(fulfil(t, "user_bia", entryId, storageIds))).toEqual({
+      code: "competitionNotActive",
     });
   });
+
+  test.each(["approved", "rejected"] as const)(
+    "refuses a %s Entry as invalidTransition",
+    async (status) => {
+      const t = testConvex(modules);
+      const { competitionId } = await seedWorld(t);
+      const entryId = await record(t, "user_ana", competitionId);
+      await t.run((ctx) => ctx.db.patch(entryId, { status }));
+
+      expect(await refusalOf(fulfil(t, "user_ana", entryId, await upload(t, "user_ana")))).toEqual({
+        code: "invalidTransition",
+      });
+    },
+  );
 
   test("refuses an Evidence count outside the bounds, then a storage id that is not the caller's upload", async () => {
     const t = testConvex(modules);
     const { competitionId, biaId } = await seedWorld(t);
     const entryId = await record(t, "user_ana", competitionId, { roster: [biaId] });
 
-    expect(await refusalOf(fulfil(t, "user_bia", entryId, []))).toEqual({ code: "invalidEvidenceCount", min: 1, max: 5 });
-    expect(await refusalOf(fulfil(t, "user_bia", entryId, await upload(t, "user_bia", 6)))).toMatchObject({
+    expect(await refusalOf(fulfil(t, "user_bia", entryId, []))).toEqual({
+      code: "invalidEvidenceCount",
+      min: 1,
+      max: 5,
+    });
+    expect(
+      await refusalOf(fulfil(t, "user_bia", entryId, await upload(t, "user_bia", 6))),
+    ).toMatchObject({
       code: "invalidEvidenceCount",
     });
     expect(await refusalOf(fulfil(t, "user_bia", entryId, await upload(t, "user_ana")))).toEqual({
@@ -684,7 +777,14 @@ describe("auto review", () => {
     expect(approved).toMatchObject({
       userId: anaId,
       competitionId,
-      event: { kind: "entryApproved", entryId, teamId, amount: 2, teamAmount: 2, groupQualified: false },
+      event: {
+        kind: "entryApproved",
+        entryId,
+        teamId,
+        amount: 2,
+        teamAmount: 2,
+        groupQualified: false,
+      },
     });
     expect(approved!.actorId).toBeUndefined();
   });
@@ -707,7 +807,9 @@ describe("auto review", () => {
       [caioId, 6],
     ]);
     expect(ledger.every((row) => row.createdBy === caioId)).toBe(true);
-    const approvals = (await rowsOf(t, "notifications")).filter((row) => row.event.kind === "entryApproved");
+    const approvals = (await rowsOf(t, "notifications")).filter(
+      (row) => row.event.kind === "entryApproved",
+    );
     expect(approvals.map((row) => [row.userId, row.event])).toEqual([
       [anaId, expect.objectContaining({ amount: 7, teamAmount: 20, groupQualified: true })],
       [biaId, expect.objectContaining({ amount: 7, teamAmount: 20, groupQualified: true })],
@@ -759,8 +861,18 @@ describe("entries.get", () => {
       canReject: false,
     });
     expect(view.participations).toEqual([
-      expect.objectContaining({ userId: anaId, user: { displayName: "Ana" }, fulfilled: true, evidenceIds }),
-      expect.objectContaining({ userId: biaId, user: { displayName: "Bia" }, fulfilled: false, evidenceIds: [] }),
+      expect.objectContaining({
+        userId: anaId,
+        user: { displayName: "Ana" },
+        fulfilled: true,
+        evidenceIds,
+      }),
+      expect.objectContaining({
+        userId: biaId,
+        user: { displayName: "Bia" },
+        fulfilled: false,
+        evidenceIds: [],
+      }),
     ]);
     expect(view.preview).toBeUndefined();
   });
@@ -771,13 +883,28 @@ describe("entries.get", () => {
     // Bia records with Caio; Ana is the Captain.
     const entryId = await record(t, "user_bia", competitionId, { roster: [caioId] });
 
-    expect(await get(t, "user_bia", entryId)).toMatchObject({ canEdit: true, canWithdraw: false, canFulfil: true });
-    expect(await get(t, "user_ana", entryId)).toMatchObject({ canEdit: true, canWithdraw: false, canFulfil: false });
-    expect(await get(t, "user_caio", entryId)).toMatchObject({ canEdit: false, canWithdraw: true, canFulfil: true });
+    expect(await get(t, "user_bia", entryId)).toMatchObject({
+      canEdit: true,
+      canWithdraw: false,
+      canFulfil: true,
+    });
+    expect(await get(t, "user_ana", entryId)).toMatchObject({
+      canEdit: true,
+      canWithdraw: false,
+      canFulfil: false,
+    });
+    expect(await get(t, "user_caio", entryId)).toMatchObject({
+      canEdit: false,
+      canWithdraw: true,
+      canFulfil: true,
+    });
 
     // Once Caio has fulfilled, only replacing his Evidence is left to him.
     await fulfil(t, "user_caio", entryId, await upload(t, "user_caio"));
-    expect(await get(t, "user_caio", entryId)).toMatchObject({ canWithdraw: false, canFulfil: true });
+    expect(await get(t, "user_caio", entryId)).toMatchObject({
+      canWithdraw: false,
+      canFulfil: true,
+    });
 
     // Nothing is editable once the Competition has ended.
     await t.run((ctx) => ctx.db.patch(competitionId, { status: "ended" }));
@@ -800,8 +927,17 @@ describe("entries.get", () => {
     });
     expect(view.participations.every((p) => p.evidenceIds?.length === 1)).toBe(true);
     // Two of three fulfilled meet the 2026 count rule.
-    expect(view.preview).toEqual({ points: 20, tierPoints: 20, groupQualified: true, fulfilledCount: 2, teamSize: 3 });
-    expect(await get(t, "user_admin", entryId)).toMatchObject({ canApprove: true, canReject: true });
+    expect(view.preview).toEqual({
+      points: 20,
+      tierPoints: 20,
+      groupQualified: true,
+      fulfilledCount: 2,
+      teamSize: 3,
+    });
+    expect(await get(t, "user_admin", entryId)).toMatchObject({
+      canApprove: true,
+      canReject: true,
+    });
   });
 
   test("tells a Reviewer which review each status allows", async () => {
@@ -839,7 +975,9 @@ describe("entries.get", () => {
 
     expect(await refusalOf(get(t, "user_dan", entryId))).toEqual({ code: "notFound" });
     expect(await refusalOf(get(t, "user_eva", entryId))).toEqual({ code: "notFound" });
-    expect(await refusalOf(t.query(api.entries.get, { entryId }))).toEqual({ code: "unauthenticated" });
+    expect(await refusalOf(t.query(api.entries.get, { entryId }))).toEqual({
+      code: "unauthenticated",
+    });
   });
 
   test("an approved Entry is readable by any signed-in User, without Evidence unless they hold viewEvidence", async () => {
@@ -869,7 +1007,13 @@ describe("entries.get", () => {
 describe("entries.listForTeam", () => {
   type Filter = "all" | "needsMe" | "incomplete" | "pending" | "approved" | "rejected";
 
-  function list(t: TestBackend, clerkUserId: string, competitionId: Id<"competitions">, filter: Filter, limit = 20) {
+  function list(
+    t: TestBackend,
+    clerkUserId: string,
+    competitionId: Id<"competitions">,
+    filter: Filter,
+    limit = 20,
+  ) {
     return as(t, clerkUserId).query(api.entries.listForTeam, { competitionId, filter, limit });
   }
 
@@ -881,10 +1025,19 @@ describe("entries.listForTeam", () => {
     const { competitionId, biaId, caioId } = world;
     const at = (hours: number) => NOW - hours * 60 * 60 * 1000;
     const pending = await record(t, "user_ana", competitionId, { occurredAt: at(5) });
-    const needsBia = await record(t, "user_caio", competitionId, { occurredAt: at(4), roster: [biaId] });
+    const needsBia = await record(t, "user_caio", competitionId, {
+      occurredAt: at(4),
+      roster: [biaId],
+    });
     const approved = await record(t, "user_ana", competitionId, { occurredAt: at(3) });
-    const rejected = await record(t, "user_bia", competitionId, { occurredAt: at(2), roster: [caioId] });
-    const deleted = await record(t, "user_ana", competitionId, { occurredAt: at(1), roster: [biaId] });
+    const rejected = await record(t, "user_bia", competitionId, {
+      occurredAt: at(2),
+      roster: [caioId],
+    });
+    const deleted = await record(t, "user_ana", competitionId, {
+      occurredAt: at(1),
+      roster: [biaId],
+    });
     await t.run(async (ctx) => {
       await ctx.db.patch(approved, { status: "approved" });
       await ctx.db.patch(rejected, { status: "rejected", rejectionReason: "Blurry photo" });
@@ -896,7 +1049,8 @@ describe("entries.listForTeam", () => {
 
   test("lists the viewer's Team's Entries newest occurredAt first, leaving out deleted ones", async () => {
     const t = testConvex(modules);
-    const { competitionId, pending, needsBia, approved, rejected, caioId, biaId } = await seedEntries(t);
+    const { competitionId, pending, needsBia, approved, rejected, caioId, biaId } =
+      await seedEntries(t);
 
     const { rows, hasMore } = await list(t, "user_ana", competitionId, "all");
 
@@ -933,7 +1087,9 @@ describe("entries.listForTeam", () => {
     const t = testConvex(modules);
     const { competitionId, needsBia } = await seedEntries(t);
 
-    expect((await list(t, "user_bia", competitionId, "needsMe")).rows.map((row) => row.entryId)).toEqual([needsBia]);
+    expect(
+      (await list(t, "user_bia", competitionId, "needsMe")).rows.map((row) => row.entryId),
+    ).toEqual([needsBia]);
     expect((await list(t, "user_ana", competitionId, "needsMe")).rows).toEqual([]);
   });
 
@@ -946,12 +1102,9 @@ describe("entries.listForTeam", () => {
       hasMore: true,
     });
     expect(await list(t, "user_ana", competitionId, "all", 4)).toMatchObject({ hasMore: false });
-    expect((await list(t, "user_ana", competitionId, "all", 4)).rows.map((row) => row.entryId)).toEqual([
-      rejected,
-      approved,
-      needsBia,
-      pending,
-    ]);
+    expect(
+      (await list(t, "user_ana", competitionId, "all", 4)).rows.map((row) => row.entryId),
+    ).toEqual([rejected, approved, needsBia, pending]);
   });
 
   test("refuses a viewer with no live Team in the Competition", async () => {
@@ -959,9 +1112,15 @@ describe("entries.listForTeam", () => {
     const { competitionId } = await seedWorld(t);
     await seedCompetitionRole(t, await seedUser(t, "user_reviewer"), competitionId, "reviewer");
 
-    expect(await refusalOf(list(t, "user_eva", competitionId, "all"))).toEqual({ code: "forbidden" });
-    expect(await refusalOf(list(t, "user_reviewer", competitionId, "all"))).toEqual({ code: "forbidden" });
-    expect(await refusalOf(t.query(api.entries.listForTeam, { competitionId, filter: "all", limit: 5 }))).toEqual({
+    expect(await refusalOf(list(t, "user_eva", competitionId, "all"))).toEqual({
+      code: "forbidden",
+    });
+    expect(await refusalOf(list(t, "user_reviewer", competitionId, "all"))).toEqual({
+      code: "forbidden",
+    });
+    expect(
+      await refusalOf(t.query(api.entries.listForTeam, { competitionId, filter: "all", limit: 5 })),
+    ).toEqual({
       code: "unauthenticated",
     });
   });
@@ -986,8 +1145,12 @@ describe("entries.formOptions", () => {
     const { competitionId } = await seedWorld(t);
     await t.run((ctx) => ctx.db.delete("competitions", competitionId));
 
-    expect(await refusalOf(t.query(api.entries.formOptions, { competitionId }))).toEqual({ code: "unauthenticated" });
-    expect(await refusalOf(as(t, "user_eva").query(api.entries.formOptions, { competitionId }))).toEqual({
+    expect(await refusalOf(t.query(api.entries.formOptions, { competitionId }))).toEqual({
+      code: "unauthenticated",
+    });
+    expect(
+      await refusalOf(as(t, "user_eva").query(api.entries.formOptions, { competitionId })),
+    ).toEqual({
       code: "notFound",
     });
   });
@@ -1043,7 +1206,9 @@ describe("entries.update", () => {
     await edit("user_ana", "by the Captain");
     await edit("user_admin", "by an Admin");
     expect((await entryOf(t, entryId)).description).toBe("by an Admin");
-    expect(await as(t, "user_admin").query(api.entries.get, { entryId })).toMatchObject({ canEdit: true });
+    expect(await as(t, "user_admin").query(api.entries.get, { entryId })).toMatchObject({
+      canEdit: true,
+    });
 
     expect(await refusalOf(edit("user_caio", "x"))).toEqual({ code: "forbidden" });
     expect(await refusalOf(edit("user_reviewer", "x"))).toEqual({ code: "forbidden" });
@@ -1058,7 +1223,8 @@ describe("entries.update", () => {
     const t = testConvex(modules);
     const { competitionId } = await seedWorld(t);
     const entryId = await record(t, "user_ana", competitionId);
-    const edit = () => as(t, "user_ana").mutation(api.entries.update, { entryId, description: "x" });
+    const edit = () =>
+      as(t, "user_ana").mutation(api.entries.update, { entryId, description: "x" });
 
     await t.run((ctx) => ctx.db.patch(entryId, { status: "approved" }));
     await t.run((ctx) => ctx.db.patch(competitionId, { status: "ended" }));
@@ -1081,7 +1247,9 @@ describe("entries.update", () => {
     const { competitionId } = await seedWorld(t);
     const entryId = await record(t, "user_ana", competitionId);
 
-    expect(await refusalOf(as(t, "user_ana").mutation(api.entries.update, { entryId, occurredAt }))).toEqual({
+    expect(
+      await refusalOf(as(t, "user_ana").mutation(api.entries.update, { entryId, occurredAt })),
+    ).toEqual({
       code: "occurredOutsideWindow",
     });
   });
@@ -1094,14 +1262,18 @@ describe("entries.update", () => {
       as(t, "user_ana").mutation(api.entries.update, { entryId, ...fields });
 
     expect(await refusalOf(edit({ tier: "legendary" }))).toEqual({ code: "unknownTier" });
-    expect(await refusalOf(edit({ description: "x".repeat(281) }))).toEqual({ code: "invalidDescription" });
+    expect(await refusalOf(edit({ description: "x".repeat(281) }))).toEqual({
+      code: "invalidDescription",
+    });
     expect((await entryOf(t, entryId)).tier).toBe("regular");
   });
 
   test("checks Caps again when occurredAt moves, leaving the Entry itself out of the count", async () => {
     const t = testConvex(modules);
     const USER_DAY = { scope: "user", window: "day", max: 1, counts: "all" } as const;
-    const { competitionId, anaId } = await seedWorld(t, { config: { ...NO_CAPS, caps: [USER_DAY] } });
+    const { competitionId, anaId } = await seedWorld(t, {
+      config: { ...NO_CAPS, caps: [USER_DAY] },
+    });
     await record(t, "user_ana", competitionId, { occurredAt: AN_HOUR_AGO - DAY() });
     const today = await record(t, "user_ana", competitionId);
     const move = (occurredAt: number) =>
@@ -1120,7 +1292,12 @@ describe("entries.update", () => {
 });
 
 describe("entries.addMembers", () => {
-  function add(t: TestBackend, clerkUserId: string, entryId: Id<"entries">, userIds: Id<"users">[]) {
+  function add(
+    t: TestBackend,
+    clerkUserId: string,
+    entryId: Id<"entries">,
+    userIds: Id<"users">[],
+  ) {
     return as(t, clerkUserId).mutation(api.entries.addMembers, { entryId, userIds });
   }
 
@@ -1174,7 +1351,9 @@ describe("entries.addMembers", () => {
       await ctx.db.patch(stints.find((m) => m.userId === caioId)!._id, { leftAt: 3000 });
     });
 
-    expect(await refusalOf(add(t, "user_ana", entryId, [biaId, danId]))).toEqual({ code: "notOnTeam" });
+    expect(await refusalOf(add(t, "user_ana", entryId, [biaId, danId]))).toEqual({
+      code: "notOnTeam",
+    });
     expect(await refusalOf(add(t, "user_ana", entryId, [caioId]))).toEqual({ code: "notOnTeam" });
     expect(await rowsOf(t, "participations")).toHaveLength(1);
     expect((await entryOf(t, entryId)).status).toBe("pending");
@@ -1183,7 +1362,9 @@ describe("entries.addMembers", () => {
   test("checks Caps with the added members on the roster", async () => {
     const t = testConvex(modules);
     const USER_DAY = { scope: "user", window: "day", max: 1, counts: "all" } as const;
-    const { competitionId, biaId } = await seedWorld(t, { config: { ...NO_CAPS, caps: [USER_DAY] } });
+    const { competitionId, biaId } = await seedWorld(t, {
+      config: { ...NO_CAPS, caps: [USER_DAY] },
+    });
     await record(t, "user_bia", competitionId);
     const entryId = await record(t, "user_ana", competitionId);
 
@@ -1196,18 +1377,28 @@ describe("entries.addMembers", () => {
     expect(await rowsOf(t, "notifications")).toEqual([]);
   });
 
-  test.each(["approved", "rejected"] as const)("refuses a %s Entry as invalidTransition", async (status) => {
-    const t = testConvex(modules);
-    const { competitionId, biaId } = await seedWorld(t);
-    const entryId = await record(t, "user_ana", competitionId);
-    await t.run((ctx) => ctx.db.patch(entryId, { status }));
+  test.each(["approved", "rejected"] as const)(
+    "refuses a %s Entry as invalidTransition",
+    async (status) => {
+      const t = testConvex(modules);
+      const { competitionId, biaId } = await seedWorld(t);
+      const entryId = await record(t, "user_ana", competitionId);
+      await t.run((ctx) => ctx.db.patch(entryId, { status }));
 
-    expect(await refusalOf(add(t, "user_ana", entryId, [biaId]))).toEqual({ code: "invalidTransition" });
-  });
+      expect(await refusalOf(add(t, "user_ana", entryId, [biaId]))).toEqual({
+        code: "invalidTransition",
+      });
+    },
+  );
 });
 
 describe("entries.removeMember", () => {
-  function removeMember(t: TestBackend, clerkUserId: string, entryId: Id<"entries">, userId: Id<"users">) {
+  function removeMember(
+    t: TestBackend,
+    clerkUserId: string,
+    entryId: Id<"entries">,
+    userId: Id<"users">,
+  ) {
     return as(t, clerkUserId).mutation(api.entries.removeMember, { entryId, userId });
   }
 
@@ -1249,8 +1440,12 @@ describe("entries.removeMember", () => {
 
     expect((await entryOf(t, entryId)).status).toBe("approved");
     const ledger = await rowsOf(t, "ledger");
-    expect(ledger.map((row) => [row.userId, row.amount, row.createdBy])).toEqual([[biaId, 2, anaId]]);
-    const approvals = (await rowsOf(t, "notifications")).filter((row) => row.event.kind === "entryApproved");
+    expect(ledger.map((row) => [row.userId, row.amount, row.createdBy])).toEqual([
+      [biaId, 2, anaId],
+    ]);
+    const approvals = (await rowsOf(t, "notifications")).filter(
+      (row) => row.event.kind === "entryApproved",
+    );
     expect(approvals.map((row) => row.userId)).toEqual([biaId]);
   });
 
@@ -1259,9 +1454,15 @@ describe("entries.removeMember", () => {
     const { competitionId, anaId, caioId } = await seedWorld(t);
     await seedSystemRole(t, await seedUser(t, "user_admin"), "admin");
     const entryId = await record(t, "user_bia", competitionId, { roster: [anaId, caioId] });
-    expect(await refusalOf(removeMember(t, "user_eva", entryId, caioId))).toEqual({ code: "notFound" });
-    expect(await refusalOf(removeMember(t, "user_dan", entryId, caioId))).toEqual({ code: "notFound" });
-    expect(await refusalOf(removeMember(t, "user_caio", entryId, anaId))).toEqual({ code: "forbidden" });
+    expect(await refusalOf(removeMember(t, "user_eva", entryId, caioId))).toEqual({
+      code: "notFound",
+    });
+    expect(await refusalOf(removeMember(t, "user_dan", entryId, caioId))).toEqual({
+      code: "notFound",
+    });
+    expect(await refusalOf(removeMember(t, "user_caio", entryId, anaId))).toEqual({
+      code: "forbidden",
+    });
 
     // Bia (the creator) removes Caio, then an Admin removes Ana.
     await removeMember(t, "user_bia", entryId, caioId);
@@ -1278,20 +1479,31 @@ describe("entries.removeMember", () => {
     const { competitionId, anaId, biaId, caioId } = await seedWorld(t);
     const entryId = await record(t, "user_bia", competitionId, { roster: [anaId] });
 
-    expect(await refusalOf(removeMember(t, "user_ana", entryId, biaId))).toEqual({ code: "forbidden" });
-    expect(await refusalOf(removeMember(t, "user_bia", entryId, biaId))).toEqual({ code: "forbidden" });
-    expect(await refusalOf(removeMember(t, "user_ana", entryId, caioId))).toEqual({ code: "notFound" });
+    expect(await refusalOf(removeMember(t, "user_ana", entryId, biaId))).toEqual({
+      code: "forbidden",
+    });
+    expect(await refusalOf(removeMember(t, "user_bia", entryId, biaId))).toEqual({
+      code: "forbidden",
+    });
+    expect(await refusalOf(removeMember(t, "user_ana", entryId, caioId))).toEqual({
+      code: "notFound",
+    });
     expect(await rowsOf(t, "participations")).toHaveLength(2);
   });
 
-  test.each(["approved", "rejected"] as const)("refuses a %s Entry as invalidTransition", async (status) => {
-    const t = testConvex(modules);
-    const { competitionId, biaId } = await seedWorld(t);
-    const entryId = await record(t, "user_ana", competitionId, { roster: [biaId] });
-    await t.run((ctx) => ctx.db.patch(entryId, { status }));
+  test.each(["approved", "rejected"] as const)(
+    "refuses a %s Entry as invalidTransition",
+    async (status) => {
+      const t = testConvex(modules);
+      const { competitionId, biaId } = await seedWorld(t);
+      const entryId = await record(t, "user_ana", competitionId, { roster: [biaId] });
+      await t.run((ctx) => ctx.db.patch(entryId, { status }));
 
-    expect(await refusalOf(removeMember(t, "user_ana", entryId, biaId))).toEqual({ code: "invalidTransition" });
-  });
+      expect(await refusalOf(removeMember(t, "user_ana", entryId, biaId))).toEqual({
+        code: "invalidTransition",
+      });
+    },
+  );
 });
 
 describe("entries.withdraw", () => {
@@ -1321,7 +1533,9 @@ describe("entries.withdraw", () => {
     await withdraw(t, "user_bia", entryId);
 
     expect((await entryOf(t, entryId)).status).toBe("approved");
-    expect((await rowsOf(t, "ledger")).map((row) => [row.userId, row.createdBy])).toEqual([[anaId, biaId]]);
+    expect((await rowsOf(t, "ledger")).map((row) => [row.userId, row.createdBy])).toEqual([
+      [anaId, biaId],
+    ]);
   });
 
   test("refuses the creator, a fulfilled member and anyone off the roster as forbidden; off the Team as notFound", async () => {
@@ -1340,14 +1554,19 @@ describe("entries.withdraw", () => {
     expect(await rowsOf(t, "participations")).toHaveLength(4);
   });
 
-  test.each(["approved", "rejected"] as const)("refuses a %s Entry as invalidTransition", async (status) => {
-    const t = testConvex(modules);
-    const { competitionId, biaId } = await seedWorld(t);
-    const entryId = await record(t, "user_ana", competitionId, { roster: [biaId] });
-    await t.run((ctx) => ctx.db.patch(entryId, { status }));
+  test.each(["approved", "rejected"] as const)(
+    "refuses a %s Entry as invalidTransition",
+    async (status) => {
+      const t = testConvex(modules);
+      const { competitionId, biaId } = await seedWorld(t);
+      const entryId = await record(t, "user_ana", competitionId, { roster: [biaId] });
+      await t.run((ctx) => ctx.db.patch(entryId, { status }));
 
-    expect(await refusalOf(withdraw(t, "user_bia", entryId))).toEqual({ code: "invalidTransition" });
-  });
+      expect(await refusalOf(withdraw(t, "user_bia", entryId))).toEqual({
+        code: "invalidTransition",
+      });
+    },
+  );
 });
 
 describe("entries.remove", () => {
@@ -1359,17 +1578,29 @@ describe("entries.remove", () => {
     const t = testConvex(modules);
     const { competitionId, anaId, biaId, caioId } = await seedWorld(t);
     const anaImages = await upload(t, "user_ana", 2);
-    const entryId = await record(t, "user_ana", competitionId, { roster: [biaId, caioId], storageIds: anaImages });
+    const entryId = await record(t, "user_ana", competitionId, {
+      roster: [biaId, caioId],
+      storageIds: anaImages,
+    });
     const biaImages = await upload(t, "user_bia");
     await fulfil(t, "user_bia", entryId, biaImages);
     const before = (await rowsOf(t, "notifications")).length;
 
     await remove(t, "user_ana", entryId);
 
-    expect(await entryOf(t, entryId)).toMatchObject({ status: "deleted", deletedAt: NOW, deletedBy: anaId });
-    expect((await rowsOf(t, "participations")).map((p) => p.userId)).toEqual([anaId, biaId, caioId]);
+    expect(await entryOf(t, entryId)).toMatchObject({
+      status: "deleted",
+      deletedAt: NOW,
+      deletedBy: anaId,
+    });
+    expect((await rowsOf(t, "participations")).map((p) => p.userId)).toEqual([
+      anaId,
+      biaId,
+      caioId,
+    ]);
     expect(await rowsOf(t, "evidence")).toEqual([]);
-    for (const storageId of [...anaImages, ...biaImages]) expect(await objectExists(t, storageId)).toBe(false);
+    for (const storageId of [...anaImages, ...biaImages])
+      expect(await objectExists(t, storageId)).toBe(false);
     expect(await rowsOf(t, "notifications")).toHaveLength(before);
     expect(await refusalOf(remove(t, "user_ana", entryId))).toEqual({ code: "notFound" });
   });
@@ -1399,15 +1630,20 @@ describe("entries.remove", () => {
     ]);
   });
 
-  test.each(["approved", "rejected"] as const)("refuses a %s Entry as invalidTransition, keeping its Evidence", async (status) => {
-    const t = testConvex(modules);
-    const { competitionId } = await seedWorld(t);
-    const entryId = await record(t, "user_ana", competitionId);
-    await t.run((ctx) => ctx.db.patch(entryId, { status }));
+  test.each(["approved", "rejected"] as const)(
+    "refuses a %s Entry as invalidTransition, keeping its Evidence",
+    async (status) => {
+      const t = testConvex(modules);
+      const { competitionId } = await seedWorld(t);
+      const entryId = await record(t, "user_ana", competitionId);
+      await t.run((ctx) => ctx.db.patch(entryId, { status }));
 
-    expect(await refusalOf(remove(t, "user_ana", entryId))).toEqual({ code: "invalidTransition" });
-    expect(await rowsOf(t, "evidence")).toHaveLength(1);
-  });
+      expect(await refusalOf(remove(t, "user_ana", entryId))).toEqual({
+        code: "invalidTransition",
+      });
+      expect(await rowsOf(t, "evidence")).toHaveLength(1);
+    },
+  );
 
   test("refuses an ended Competition, then any other status but active", async () => {
     const t = testConvex(modules);
@@ -1417,7 +1653,9 @@ describe("entries.remove", () => {
     await t.run((ctx) => ctx.db.patch(competitionId, { status: "ended" }));
     expect(await refusalOf(remove(t, "user_ana", entryId))).toEqual({ code: "competitionEnded" });
     await t.run((ctx) => ctx.db.patch(competitionId, { status: "registration" }));
-    expect(await refusalOf(remove(t, "user_ana", entryId))).toEqual({ code: "competitionNotActive" });
+    expect(await refusalOf(remove(t, "user_ana", entryId))).toEqual({
+      code: "competitionNotActive",
+    });
   });
 });
 
@@ -1440,7 +1678,12 @@ async function seedPending(t: TestBackend, options: Parameters<typeof seedWorld>
   return { ...world, ...(await seedReviewers(t, world.competitionId)), entryId };
 }
 
-function approve(t: TestBackend, clerkUserId: string, entryId: Id<"entries">, from: "pending" | "rejected") {
+function approve(
+  t: TestBackend,
+  clerkUserId: string,
+  entryId: Id<"entries">,
+  from: "pending" | "rejected",
+) {
   return as(t, clerkUserId).mutation(api.entries.approve, { entryId, from });
 }
 
@@ -1461,16 +1704,46 @@ describe("entries.approve", () => {
 
     await approve(t, "user_reviewer", entryId, "pending");
 
-    expect(await entryOf(t, entryId)).toMatchObject({ status: "approved", reviewedAt: NOW, reviewedBy: reviewerId });
+    expect(await entryOf(t, entryId)).toMatchObject({
+      status: "approved",
+      reviewedAt: NOW,
+      reviewedBy: reviewerId,
+    });
     // 20 group points (two of three meet the 2026 count rule) split two ways.
-    expect((await rowsOf(t, "ledger")).map((row) => [row.userId, row.amount, row.createdBy])).toEqual([
+    expect(
+      (await rowsOf(t, "ledger")).map((row) => [row.userId, row.amount, row.createdBy]),
+    ).toEqual([
       [anaId, 10, reviewerId],
       [biaId, 10, reviewerId],
     ]);
-    const approvals = (await rowsOf(t, "notifications")).filter((row) => row.event.kind === "entryApproved");
+    const approvals = (await rowsOf(t, "notifications")).filter(
+      (row) => row.event.kind === "entryApproved",
+    );
     expect(approvals.map((row) => [row.userId, row.actorId, row.event])).toEqual([
-      [anaId, reviewerId, { kind: "entryApproved", entryId, teamId, amount: 10, teamAmount: 20, groupQualified: true }],
-      [biaId, reviewerId, { kind: "entryApproved", entryId, teamId, amount: 10, teamAmount: 20, groupQualified: true }],
+      [
+        anaId,
+        reviewerId,
+        {
+          kind: "entryApproved",
+          entryId,
+          teamId,
+          amount: 10,
+          teamAmount: 20,
+          groupQualified: true,
+        },
+      ],
+      [
+        biaId,
+        reviewerId,
+        {
+          kind: "entryApproved",
+          entryId,
+          teamId,
+          amount: 10,
+          teamAmount: 20,
+          groupQualified: true,
+        },
+      ],
     ]);
   });
 
@@ -1488,10 +1761,16 @@ describe("entries.approve", () => {
     const { entryId, competitionId, caioId } = await seedPending(t);
     await seedCompetitionRole(t, caioId, competitionId, "reviewer");
 
-    expect(await refusalOf(approve(t, "user_caio", entryId, "pending"))).toEqual({ code: "forbidden" });
-    expect(await refusalOf(approve(t, "user_ana", entryId, "pending"))).toEqual({ code: "forbidden" });
+    expect(await refusalOf(approve(t, "user_caio", entryId, "pending"))).toEqual({
+      code: "forbidden",
+    });
+    expect(await refusalOf(approve(t, "user_ana", entryId, "pending"))).toEqual({
+      code: "forbidden",
+    });
     // An unapproved Entry stays hidden from anyone off the Team.
-    expect(await refusalOf(approve(t, "user_dan", entryId, "pending"))).toEqual({ code: "notFound" });
+    expect(await refusalOf(approve(t, "user_dan", entryId, "pending"))).toEqual({
+      code: "notFound",
+    });
     expect(await refusalOf(t.mutation(api.entries.approve, { entryId, from: "pending" }))).toEqual({
       code: "unauthenticated",
     });
@@ -1503,7 +1782,9 @@ describe("entries.approve", () => {
     const { entryId } = await seedPending(t);
     await t.run((ctx) => ctx.db.patch(entryId, { status: "deleted" }));
 
-    expect(await refusalOf(approve(t, "user_reviewer", entryId, "pending"))).toEqual({ code: "notFound" });
+    expect(await refusalOf(approve(t, "user_reviewer", entryId, "pending"))).toEqual({
+      code: "notFound",
+    });
   });
 
   test("refuses an ended Competition, then any other status but active", async () => {
@@ -1511,9 +1792,13 @@ describe("entries.approve", () => {
     const { entryId, competitionId } = await seedPending(t);
 
     await t.run((ctx) => ctx.db.patch(competitionId, { status: "ended" }));
-    expect(await refusalOf(approve(t, "user_reviewer", entryId, "rejected"))).toEqual({ code: "competitionEnded" });
+    expect(await refusalOf(approve(t, "user_reviewer", entryId, "rejected"))).toEqual({
+      code: "competitionEnded",
+    });
     await t.run((ctx) => ctx.db.patch(competitionId, { status: "registration" }));
-    expect(await refusalOf(approve(t, "user_reviewer", entryId, "pending"))).toEqual({ code: "competitionNotActive" });
+    expect(await refusalOf(approve(t, "user_reviewer", entryId, "pending"))).toEqual({
+      code: "competitionNotActive",
+    });
     expect((await entryOf(t, entryId)).status).toBe("pending");
   });
 
@@ -1521,12 +1806,18 @@ describe("entries.approve", () => {
     const t = testConvex(modules);
     const { entryId, competitionId, caioId } = await seedPending(t);
 
-    expect(await refusalOf(approve(t, "user_reviewer", entryId, "rejected"))).toEqual({ code: "invalidTransition" });
+    expect(await refusalOf(approve(t, "user_reviewer", entryId, "rejected"))).toEqual({
+      code: "invalidTransition",
+    });
     await approve(t, "user_reviewer", entryId, "pending");
-    expect(await refusalOf(approve(t, "user_reviewer", entryId, "pending"))).toEqual({ code: "invalidTransition" });
+    expect(await refusalOf(approve(t, "user_reviewer", entryId, "pending"))).toEqual({
+      code: "invalidTransition",
+    });
 
     const incomplete = await record(t, "user_ana", competitionId, { roster: [caioId] });
-    expect(await refusalOf(approve(t, "user_reviewer", incomplete, "pending"))).toEqual({ code: "invalidTransition" });
+    expect(await refusalOf(approve(t, "user_reviewer", incomplete, "pending"))).toEqual({
+      code: "invalidTransition",
+    });
   });
 });
 
@@ -1544,10 +1835,20 @@ describe("entries.reject", () => {
       reviewedBy: reviewerId,
     });
     expect(await rowsOf(t, "ledger")).toEqual([]);
-    const rejections = (await rowsOf(t, "notifications")).filter((row) => row.event.kind === "entryRejected");
+    const rejections = (await rowsOf(t, "notifications")).filter(
+      (row) => row.event.kind === "entryRejected",
+    );
     expect(rejections.map((row) => [row.userId, row.actorId, row.event])).toEqual([
-      [anaId, reviewerId, { kind: "entryRejected", entryId, teamId, reason: "Blurry photo", reversed: false }],
-      [biaId, reviewerId, { kind: "entryRejected", entryId, teamId, reason: "Blurry photo", reversed: false }],
+      [
+        anaId,
+        reviewerId,
+        { kind: "entryRejected", entryId, teamId, reason: "Blurry photo", reversed: false },
+      ],
+      [
+        biaId,
+        reviewerId,
+        { kind: "entryRejected", entryId, teamId, reason: "Blurry photo", reversed: false },
+      ],
     ]);
   });
 
@@ -1566,8 +1867,14 @@ describe("entries.reject", () => {
       [biaId, -10, adminId, "A fake"],
     ]);
     expect(ledger[2]!.reversalOf).toBe(ledger[0]!._id);
-    expect(await entryOf(t, entryId)).toMatchObject({ status: "rejected", rejectionReason: "A fake", reviewedBy: adminId });
-    const rejections = (await rowsOf(t, "notifications")).filter((row) => row.event.kind === "entryRejected");
+    expect(await entryOf(t, entryId)).toMatchObject({
+      status: "rejected",
+      rejectionReason: "A fake",
+      reviewedBy: adminId,
+    });
+    const rejections = (await rowsOf(t, "notifications")).filter(
+      (row) => row.event.kind === "entryRejected",
+    );
     expect(rejections.map((row) => row.event)).toEqual([
       expect.objectContaining({ reason: "A fake", reversed: true }),
       expect.objectContaining({ reason: "A fake", reversed: true }),
@@ -1586,7 +1893,9 @@ describe("entries.reject", () => {
     });
 
     await reject(t, "user_reviewer", entryId, "pending");
-    const rejections = (await rowsOf(t, "notifications")).filter((row) => row.event.kind === "entryRejected");
+    const rejections = (await rowsOf(t, "notifications")).filter(
+      (row) => row.event.kind === "entryRejected",
+    );
     expect(rejections.map((row) => row.userId)).toContain(biaId);
   });
 
@@ -1597,8 +1906,12 @@ describe("entries.reject", () => {
     expect(await refusalOf(reject(t, "user_reviewer", entryId, "approved", " "))).toEqual({
       code: "invalidTransition",
     });
-    expect(await refusalOf(reject(t, "user_reviewer", entryId, "pending", "   "))).toEqual({ code: "invalidReason" });
-    expect(await refusalOf(reject(t, "user_reviewer", entryId, "pending", "x".repeat(201)))).toEqual({
+    expect(await refusalOf(reject(t, "user_reviewer", entryId, "pending", "   "))).toEqual({
+      code: "invalidReason",
+    });
+    expect(
+      await refusalOf(reject(t, "user_reviewer", entryId, "pending", "x".repeat(201))),
+    ).toEqual({
       code: "invalidReason",
     });
     expect((await entryOf(t, entryId)).status).toBe("pending");
@@ -1609,9 +1922,13 @@ describe("entries.reject", () => {
     const { entryId, competitionId, caioId } = await seedPending(t);
     await seedCompetitionRole(t, caioId, competitionId, "reviewer");
 
-    expect(await refusalOf(reject(t, "user_caio", entryId, "pending"))).toEqual({ code: "forbidden" });
+    expect(await refusalOf(reject(t, "user_caio", entryId, "pending"))).toEqual({
+      code: "forbidden",
+    });
     await t.run((ctx) => ctx.db.patch(competitionId, { status: "ended" }));
-    expect(await refusalOf(reject(t, "user_reviewer", entryId, "pending"))).toEqual({ code: "competitionEnded" });
+    expect(await refusalOf(reject(t, "user_reviewer", entryId, "pending"))).toEqual({
+      code: "competitionEnded",
+    });
   });
 });
 
@@ -1629,7 +1946,13 @@ describe("re-approval", () => {
     expect(entry).toMatchObject({ status: "approved", reviewedBy: reviewerId });
     expect(entry.rejectionReason).toBeUndefined();
     const fresh = (await rowsOf(t, "ledger")).slice(4);
-    expect(fresh.map((row) => [row.userId, row.amount, "tierKey" in row.basis && row.basis.configVersion])).toEqual([
+    expect(
+      fresh.map((row) => [
+        row.userId,
+        row.amount,
+        "tierKey" in row.basis && row.basis.configVersion,
+      ]),
+    ).toEqual([
       [anaId, 10, 2],
       [biaId, 10, 2],
     ]);
@@ -1659,7 +1982,12 @@ describe("re-approval", () => {
 });
 
 describe("entries.reviewQueue", () => {
-  function queue(t: TestBackend, clerkUserId: string, competitionId: Id<"competitions">, limit = 20) {
+  function queue(
+    t: TestBackend,
+    clerkUserId: string,
+    competitionId: Id<"competitions">,
+    limit = 20,
+  ) {
     return as(t, clerkUserId).query(api.entries.reviewQueue, { competitionId, limit });
   }
 
@@ -1703,7 +2031,11 @@ describe("entries.reviewQueue", () => {
       rosterSize: 1,
       evidenceCount: 1,
     });
-    expect(rows[1]).toMatchObject({ team: { teamId, name: "Night Owls" }, rosterSize: 2, evidenceCount: 3 });
+    expect(rows[1]).toMatchObject({
+      team: { teamId, name: "Night Owls" },
+      rosterSize: 2,
+      evidenceCount: 3,
+    });
   });
 
   test("leaves out a Reviewer's own Team, but not an Admin's", async () => {
@@ -1714,8 +2046,15 @@ describe("entries.reviewQueue", () => {
     await seedTeamMember(t, managerId, otherTeamId);
     await seedTeamMember(t, adminId, otherTeamId);
 
-    expect((await queue(t, "user_manager", competitionId)).rows.map((row) => row.entryId)).toEqual([group, caios]);
-    expect((await queue(t, "user_admin", competitionId)).rows.map((row) => row.entryId)).toEqual([dans, group, caios]);
+    expect((await queue(t, "user_manager", competitionId)).rows.map((row) => row.entryId)).toEqual([
+      group,
+      caios,
+    ]);
+    expect((await queue(t, "user_admin", competitionId)).rows.map((row) => row.entryId)).toEqual([
+      dans,
+      group,
+      caios,
+    ]);
   });
 
   test("returns at most limit rows and reports whether more remain", async () => {
@@ -1742,7 +2081,12 @@ describe("entries.reviewQueue", () => {
 });
 
 describe("entries.listApproved", () => {
-  function listApproved(t: TestBackend, clerkUserId: string | null, teamId: Id<"teams">, limit = 20) {
+  function listApproved(
+    t: TestBackend,
+    clerkUserId: string | null,
+    teamId: Id<"teams">,
+    limit = 20,
+  ) {
     const caller = clerkUserId === null ? t : as(t, clerkUserId);
     return caller.query(api.entries.listApproved, { teamId, limit });
   }
@@ -1798,7 +2142,10 @@ describe("entries.listApproved", () => {
     const t = testConvex(modules);
     const { teamId, solo } = await seedApproved(t);
 
-    expect(await listApproved(t, null, teamId, 1)).toMatchObject({ rows: [{ entryId: solo }], hasMore: true });
+    expect(await listApproved(t, null, teamId, 1)).toMatchObject({
+      rows: [{ entryId: solo }],
+      hasMore: true,
+    });
   });
 
   test("a soft-deleted Team is seen by a manager alone, and a draft's Team by no Player", async () => {
@@ -1835,7 +2182,9 @@ describe("Ledger rows of an Entry", () => {
           ...config,
           scoring: {
             ...config.scoring,
-            tiers: config.scoring.tiers.map((tier) => (tier.key === "regular" ? { ...tier, label: "Everyday" } : tier)),
+            tiers: config.scoring.tiers.map((tier) =>
+              tier.key === "regular" ? { ...tier, label: "Everyday" } : tier,
+            ),
           },
         },
       });
@@ -1845,7 +2194,11 @@ describe("Ledger rows of an Entry", () => {
 
     expect(rows).toHaveLength(4);
     for (const row of rows) {
-      expect(row).toMatchObject({ sourceKind: "entry", label: "Everyday", href: `entries/${entryId}` });
+      expect(row).toMatchObject({
+        sourceKind: "entry",
+        label: "Everyday",
+        href: `entries/${entryId}`,
+      });
     }
   });
 });

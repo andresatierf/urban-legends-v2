@@ -6,12 +6,12 @@ Starting point (2026-12-07): no CI and no linter. Web e2e is Playwright with one
 
 ## Where checks run
 
-| Check | Where | When |
-|---|---|---|
-| oxlint (with the contracts plugin), `oxfmt --check`, typecheck, unit tests, token contrast | **CI**: a new GitHub Actions workflow | Every PR, blocking |
-| Playwright e2e: axe and `keyboard.e2e.ts` | **Local**, before merge (needs Clerk secrets and the local backend) | Every build issue's definition of done |
-| Web keyboard pass | The agent implementing the build issue, through the Playwright browser | Every PR that changes a screen; the maintainer spot-checks before each release |
-| Mobile on-device pass | The maintainer | When the mobile restyle lands, then before each release |
+| Check                                                                                      | Where                                                                  | When                                                                           |
+| ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| oxlint (with the contracts plugin), `oxfmt --check`, typecheck, unit tests, token contrast | **CI**: a new GitHub Actions workflow                                  | Every PR, blocking                                                             |
+| Playwright e2e: axe and `keyboard.e2e.ts`                                                  | **Local**, before merge (needs Clerk secrets and the local backend)    | Every build issue's definition of done                                         |
+| Web keyboard pass                                                                          | The agent implementing the build issue, through the Playwright browser | Every PR that changes a screen; the maintainer spot-checks before each release |
+| Mobile on-device pass                                                                      | The maintainer                                                         | When the mobile restyle lands, then before each release                        |
 
 Running e2e in CI can be a later effort.
 
@@ -44,15 +44,15 @@ One spec, grown from the audit's.
 
 **oxlint** with a local JS plugin, `tools/oxlint-plugin-contracts`, loaded through `jsPlugins`: one rule per contract item, each message naming the clause it enforces in `docs/design/`. Separate rule sets for web and mobile.
 
-| Web | Mobile |
-|---|---|
-| No alpha on focus styles (`ring-*/NN`, `outline-*/NN`) | No `accessibility*` props (except `accessibilityHint`, `accessibilityLanguage`) |
-| No `outline-none` without the ring utility | No `numberOfLines` / `maxFontSizeMultiplier` outside the tab bar and badge |
-| No arbitrary spacing, no spacing steps outside 1, 2, 3, 4, 6, 8, 12 | No `AccessibilityInfo.announceForAccessibility` outside `announce()` |
-| No `shadow-*` outside the floating-layer components | In `test/**`, no queries by `testID` |
-| No `disabled` on a submit button | |
-| No `toast(` with an `action` | |
-| No icon-only `<button>` without `aria-label` (best effort) | |
+| Web                                                                 | Mobile                                                                          |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| No alpha on focus styles (`ring-*/NN`, `outline-*/NN`)              | No `accessibility*` props (except `accessibilityHint`, `accessibilityLanguage`) |
+| No `outline-none` without the ring utility                          | No `numberOfLines` / `maxFontSizeMultiplier` outside the tab bar and badge      |
+| No arbitrary spacing, no spacing steps outside 1, 2, 3, 4, 6, 8, 12 | No `AccessibilityInfo.announceForAccessibility` outside `announce()`            |
+| No `shadow-*` outside the floating-layer components                 | In `test/**`, no queries by `testID`                                            |
+| No `disabled` on a submit button                                    |                                                                                 |
+| No `toast(` with an `action`                                        |                                                                                 |
+| No icon-only `<button>` without `aria-label` (best effort)          |                                                                                 |
 
 - **Built-in rule sets**: web gets `jsx-a11y` (every rule an error), `react`, `react-hooks`, `typescript`; mobile gets `react`, `react-hooks`, `typescript` (`jsx-a11y` assumes the DOM).
 - **Not linted**: fixed heights around text (too fuzzy to check lexically; the large-font manual pass covers it). Type sizes and weights need no rule: Tailwind's defaults are reset, so off-scale classes don't exist.
@@ -91,6 +91,7 @@ Run per screen-changing PR through the Playwright browser; post the result in th
 The audit's on-device checklist (`docs/research/ui-a11y-audit/mobile.md` §4 on `research/ui-a11y-audit`) rewritten against the mobile contract. Run each screen on **iOS with VoiceOver** and **Android with TalkBack**, then at the **largest text** (iOS AX5; Android font and display size max), in **light and dark** and **EN and PT**. Also one pass with an **external keyboard**, one with **Voice Control** ("Show names"), and one with **Reduce Motion** on. Seed long Team and display names and a Team list over 10 rows. Record pass, fail or n/a, with a screenshot of each failure.
 
 **Global**
+
 - [ ] Tab bar: active and inactive labels readable in both themes; reads "Home, tab, selected, 1 of 5"; the active tab is marked beyond colour; Large Content Viewer on long-press.
 - [ ] Header: "Inbox, N unread, link" and "Profile, link"; nothing clips at the largest text.
 - [ ] Every modal screen has a visible Cancel; Voice Control can name it.
@@ -102,6 +103,7 @@ The audit's on-device checklist (`docs/research/ui-a11y-audit/mobile.md` §4 on 
 - [ ] Every target is at least 48pt; no visible control under 24pt.
 
 **Per screen** (Sign in, Home, Entries, Missions, My Team, Teams, Standings, Entry, Record / Edit Entry, Fulfil Participation, Evidence, Mission, Claim Mission, MissionClaim, Team, Create / Edit Team, Inbox, Profile, Settings)
+
 - [ ] The screen title is read first; headings are headings.
 - [ ] Each navigating row is one stop with a summary label; inline actions name their subject.
 - [ ] Choices announce group, state and position, and show a mark beyond colour.
