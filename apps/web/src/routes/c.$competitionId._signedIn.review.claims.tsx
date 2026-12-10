@@ -5,7 +5,8 @@ import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 import { useHeldPage } from "~/lib/heldPage";
-import { EmptyState, LoadingView, ShowMore } from "~/components/states";
+import { ShowMore } from "~/components/ShowMore";
+import { EmptyState, LoadingView } from "~/components/states";
 import { useCompetitionScope } from "~/lib/competitionScope";
 import { formatRelative } from "~/lib/datetime";
 
@@ -38,7 +39,11 @@ function ClaimQueue() {
       ) : page.rows.length === 0 ? (
         <EmptyState title={m["review.emptyTitle"]()} body={m["missionClaim.reviewQueueEmpty"]()} />
       ) : (
-        <>
+        <ShowMore
+          shown={page.rows.length}
+          hasMore={page.hasMore}
+          onShowMore={() => setLimit((l) => l + PAGE)}
+        >
           <ul
             aria-label={m["missionClaim.reviewQueue"]()}
             className="flex flex-col divide-y divide-border rounded-sm border border-border"
@@ -47,8 +52,7 @@ function ClaimQueue() {
               <QueueRow key={row.claimId} row={row} />
             ))}
           </ul>
-          {page.hasMore && <ShowMore onClick={() => setLimit((l) => l + PAGE)} />}
-        </>
+        </ShowMore>
       )}
     </div>
   );

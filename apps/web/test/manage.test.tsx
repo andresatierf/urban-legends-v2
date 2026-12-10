@@ -224,7 +224,7 @@ describe("the Next step card on the Overview", () => {
     test(`shows to ${as}, linking to the Lifecycle page`, async () => {
       const { seeded } = await overview(as, extra);
 
-      expect(main().getByText("Next step")).toBeTruthy();
+      expect(main().getByRole("heading", { level: 2, name: "Next step" })).toBeTruthy();
       expect(main().getByText("Active: end the competition when scoring is over.")).toBeTruthy();
       await waitFor(() =>
         expect(nextStepLink()?.getAttribute("href")).toBe(`/c/${seeded.c2026}/manage`),
