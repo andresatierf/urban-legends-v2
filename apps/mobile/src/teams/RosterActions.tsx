@@ -5,9 +5,8 @@ import { useMutation } from "convex/react";
 import { useState } from "react";
 import { Text, View } from "react-native";
 import { useCompetition } from "../competition/SelectedCompetitionProvider";
-import { ActionButton } from "../components/ActionButton";
+import { Button, ButtonLink } from "../components/Button";
 import { ConfirmSheet } from "../components/ConfirmSheet";
-import { LinkButton } from "../components/LinkButton";
 import { displayName } from "../entries/EntryFields";
 import { canManageMember } from "./roster";
 import type { RosterMember, Team } from "./TeamDetails";
@@ -27,7 +26,7 @@ export function MyTeamFooter({ team, membership }: { team: Team; membership: Mem
   return (
     <View className="gap-3">
       <BelowMinimum team={team} />
-      {membership === "captain" && <LinkButton href="/team/edit" label={m["teams.edit"]()} />}
+      {membership === "captain" && <ButtonLink href="/team/edit" label={m["teams.edit"]()} />}
       <LeaveTeam team={team} membership={membership} />
     </View>
   );
@@ -51,17 +50,12 @@ function LeaveTeam({ team, membership }: { team: Team; membership: Membership })
 
   return (
     <>
-      <ActionButton
+      <Button
         label={disbands ? m["teams.disband"]() : m["teams.leave"]()}
-        disabled={mustTransferFirst}
-        variant="outline"
+        disabledReason={mustTransferFirst ? m["teams.transferFirst"]() : undefined}
+        variant="destructive-outline"
         onPress={() => setConfirming(true)}
       />
-      {mustTransferFirst && (
-        <Text className="font-sans font-regular text-muted-foreground">
-          {m["teams.transferFirst"]()}
-        </Text>
-      )}
       {confirming && (
         <LeaveSheet
           team={team}
@@ -129,16 +123,16 @@ function CaptainMemberActions({ member, team }: { member: RosterMember; team: Te
   return (
     <View className="flex-row gap-2 pt-2">
       <View className="flex-1">
-        <ActionButton
+        <Button
           label={m["teams.transfer"]()}
           variant="outline"
           onPress={() => setConfirming("transfer")}
         />
       </View>
       <View className="flex-1">
-        <ActionButton
+        <Button
           label={m["teams.remove"]()}
-          variant="outline"
+          variant="destructive-outline"
           onPress={() => setConfirming("remove")}
         />
       </View>

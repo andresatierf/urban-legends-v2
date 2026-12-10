@@ -5,7 +5,7 @@ import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useNavigation, useRouter } from "expo-router";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
-import { LoadingView } from "../components/LoadingView";
+import { Loading } from "../components/Loading";
 import { readRememberedCompetition, REMEMBERED_COMPETITION_KEY } from "./remembered";
 
 export type CompetitionRow = FunctionReturnType<
@@ -54,7 +54,7 @@ export function SelectedCompetitionProvider({ children }: { children: ReactNode 
     });
   }, []);
 
-  if (list === undefined || remembered === undefined) return <LoadingView />;
+  if (list === undefined || remembered === undefined) return <Loading />;
 
   const { competitions } = list;
   const selectedId = mobileDefaultCompetition(competitions, remembered);

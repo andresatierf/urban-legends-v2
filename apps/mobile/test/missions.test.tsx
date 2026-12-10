@@ -3,6 +3,7 @@ import type { Id } from "@urban-legends/backend/dataModel";
 import type { TestBackend } from "@urban-legends/backend/testing";
 import type { CompetitionStatus } from "@urban-legends/domain";
 import { act, fireEvent, waitFor, within } from "expo-router/testing-library";
+import { expectDisabledWithReason } from "./a11y";
 import { renderAt } from "./renderAt";
 import {
   nameUser,
@@ -219,7 +220,7 @@ test("the Mission card shows the criterion, window, points, completions and the 
   expect(within(screen.getByTestId(`claim-${bridgeApproved}`)).getByText("Approved")).toBeTruthy();
   expect(within(screen.getByTestId(`claim-${bridgeRejected}`)).getByText("Rejected")).toBeTruthy();
   const claim = screen.getByRole("button", { name: "Claim mission" });
-  expect(claim.props.accessibilityState).toMatchObject({ disabled: false });
+  expect(claim.props.accessibilityState?.disabled).toBeFalsy();
 });
 
 test.each<[string, "harbour" | "fixtureMission" | "museum" | "bridge", CompetitionStatus, string]>([
@@ -245,11 +246,7 @@ test.each<[string, "harbour" | "fixtureMission" | "museum" | "bridge", Competiti
   });
 
   expect(await screen.findByText(reason)).toBeTruthy();
-  expect(
-    screen.getByRole("button", { name: "Claim mission" }).props.accessibilityState,
-  ).toMatchObject({
-    disabled: true,
-  });
+  expectDisabledWithReason(screen.getByRole("button", { name: "Claim mission" }), reason);
 });
 
 test("an unlimited Mission says so instead of counting completions left", async () => {

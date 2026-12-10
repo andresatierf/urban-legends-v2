@@ -7,10 +7,9 @@ import { useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { useCompetition } from "../../../competition/SelectedCompetitionProvider";
 import { canJoinTeams } from "../../../competition/standing";
-import { ActionButton } from "../../../components/ActionButton";
+import { Button, ButtonLink } from "../../../components/Button";
 import { EmptyState } from "../../../components/EmptyState";
-import { LinkButton } from "../../../components/LinkButton";
-import { LoadingView } from "../../../components/LoadingView";
+import { Loading } from "../../../components/Loading";
 import { UserIdentity } from "../../../components/UserIdentity";
 import { InviteActions, RequestedActions, RequestSheet } from "../../../teams/JoinActions";
 import { isInvite, joinOption } from "../../../teams/relations";
@@ -28,11 +27,11 @@ export default function Teams() {
   const { invite } = useLocalSearchParams<{ invite?: string }>();
   const scrollRef = useRef<ScrollView>(null);
 
-  if (list === undefined) return <LoadingView />;
+  if (list === undefined) return <Loading />;
 
   const canCreate = canJoinTeams(competition.status, viewer);
   const create = canCreate ? (
-    <LinkButton href="/teams/new" label={m["teams.create"]()} />
+    <ButtonLink href="/teams/new" label={m["teams.create"]()} />
   ) : undefined;
 
   if (list.teams.length === 0) {
@@ -148,7 +147,7 @@ function JoinOption({ row }: { row: Row }) {
   if (option === "none") return null;
   return (
     <>
-      <ActionButton
+      <Button
         label={m["teams.requestToJoin"]()}
         variant="outline"
         onPress={() => setRequesting(true)}

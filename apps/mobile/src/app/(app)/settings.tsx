@@ -6,7 +6,7 @@ import { getPermissionsAsync, PermissionStatus } from "expo-notifications";
 import { type ReactNode, useEffect, useState } from "react";
 import { AppState, Linking, Pressable, ScrollView, Text, View } from "react-native";
 import { Switch } from "../../components/Switch";
-import { InlineRefusal, useInlineRefusal } from "../../components/InlineRefusal";
+import { InlineAlert, useInlineRefusal } from "../../components/InlineAlert";
 import { type Locale, useLocale } from "../../i18n/I18nProvider";
 import { type ThemePreference, useTheme } from "../../theme/ThemeProvider";
 
@@ -56,7 +56,7 @@ export default function Settings() {
             onPress={() => void chooseLanguage(value)}
           />
         ))}
-        <InlineRefusal message={message} />
+        <InlineAlert message={message} />
       </Group>
       <Group title={m["pushPreferences.heading"]()}>
         <PushPreferences />
@@ -163,7 +163,7 @@ function PreferenceSwitch({
           onValueChange={(next) => void run(() => write(next))}
         />
       </View>
-      <InlineRefusal message={message} />
+      <InlineAlert message={message} />
     </View>
   );
 }

@@ -7,11 +7,11 @@ import type { FunctionReturnType } from "convex/server";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { ScrollView, Text, View } from "react-native";
-import { ActionButton } from "../../../../components/ActionButton";
+import { Button } from "../../../../components/Button";
 import { ConfirmSheet } from "../../../../components/ConfirmSheet";
 import { EmptyState } from "../../../../components/EmptyState";
-import { InlineRefusal } from "../../../../components/InlineRefusal";
-import { LoadingView } from "../../../../components/LoadingView";
+import { InlineAlert } from "../../../../components/InlineAlert";
+import { Loading } from "../../../../components/Loading";
 import {
   displayName,
   type EntryDraft,
@@ -36,7 +36,7 @@ export default function EditEntry() {
   const { entryId } = useLocalSearchParams<{ entryId: string }>();
   const entry = useQuery(api.entries.get, { entryId: entryId as Id<"entries"> });
 
-  if (entry === undefined) return <LoadingView />;
+  if (entry === undefined) return <Loading />;
   if (!entry.canEdit)
     return <EmptyState title={m["entry.editTitle"]()} body={m["entry.nothingToEdit"]()} />;
   return <EditableEntry entry={entry} />;
@@ -46,7 +46,7 @@ function EditableEntry({ entry }: { entry: Entry }) {
   const options = useQuery(api.entries.formOptions, { competitionId: entry.competitionId });
   const team = useQuery(api.teams.get, { teamId: entry.teamId });
 
-  if (options === undefined || team === undefined) return <LoadingView />;
+  if (options === undefined || team === undefined) return <Loading />;
   return <EditForm entry={entry} options={options} team={team} />;
 }
 
@@ -136,12 +136,8 @@ function EditForm({ entry, options, team }: { entry: Entry; options: Options; te
       )}
 
       <View className="gap-2">
-        <ActionButton
-          label={m["entry.saveChanges"]()}
-          pending={pending}
-          onPress={() => void submit()}
-        />
-        <InlineRefusal message={message} />
+        <Button label={m["entry.saveChanges"]()} pending={pending} onPress={() => void submit()} />
+        <InlineAlert message={message} />
       </View>
     </ScrollView>
   );
@@ -157,9 +153,9 @@ function RosterRow({ entry, participation }: { entry: Entry; participation: Part
     <View className="gap-3 rounded-lg border border-border bg-card p-4">
       <RosterMark member={participation} />
       {participation.userId !== entry.createdBy && (
-        <ActionButton
+        <Button
           label={m["entry.removeMember"]({ name })}
-          variant="outline"
+          variant="destructive-outline"
           onPress={() => setConfirming(true)}
         />
       )}
