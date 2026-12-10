@@ -26,7 +26,7 @@ export const Route = createFileRoute("/c/$competitionId/_signedIn/entries/new")(
   ),
 });
 
-const heading = "font-heading text-3xl font-semibold tracking-tight";
+const heading = "text-heading font-semibold tracking-tight";
 
 function RecordEntryPage() {
   const { competition, teamId } = useCompetitionScope();
@@ -153,15 +153,15 @@ function RecordEntryForm({
       />
 
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 text-sm font-medium">{m["entry.whoTookPart"]()}</legend>
+        <legend className="mb-2 text-body font-semibold">{m["entry.whoTookPart"]()}</legend>
         {viewer !== undefined && (
-          <label className="inline-flex items-center gap-2 text-sm">
+          <label className="inline-flex items-center gap-2 text-body">
             <input type="checkbox" checked disabled />
             {m["entry.you"]({ name: userName(viewer.user) })}
           </label>
         )}
         {teammates.map((member) => (
-          <label key={member.userId} className="inline-flex items-center gap-2 text-sm">
+          <label key={member.userId} className="inline-flex items-center gap-2 text-body">
             <input
               type="checkbox"
               checked={others.includes(member.userId)}
@@ -181,7 +181,7 @@ function RecordEntryForm({
       <EvidencePicker value={images} onChange={setImages} />
 
       {error !== null && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-body text-destructive">
           {error}
         </p>
       )}

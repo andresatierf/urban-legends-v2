@@ -40,9 +40,7 @@ function ClaimMissionPage() {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
       <header className="flex flex-col gap-1">
-        <h1 className="font-heading text-3xl font-semibold tracking-tight">
-          {m["mission.claim"]()}
-        </h1>
+        <h1 className="text-heading font-semibold tracking-tight">{m["mission.claim"]()}</h1>
         <Link
           to="/c/$competitionId/missions/$missionId"
           params={{ competitionId: mission.competitionId, missionId: mission.missionId }}
@@ -118,13 +116,13 @@ function ClaimForm({ mission }: { mission: Mission }) {
       />
       <div className="flex flex-col gap-1">
         <EvidencePicker value={images} onChange={setImages} />
-        <p className="text-xs text-muted-foreground">
+        <p className="text-caption text-muted-foreground">
           {m["missionClaim.tooManyImages"]({ max: CLAIM_EVIDENCE_MAX })}
         </p>
       </div>
 
       {error !== null && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-body text-destructive">
           {error}
         </p>
       )}

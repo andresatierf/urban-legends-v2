@@ -18,7 +18,7 @@ type Props = {
 };
 
 const item =
-  "flex cursor-default items-center rounded-sm px-2 py-1.5 text-sm outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground";
+  "flex cursor-default items-center rounded-sm px-2 py-1.5 text-body outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground";
 
 /**
  * The Competition switcher. Picking one keeps the current section when the
@@ -34,7 +34,7 @@ export function Switcher({ competition, compact = false }: Props) {
     <Menu.Root>
       <Menu.Trigger
         className={cn(
-          "flex min-w-0 items-center gap-2 rounded-md px-2 py-1.5 text-left text-sm font-medium hover:bg-sidebar-accent aria-expanded:bg-sidebar-accent",
+          "flex min-w-0 items-center gap-2 rounded-sm px-2 py-1.5 text-left text-body font-semibold hover:bg-accent aria-expanded:bg-accent",
           !compact && "w-full",
         )}
       >
@@ -46,11 +46,11 @@ export function Switcher({ competition, compact = false }: Props) {
         <Menu.Positioner sideOffset={4} align="start" className="z-50">
           <Menu.Popup
             aria-label={m["shell.switchCompetition"]()}
-            className="min-w-56 rounded-md bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10"
+            className="min-w-56 rounded-sm bg-popover p-1 text-popover-foreground shadow-elevation ring-1 ring-foreground/10"
           >
             {groups.map((group) => (
               <Menu.Group key={group.key}>
-                <Menu.GroupLabel className="px-2 py-1 text-xs text-muted-foreground">
+                <Menu.GroupLabel className="px-2 py-1 text-caption text-muted-foreground">
                   {group.label}
                 </Menu.GroupLabel>
                 {group.rows.map((row) => (

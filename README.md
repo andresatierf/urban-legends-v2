@@ -57,6 +57,8 @@ Run `bun run e2e` from the repo root. It starts an anonymous local Convex backen
 
 Besides a signed-in smoke test, the suite runs the MVP lifecycle journey (`apps/web/e2e/lifecycle.e2e.ts`): a Competition from the 2026 Preset through registration, an Entry recorded, fulfilled and approved, a Mission claimed and approved, to the Final standings. It seeds nothing beyond `bootstrapAdmin`. To run it alone: `bun run e2e -- e2e/lifecycle.e2e.ts`.
 
+Two accessibility specs follow [`docs/design/enforcement.md`](docs/design/enforcement.md). `e2e/axe.e2e.ts` builds the same journey and scans every route, each role's view and one open overlay of each type with axe at WCAG 2.2 AA, in light and dark. Its findings are checked against `e2e/axe-baseline.json`, which maps each scan to the rules it violates today. A rule the baseline doesn't list fails the spec, and so does a listed rule that no longer fires: when you fix one, delete its entry. Never add an entry. `AXE_BASELINE=record bun run e2e -- e2e/axe.e2e.ts` rewrites the file from a run; it exists only to record the first baseline. `e2e/keyboard.e2e.ts` checks the keyboard contract with the helpers in `e2e/keyboard.ts`. A case the app doesn't pass yet is `fixme` and names the ticket that fixes it.
+
 `testing:clearAll` deletes every row of the deployment it runs on. Never run it from `packages/backend`, where the CLI targets the shared dev deployment.
 
 ## Commands

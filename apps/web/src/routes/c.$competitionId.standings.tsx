@@ -10,7 +10,7 @@ export const Route = createFileRoute("/c/$competitionId/standings")({
   component: Standings,
 });
 
-const nameLink = "truncate font-medium text-primary underline-offset-4 hover:underline";
+const nameLink = "truncate font-semibold text-primary underline-offset-4 hover:underline";
 
 // The live Teams by total, read from the Standings aggregate, so a ledger write
 // anywhere re-ranks the page in place. Tied Teams share a rank, and each row
@@ -26,7 +26,7 @@ function Standings() {
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 p-6">
-      <h1 className="font-heading text-3xl font-semibold tracking-tight">
+      <h1 className="text-heading font-semibold tracking-tight">
         {standings.final ? m["standings.finalTitle"]() : m["section.standings"]()}
       </h1>
       {standings.rows.length === 0 ? (
@@ -35,7 +35,7 @@ function Standings() {
         <ol className="flex flex-col divide-y rounded-lg ring-1 ring-foreground/10">
           {standings.rows.map((row, index) => (
             <li key={row.teamId} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
-              <span className="w-10 font-medium tabular-nums">
+              <span className="w-10 font-semibold tabular-nums">
                 {m["standings.rank"]({ rank: row.rank })}
               </span>
               <Link
@@ -48,11 +48,11 @@ function Standings() {
               {row.teamId === teamId && (
                 <Badge variant="secondary">{m["standings.yourTeam"]()}</Badge>
               )}
-              <span className="text-sm tabular-nums">
+              <span className="text-body tabular-nums">
                 {m["standings.points"]({ count: row.total })}
               </span>
               {row.gapToNext !== undefined && (
-                <span className="text-sm text-muted-foreground tabular-nums">
+                <span className="text-body text-muted-foreground tabular-nums">
                   {m["standings.gap"]({
                     gap: row.gapToNext,
                     rank: standings.rows[index - 1]!.rank,

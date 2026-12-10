@@ -31,7 +31,7 @@ export function RailContent({ competition, grants, user }: Props) {
       {competition !== undefined && grants !== undefined && (
         <Sections competition={competition} grants={grants} />
       )}
-      <div className="mt-auto flex items-center justify-between gap-2 border-t border-sidebar-border pt-3">
+      <div className="mt-auto flex items-center justify-between gap-2 border-t border-border pt-3">
         {user === undefined ? (
           <>
             <SignInLink />
@@ -41,7 +41,7 @@ export function RailContent({ competition, grants, user }: Props) {
           <>
             <Link
               to="/profile"
-              className="min-w-0 rounded-md px-2 py-1.5 text-sm hover:bg-sidebar-accent"
+              className="min-w-0 rounded-sm px-2 py-1.5 text-body hover:bg-accent"
             >
               <UserIdentity user={user} />
             </Link>
@@ -54,7 +54,7 @@ export function RailContent({ competition, grants, user }: Props) {
 }
 
 const linkClass =
-  "block rounded-md px-2 py-1.5 text-sm hover:bg-sidebar-accent data-[status=active]:bg-sidebar-accent data-[status=active]:font-medium";
+  "block rounded-sm px-2 py-1.5 text-body hover:bg-accent data-[status=active]:bg-accent data-[status=active]:font-semibold";
 
 function SectionLink({ to, label, exact = false }: { to: string; label: string; exact?: boolean }) {
   return (
@@ -87,7 +87,7 @@ function Sections({ competition, grants }: { competition: ShellCompetition; gran
 
       {visible("entries") && (
         <div className="flex flex-col gap-0.5">
-          <p className="px-2 text-xs font-medium text-muted-foreground">
+          <p className="px-2 text-caption font-semibold text-muted-foreground">
             {m["section.yourTeam"]()}
           </p>
           <ul className="flex flex-col gap-0.5">
@@ -104,7 +104,7 @@ function Sections({ competition, grants }: { competition: ShellCompetition; gran
           <SectionLink to={href("review")} label={m["section.review"]()} />
           {current.startsWith("review") && (
             <li>
-              <ul className="ml-3 flex flex-col gap-0.5 border-l border-sidebar-border pl-2">
+              <ul className="ml-3 flex flex-col gap-0.5 border-l border-border pl-2">
                 <SectionLink to={href("review/entries")} label={m["section.reviewEntries"]()} />
                 <SectionLink to={href("review/claims")} label={m["section.reviewClaims"]()} />
               </ul>
@@ -118,7 +118,7 @@ function Sections({ competition, grants }: { competition: ShellCompetition; gran
           <SectionLink to={href("manage")} label={m["section.manage"]()} />
           {current.startsWith("manage") && (
             <li>
-              <ul className="ml-3 flex flex-col gap-0.5 border-l border-sidebar-border pl-2">
+              <ul className="ml-3 flex flex-col gap-0.5 border-l border-border pl-2">
                 <SectionLink to={href("manage")} label={m["section.lifecycle"]()} exact />
                 <SectionLink
                   to={href("manage/configuration")}
@@ -138,10 +138,7 @@ function Sections({ competition, grants }: { competition: ShellCompetition; gran
 
 export function SignInLink() {
   return (
-    <Link
-      to="/sign-in"
-      className="rounded-md px-2 py-1.5 text-sm font-medium hover:bg-sidebar-accent"
-    >
+    <Link to="/sign-in" className="rounded-sm px-2 py-1.5 text-body font-semibold hover:bg-accent">
       {m["shell.signIn"]()}
     </Link>
   );
@@ -157,13 +154,13 @@ export function InboxBell() {
     <Link
       to="/inbox"
       aria-label={badge === null ? m["shell.inbox"]() : m["shell.inboxUnread"]({ count: badge })}
-      className="relative rounded-md p-1.5 hover:bg-sidebar-accent"
+      className="relative rounded-sm p-1.5 hover:bg-accent"
     >
       <Bell aria-hidden="true" className="size-4" />
       {badge !== null && (
         <span
           aria-hidden="true"
-          className="absolute -top-0.5 -right-0.5 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] leading-4 font-medium text-primary-foreground"
+          className="absolute -top-0.5 -right-0.5 min-w-4 rounded-full bg-primary px-1 text-center text-[10px] leading-4 font-semibold text-primary-foreground"
         >
           {badge}
         </span>

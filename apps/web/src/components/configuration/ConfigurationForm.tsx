@@ -25,10 +25,10 @@ type Props = {
 type Cap = Configuration["caps"][number];
 
 const input =
-  "w-full max-w-sm rounded-md border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-invalid:border-destructive disabled:opacity-60";
+  "w-full max-w-sm rounded-sm border border-input bg-transparent px-3 text-body outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 aria-invalid:border-destructive disabled:opacity-60";
 const section = "flex flex-col gap-4 rounded-lg p-4 ring-1 ring-foreground/10";
-const legend = "px-1 text-sm font-semibold";
-const row = "flex flex-col gap-3 rounded-md p-3 ring-1 ring-foreground/10";
+const legend = "px-1 text-body font-semibold";
+const row = "flex flex-col gap-3 rounded-sm p-3 ring-1 ring-foreground/10";
 const grid = "grid gap-4 sm:grid-cols-2";
 
 // A number input holds NaN while empty: it renders as '' and an empty field
@@ -122,7 +122,7 @@ export function ConfigurationForm({ value, onChange, issues, timezoneLocked, rea
             ))}
           </select>
           {timezoneLocked && (
-            <p id={`${id}-timezone-locked`} className="text-sm text-muted-foreground">
+            <p id={`${id}-timezone-locked`} className="text-body text-muted-foreground">
               {m["configuration.timezoneLocked"]()}
             </p>
           )}
@@ -144,7 +144,9 @@ export function ConfigurationForm({ value, onChange, issues, timezoneLocked, rea
               className={row}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm font-medium">{m["configuration.tier"]({ n: index + 1 })}</p>
+                <p className="text-body font-semibold">
+                  {m["configuration.tier"]({ n: index + 1 })}
+                </p>
                 {!locked && (
                   <div className="flex gap-1">
                     <Button
@@ -176,7 +178,7 @@ export function ConfigurationForm({ value, onChange, issues, timezoneLocked, rea
                   </div>
                 )}
               </div>
-              <p className="text-sm text-muted-foreground">
+              <p className="text-body text-muted-foreground">
                 {m["configuration.tierKey"]({ key: tier.key })}
               </p>
               {issueText(`${path}.key`)}
@@ -316,7 +318,7 @@ export function ConfigurationForm({ value, onChange, issues, timezoneLocked, rea
               className={row}
             >
               <div className="flex items-center justify-between gap-2">
-                <p className="text-sm font-medium">{m["configuration.cap"]({ n })}</p>
+                <p className="text-body font-semibold">{m["configuration.cap"]({ n })}</p>
                 {!locked && (
                   <Button
                     variant="ghost"
@@ -433,7 +435,7 @@ function NewTier({ onAdd }: { onAdd: (label: string) => void }) {
 function IssueText({ id, issue }: { id: string; issue: ConfigurationIssue | undefined }) {
   if (issue === undefined) return null;
   return (
-    <p id={id} className="text-sm text-destructive">
+    <p id={id} className="text-body text-destructive">
       {m[`configuration.issue.${issue.code}`]()}
     </p>
   );

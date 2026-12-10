@@ -31,9 +31,7 @@ function ClaimQueue() {
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
-      <h1 className="font-heading text-3xl font-semibold tracking-tight">
-        {m["section.reviewClaims"]()}
-      </h1>
+      <h1 className="text-heading font-semibold tracking-tight">{m["section.reviewClaims"]()}</h1>
 
       {page === undefined ? (
         <LoadingView />
@@ -43,7 +41,7 @@ function ClaimQueue() {
         <>
           <ul
             aria-label={m["missionClaim.reviewQueue"]()}
-            className="flex flex-col divide-y divide-border rounded-md border border-border"
+            className="flex flex-col divide-y divide-border rounded-sm border border-border"
           >
             {page.rows.map((row) => (
               <QueueRow key={row.claimId} row={row} />
@@ -64,16 +62,16 @@ function QueueRow({ row }: { row: Row }) {
         <Link
           to="/c/$competitionId/missions/$missionId/claims/$claimId"
           params={{ competitionId, missionId: row.missionId, claimId: row.claimId }}
-          className="font-medium underline-offset-4 hover:underline"
+          className="font-semibold underline-offset-4 hover:underline"
         >
           {row.missionTitle}
         </Link>
-        <span className="text-sm">{row.team.name}</span>
-        <span className="ml-auto text-sm text-muted-foreground">
+        <span className="text-body">{row.team.name}</span>
+        <span className="ml-auto text-body text-muted-foreground">
           {m["missionClaim.claimedAt"]({ date: formatRelative(row.createdAt, Date.now()) })}
         </span>
       </div>
-      <p className="flex flex-wrap gap-x-4 text-sm text-muted-foreground">
+      <p className="flex flex-wrap gap-x-4 text-body text-muted-foreground">
         <span>{m["missionClaim.linkedCount"]({ count: row.linkedEntryCount })}</span>
         <span>{m["review.evidenceCount"]({ count: row.evidenceCount })}</span>
       </p>

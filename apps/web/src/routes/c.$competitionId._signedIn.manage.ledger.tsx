@@ -49,14 +49,12 @@ function ManageLedger() {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="font-heading text-3xl font-semibold tracking-tight">
-          {m["section.ledger"]()}
-        </h1>
+        <h1 className="text-heading font-semibold tracking-tight">{m["section.ledger"]()}</h1>
         {!ended && teams.teams.length > 0 && (
           <Button onClick={() => setPosting(true)}>{m["ledger.post"]()}</Button>
         )}
       </div>
-      {ended && <p className="rounded-lg bg-muted px-4 py-3 text-sm">{m["ledger.ended"]()}</p>}
+      {ended && <p className="rounded-lg bg-muted px-4 py-3 text-body">{m["ledger.ended"]()}</p>}
       <LedgerFilters
         teams={[...teams.teams, ...(teams.deleted ?? [])]}
         filters={filters}
@@ -215,7 +213,7 @@ function TeamTotal({ teamId }: { teamId: Id<"teams"> }) {
   const points = useQuery(api.standings.forTeam, { teamId });
   if (points === undefined) return null;
   return (
-    <p className="pb-2 text-sm font-medium tabular-nums">
+    <p className="pb-2 text-body font-semibold tabular-nums">
       {m["standings.points"]({ count: points.total })}
     </p>
   );

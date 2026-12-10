@@ -26,7 +26,7 @@ export function TeamFields({ id, name, onNameChange, joinPolicy, onJoinPolicyCha
   return (
     <>
       <div className="flex flex-col gap-2">
-        <label htmlFor={`${id}-name`} className="text-sm font-medium">
+        <label htmlFor={`${id}-name`} className="text-body font-semibold">
           {m["teams.name"]()}
         </label>
         <input
@@ -38,7 +38,7 @@ export function TeamFields({ id, name, onNameChange, joinPolicy, onJoinPolicyCha
       </div>
 
       <fieldset className="flex flex-col gap-3">
-        <legend className="mb-2 text-sm font-medium">{m["teams.joinPolicyLegend"]()}</legend>
+        <legend className="mb-2 text-body font-semibold">{m["teams.joinPolicyLegend"]()}</legend>
         {JOIN_POLICIES.map((policy) => (
           <RadioOption
             key={policy}

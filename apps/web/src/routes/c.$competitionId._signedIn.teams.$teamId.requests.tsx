@@ -30,7 +30,7 @@ export const Route = createFileRoute("/c/$competitionId/_signedIn/teams/$teamId/
 
 type Pending = FunctionReturnType<typeof api.teams.requests>["requests"][number];
 
-const sectionHeading = "font-heading text-lg font-semibold";
+const sectionHeading = "text-title font-semibold";
 
 // teams.requests refuses anyone but the Team's Captain, so it is only asked
 // once the gate above has passed.
@@ -57,11 +57,11 @@ function Requests({ teamId }: { teamId: Id<"teams"> }) {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
       <header className="flex flex-col gap-2">
-        <p className="flex gap-4 text-sm">
+        <p className="flex gap-4 text-body">
           <Link
             to="/c/$competitionId/teams/$teamId"
             params={{ competitionId: competition._id, teamId }}
-            className="font-medium text-primary underline-offset-4 hover:underline"
+            className="font-semibold text-primary underline-offset-4 hover:underline"
           >
             {team.name}
           </Link>
@@ -70,9 +70,7 @@ function Requests({ teamId }: { teamId: Id<"teams"> }) {
           </span>
         </p>
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="font-heading text-3xl font-semibold tracking-tight">
-            {m["teams.requests"]()}
-          </h1>
+          <h1 className="text-heading font-semibold tracking-tight">{m["teams.requests"]()}</h1>
           {competition.status === "registration" && (
             <InviteDialog teamId={teamId} name={team.name} />
           )}
@@ -112,7 +110,7 @@ function PendingSection({
         {title}
       </h2>
       {rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{empty}</p>
+        <p className="text-body text-muted-foreground">{empty}</p>
       ) : (
         <ul className="flex flex-col divide-y rounded-lg ring-1 ring-foreground/10">
           {rows.map((row) => (
@@ -123,7 +121,7 @@ function PendingSection({
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <UserIdentity user={row.user} />
                 {row.message !== undefined && (
-                  <p className="text-sm text-muted-foreground">{row.message}</p>
+                  <p className="text-body text-muted-foreground">{row.message}</p>
                 )}
               </div>
               {action(row)}
@@ -185,7 +183,7 @@ function InviteForm({ teamId, onDone }: { teamId: Id<"teams">; onDone: () => voi
   return (
     <form noValidate onSubmit={send} className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
-        <label htmlFor={searchId} className="text-sm font-medium">
+        <label htmlFor={searchId} className="text-body font-semibold">
           {m["users.search"]()}
         </label>
         <input
@@ -197,7 +195,7 @@ function InviteForm({ teamId, onDone }: { teamId: Id<"teams">; onDone: () => voi
         />
       </div>
       {found !== undefined && found.length === 0 && (
-        <p className="text-sm text-muted-foreground">{m["users.noMatches"]()}</p>
+        <p className="text-body text-muted-foreground">{m["users.noMatches"]()}</p>
       )}
       <ul aria-label={m["roles.results"]()} className="flex flex-col gap-1">
         {found?.map((user) => (

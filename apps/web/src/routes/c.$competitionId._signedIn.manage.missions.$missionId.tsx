@@ -67,12 +67,12 @@ function ManageMission() {
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
       <header className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="font-heading text-3xl font-semibold tracking-tight">{row.title}</h1>
+          <h1 className="text-heading font-semibold tracking-tight">{row.title}</h1>
           <Badge variant={row.status === "open" ? "default" : "outline"}>
             {m[`mission.status.${row.status}`]()}
           </Badge>
         </div>
-        <p className="text-sm text-muted-foreground">{pendingText(row.pendingClaims)}</p>
+        <p className="text-body text-muted-foreground">{pendingText(row.pendingClaims)}</p>
       </header>
       {ended && <MissionReadOnlyNote />}
 
@@ -121,7 +121,7 @@ function StatusSteps({ row }: { row: Row }) {
 
   return (
     <section aria-labelledby="mission-status" className="flex flex-col gap-3">
-      <h2 id="mission-status" className="font-heading text-lg font-semibold">
+      <h2 id="mission-status" className="text-title font-semibold">
         {m["mission.manage.status"]()}
       </h2>
       <div className="flex flex-wrap gap-2">
