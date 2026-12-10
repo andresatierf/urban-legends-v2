@@ -5,11 +5,11 @@ import { PUSH_PREFERENCE_CATEGORIES, TIMEZONES } from "@urban-legends/domain";
 import { getLocale, type Locale, m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
 import { type ChangeEvent, type ReactNode, useId, useMemo, useState } from "react";
+import { Refusal, useRefusal } from "~/components/Refusal";
 import { Shell } from "~/components/shell/Shell";
 import { Button } from "~/components/ui/button";
 import { UserIdentity } from "~/components/UserIdentity";
 import { setLocale } from "~/lib/locale";
-import { toastRefusal } from "~/lib/refusal";
 import { type SignedInViewer, useSession, useSessionAuth } from "~/lib/session";
 import { readStoredTheme, setTheme, type ThemePreference } from "~/lib/theme";
 
@@ -32,7 +32,7 @@ function Profile() {
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
         <h1 className="text-heading font-semibold tracking-tight">{m["shell.profile"]()}</h1>
         <div className="flex flex-col gap-1">
-          <UserIdentity user={user} />
+          <UserIdentity user={user} size="large" />
           {user.email !== undefined && (
             <p className="text-body text-muted-foreground">{user.email}</p>
           )}
@@ -73,10 +73,12 @@ function TimezoneField({ timezone }: { timezone: SignedInViewer["user"]["timezon
     [],
   );
   const value = items.find((item) => item.zone === (timezone ?? null)) ?? items[0];
+  const { refused, refuse, clear } = useRefusal();
 
   const pick = (item: ZoneItem | null) => {
     if (item === null || item.zone === value?.zone) return;
-    updateProfile({ timezone: item.zone }).catch(toastRefusal);
+    clear();
+    updateProfile({ timezone: item.zone }).catch(refuse);
   };
 
   return (
@@ -112,6 +114,7 @@ function TimezoneField({ timezone }: { timezone: SignedInViewer["user"]["timezon
           </Combobox.Positioner>
         </Combobox.Portal>
       </Combobox.Root>
+      <Refusal refused={refused} />
     </div>
   );
 }
@@ -121,20 +124,25 @@ function TimezoneField({ timezone }: { timezone: SignedInViewer["user"]["timezon
 function LanguageField() {
   const updateProfile = useMutation(api.users.updateProfile);
   const current = getLocale();
+  const { refused, refuse, clear } = useRefusal();
 
   const choose = (locale: Locale) => {
-    updateProfile({ locale }).then(() => setLocale(locale), toastRefusal);
+    clear();
+    updateProfile({ locale }).then(() => setLocale(locale), refuse);
   };
 
   return (
-    <RadioGroup legend={m["profile.language"]()}>
-      <Radio name="language" checked={current === "en"} onChange={() => choose("en")}>
-        {m["language.en"]()}
-      </Radio>
-      <Radio name="language" checked={current === "pt"} onChange={() => choose("pt")}>
-        {m["language.pt"]()}
-      </Radio>
-    </RadioGroup>
+    <div className="flex flex-col gap-2">
+      <RadioGroup legend={m["profile.language"]()}>
+        <Radio name="language" checked={current === "en"} onChange={() => choose("en")}>
+          {m["language.en"]()}
+        </Radio>
+        <Radio name="language" checked={current === "pt"} onChange={() => choose("pt")}>
+          {m["language.pt"]()}
+        </Radio>
+      </RadioGroup>
+      <Refusal refused={refused} />
+    </div>
   );
 }
 
@@ -173,6 +181,7 @@ function ThemeField() {
 function PushPreferencesField() {
   const prefs = useQuery(api.notifications.getNotificationPreferences);
   const setPreferences = useMutation(api.notifications.setNotificationPreferences);
+  const { refused, refuse, clear } = useRefusal();
 
   if (prefs === undefined) return <fieldset />;
   const on = PUSH_PREFERENCE_CATEGORIES.filter(({ category }) => prefs[category].push).length;
@@ -183,13 +192,18 @@ function PushPreferencesField() {
     const categories = Object.fromEntries(
       PUSH_PREFERENCE_CATEGORIES.map(({ category }) => [category, { push: !allOn }]),
     );
-    setPreferences({ categories }).catch(toastRefusal);
+    save(categories);
+  };
+  const save = (categories: Parameters<typeof setPreferences>[0]["categories"]) => {
+    clear();
+    setPreferences({ categories }).catch(refuse);
   };
 
   return (
     <fieldset className="flex flex-col gap-2">
       <legend className="mb-2 text-body font-semibold">{m["pushPreferences.heading"]()}</legend>
       <p className="text-body text-muted-foreground">{m["pushPreferences.hint"]()}</p>
+      <Refusal refused={refused} />
       <Checkbox checked={allOn} indeterminate={mixed} onChange={setAll}>
         {m["pushPreferences.all"]()}
       </Checkbox>
@@ -198,11 +212,7 @@ function PushPreferencesField() {
           <Checkbox
             key={category}
             checked={prefs[category].push}
-            onChange={(event) =>
-              setPreferences({ categories: { [category]: { push: event.target.checked } } }).catch(
-                toastRefusal,
-              )
-            }
+            onChange={(event) => save({ [category]: { push: event.target.checked } })}
           >
             {label()}
           </Checkbox>

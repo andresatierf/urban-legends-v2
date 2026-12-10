@@ -7,6 +7,9 @@ import { afterEach, describe, expect, test } from "vitest";
 import { renderAt } from "./renderAt";
 import { ledgerTotal, seedAdmin, seedFixtures, seedReviewer, seedTeam } from "./seed";
 
+// A refusal is shown inline as an alert, never as a toast.
+const ALERT = '[role="alert"]';
+
 afterEach(() => {
   toast.dismiss();
 });
@@ -332,7 +335,7 @@ describe("reviewing on the Entry detail", () => {
     expect(await ledgerTotal(t, seeded.alpha)).toBe(3);
   });
 
-  test("sends the status the page showed: one changed meanwhile is a toast", async () => {
+  test("sends the status the page showed: one changed meanwhile is an alert", async () => {
     const { t, seeded, mutation } = await openAt("solo", async (t) => {
       const seeded = await seedPending(t);
       await seedAdmin(t);
@@ -355,7 +358,9 @@ describe("reviewing on the Entry detail", () => {
     fireEvent.click(dialog.getByRole("button", { name: "Approve" }));
 
     expect(
-      await screen.findByText("This entry changed in the meantime. Check it and try again."),
+      await screen.findByText("This entry changed in the meantime. Check it and try again.", {
+        selector: ALERT,
+      }),
     ).toBeTruthy();
     expect(mutation.mock.calls.map(([, args]) => args)).toContainEqual({
       entryId: seeded.solo,
@@ -364,7 +369,7 @@ describe("reviewing on the Entry detail", () => {
     expect((await entryOf(t, seeded.solo))!.status).toBe("rejected");
   });
 
-  test("a re-approval over a Cap is a toast naming it", async () => {
+  test("a re-approval over a Cap is an alert naming it", async () => {
     const { t, seeded } = await openAt("solo", async (t) => {
       const seeded = await seedPending(t);
       await t.withIdentity({ subject: REVIEWER }).mutation(api.entries.reject, {
@@ -387,6 +392,7 @@ describe("reviewing on the Entry detail", () => {
     expect(
       await screen.findByText(
         "Alpha Lead already has 1 entry on Mar 10 (limit: 1 per person per day).",
+        { selector: ALERT },
       ),
     ).toBeTruthy();
     expect((await entryOf(t, seeded.solo))!.status).toBe("rejected");

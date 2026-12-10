@@ -16,10 +16,11 @@ import {
   RequestAnswer,
 } from "~/components/teams/JoinActions";
 import { buttonVariants } from "~/components/ui/button";
-import { DialogActions, FormDialog } from "~/components/ui/dialog";
+import { Refusal, useRefusal } from "~/components/Refusal";
+import { Dialog, DialogActions } from "~/components/ui/dialog";
 import { UserIdentity } from "~/components/UserIdentity";
 import { useCompetitionScope } from "~/lib/competitionScope";
-import { refusalCode, toastRefusal } from "~/lib/refusal";
+import { refusalCode } from "~/lib/refusal";
 
 export const Route = createFileRoute("/c/$competitionId/_signedIn/teams/$teamId/requests")({
   component: RequestsGate,
@@ -136,20 +137,21 @@ function PendingSection({
 function InviteDialog({ teamId, name }: { teamId: Id<"teams">; name: string }) {
   const [open, setOpen] = useState(false);
   return (
-    <FormDialog
+    <Dialog
       trigger={m["teams.invite"]()}
       title={m["teams.inviteTitle"]({ name })}
       open={open}
       onOpenChange={setOpen}
     >
       <InviteForm teamId={teamId} onDone={() => setOpen(false)} />
-    </FormDialog>
+    </Dialog>
   );
 }
 
 // The search is the one manage/roles uses, over Users who may be invited. A
 // pick counts only while it is among the current results, so Send never goes
-// to someone no longer shown. A duplicate invite is the server's to refuse.
+// to someone no longer shown. A duplicate invite is the server's to refuse: an
+// alert above the actions, and the dialog stays open.
 function InviteForm({ teamId, onDone }: { teamId: Id<"teams">; onDone: () => void }) {
   const invite = useMutation(api.joinRequests.invite);
   const [query, setQuery] = useState("");
@@ -157,6 +159,7 @@ function InviteForm({ teamId, onDone }: { teamId: Id<"teams">; onDone: () => voi
   const [message, setMessage] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const { refused: serverRefused, refuse, clear } = useRefusal();
   const found = useQuery(
     api.teams.searchInvitees,
     query.trim() === "" ? "skip" : { teamId, query },
@@ -172,12 +175,10 @@ function InviteForm({ teamId, onDone }: { teamId: Id<"teams">; onDone: () => voi
     if (refused !== null) return;
     const sent = messageArg(message);
     setPending(true);
+    clear();
     invite({ teamId, userId: chosen.userId, ...(sent !== undefined && { message: sent }) })
-      .catch(toastRefusal)
-      .finally(() => {
-        setPending(false);
-        onDone();
-      });
+      .then(onDone, refuse)
+      .finally(() => setPending(false));
   };
 
   return (
@@ -212,7 +213,8 @@ function InviteForm({ teamId, onDone }: { teamId: Id<"teams">; onDone: () => voi
         ))}
       </ul>
       <MessageField value={message} onChange={setMessage} error={error} />
-      <DialogActions submit={m["teams.send"]()} disabled={pending || chosen === undefined} />
+      <Refusal refused={serverRefused} />
+      <DialogActions submit={m["teams.send"]()} pending={pending || chosen === undefined} />
     </form>
   );
 }

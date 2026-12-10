@@ -1186,7 +1186,7 @@ describe("listForTeam", () => {
     return { teamWideId, reversedId, reversalId };
   }
 
-  test("refuses a signed-out caller, and any signed-in User reads newest first", async () => {
+  test("refuses a signed-out caller, and any signed-in User reads newest first, a reversed row naming its Reversal", async () => {
     vi.setSystemTime(NOW);
     const t = testConvex(modules);
     const world = await seedAdjustmentWorld(t);
@@ -1221,6 +1221,7 @@ describe("listForTeam", () => {
           reason: "Penalty",
           reversal: false,
           reversed: true,
+          reversedBy: reversalId,
         },
         {
           ledgerId: teamWideId,

@@ -8,13 +8,14 @@ import type { FunctionReturnType } from "convex/server";
 import { useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 import { ConfigurationForm } from "~/components/configuration/ConfigurationForm";
+import { type Refused, Refusal, useRefusal } from "~/components/Refusal";
 import { LoadingView } from "~/components/states";
 import { Button } from "~/components/ui/button";
 import { UserIdentity } from "~/components/UserIdentity";
 import { useCompetitionScope } from "~/lib/competitionScope";
 import { restoreRemovedTiers } from "~/lib/configurationDraft";
 import { formatInstant } from "~/lib/datetime";
-import { refusalCode, toastRefusal } from "~/lib/refusal";
+import { refusalCode, refusalMessage } from "~/lib/refusal";
 
 export const Route = createFileRoute("/c/$competitionId/_signedIn/manage/configuration")({
   component: ConfigurationPage,
@@ -39,25 +40,28 @@ function ConfigurationPage() {
   const [conflict, setConflict] = useState(false);
   const [pending, setPending] = useState(false);
   const [viewing, setViewing] = useState<number | null>(null);
+  const { refused, say, clear } = useRefusal();
 
   if (base === null || draft === null || versions === undefined) return <LoadingView />;
 
   const save = () => {
     const sent = draft;
     setPending(true);
+    clear();
     update({ competitionId, expectedVersion: base.version, config: sent })
       .then((version) => {
         setBase({ version, config: sent });
         toast.success(m["configuration.saved"]({ version }));
       })
-      .catch((error: unknown) =>
-        saveRefused(error, {
+      .catch((error: unknown) => {
+        const text = saveRefused(error, {
           sent,
           stored: base.config,
           onConflict: () => setConflict(true),
           onRestore: setDraft,
-        }),
-      )
+        });
+        if (text !== null) say(text);
+      })
       .finally(() => setPending(false));
   };
 
@@ -84,6 +88,7 @@ function ConfigurationPage() {
               ended={ended}
               conflict={conflict}
               pending={pending}
+              refused={refused}
               timezoneLocked={timezoneLocked}
               onSave={save}
               onReload={reload}
@@ -125,7 +130,8 @@ function useDraft(competitionId: Id<"competitions">, latest: number | undefined)
 
 // A refused Save: a newer version stored meanwhile is a conflict to reload, and
 // a Tier still in use puts back every Tier the draft dropped, since the refusal
-// is bare. Anything else is a toast.
+// is bare. Both of those and anything else come back as the words for the
+// alert above Save; a conflict has its own banner instead.
 function saveRefused(
   error: unknown,
   {
@@ -139,18 +145,21 @@ function saveRefused(
     onConflict: () => void;
     onRestore: (config: Configuration) => void;
   },
-) {
+): string | null {
   const code = refusalCode(error);
-  if (code === "configurationConflict") return onConflict();
+  if (code === "configurationConflict") {
+    onConflict();
+    return null;
+  }
   if (code === "tierInUse") {
     const { config, restored } = restoreRemovedTiers(sent, stored);
     onRestore(config);
     const tiers = new Intl.ListFormat(getLocale(), { type: "conjunction" }).format(
       restored.map((tier) => tier.label),
     );
-    return toast.error(m["configuration.tierInUse"]({ tiers }));
+    return m["configuration.tierInUse"]({ tiers });
   }
-  toastRefusal(error);
+  return refusalMessage(error);
 }
 
 // The draft's form, with the ended notice, the conflict banner and Save.
@@ -160,6 +169,7 @@ function Editor({
   ended,
   conflict,
   pending,
+  refused,
   timezoneLocked,
   onSave,
   onReload,
@@ -169,6 +179,7 @@ function Editor({
   ended: boolean;
   conflict: boolean;
   pending: boolean;
+  refused: Refused;
   timezoneLocked: boolean;
   onSave: () => void;
   onReload: () => void;
@@ -195,6 +206,7 @@ function Editor({
         timezoneLocked={timezoneLocked}
         readOnly={ended}
       />
+      <Refusal refused={refused} />
       {!ended && (
         <div>
           <Button disabled={issues.length > 0 || pending || conflict} onClick={onSave}>

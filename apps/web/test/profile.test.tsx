@@ -6,6 +6,9 @@ import { toast } from "sonner";
 import { afterEach, expect, test, vi } from "vitest";
 import { renderAt } from "./renderAt";
 
+// A refusal is shown inline as an alert, never as a toast.
+const ALERT = '[role="alert"]';
+
 // One real zone the domain refuses, so the real updateProfile throws a real
 // invalidTimezone refusal. convex-test loads the backend through Vite, so the
 // backend's own import of the domain sees this mock too.
@@ -107,13 +110,15 @@ test("picking the device entry clears the display timezone", async () => {
   await waitFor(() => expect(timezoneInput().value).toBe(deviceLabel()));
 });
 
-test("a refused zone shows the refusal as a toast and snaps back to the stored zone", async () => {
+test("a refused zone shows the refusal as an alert and snaps back to the stored zone", async () => {
   const { t, seeded } = await openProfile({ timezone: "Europe/Lisbon" });
 
   typeZone("Chatham");
   fireEvent.click(await screen.findByRole("option", { name: REFUSED_ZONE }));
 
-  expect(await screen.findByText("That isn't a valid time zone.")).toBeTruthy();
+  expect(
+    await screen.findByText("That isn't a valid time zone.", { selector: ALERT }),
+  ).toBeTruthy();
   expect((await rowOf(t, seeded))?.timezone).toBe("Europe/Lisbon");
   await waitFor(() => expect(timezoneInput().value).toBe("Europe/Lisbon"));
 });
@@ -208,7 +213,7 @@ test("All categories shows a mixed state and turns every Category on, then off",
   expect(checkbox("All categories").indeterminate).toBe(false);
 });
 
-test("a refused preference save shows the refusal as a toast and snaps back", async () => {
+test("a refused preference save shows the refusal as an alert and snaps back", async () => {
   const { t, seeded, mutation } = await openProfile();
   await screen.findByRole("checkbox", { name: "Roles" });
   mutation.mockImplementationOnce(async () => {
@@ -217,7 +222,9 @@ test("a refused preference save shows the refusal as a toast and snaps back", as
 
   fireEvent.click(checkbox("Roles"));
 
-  expect(await screen.findByText("You're not allowed to do that.")).toBeTruthy();
+  expect(
+    await screen.findByText("You're not allowed to do that.", { selector: ALERT }),
+  ).toBeTruthy();
   expect(checkbox("Roles").checked).toBe(true);
   expect(await preferencesOf(t, seeded)).toHaveLength(0);
 });

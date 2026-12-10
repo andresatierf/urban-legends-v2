@@ -5,8 +5,8 @@ import { useMutation } from "convex/react";
 import { type FormEvent, useId, useState } from "react";
 import { type JoinPolicy, TeamFields, teamNameIssue } from "~/components/TeamFields";
 import { Button } from "~/components/ui/button";
+import { Refusal, useRefusal } from "~/components/Refusal";
 import { type ScopedCompetition, useCompetitionScope } from "~/lib/competitionScope";
-import { toastRefusal } from "~/lib/refusal";
 
 export const Route = createFileRoute("/c/$competitionId/_signedIn/teams/new")({
   component: NewTeamGate,
@@ -31,7 +31,7 @@ function NewTeamGate() {
 }
 
 // The name is checked trimmed, as teams.create counts it. A taken name only
-// the server can know, so it comes back as a toast.
+// the server can know, so it comes back as an alert above Submit.
 function NewTeamForm({ competition }: { competition: ScopedCompetition }) {
   const create = useMutation(api.teams.create);
   const navigate = useNavigate();
@@ -39,6 +39,7 @@ function NewTeamForm({ competition }: { competition: ScopedCompetition }) {
   const [joinPolicy, setJoinPolicy] = useState<JoinPolicy>("open");
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const { refused: serverRefused, refuse, clear } = useRefusal();
   const id = useId();
   const competitionId = competition._id;
 
@@ -49,11 +50,12 @@ function NewTeamForm({ competition }: { competition: ScopedCompetition }) {
     if (refused !== null) return;
 
     setPending(true);
+    clear();
     create({ competitionId, name: name.trim(), joinPolicy })
       .then((teamId) =>
         navigate({ to: "/c/$competitionId/teams/$teamId", params: { competitionId, teamId } }),
       )
-      .catch(toastRefusal)
+      .catch(refuse)
       .finally(() => setPending(false));
   };
 
@@ -74,6 +76,7 @@ function NewTeamForm({ competition }: { competition: ScopedCompetition }) {
           {error}
         </p>
       )}
+      <Refusal refused={serverRefused} />
       <div>
         <Button type="submit" pending={pending}>
           {m["teams.submit"]()}

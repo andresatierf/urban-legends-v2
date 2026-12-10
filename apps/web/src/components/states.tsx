@@ -21,17 +21,6 @@ function Centred({ children, role }: { children: ReactNode; role?: "status" | "a
   );
 }
 
-// The button under a list whose query limit grows a page at a time.
-export function ShowMore({ onClick }: { onClick: () => void }) {
-  return (
-    <div>
-      <Button variant="outline" onClick={onClick}>
-        {m["entry.showMore"]()}
-      </Button>
-    </div>
-  );
-}
-
 // Below the page's h1, never in place of it (docs/design/components.md#spinner--loading-both).
 export function LoadingView() {
   return <Loading className="justify-center" />;

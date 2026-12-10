@@ -7,6 +7,7 @@ import { ChevronDown } from "lucide-react";
 import { competitionGroups } from "~/lib/competitionGroups";
 import type { ScopedCompetition } from "~/lib/competitionScope";
 import { rowGrants, switchTarget } from "~/lib/sections";
+import { MenuGroupLabel, MenuItem, MenuPopup, MenuSeparator } from "~/components/ui/menu";
 import { cn } from "~/lib/utils";
 import { Badge } from "~/components/ui/badge";
 import { statusBadge } from "~/lib/statusBadge";
@@ -17,9 +18,6 @@ type Props = {
   /** The phone header's variant: name and chevron, no badge. */
   compact?: boolean;
 };
-
-const item =
-  "flex cursor-default items-center rounded-sm px-2 py-1.5 text-body outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground";
 
 /**
  * The Competition switcher. Picking one keeps the current section when the
@@ -45,46 +43,33 @@ export function Switcher({ competition, compact = false }: Props) {
         )}
         <ChevronDown aria-hidden="true" className="ml-auto size-4 shrink-0 text-muted-foreground" />
       </Menu.Trigger>
-      <Menu.Portal>
-        <Menu.Positioner sideOffset={4} align="start" className="z-50">
-          <Menu.Popup
-            aria-label={m["shell.switchCompetition"]()}
-            className="min-w-56 rounded-sm bg-popover p-1 text-popover-foreground shadow-elevation ring-1 ring-foreground/10"
-          >
-            {groups.map((group) => (
-              <Menu.Group key={group.key}>
-                <Menu.GroupLabel className="px-2 py-1 text-caption text-muted-foreground">
-                  {group.label}
-                </Menu.GroupLabel>
-                {group.rows.map((row) => (
-                  <Menu.Item
-                    key={row._id}
-                    className={item}
-                    onClick={() =>
-                      void navigate({
-                        to: switchTarget(pathname, {
-                          _id: row._id,
-                          status: row.status,
-                          grants: rowGrants(row, list?.systemRoles ?? []),
-                        }),
-                      })
-                    }
-                  >
-                    {row.name}
-                  </Menu.Item>
-                ))}
-              </Menu.Group>
+      <MenuPopup label={m["shell.switchCompetition"]()}>
+        {groups.map((group) => (
+          <Menu.Group key={group.key}>
+            <MenuGroupLabel>{group.label}</MenuGroupLabel>
+            {group.rows.map((row) => (
+              <MenuItem
+                key={row._id}
+                onClick={() =>
+                  void navigate({
+                    to: switchTarget(pathname, {
+                      _id: row._id,
+                      status: row.status,
+                      grants: rowGrants(row, list?.systemRoles ?? []),
+                    }),
+                  })
+                }
+              >
+                {row.name}
+              </MenuItem>
             ))}
-            {groups.length > 0 && <Menu.Separator className="my-1 h-px bg-border" />}
-            <Menu.Item
-              className={item}
-              onClick={() => void navigate({ to: "/", search: { all: true } })}
-            >
-              {m["shell.allCompetitions"]()}
-            </Menu.Item>
-          </Menu.Popup>
-        </Menu.Positioner>
-      </Menu.Portal>
+          </Menu.Group>
+        ))}
+        {groups.length > 0 && <MenuSeparator />}
+        <MenuItem onClick={() => void navigate({ to: "/", search: { all: true } })}>
+          {m["shell.allCompetitions"]()}
+        </MenuItem>
+      </MenuPopup>
     </Menu.Root>
   );
 }

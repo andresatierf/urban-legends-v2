@@ -5,13 +5,13 @@ import { getLocale, m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
+import { Refusal, useRefusal } from "~/components/Refusal";
 import { Shell } from "~/components/shell/Shell";
 import { useHeldPage } from "~/lib/heldPage";
 import { EmptyState, LoadingView } from "~/components/states";
 import { Button } from "~/components/ui/button";
 import { formatRelative } from "~/lib/datetime";
 import { notificationRoute } from "~/lib/notificationRoute";
-import { toastRefusal } from "~/lib/refusal";
 import { useSession } from "~/lib/session";
 
 export const Route = createFileRoute("/_signedIn/inbox")({
@@ -30,6 +30,8 @@ function Inbox() {
   const [limit, setLimit] = useState(PAGE);
   const page = useHeldPage(useQuery(api.notifications.list, { limit }), "inbox");
   const markAllRead = useMutation(api.notifications.markAllRead);
+  // A refused Mark all read is an alert at the top of the list, which takes focus.
+  const { refused, refuse, clear } = useRefusal();
 
   // The signed-in gate renders this route for a signed-in session only.
   if (session.state !== "signedIn") return null;
@@ -41,11 +43,18 @@ function Inbox() {
         <div className="flex items-center justify-between gap-4">
           <h1 className="text-heading font-semibold tracking-tight">{m["shell.inbox"]()}</h1>
           {page !== undefined && page.items.length > 0 && (
-            <Button variant="outline" onClick={() => void markAllRead().catch(toastRefusal)}>
+            <Button
+              variant="outline"
+              onClick={() => {
+                clear();
+                markAllRead().catch(refuse);
+              }}
+            >
               {m["inbox.markAllRead"]()}
             </Button>
           )}
         </div>
+        <Refusal refused={refused} />
         {page === undefined ? (
           <LoadingView />
         ) : page.items.length === 0 ? (
@@ -71,7 +80,8 @@ function Inbox() {
   );
 }
 
-// Opening an item marks it read first; a refused mark still opens it.
+// Opening an item marks it read first; a refused mark still opens it, and the
+// item stays unread for the Inbox to show.
 function InboxItem({ item, timeZone }: { item: Item; timeZone: string | undefined }) {
   const navigate = useNavigate();
   const markRead = useMutation(api.notifications.markRead);
@@ -79,11 +89,7 @@ function InboxItem({ item, timeZone }: { item: Item; timeZone: string | undefine
   const unread = item.readAt === undefined;
 
   const open = async () => {
-    try {
-      await markRead({ notificationId: item._id });
-    } catch (error) {
-      toastRefusal(error);
-    }
+    await markRead({ notificationId: item._id }).catch(() => undefined);
     await navigate({ to: notificationRoute(item) });
   };
 

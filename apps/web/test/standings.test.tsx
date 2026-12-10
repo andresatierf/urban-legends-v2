@@ -42,7 +42,7 @@ const names = (items: HTMLElement[]) =>
   items.map((row) => within(row).getByRole("link").textContent);
 
 describe("the Standings page", () => {
-  test("ranks the live Teams by total, ties sharing a rank, with the gap to the row above", async () => {
+  test("ranks the live Teams by total, ties sharing a rank and marked tied, with the gap to the row above", async () => {
     const { seeded } = await renderAt(({ c2026 }: Seeded) => `/c/${c2026}/standings`, {
       seed: seeding(),
     });
@@ -55,9 +55,11 @@ describe("the Standings page", () => {
     expect(alpha!.getByText("#1")).toBeTruthy();
     expect(alpha!.getByText(top)).toBeTruthy();
     expect(alpha!.queryByText(/ to #/)).toBeNull();
+    expect(alpha!.queryByText("tied")).toBeNull();
     expect(bravo!.getByText("#1")).toBeTruthy();
     expect(bravo!.getByText(top)).toBeTruthy();
     expect(bravo!.queryByText(/ to #/)).toBeNull();
+    expect(bravo!.getByText("tied")).toBeTruthy();
     expect(owls!.getByText("#3")).toBeTruthy();
     expect(owls!.getByText(`${seeded.owls} points`)).toBeTruthy();
     expect(owls!.getByText("−10 to #1")).toBeTruthy();
@@ -174,7 +176,7 @@ describe("the Standings page", () => {
     expect(alpha!.getByText("#2")).toBeTruthy();
     expect(alpha!.getByText("−15 to #1")).toBeTruthy();
     expect(bravo!.getByText("#2")).toBeTruthy();
-    expect(bravo!.getByText("−0 to #2")).toBeTruthy();
+    expect(bravo!.getByText("tied")).toBeTruthy();
     expect(router.state.location.pathname).toBe(path);
   });
 });

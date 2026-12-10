@@ -21,7 +21,7 @@ import { RadioOption } from "~/components/RadioOption";
 import { Shell } from "~/components/shell/Shell";
 import { Forbidden } from "~/components/states";
 import { Button } from "~/components/ui/button";
-import { toastRefusal } from "~/lib/refusal";
+import { Refusal, useRefusal } from "~/components/Refusal";
 import { useSession } from "~/lib/session";
 
 export const Route = createFileRoute("/_signedIn/competitions/new")({
@@ -46,7 +46,7 @@ type Start = PresetKey | "blank";
 
 // The dates are wall times in the zone the new Competition will have: the
 // Preset's, or for Blank the creator's own when valid, as competitions.create
-// decides it. A taken name only the server can know, so it comes back as a toast.
+// decides it. A taken name only the server can know, so it comes back as an alert.
 function NewCompetitionForm({ userTimezone }: { userTimezone: string | undefined }) {
   const create = useMutation(api.competitions.create);
   const navigate = useNavigate();
@@ -54,6 +54,7 @@ function NewCompetitionForm({ userTimezone }: { userTimezone: string | undefined
   const [details, setDetails] = useState(NO_DETAILS);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const { refused: serverRefused, refuse, clear } = useRefusal();
   const id = useId();
 
   const timezone =
@@ -72,6 +73,7 @@ function NewCompetitionForm({ userTimezone }: { userTimezone: string | undefined
     if (refused !== null) return;
 
     setPending(true);
+    clear();
     create({
       name,
       description,
@@ -85,7 +87,7 @@ function NewCompetitionForm({ userTimezone }: { userTimezone: string | undefined
             : { to: "/c/$competitionId/manage", params: { competitionId } },
         ),
       )
-      .catch(toastRefusal)
+      .catch(refuse)
       .finally(() => setPending(false));
   };
 
@@ -125,6 +127,7 @@ function NewCompetitionForm({ userTimezone }: { userTimezone: string | undefined
           {error}
         </p>
       )}
+      <Refusal refused={serverRefused} />
       <div>
         <Button type="submit" pending={pending}>
           {m["newCompetition.create"]()}

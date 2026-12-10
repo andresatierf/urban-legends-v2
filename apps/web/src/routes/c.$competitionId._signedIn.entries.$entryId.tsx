@@ -9,7 +9,7 @@ import { toast } from "sonner";
 import { EntryManagement, RosterMemberAction } from "~/components/entries/EntryEditing";
 import { FulfilledMark } from "~/components/entries/EntryParts";
 import { EvidencePicker, type PickedImage } from "~/components/entries/EvidencePicker";
-import { FormDialog } from "~/components/FormDialog";
+import { Dialog, DialogActions } from "~/components/ui/dialog";
 import {
   EvidenceThumbnail,
   EvidenceViewer,
@@ -223,16 +223,23 @@ function FulfilDialog({
   };
 
   return (
-    <FormDialog
+    <Dialog
       open={open}
-      onClose={close}
+      onOpenChange={(next) => !next && close()}
       title={fulfilled ? m["entry.replaceTitle"]() : m["entry.fulfilTitle"]()}
-      onSubmit={submit}
-      error={error}
-      submitLabel={m["entry.submitEvidence"]()}
-      submitDisabled={pending || options === undefined}
     >
-      <EvidencePicker value={images} onChange={setImages} />
-    </FormDialog>
+      <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
+        <EvidencePicker value={images} onChange={setImages} />
+        {error !== null && (
+          <p role="alert" className="text-body text-destructive">
+            {error}
+          </p>
+        )}
+        <DialogActions
+          submit={m["entry.submitEvidence"]()}
+          pending={pending || options === undefined}
+        />
+      </form>
+    </Dialog>
   );
 }

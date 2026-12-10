@@ -1,11 +1,11 @@
-import { Dialog } from "@base-ui/react/dialog";
 import { Link, useLocation } from "@tanstack/react-router";
 import { type Grants, type SectionKey, sectionVisible } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { Ellipsis, Menu } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { LanguageToggle } from "~/components/LanguageToggle";
 import { FullPageStatus, Provisioning, SignOutDeleted } from "~/components/session";
+import { Drawer } from "~/components/ui/drawer";
 import { UserIdentity } from "~/components/UserIdentity";
 import { sectionHref } from "~/lib/sections";
 import { useSession } from "~/lib/session";
@@ -35,10 +35,9 @@ type Props = {
 export function Shell({ competition, grants, children }: Props) {
   const session = useSession();
   const pathname = useLocation({ select: (location) => location.pathname });
-  const [drawerOpen, setDrawerOpen] = useState(false);
-
-  // Following a link inside the drawer closes it.
-  useEffect(() => setDrawerOpen(false), [pathname]);
+  // The drawer is open on the page it was opened on, so following a link inside it closes it.
+  const [drawerAt, setDrawerAt] = useState<string | null>(null);
+  const drawerOpen = drawerAt === pathname;
 
   switch (session.state) {
     case "loading":
@@ -52,7 +51,7 @@ export function Shell({ competition, grants, children }: Props) {
   const user: ShellUser | undefined =
     session.state === "signedIn" ? session.viewer.user : undefined;
   const rail = { competition, grants, user };
-  const openDrawer = () => setDrawerOpen(true);
+  const openDrawer = () => setDrawerAt(pathname);
 
   return (
     <div className="flex h-svh overflow-hidden bg-background text-foreground">
@@ -68,6 +67,8 @@ export function Shell({ competition, grants, children }: Props) {
           <button
             type="button"
             aria-label={m["shell.menu"]()}
+            aria-haspopup="dialog"
+            aria-expanded={drawerOpen}
             onClick={openDrawer}
             className="rounded-sm p-1.5 hover:bg-accent"
           >
@@ -84,7 +85,7 @@ export function Shell({ competition, grants, children }: Props) {
               <>
                 <InboxBell />
                 <Link to="/profile" className="rounded-sm p-1 hover:bg-accent">
-                  <UserIdentity user={user} showName={false} />
+                  <UserIdentity user={user} showName={false} size="large" />
                 </Link>
               </>
             )}
@@ -94,19 +95,22 @@ export function Shell({ competition, grants, children }: Props) {
         <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">{children}</main>
 
         {competition !== undefined && grants !== undefined && (
-          <BottomTabs competition={competition} grants={grants} onMore={openDrawer} />
+          <BottomTabs
+            competition={competition}
+            grants={grants}
+            onMore={openDrawer}
+            drawerOpen={drawerOpen}
+          />
         )}
       </div>
 
-      <Dialog.Root open={drawerOpen} onOpenChange={setDrawerOpen}>
-        <Dialog.Portal>
-          <Dialog.Backdrop className="fixed inset-0 z-40 bg-scrim lg:hidden" />
-          <Dialog.Popup className="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] bg-background text-foreground shadow-elevation outline-none lg:hidden">
-            <Dialog.Title className="sr-only">{m["shell.sidebar"]()}</Dialog.Title>
-            <RailContent {...rail} />
-          </Dialog.Popup>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <Drawer
+        open={drawerOpen}
+        onOpenChange={(open) => setDrawerAt(open ? pathname : null)}
+        title={m["shell.sidebar"]()}
+      >
+        <RailContent {...rail} />
+      </Drawer>
     </div>
   );
 }
@@ -117,10 +121,12 @@ function BottomTabs({
   competition,
   grants,
   onMore,
+  drawerOpen,
 }: {
   competition: ShellCompetition;
   grants: Grants;
   onMore: () => void;
+  drawerOpen: boolean;
 }) {
   const id = competition._id;
   const teamId = grants.teamMember?.teamId;
@@ -162,7 +168,13 @@ function BottomTabs({
           {label}
         </Link>
       ))}
-      <button type="button" onClick={onMore} className={cell}>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={drawerOpen}
+        onClick={onMore}
+        className={cell}
+      >
         <Ellipsis aria-hidden="true" className="size-4" />
         {m["shell.more"]()}
       </button>

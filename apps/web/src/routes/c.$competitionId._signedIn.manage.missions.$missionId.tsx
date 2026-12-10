@@ -60,9 +60,9 @@ function ManageMission() {
   const ended = competition.status === "ended";
 
   const save = (draft: MissionDraft) =>
-    update({ missionId: row.missionId, ...draft })
-      .then(() => toast.success(m["mission.manage.saved"]()))
-      .catch((error: unknown) => toast.error(missionRefusalText(error)));
+    update({ missionId: row.missionId, ...draft }).then(() =>
+      toast.success(m["mission.manage.saved"]()),
+    );
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
@@ -84,6 +84,7 @@ function ManageMission() {
         timeZone={competition.timezone}
         submitLabel={m["mission.manage.save"]()}
         onSubmit={save}
+        refusalText={missionRefusalText}
         readOnly={ended}
       />
     </div>
@@ -107,15 +108,12 @@ function StatusSteps({ row }: { row: Row }) {
 
   const run = ({ action, from }: Confirming): Promise<unknown> => {
     const missionId = row.missionId as Id<"missions">;
-    const write =
-      action === "remove"
-        ? remove({ missionId }).then(() => {
-            toast.success(m["mission.manage.removed"]());
-            return navigate({ to: "/c/$competitionId/manage/missions", params: { competitionId } });
-          })
-        : steps[action]({ missionId, from });
-    // Refusals are worded for a Mission here, so ConfirmDialog never sees one.
-    return write.catch((error: unknown) => toast.error(missionRefusalText(error)));
+    return action === "remove"
+      ? remove({ missionId }).then(() => {
+          toast.success(m["mission.manage.removed"]());
+          return navigate({ to: "/c/$competitionId/manage/missions", params: { competitionId } });
+        })
+      : steps[action]({ missionId, from });
   };
 
   return (
@@ -142,7 +140,9 @@ function StatusSteps({ row }: { row: Row }) {
           title={m[`mission.manage.confirmTitle.${confirming.action}`]()}
           body={confirmBody(confirming)}
           confirmLabel={m[`mission.manage.action.${confirming.action}`]()}
+          destructive={confirming.action === "remove"}
           onConfirm={() => run(confirming)}
+          refusalText={missionRefusalText}
           onClose={() => setConfirming(null)}
         />
       )}

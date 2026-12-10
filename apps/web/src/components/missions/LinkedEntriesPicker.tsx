@@ -85,7 +85,7 @@ export function LinkedEntriesPicker({
             size="sm"
             onClick={() => setLimit((current) => current + PAGE)}
           >
-            {m["entry.showMore"]()}
+            {m["list.showMore"]()}
           </Button>
         </div>
       )}
