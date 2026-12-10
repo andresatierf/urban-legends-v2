@@ -31,7 +31,7 @@ export function useShownRows<Page>(
     const more = newlyShown(from, count, announced.current);
     if (more === undefined) return;
     announced.current = from;
-    announce(m["showMore.shown"]({ count: more }));
+    announce(m["list.moreShown"]({ count: more }));
     if (firstNew.current !== null)
       AccessibilityInfo.sendAccessibilityEvent(firstNew.current, "focus");
   }, [count, from]);
@@ -69,7 +69,7 @@ export function ShowMore({
   if (hasMore === false && rows.paged) {
     return (
       <Text className="text-center font-sans text-caption font-regular text-muted-foreground tabular-nums">
-        {m["showMore.all"]({ count: rows.count })}
+        {m["list.allShown"]({ count: rows.count })}
       </Text>
     );
   }

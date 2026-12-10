@@ -8,6 +8,7 @@ import {
 import type { ComponentType, ReactNode } from "react";
 import { getLocale, m } from "@urban-legends/i18n";
 import { RouteError } from "~/components/states";
+import { StatusLine } from "~/components/StatusLine";
 import { Toaster } from "~/components/ui/sonner";
 import { useThemeSync } from "~/lib/theme";
 import { THEME_INIT_SCRIPT } from "~/lib/themeInitScript";
@@ -35,7 +36,9 @@ function RootComponent() {
   const { Providers } = Route.useRouteContext();
   return (
     <Providers>
-      <Outlet />
+      <StatusLine>
+        <Outlet />
+      </StatusLine>
       <Toaster />
     </Providers>
   );

@@ -560,7 +560,6 @@
   "entry.emptyTitle": "Ainda sem registos",
   "entry.emptyBody": "Os registos da tua equipa aparecem aqui.",
   "entry.needsMeEmptyBody": "Nada está à espera das tuas provas.",
-  "entry.showMore": "Mostrar mais",
   "entry.status.incomplete": "Incompleto",
   "entry.status.pending": "A aguardar revisão",
   "entry.status.approved": "Aprovado",
@@ -604,7 +603,6 @@
   ],
   "standings.gap": "−{gap} para o #{rank}",
   "standings.yourTeam": "A tua equipa",
-  "standings.tied": "empatada",
   "teams.formerMembers": "Antigos membros",
   "teams.teamAwards": "Prémios da equipa",
   "teams.ledgerLink": "Histórico de pontos",
@@ -741,19 +739,6 @@
   "ledger.source.missionClaim": "Missão",
   "ledger.source.adjustment": "Ajuste",
   "ledger.reversed": "Revertido",
-  "ledger.reversalOf": "Reversão de {source}",
-  "ledger.showMore": "Mostrar mais",
-  "showMore.all": "Todas as {count} mostradas",
-  "showMore.shown": [
-    {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
-      "match": {
-        "countPlural=one": "Mais {count} mostrada",
-        "countPlural=other": "Mais {count} mostradas"
-      }
-    }
-  ],
   "ledger.emptyTitle": "Ainda sem pontos",
   "ledger.emptyBody": "Os pontos atribuídos ou retirados aparecem aqui.",
   "ledger.signInPrompt": "Inicia sessão para ver o histórico de pontos desta equipa.",
@@ -954,5 +939,15 @@
   ],
   "missionClaim.rejectTitle": "Rejeitar este pedido",
   "missionClaim.approved": "Pedido aprovado.",
-  "missionClaim.rejected": "Pedido rejeitado."
+  "missionClaim.rejected": "Pedido rejeitado.",
+  "list.showMore": "Mostrar mais",
+  "list.moreShown": "Mais {count} mostrados",
+  "list.allShown": "Todos os {count} mostrados",
+  "standings.tied": "empatada",
+  "ledger.reversalOf": "Reversão de {source}",
+  "page.title": "{page} · {competition} · Urban Legends",
+  "page.titleNoCompetition": "{page} · Urban Legends",
+  "ledger.reverseRow": "Reverter {source}, {amount} para {subject}",
+  "entry.showMore": "Mostrar mais",
+  "ledger.showMore": "Mostrar mais"
 }

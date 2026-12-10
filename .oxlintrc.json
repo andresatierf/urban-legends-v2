@@ -85,6 +85,24 @@
         "contracts-mobile/no-testid-queries": "error"
       }
     },
+    // docs/design/tokens.md#scales: the spacing steps, on for the patterns and domain rows built to the
+    // spec (#274) and the screens rebuilt on them. Widen the list as each screen ticket lands, until it
+    // covers apps/web/** and moves into the web override above.
+    {
+      "files": [
+        "apps/web/src/components/ListRow.tsx",
+        "apps/web/src/components/PageHeader.tsx",
+        "apps/web/src/components/ShowMore.tsx",
+        "apps/web/src/components/StatusLine.tsx",
+        "apps/web/src/components/UserIdentity.tsx",
+        "apps/web/src/components/ledger/Ledger.tsx",
+        "apps/web/src/components/standings/**",
+        "apps/web/src/routes/c.$competitionId.index.tsx",
+        "apps/web/src/routes/c.$competitionId.standings.tsx",
+        "apps/web/src/routes/c.$competitionId.teams.index.tsx"
+      ],
+      "rules": { "contracts-web/spacing-scale": "error" }
+    },
     // ── Baseline (docs/design/enforcement.md#rollout-a-ratchet) ──────────────────────────────────
     // Today's violations, one entry per file, by rule. A ticket removes its own entries and never adds
     // any: fix the code instead. Web entries repeat the web plugin list so their jsx-a11y "off" applies.
@@ -541,13 +559,6 @@
       "rules": {
         "react/purity": "off"
       }
-    },
-    {
-      "files": ["apps/web/src/routes/c.$competitionId.index.tsx"],
-      "rules": {
-        "jsx-a11y/prefer-tag-over-role": "off"
-      },
-      "plugins": ["eslint", "typescript", "unicorn", "oxc", "react", "jsx-a11y"]
     },
     {
       "files": ["apps/web/src/routes/c.$competitionId.missions.$missionId.tsx"],

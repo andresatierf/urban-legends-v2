@@ -1,6 +1,6 @@
-export { showmore_all1 as "showMore.all" };
+export { list_allshown1 as "list.allShown" };
 export type LocalizedString = import("../runtime.js").LocalizedString;
-export type Showmore_All1Inputs = {
+export type List_Allshown1Inputs = {
     count: NonNullable<unknown>;
 };
 /**
@@ -8,12 +8,12 @@ export type Showmore_All1Inputs = {
 * | --- |
 * | "All {count} shown" |
 *
-* @param {Showmore_All1Inputs} inputs
+* @param {List_Allshown1Inputs} inputs
 * @param {{ locale?: "en" | "pt" }} options
 * @returns {LocalizedString}
 */
-declare const showmore_all1: ((inputs: Showmore_All1Inputs, options?: {
+declare const list_allshown1: ((inputs: List_Allshown1Inputs, options?: {
     locale?: "en" | "pt";
-}) => LocalizedString) & import("../runtime.js").MessageMetadata<Showmore_All1Inputs, {
+}) => LocalizedString) & import("../runtime.js").MessageMetadata<List_Allshown1Inputs, {
     locale?: "en" | "pt";
 }, {}>;

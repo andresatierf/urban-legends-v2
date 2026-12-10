@@ -6,9 +6,10 @@ import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 import { LEDGER_PAGE, LedgerList, LedgerRow } from "~/components/ledger/Ledger";
+import { ShowMore } from "~/components/ShowMore";
 import { OccurredAt } from "~/components/entries/EntryParts";
 import { EmptyState, LoadingView, NotFound, RouteError } from "~/components/states";
-import { Button, buttonVariants } from "~/components/ui/button";
+import { buttonVariants } from "~/components/ui/button";
 import { UserIdentity } from "~/components/UserIdentity";
 import { useCompetitionScope } from "~/lib/competitionScope";
 import { useHeldPage } from "~/lib/heldPage";
@@ -90,7 +91,11 @@ function ApprovedEntries({ teamId, timeZone }: { teamId: Id<"teams">; timeZone: 
     );
   }
   return (
-    <>
+    <ShowMore
+      shown={page.rows.length}
+      hasMore={page.hasMore}
+      onShowMore={() => setLimit((current) => current + ENTRY_PAGE)}
+    >
       <ul
         aria-label={m["entry.approvedTitle"]()}
         className="flex flex-col divide-y rounded-lg ring-1 ring-foreground/10"
@@ -99,14 +104,7 @@ function ApprovedEntries({ teamId, timeZone }: { teamId: Id<"teams">; timeZone: 
           <ApprovedEntry key={row.entryId} row={row} timeZone={timeZone} />
         ))}
       </ul>
-      {page.hasMore && (
-        <div>
-          <Button variant="outline" onClick={() => setLimit((current) => current + ENTRY_PAGE)}>
-            {m["entry.showMore"]()}
-          </Button>
-        </div>
-      )}
-    </>
+    </ShowMore>
   );
 }
 

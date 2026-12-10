@@ -11,7 +11,8 @@ import {
   PlayerOnly,
 } from "~/components/entries/EntryParts";
 import { useHeldPage } from "~/lib/heldPage";
-import { EmptyState, LoadingView, ShowMore } from "~/components/states";
+import { ShowMore } from "~/components/ShowMore";
+import { EmptyState, LoadingView } from "~/components/states";
 import { Button, buttonVariants } from "~/components/ui/button";
 import { UserIdentity } from "~/components/UserIdentity";
 import { useCompetitionScope } from "~/lib/competitionScope";
@@ -88,7 +89,11 @@ function EntriesList() {
           <p className="text-muted-foreground">{m["entry.emptyFiltered"]()}</p>
         )
       ) : (
-        <>
+        <ShowMore
+          shown={page.rows.length}
+          hasMore={page.hasMore}
+          onShowMore={() => setLimit((l) => l + PAGE)}
+        >
           <ul
             aria-label={m["entry.title"]()}
             className="flex flex-col divide-y divide-border rounded-sm border border-border"
@@ -97,8 +102,7 @@ function EntriesList() {
               <EntryRow key={row.entryId} row={row} timeZone={competition.timezone} />
             ))}
           </ul>
-          {page.hasMore && <ShowMore onClick={() => setLimit((l) => l + PAGE)} />}
-        </>
+        </ShowMore>
       )}
     </div>
   );
