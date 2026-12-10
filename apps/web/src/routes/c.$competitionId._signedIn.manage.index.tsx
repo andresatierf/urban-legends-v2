@@ -20,11 +20,12 @@ import {
   detailsError,
   detailsInstants,
 } from "~/components/CompetitionDetailsFields";
-import { StatusBadge } from "~/components/StatusBadge";
 import { Button, buttonVariants } from "~/components/ui/button";
 import { type ScopedCompetition, useCompetitionScope } from "~/lib/competitionScope";
 import { wallTime } from "~/lib/datetime";
 import { toastRefusal } from "~/lib/refusal";
+import { Badge } from "~/components/ui/badge";
+import { statusBadge } from "~/lib/statusBadge";
 
 export const Route = createFileRoute("/c/$competitionId/_signedIn/manage/")({
   component: Lifecycle,
@@ -108,7 +109,7 @@ function DetailsForm({ competition }: { competition: ScopedCompetition }) {
       )}
       {!ended && (
         <div>
-          <Button type="submit" size="lg" disabled={pending}>
+          <Button type="submit" pending={pending}>
             {m["lifecycle.saveDetails"]()}
           </Button>
         </div>
@@ -136,9 +137,9 @@ function LifecycleStatus({ competition }: { competition: ScopedCompetition }) {
         {m["lifecycle.status"]()}
       </h2>
       <div className="flex flex-wrap items-center gap-3">
-        <StatusBadge status={competition.status} />
+        <Badge {...statusBadge("competition", competition.status)} />
         {next !== null && (
-          <Button size="lg" onClick={() => setConfirming(competition.status)}>
+          <Button onClick={() => setConfirming(competition.status)}>
             {m[`lifecycle.action.${next}`]()}
           </Button>
         )}

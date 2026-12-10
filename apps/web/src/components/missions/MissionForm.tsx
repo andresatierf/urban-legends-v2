@@ -200,7 +200,7 @@ export function MissionForm({ initial, timeZone, submitLabel, onSubmit, readOnly
 
       {!readOnly && (
         <div>
-          <Button type="submit" size="lg" disabled={pending}>
+          <Button type="submit" pending={pending}>
             {submitLabel}
           </Button>
         </div>

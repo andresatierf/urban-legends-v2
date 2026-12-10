@@ -3,7 +3,6 @@ import { api } from "@urban-legends/backend/api";
 import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
 import { EmptyState, LoadingView } from "~/components/states";
-import { Badge } from "~/components/ui/badge";
 import { useCompetitionScope } from "~/lib/competitionScope";
 
 export const Route = createFileRoute("/c/$competitionId/standings")({
@@ -46,7 +45,9 @@ function Standings() {
                 {row.name}
               </Link>
               {row.teamId === teamId && (
-                <Badge variant="secondary">{m["standings.yourTeam"]()}</Badge>
+                <span className="text-caption text-muted-foreground">
+                  {m["standings.yourTeam"]()}
+                </span>
               )}
               <span className="text-body tabular-nums">
                 {m["standings.points"]({ count: row.total })}

@@ -307,7 +307,9 @@ describe("the Mission detail", () => {
       const claim = (await (
         await mainSoon()
       ).findByRole("button", { name: "Claim mission" })) as HTMLButtonElement;
-      expect(claim.disabled).toBe(true);
+      // Disabled with a reason: focusable and inert (docs/design/accessibility-web.md#forms).
+      expect(claim.getAttribute("aria-disabled")).toBe("true");
+      expect(claim.disabled).toBe(false);
       expect(claim.getAttribute("aria-describedby")).toBe(main().getByText(reason).id);
     });
   }

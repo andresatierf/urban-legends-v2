@@ -4,7 +4,6 @@ import { getLocale, m } from "@urban-legends/i18n";
 import type { FunctionReturnType } from "convex/server";
 import type { ReactNode } from "react";
 import { EmptyState } from "~/components/states";
-import { Badge } from "~/components/ui/badge";
 import { Button } from "~/components/ui/button";
 import { UserIdentity } from "~/components/UserIdentity";
 import { useCompetitionScope } from "~/lib/competitionScope";
@@ -76,7 +75,9 @@ export function LedgerRow({
               {source}
             </Link>
           )}
-          {row.reversed && <Badge variant="secondary">{m["ledger.reversed"]()}</Badge>}
+          {row.reversed && (
+            <span className="text-caption text-muted-foreground">{m["ledger.reversed"]()}</span>
+          )}
         </div>
         {row.reason !== undefined && <p className="text-body break-words">{row.reason}</p>}
         <span className="text-caption text-muted-foreground">

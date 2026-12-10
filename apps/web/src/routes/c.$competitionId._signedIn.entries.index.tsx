@@ -4,17 +4,14 @@ import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
-import {
-  EntryStatusBadge,
-  FulfilledMark,
-  OccurredAt,
-  PlayerOnly,
-} from "~/components/entries/EntryParts";
+import { FulfilledMark, OccurredAt, PlayerOnly } from "~/components/entries/EntryParts";
 import { useHeldPage } from "~/lib/heldPage";
 import { EmptyState, LoadingView, ShowMore } from "~/components/states";
 import { Button, buttonVariants } from "~/components/ui/button";
 import { UserIdentity } from "~/components/UserIdentity";
 import { useCompetitionScope } from "~/lib/competitionScope";
+import { Badge } from "~/components/ui/badge";
+import { statusBadge } from "~/lib/statusBadge";
 
 export const Route = createFileRoute("/c/$competitionId/_signedIn/entries/")({
   component: () => (
@@ -55,7 +52,7 @@ function EntriesList() {
           <Link
             to="/c/$competitionId/entries/new"
             params={{ competitionId: competition._id }}
-            className={buttonVariants({ size: "lg" })}
+            className={buttonVariants()}
           >
             {m["entry.record"]()}
           </Link>
@@ -117,7 +114,7 @@ function EntryRow({ row, timeZone }: { row: Row; timeZone: string }) {
           {row.tierLabel}
         </Link>
         {/* listForTeam leaves deleted Entries out; the type still names the status. */}
-        {row.status !== "deleted" && <EntryStatusBadge status={row.status} />}
+        {row.status !== "deleted" && <Badge {...statusBadge("entry", row.status)} />}
         <OccurredAt at={row.occurredAt} timeZone={timeZone} />
       </div>
       <ul className="flex flex-wrap gap-x-4 gap-y-1 text-body">

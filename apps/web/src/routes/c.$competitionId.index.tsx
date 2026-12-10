@@ -5,7 +5,6 @@ import { can, nextLifecycleStep } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
 import { type ReactNode, useId } from "react";
-import { StatusBadge } from "~/components/StatusBadge";
 import { CancelRequest, InviteAnswer } from "~/components/teams/JoinActions";
 import { buttonVariants } from "~/components/ui/button";
 import {
@@ -18,6 +17,8 @@ import {
 } from "~/components/ui/card";
 import { type CompetitionScope, useCompetitionScope } from "~/lib/competitionScope";
 import { formatInstant } from "~/lib/datetime";
+import { Badge } from "~/components/ui/badge";
+import { statusBadge } from "~/lib/statusBadge";
 
 export const Route = createFileRoute("/c/$competitionId/")({
   component: Overview,
@@ -37,7 +38,7 @@ function Overview() {
       <header className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-heading font-semibold tracking-tight">{competition.name}</h1>
-          <StatusBadge status={competition.status} />
+          <Badge {...statusBadge("competition", competition.status)} />
         </div>
         <p className="text-muted-foreground">{competition.description}</p>
       </header>

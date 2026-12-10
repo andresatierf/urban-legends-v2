@@ -11,7 +11,6 @@ import { type FormEvent, useId, useState } from "react";
 import { ConfirmDialog } from "~/components/ConfirmDialog";
 import { LoadingView, NotFound, RouteError } from "~/components/states";
 import { type JoinPolicy, TeamFields, teamNameIssue } from "~/components/TeamFields";
-import { Badge } from "~/components/ui/badge";
 import { Button, buttonVariants } from "~/components/ui/button";
 import { DialogActions, FormDialog } from "~/components/ui/dialog";
 import { UserIdentity, userName } from "~/components/UserIdentity";
@@ -121,7 +120,9 @@ function TeamHeading({
     <>
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-heading font-semibold tracking-tight">{team.name}</h1>
-        {deleted && <Badge variant="destructive">{m["teams.deletedGroup"]()}</Badge>}
+        {deleted && (
+          <span className="text-caption text-muted-foreground">{m["teams.deletedGroup"]()}</span>
+        )}
         {!deleted && can(grants, "captainTeam", { teamId }) && (
           <Link
             to="/c/$competitionId/teams/$teamId/requests"
@@ -179,7 +180,7 @@ function TeamActionBar({
         </>
       )}
       {leave === "disband" && (
-        <Button variant="destructive" onClick={() => onConfirm({ kind: "disband" })}>
+        <Button variant="destructive-outline" onClick={() => onConfirm({ kind: "disband" })}>
           {m["teams.disband"]()}
         </Button>
       )}
@@ -189,7 +190,7 @@ function TeamActionBar({
         </Button>
       )}
       {softDelete && (
-        <Button variant="destructive" onClick={() => onConfirm({ kind: "softDelete" })}>
+        <Button variant="destructive-outline" onClick={() => onConfirm({ kind: "softDelete" })}>
           {m["teams.softDelete"]()}
         </Button>
       )}
@@ -220,7 +221,9 @@ function Roster({
           <li key={member.userId} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
             <UserIdentity user={member.user} />
             {member.role === "captain" && (
-              <Badge variant="secondary">{m["teams.role.captain"]()}</Badge>
+              <span className="text-caption text-muted-foreground">
+                {m["teams.role.captain"]()}
+              </span>
             )}
             <span className="ml-auto text-body text-muted-foreground">
               {m["teams.joinedOn"]({ date: at(member.joinedAt) })}

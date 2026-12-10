@@ -62,7 +62,7 @@ export function ReviewActions({ entry }: { entry: Entry }) {
       )}
       {entry.canReject && (
         <Button
-          variant="destructive"
+          variant="destructive-outline"
           onClick={() =>
             setOpened({
               kind: "reject",

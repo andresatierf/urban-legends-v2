@@ -1,16 +1,24 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { api } from "@urban-legends/backend/api";
-import { teamClaimStateText } from "@urban-legends/domain";
+import { type TeamClaimState, teamClaimStateText } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
 import { MissionWindow } from "~/components/missions/PlayerMissionParts";
 import { EmptyState, LoadingView } from "~/components/states";
-import { Badge } from "~/components/ui/badge";
+import { Badge, type BadgeTone } from "~/components/ui/badge";
+import { statusBadge } from "~/lib/statusBadge";
 import { useCompetitionScope } from "~/lib/competitionScope";
 
 export const Route = createFileRoute("/c/$competitionId/missions/")({
   component: MissionsList,
 });
+
+// The Team's claim state on a row, toned by the Badge rule (docs/design/components.md#badge).
+const CLAIM_STATE_TONE = {
+  claimable: "neutral",
+  pending: "info",
+  completed: "success",
+} as const satisfies Record<TeamClaimState["kind"], BadgeTone>;
 
 const nameLink = "truncate font-semibold text-primary underline-offset-4 hover:underline";
 
@@ -58,14 +66,9 @@ function MissionsList() {
                   >
                     {mission.title}
                   </Link>
-                  {mission.status === "closed" && (
-                    <Badge variant="outline">{m["mission.status.closed"]()}</Badge>
-                  )}
+                  {mission.status === "closed" && <Badge {...statusBadge("mission", "closed")} />}
                   {showState && (
-                    <Badge
-                      variant={state.kind === "completed" ? "default" : "secondary"}
-                      data-testid="claim-state"
-                    >
+                    <Badge tone={CLAIM_STATE_TONE[state.kind]} data-testid="claim-state">
                       {teamClaimStateText(state)}
                     </Badge>
                   )}
