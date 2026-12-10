@@ -4,7 +4,7 @@ import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
 import { useLocalSearchParams } from "expo-router";
 import { Image, Text, View } from "react-native";
-import { LoadingView } from "../../../components/LoadingView";
+import { Loading } from "../../../components/Loading";
 
 // One item of Evidence, full size. evidence.url refuses anyone without
 // viewEvidence on the owner's Team, which useQuery throws to the (app)
@@ -13,7 +13,7 @@ export default function EvidenceViewer() {
   const { evidenceId } = useLocalSearchParams<{ evidenceId: string }>();
   const url = useQuery(api.evidence.url, { evidenceId: evidenceId as Id<"evidence"> });
 
-  if (url === undefined) return <LoadingView />;
+  if (url === undefined) return <Loading />;
   return (
     <View className="flex-1 items-center justify-center bg-background p-6">
       {url === null ? (

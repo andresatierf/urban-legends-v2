@@ -8,7 +8,7 @@ import {
   SelectedCompetitionProvider,
   useSelectedCompetition,
 } from "../../competition/SelectedCompetitionProvider";
-import { LoadingView } from "../../components/LoadingView";
+import { Loading } from "../../components/Loading";
 import { useLocale } from "../../i18n/I18nProvider";
 import { usePushBridge, usePushRegistration } from "../../notifications/push";
 import { refusalMessage } from "../../session/refusal";
@@ -30,7 +30,7 @@ export default function SignedInGate() {
       return <SignedIn locale={session.viewer.user.locale} />;
     // Loading, and signed out while the root guard sends the viewer to sign-in.
     default:
-      return <LoadingView />;
+      return <Loading />;
   }
 }
 
@@ -71,9 +71,7 @@ function Provisioning() {
   }, [ensureCurrent]);
 
   return (
-    <LoadingView>
-      {error === undefined ? m["session.settingUp"]() : refusalMessage(error)}
-    </LoadingView>
+    <Loading>{error === undefined ? m["session.settingUp"]() : refusalMessage(error)}</Loading>
   );
 }
 
@@ -91,7 +89,7 @@ function SignOutDeleted() {
     void signOut();
   }, [markAccountDeleted, signOut]);
 
-  return <LoadingView />;
+  return <Loading />;
 }
 
 // Applies the User's stored locale over the device's and the mirror (ADR-0009);

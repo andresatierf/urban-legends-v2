@@ -7,8 +7,8 @@ import { useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { EmptyState } from "../../components/EmptyState";
 import { useHeldPage } from "../../components/heldPage";
-import { InlineRefusal, useInlineRefusal } from "../../components/InlineRefusal";
-import { LoadingView } from "../../components/LoadingView";
+import { InlineAlert, useInlineRefusal } from "../../components/InlineAlert";
+import { Loading } from "../../components/Loading";
 import { ShowMore } from "../../components/ShowMore";
 import { notificationHref } from "../../notifications/href";
 import { relativeTime } from "../../notifications/relativeTime";
@@ -34,7 +34,7 @@ export default function Inbox() {
   const navigate = useNotificationNavigation();
 
   // The (app) gate renders this only for a signed-in User.
-  if (session.state !== "signedIn" || page === undefined) return <LoadingView />;
+  if (session.state !== "signedIn" || page === undefined) return <Loading />;
   if (page.items.length === 0)
     return <EmptyState title={m["inbox.emptyTitle"]()} body={m["inbox.emptyBody"]()} />;
 
@@ -59,7 +59,7 @@ export default function Inbox() {
         >
           <Text className="font-sans font-semibold text-primary">{m["inbox.markAllRead"]()}</Text>
         </Pressable>
-        <InlineRefusal message={message} />
+        <InlineAlert message={message} />
       </View>
       {page.items.map((item) => (
         <InboxRow

@@ -7,10 +7,9 @@ import type { FunctionReturnType } from "convex/server";
 import { Link, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
-import { ActionButton } from "../../../components/ActionButton";
+import { Button, ButtonLink } from "../../../components/Button";
 import { ConfirmSheet } from "../../../components/ConfirmSheet";
-import { LinkButton } from "../../../components/LinkButton";
-import { LoadingView } from "../../../components/LoadingView";
+import { Loading } from "../../../components/Loading";
 import { EvidenceStrip } from "../../../entries/EvidenceThumbnail";
 import { ENTRY_STATUS_LABEL } from "../../../entries/EntryParts";
 import { CLAIM_STATUS_LABEL } from "../../../missions/MissionParts";
@@ -26,7 +25,7 @@ export default function MissionClaim() {
   const { claimId } = useLocalSearchParams<{ claimId: string }>();
   const claim = useQuery(api.missionClaims.get, { claimId: claimId as Id<"missionClaims"> });
 
-  if (claim === undefined) return <LoadingView />;
+  if (claim === undefined) return <Loading />;
   return (
     <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-6 p-6">
       <ClaimHeader claim={claim} />
@@ -160,15 +159,15 @@ function ClaimActions({ claim }: { claim: Claim }) {
   return (
     <>
       {claim.canEdit && (
-        <LinkButton
+        <ButtonLink
           href={{ pathname: "/claims/[claimId]/edit", params: { claimId: claim.claimId } }}
           label={m["missionClaim.edit"]()}
         />
       )}
       {claim.canWithdraw && (
-        <ActionButton
+        <Button
           label={m["missionClaim.withdraw"]()}
-          variant="outline"
+          variant="destructive-outline"
           onPress={() => setConfirming(true)}
         />
       )}

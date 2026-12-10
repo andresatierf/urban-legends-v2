@@ -5,8 +5,8 @@ import { m } from "@urban-legends/i18n";
 import { useMutation } from "convex/react";
 import { useState } from "react";
 import { Text, TextInput, View } from "react-native";
-import { ActionButton } from "../components/ActionButton";
-import { InlineRefusal, useInlineRefusal } from "../components/InlineRefusal";
+import { Button } from "../components/Button";
+import { InlineAlert, useInlineRefusal } from "../components/InlineAlert";
 import { Sheet } from "../components/Sheet";
 
 // A Spectator's side of a JoinRequest, shared by the Teams tab and Home. Each
@@ -27,10 +27,15 @@ export function DecisionButtons({
   return (
     <View className="flex-row gap-2">
       <View className="flex-1">
-        <ActionButton label={m["teams.accept"]()} pending={pending} onPress={onAccept} />
+        <Button label={m["teams.accept"]()} pending={pending} onPress={onAccept} />
       </View>
       <View className="flex-1">
-        <ActionButton label={rejectLabel} variant="outline" pending={pending} onPress={onReject} />
+        <Button
+          label={rejectLabel}
+          variant="destructive-outline"
+          pending={pending}
+          onPress={onReject}
+        />
       </View>
     </View>
   );
@@ -65,7 +70,7 @@ export function InviteActions({
         onAccept={() => void onAccept()}
         onReject={() => void refusal.run(() => reject({ joinRequestId }))}
       />
-      <InlineRefusal message={refusal.message} />
+      <InlineAlert message={refusal.message} />
     </View>
   );
 }
@@ -78,13 +83,13 @@ export function RequestedActions({ joinRequestId }: { joinRequestId: Id<"joinReq
   return (
     <View className="gap-2">
       <Text className="font-sans font-regular text-muted-foreground">{m["teams.requested"]()}</Text>
-      <ActionButton
+      <Button
         label={m["teams.cancelRequest"]()}
         variant="outline"
         pending={refusal.pending}
         onPress={() => void refusal.run(() => cancel({ joinRequestId }))}
       />
-      <InlineRefusal message={refusal.message} />
+      <InlineAlert message={refusal.message} />
     </View>
   );
 }
@@ -111,12 +116,12 @@ export function RequestSheet({
   return (
     <Sheet title={m["teams.requestSheetTitle"]({ team: teamName })} onClose={onClose}>
       <MessageInput value={message} onChangeText={setMessage} />
-      <ActionButton
+      <Button
         label={m["teams.sendRequest"]()}
         pending={refusal.pending}
         onPress={() => void send()}
       />
-      <InlineRefusal message={refusal.message} />
+      <InlineAlert message={refusal.message} />
     </Sheet>
   );
 }

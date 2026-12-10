@@ -3,7 +3,8 @@ import type { DeletedUser } from "@urban-legends/domain";
 import { ENTRY_DESCRIPTION_MAX } from "@urban-legends/domain";
 import { getLocale, m } from "@urban-legends/i18n";
 import { useState } from "react";
-import { Platform, Pressable, Text, TextInput, View } from "react-native";
+import { Platform, Pressable, Text, View } from "react-native";
+import { Field, FieldButton } from "../components/Field";
 import { UserIdentity } from "../components/UserIdentity";
 
 /** What Record Entry and Edit Entry ask for besides the roster and Evidence. */
@@ -43,20 +44,16 @@ export function EntryFields({
       value.occurredAt,
     ),
   };
-  const whenButton = (mode: "date" | "time") => {
-    const label = mode === "date" ? m["entry.date"]() : m["entry.time"]();
-    return (
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${label}, ${shown[mode]}`}
+  const whenButton = (mode: "date" | "time") => (
+    <View className="flex-1">
+      <FieldButton
+        label={mode === "date" ? m["entry.date"]() : m["entry.time"]()}
+        value={shown[mode]}
+        expanded={picking === mode}
         onPress={() => setPicking(picking === mode ? null : mode)}
-        className={`flex-1 gap-1 rounded-lg border bg-card px-4 py-3 ${picking === mode ? "border-primary" : "border-border"}`}
-      >
-        <Text className="font-sans text-body font-regular text-muted-foreground">{label}</Text>
-        <Text className="font-sans font-regular text-card-foreground">{shown[mode]}</Text>
-      </Pressable>
-    );
-  };
+      />
+    </View>
+  );
 
   return (
     <>
@@ -98,16 +95,13 @@ export function EntryFields({
         </Text>
       </View>
 
-      <View className="gap-2">
-        <Text className={fieldLabel}>{m["entry.description"]()}</Text>
-        <TextInput
-          accessibilityLabel={m["entry.description"]()}
-          value={value.description}
-          onChangeText={(description) => set({ description })}
-          multiline
-          className="min-h-20 rounded-lg border border-input bg-background px-3 py-2 font-sans font-regular text-foreground"
-        />
-      </View>
+      <Field
+        label={m["entry.description"]()}
+        limit={ENTRY_DESCRIPTION_MAX}
+        value={value.description}
+        onChangeText={(description) => set({ description })}
+        multiline
+      />
     </>
   );
 }
