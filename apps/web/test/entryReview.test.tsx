@@ -5,6 +5,7 @@ import type { TestBackend } from "@urban-legends/backend/testing";
 import { toast } from "sonner";
 import { afterEach, describe, expect, test } from "vitest";
 import { renderAt } from "./renderAt";
+import { wideViewport } from "./viewport";
 import { ledgerTotal, seedAdmin, seedFixtures, seedReviewer, seedTeam } from "./seed";
 
 // A refusal is shown inline as an alert, never as a toast.
@@ -130,21 +131,24 @@ describe("the review queue", () => {
       seed: seedQueue,
     });
 
-    expect(await mainHeading("Entries")).toBeTruthy();
+    expect(await mainHeading("Review entries")).toBeTruthy();
     await (await mainSoon()).findByRole("list", { name: "Entries to review" });
+    expect(main().getByText("3 waiting, oldest first")).toBeTruthy();
     const rows = queueRows();
     expect(rows).toHaveLength(3);
     const [first, alphas, second] = rows.map((row) => within(row));
     expect(first!.getByText("Bravo")).toBeTruthy();
+    // Queue rows open the item; they carry no review actions.
     expect(first!.getByRole("link", { name: "Regular" }).getAttribute("href")).toBe(
-      `/c/${seeded.c2026}/entries/${seeded.first}`,
+      `/c/${seeded.c2026}/review/entries?entry=${seeded.first}`,
     );
+    expect(first!.queryByRole("button")).toBeNull();
     expect(first!.getByText("Mar 12, 2026, 10:00 AM")).toBeTruthy();
     expect(first!.getByText("1 person")).toBeTruthy();
     expect(first!.getByText("1 image")).toBeTruthy();
     expect(alphas!.getByText("Alpha")).toBeTruthy();
     expect(second!.getByRole("link", { name: "Urban Sports" }).getAttribute("href")).toBe(
-      `/c/${seeded.c2026}/entries/${seeded.second}`,
+      `/c/${seeded.c2026}/review/entries?entry=${seeded.second}`,
     );
     expect(second!.getByText("Mar 10, 2026, 10:00 AM")).toBeTruthy();
     expect(second!.getByText("2 images")).toBeTruthy();
@@ -205,6 +209,110 @@ describe("the review queue", () => {
     fireEvent.click(main().getByRole("button", { name: "Show more" }));
     await waitFor(() => expect(queueRows()).toHaveLength(21));
     expect(main().queryByRole("button", { name: "Show more" })).toBeNull();
+  });
+});
+
+describe("the review pane, from lg up", () => {
+  wideViewport();
+
+  // Bravo's Regular Entry (one image), then Bravo's Urban Sports one (two).
+  async function seedTwo(t: TestBackend) {
+    const world = await seedWorld(t);
+    const first = await recordEntry(t, BRAVO_LEAD, world.c2026, { occurredAt: march(12) });
+    const second = await recordEntry(t, BRAVO_LEAD, world.c2026, {
+      occurredAt: march(10),
+      tier: "urbanSports",
+      images: 2,
+    });
+    return { ...world, first, second };
+  }
+
+  const pane = () => within(main().getByRole("region", { name: /^Regular|^Urban Sports/ }));
+
+  test("shows the oldest Entry beside the queue: its Evidence, facts and ReviewActions", async () => {
+    await renderAt(({ c2026 }: World) => `/c/${c2026}/review/entries`, {
+      as: REVIEWER,
+      seed: seedTwo,
+    });
+
+    await (await mainSoon()).findByRole("list", { name: "Entries to review" });
+    const [first, second] = queueRows().map((row) => within(row));
+    expect(first!.getByRole("link", { name: "Regular" }).getAttribute("aria-current")).toBe("page");
+    expect(second!.getByRole("link", { name: "Urban Sports" }).hasAttribute("aria-current")).toBe(
+      false,
+    );
+
+    expect(await pane().findByRole("button", { name: "Evidence 1 from Bravo Lead" })).toBeTruthy();
+    expect(pane().getByRole("heading", { level: 2, name: "Regular" })).toBeTruthy();
+    const facts = pane();
+    expect(facts.getByText("Team").nextElementSibling?.textContent).toBe("Bravo");
+    expect(facts.getByText("Roster").nextElementSibling?.textContent).toBe("Bravo Lead");
+    expect(facts.getByText("Would award").nextElementSibling?.textContent).toBe("2 points");
+    const actions = within(pane().getByRole("group", { name: "Review" }));
+    expect(actions.getByRole("button", { name: "Approve" })).toBeTruthy();
+    expect(actions.getByRole("button", { name: "Reject" })).toBeTruthy();
+  });
+
+  test("selecting a row shows that Entry", async () => {
+    await renderAt(({ c2026 }: World) => `/c/${c2026}/review/entries`, {
+      as: REVIEWER,
+      seed: seedTwo,
+    });
+
+    await (await mainSoon()).findByRole("list", { name: "Entries to review" });
+    const link = within(queueRows()[1]!).getByRole("link", { name: "Urban Sports" });
+    fireEvent.click(link);
+    expect(await main().findByRole("heading", { level: 2, name: "Urban Sports" })).toBeTruthy();
+    await waitFor(() => expect(link.getAttribute("aria-current")).toBe("page"));
+    expect(await pane().findByRole("button", { name: "Evidence 2 from Bravo Lead" })).toBeTruthy();
+  });
+
+  test("after a decision the next Entry opens and the number left is announced", async () => {
+    const { t, seeded } = await renderAt(({ c2026 }: World) => `/c/${c2026}/review/entries`, {
+      as: REVIEWER,
+      seed: seedTwo,
+    });
+
+    await (await mainSoon()).findByRole("list", { name: "Entries to review" });
+    fireEvent.click(await pane().findByRole("button", { name: "Approve" }));
+    const dialog = within(await screen.findByRole("alertdialog", { name: "Approve this entry?" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Approve" }));
+
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(await main().findByRole("heading", { level: 2, name: "Urban Sports" })).toBeTruthy();
+    await waitFor(() =>
+      expect(screen.getByRole("status").textContent).toBe("Entry approved. 1 left to review."),
+    );
+    expect(queueRows()).toHaveLength(1);
+    expect((await t.run((ctx) => ctx.db.get("entries", seeded.first)))!.status).toBe("approved");
+  });
+});
+
+describe("the review queue on a phone", () => {
+  test("each Entry opens on its own page with ReviewActions and a way back", async () => {
+    const { seeded } = await renderAt(({ c2026 }: World) => `/c/${c2026}/review/entries`, {
+      as: REVIEWER,
+      seed: async (t) => {
+        const world = await seedWorld(t);
+        const first = await recordEntry(t, BRAVO_LEAD, world.c2026, { occurredAt: march(12) });
+        return { ...world, first };
+      },
+    });
+
+    await (await mainSoon()).findByRole("list", { name: "Entries to review" });
+    // The list is the page: no item beside it.
+    expect(main().queryByRole("group", { name: "Review" })).toBeNull();
+
+    fireEvent.click(within(queueRows()[0]!).getByRole("link", { name: "Regular" }));
+    const heading = await main().findByRole("heading", { level: 2, name: "Regular" });
+    expect(main().queryByRole("list", { name: "Entries to review" })).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(heading));
+    expect(await main().findByRole("group", { name: "Review" })).toBeTruthy();
+
+    const back = main().getByRole("link", { name: "Back to the queue" });
+    expect(back.getAttribute("href")).toBe(`/c/${seeded.c2026}/review/entries`);
+    fireEvent.click(back);
+    expect(await main().findByRole("list", { name: "Entries to review" })).toBeTruthy();
   });
 });
 
