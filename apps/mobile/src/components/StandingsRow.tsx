@@ -1,4 +1,5 @@
 import { m } from "@urban-legends/i18n";
+import type { Ref } from "react";
 import { Text, View } from "react-native";
 import { ListRow } from "./ListRow";
 
@@ -9,7 +10,7 @@ export type Standing = { tied: true } | { tied: false; gap: number; rankAbove: n
  * One Team in the Standings (docs/design/components.md#domain-components): its
  * rank, name, a muted "Your team" marker, points and gap, the figures in
  * tabular-nums, as one link stop into the Team's screen. Ties read "tied"
- * instead of a gap.
+ * instead of a gap. `ref` reaches the link, for moving focus to the row.
  */
 export function StandingsRow({
   teamId,
@@ -18,6 +19,7 @@ export function StandingsRow({
   total,
   own,
   standing,
+  ref,
 }: {
   teamId: string;
   rank: number;
@@ -25,6 +27,7 @@ export function StandingsRow({
   total: number;
   own: boolean;
   standing: Standing;
+  ref?: Ref<View>;
 }) {
   const rankText = m["standings.rank"]({ rank });
   const points = m["standings.points"]({ count: total });
@@ -36,6 +39,7 @@ export function StandingsRow({
   return (
     <ListRow
       href={{ pathname: "/teams/[teamId]", params: { teamId } }}
+      ref={ref}
       label={label}
       title={name}
       lead={
