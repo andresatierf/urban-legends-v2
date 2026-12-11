@@ -106,9 +106,11 @@
         "apps/web/src/components/ledger/**",
         "apps/web/src/components/shell/**",
         "apps/web/src/components/ui/drawer.tsx",
+        "apps/web/src/components/review/**",
         "apps/web/src/components/standings/**",
         "apps/web/src/routes/c.$competitionId._signedIn.entries.$entryId.tsx",
         "apps/web/src/routes/c.$competitionId._signedIn.missions.$missionId.claims.$claimId.tsx",
+        "apps/web/src/routes/c.$competitionId._signedIn.review*.tsx",
         "apps/web/src/routes/c.$competitionId.index.tsx",
         "apps/web/src/routes/c.$competitionId.missions.$missionId.tsx",
         "apps/web/src/routes/c.$competitionId._signedIn.manage.ledger.tsx",
@@ -375,12 +377,6 @@
       "files": [
         "apps/web/src/routes/c.$competitionId._signedIn.missions.$missionId.claims.$claimId.tsx"
       ],
-      "rules": {
-        "react/purity": "off"
-      }
-    },
-    {
-      "files": ["apps/web/src/routes/c.$competitionId._signedIn.review.claims.tsx"],
       "rules": {
         "react/purity": "off"
       }

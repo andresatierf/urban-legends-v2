@@ -690,6 +690,37 @@
   "review.reason": "Motivo",
   "review.approved": "Registo aprovado.",
   "review.rejected": "Registo rejeitado.",
+  "review.entriesTitle": "Rever registos",
+  "review.claimsTitle": "Rever pedidos",
+  "review.waiting": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} à espera, o mais antigo primeiro",
+        "countPlural=other": "{count} à espera, os mais antigos primeiro"
+      }
+    }
+  ],
+  "review.left": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{message} Falta {count} por rever.",
+        "countPlural=other": "{message} Faltam {count} por rever."
+      }
+    }
+  ],
+  "review.noneLeft": "{message} Não falta nada por rever.",
+  "review.backToQueue": "Voltar à fila",
+  "review.factTeam": "Equipa",
+  "review.factAward": "Atribuiria",
+  "review.factMission": "Missão",
+  "review.factClaimed": "Pedido",
+  "review.factLinked": "Registos ligados",
+  "review.noEvidence": "Sem provas.",
+  "review.noLinked": "Nenhum",
   "entry.title": "Registos",
   "entry.filter": "Mostrar",
   "entry.filter.all": "Todos",

@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { afterEach, describe, expect, test } from "vitest";
 import { chooseOption, expectInvalidFocus, optionNamesOf } from "./controls";
 import { renderAt } from "./renderAt";
+import { wideViewport } from "./viewport";
 import { ledgerTotal, seedAdmin, seedFixtures, seedReviewer, seedTeam } from "./seed";
 
 // A refusal is shown inline as an alert, never as a toast.
@@ -168,14 +169,16 @@ describe("the claim review queue", () => {
       seed: seedQueue,
     });
 
-    expect(await mainHeading("Claims")).toBeTruthy();
+    expect(await mainHeading("Review claims")).toBeTruthy();
     await (await mainSoon()).findByRole("list", { name: "Claims to review" });
     const rows = queueRows().map((row) => within(row));
     expect(rows).toHaveLength(3);
     const [first, alphas, second] = rows;
+    // Queue rows open the claim; they carry no review actions.
     expect(first!.getByRole("link", { name: "Stairs" }).getAttribute("href")).toBe(
-      `/c/${seeded.c2026}/missions/${seeded.stairs}/claims/${seeded.first}`,
+      `/c/${seeded.c2026}/review/claims?claim=${seeded.first}`,
     );
+    expect(first!.queryByRole("button")).toBeNull();
     expect(first!.getByText("Bravo")).toBeTruthy();
     expect(first!.getByText("1 linked entry")).toBeTruthy();
     expect(first!.getByText("2 images")).toBeTruthy();
@@ -215,6 +218,49 @@ describe("the claim review queue", () => {
     fireEvent.click(main().getByRole("button", { name: "Show more" }));
     await waitFor(() => expect(queueRows()).toHaveLength(21));
     expect(main().queryByRole("button", { name: "Show more" })).toBeNull();
+  });
+});
+
+describe("the claim review pane, from lg up", () => {
+  wideViewport();
+
+  // Bravo claims Stairs with a linked Entry and two images, then Rooftops bare.
+  async function seedTwo(t: TestBackend) {
+    const world = await seedWorld(t);
+    const stairs = await seedMission(t, world, "Stairs");
+    const rooftops = await seedMission(t, world, "Rooftops");
+    const entry = await seedEntry(t, world, world.bravo, STARTS);
+    const first = await claim(t, BRAVO_LEAD, stairs, { images: 2, linkedEntryIds: [entry] });
+    await claim(t, BRAVO_LEAD, rooftops);
+    return { ...world, first };
+  }
+
+  test("shows the oldest claim beside the queue; after a decision the next opens", async () => {
+    const { t, seeded } = await renderAt((s: World) => `/c/${s.c2026}/review/claims`, {
+      as: REVIEWER,
+      seed: seedTwo,
+    });
+
+    await (await mainSoon()).findByRole("list", { name: "Claims to review" });
+    const pane = within(main().getByRole("region", { name: "Stairs" }));
+    expect(await pane.findByRole("button", { name: "Evidence 2" })).toBeTruthy();
+    expect(pane.getByText("Team").nextElementSibling?.textContent).toBe("Bravo");
+    expect(pane.getByRole("link", { name: "Regular" })).toBeTruthy();
+    fireEvent.click(
+      within(pane.getByRole("group", { name: "Review" })).getByRole("button", { name: "Reject" }),
+    );
+    const dialog = within(await screen.findByRole("dialog", { name: "Reject this claim" }));
+    fireEvent.change(dialog.getByLabelText("Reason"), { target: { value: "No proof" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Reject" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(await main().findByRole("heading", { level: 2, name: "Rooftops" })).toBeTruthy();
+    await waitFor(() =>
+      expect(screen.getByRole("status").textContent).toBe("Claim rejected. 1 left to review."),
+    );
+    expect((await t.run((ctx) => ctx.db.get("missionClaims", seeded.first)))!.status).toBe(
+      "rejected",
+    );
   });
 });
 

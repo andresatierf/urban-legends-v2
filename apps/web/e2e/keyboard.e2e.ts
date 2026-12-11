@@ -3,6 +3,7 @@ import {
   acceptRequest,
   createCompetition,
   createTeam,
+  pendingEntry,
   PHONE,
   recordEntry,
   requestToJoin,
@@ -255,5 +256,71 @@ test.describe("standings", () => {
       await expectFocusRing(page, row);
     }
     await page.context().close();
+  });
+});
+
+// The Review queues family's representative route: the Entries queue as a split pane from
+// `lg`, its list and item pages on a phone (docs/design/screens.md#review-queues-split-pane).
+test.describe("review queues", () => {
+  test("the queue keeps focus on the page through selecting, reviewing and phone pages", async ({
+    browser,
+  }) => {
+    test.setTimeout(240_000);
+    const admin = await rolePage(browser, ADMIN_STATE);
+    const player = await rolePage(browser, PLAYER_STATE);
+    const teammate = await rolePage(browser, TEAMMATE_STATE);
+    const { competitionId } = await pendingEntry(
+      { admin, player, teammate },
+      "Keyboard Review Cup",
+    );
+    const queue = `/c/${competitionId}/review/entries`;
+
+    // Phone: the list is the page; Enter on a row opens the item and focuses its heading.
+    const phone = await rolePage(browser, ADMIN_STATE, PHONE);
+    await phone.goto(queue);
+    await settle(phone);
+    const phoneRow = phone.getByRole("list", { name: "Entries to review" }).getByRole("link");
+    await phoneRow.focus();
+    await phone.keyboard.press("Enter");
+    await expect(phone.getByRole("heading", { level: 2 })).toBeFocused();
+    await phone.getByRole("link", { name: "Back to the queue" }).focus();
+    await phone.keyboard.press("Enter");
+    await expect(phoneRow).toBeFocused();
+    await phone.context().close();
+
+    // From lg: the oldest item is shown beside the queue; its row is current and has no actions.
+    await admin.goto(queue);
+    await settle(admin);
+    await expect(admin).toHaveTitle("Review entries · Keyboard Review Cup · Urban Legends");
+    const list = admin.getByRole("list", { name: "Entries to review" });
+    await expect(list.getByRole("link")).toHaveAttribute("aria-current", "page");
+    await expect(list.getByRole("button")).toHaveCount(0);
+    await list.getByRole("link").focus();
+    await admin.keyboard.press("Enter");
+    await expect(list.getByRole("link")).toBeFocused();
+
+    // Approve opens the ConfirmDialog with Cancel focused; Esc returns focus to Approve.
+    const approve = admin
+      .getByRole("group", { name: "Review" })
+      .getByRole("button", { name: "Approve", exact: true });
+    await approve.focus();
+    await admin.keyboard.press("Enter");
+    const dialog = admin.getByRole("alertdialog");
+    await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
+    await admin.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expect(approve).toBeFocused();
+
+    // Confirming from the keyboard: the last item leaves, it says so, and focus stays on the page.
+    await admin.keyboard.press("Enter");
+    await dialog.getByRole("button", { name: "Approve", exact: true }).focus();
+    await admin.keyboard.press("Enter");
+    await expect(dialog).toBeHidden();
+    await expect(admin.getByRole("status").filter({ hasText: "Entry approved." })).toHaveText(
+      "Entry approved. Nothing left to review.",
+    );
+    await expect(admin.getByText("Nothing to review")).toBeVisible();
+    await expectFocusNotOnBody(admin);
+    for (const page of [admin, player, teammate]) await page.context().close();
   });
 });

@@ -152,6 +152,26 @@ export async function fulfil(teammate: Page, competitionId: string, entryId: str
 }
 
 /**
+ * A started Competition named `name` whose Team (the Player captaining, the Teammate
+ * on its roster) has one fully fulfilled, so pending, Entry; returns both ids.
+ */
+export async function pendingEntry(
+  pages: { admin: Page; player: Page; teammate: Page },
+  name: string,
+) {
+  const { admin, player, teammate } = pages;
+  const competitionId = await createCompetition(admin, name);
+  await step(admin, competitionId, "Open registration", "Registration");
+  const teamId = await createTeam(player, competitionId, "Night Owls");
+  await requestToJoin(teammate, competitionId, "Night Owls");
+  await acceptRequest(player, competitionId, teamId);
+  await step(admin, competitionId, "Start", "Active");
+  const entryId = await recordEntry(player, competitionId);
+  await fulfil(teammate, competitionId, entryId);
+  return { competitionId, entryId };
+}
+
+/**
  * The Reviewer approves what `path` shows from its Review group, then waits for
  * `approved`, the toast saying so. `beforeConfirm` reads the confirm dialog first.
  */

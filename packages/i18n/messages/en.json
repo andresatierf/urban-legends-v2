@@ -708,6 +708,37 @@
   "review.reason": "Reason",
   "review.approved": "Entry approved.",
   "review.rejected": "Entry rejected.",
+  "review.entriesTitle": "Review entries",
+  "review.claimsTitle": "Review claims",
+  "review.waiting": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} waiting, oldest first",
+        "countPlural=other": "{count} waiting, oldest first"
+      }
+    }
+  ],
+  "review.left": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{message} {count} left to review.",
+        "countPlural=other": "{message} {count} left to review."
+      }
+    }
+  ],
+  "review.noneLeft": "{message} Nothing left to review.",
+  "review.backToQueue": "Back to the queue",
+  "review.factTeam": "Team",
+  "review.factAward": "Would award",
+  "review.factMission": "Mission",
+  "review.factClaimed": "Claimed",
+  "review.factLinked": "Linked entries",
+  "review.noEvidence": "No evidence.",
+  "review.noLinked": "None",
   "entry.title": "Entries",
   "entry.filter": "Show",
   "entry.filter.all": "All",
