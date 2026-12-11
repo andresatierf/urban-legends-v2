@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { Id } from "@urban-legends/backend/dataModel";
 import type { TestBackend } from "@urban-legends/backend/testing";
 import { describe, expect, test } from "vitest";
+import { visibleText } from "./controls";
 import { renderAt } from "./renderAt";
 import { type SeededNotification, seedFixtures, seedNotifications } from "./seed";
 
@@ -42,7 +43,7 @@ const shellReady = () => screen.findByRole("main");
 const bells = () =>
   [sidebar(), banner()].map((landmark) => landmark.getByRole("link", { name: /^Inbox/ }));
 // The visible count: the rail shows the "Inbox" label before it, the bell the count alone.
-const countOf = (bell: HTMLElement) => bell.textContent?.replace(/^Inbox/, "");
+const countOf = (bell: HTMLElement) => visibleText(bell).replace(/^Inbox/, "");
 
 const EMPTY =
   "No notifications yet. Updates about your teams, entries and competitions show up here.";
@@ -56,8 +57,8 @@ describe("the bell", () => {
     await shellReady();
     await main().findByText(EMPTY);
 
-    for (const bell of bells()) {
-      expect(bell.getAttribute("aria-label")).toBe("Inbox");
+    for (const landmark of [sidebar(), banner()]) {
+      const bell = landmark.getByRole("link", { name: "Inbox" });
       expect(countOf(bell)).toBe("");
     }
   });
@@ -173,9 +174,8 @@ test("Mark all read clears every Competition's unread rows and the bell", async 
 
   await waitFor(() => expect(main().queryByText("Unread")).toBeNull());
   await waitFor(() => {
-    for (const bell of bells()) {
-      expect(countOf(bell)).toBe("");
-      expect(bell.getAttribute("aria-label")).toBe("Inbox");
+    for (const landmark of [sidebar(), banner()]) {
+      expect(countOf(landmark.getByRole("link", { name: "Inbox" }))).toBe("");
     }
   });
   const readAt = await readAts(t, seeded.notificationIds);

@@ -3,6 +3,7 @@ import type { TestBackend } from "@urban-legends/backend/testing";
 import { describe, expect, test } from "vitest";
 import { formatInstant } from "~/lib/datetime";
 import { REMEMBERED_COMPETITION_KEY } from "~/lib/rememberedCompetition";
+import { visibleText } from "./controls";
 import { renderAt } from "./renderAt";
 import { makeDraft, seedAdmin, seedFixtures, seedReviewer } from "./seed";
 
@@ -264,7 +265,7 @@ describe("the frame", () => {
     await atStandings("user_2026_member");
     await screen.findByRole("heading", { name: "Standings" });
 
-    expect(within(sidebar()).getByRole("link", { name: "Inbox" }).textContent).toBe("Inbox");
+    expect(visibleText(within(sidebar()).getByRole("link", { name: "Inbox" }))).toBe("Inbox");
     const bell = within(banner()).getByRole("link", { name: "Inbox" });
     expect(bell.textContent).toBe("");
   });

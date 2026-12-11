@@ -53,3 +53,10 @@ export async function optionNamesOf(trigger: HTMLElement) {
   await waitFor(() => expect(trigger.getAttribute("aria-expanded")).toBe("false"));
   return names;
 }
+
+/** The text on screen: `textContent` without what only a screen reader gets (`sr-only`). */
+export function visibleText(element: Element): string {
+  const copy = element.cloneNode(true) as Element;
+  for (const hidden of copy.querySelectorAll(".sr-only")) hidden.remove();
+  return copy.textContent ?? "";
+}
