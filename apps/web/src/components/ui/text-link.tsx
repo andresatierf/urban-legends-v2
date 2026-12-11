@@ -18,4 +18,4 @@ function TextAnchor({ className, children, ...props }: ComponentProps<"a">) {
 /** A router Link styled as a TextLink; takes `to`, `params` and `search` like `Link`. */
 const TextLink = createLink(TextAnchor);
 
-export { TextLink };
+export { TextLink, textLinkClass };
