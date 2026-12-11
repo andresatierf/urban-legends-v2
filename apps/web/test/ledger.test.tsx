@@ -41,8 +41,15 @@ const MANAGER = "user_2026_creator";
 // jsdom applies no CSS, so the rail and the phone header are both in the DOM:
 // everything is read from the main column.
 const main = () => within(screen.getByRole("main"));
-// The Ledger list alone: Team names also fill the filter's options.
-const listed = () => within(main().getByRole("list", { name: "Points history" }));
+// The Ledger's lists, one per day, each named by its day heading: Team names
+// also fill the filter's options.
+const DAY = /^(Today|Yesterday|[A-Z][a-z]{2}, [A-Z][a-z]{2} \d+)/;
+const dayLists = () => main().queryAllByRole("list", { name: DAY });
+const listedAll = (text: string) => dayLists().flatMap((list) => within(list).queryAllByText(text));
+const listed = () => ({
+  queryAllByText: listedAll,
+  queryByText: (text: string) => listedAll(text)[0] ?? null,
+});
 // The main column itself renders once the Competition's scope has loaded.
 const mainSoon = async () => within(await screen.findByRole("main"));
 
@@ -118,8 +125,8 @@ function seeding({
 
 // The Ledger's rows, read once they have loaded.
 async function ledgerRows() {
-  const list = await (await mainSoon()).findByRole("list", { name: "Points history" });
-  return within(list).getAllByRole("listitem");
+  const lists = await (await mainSoon()).findAllByRole("list", { name: DAY });
+  return lists.flatMap((list) => within(list).getAllByRole("listitem"));
 }
 const rowWith = (rows: HTMLElement[], text: string) => {
   const row = rows.find((item) => within(item).queryByText(text) !== null);
@@ -153,7 +160,9 @@ describe("a Team's Ledger", () => {
     const target = document.getElementById(reversedLink.getAttribute("href")!.slice(1));
     expect(target).toBe(rows[0]);
     const occurredAt = await t.run(async (ctx) => (await ctx.db.get(seeded.penalty))!.occurredAt);
-    expect(penalty!.getByText(formatInstant(occurredAt, TIMEZONE))).toBeTruthy();
+    // Rows show the time only: the day is the heading above them.
+    expect(penalty!.queryByText(formatInstant(occurredAt, TIMEZONE))).toBeNull();
+    expect(main().getByRole("list", { name: "Today" }).contains(rows[1]!)).toBe(true);
 
     expect(second!.getByText("Filler 2")).toBeTruthy();
     expect(second!.getByText("+1")).toBeTruthy();
@@ -162,10 +171,20 @@ describe("a Team's Ledger", () => {
     expect(main().queryByRole("button", { name: "Show more" })).toBeNull();
   });
 
-  test("Show more brings in the older rows", async () => {
+  test("Show more brings in the older rows, under their own day, and focuses the first of them", async () => {
     await renderAt(({ c2026, alpha }: Seeded) => `/c/${c2026}/teams/${alpha}/entries`, {
       as: "user_plain",
-      seed: seeding({ fillers: PAGE }),
+      seed: async (t: TestBackend) => {
+        const seeded = await seeding({ fillers: PAGE })(t);
+        // The two oldest rows, the ones Show more brings in, on Mon 14 Apr 2025.
+        await t.run(async (ctx) => {
+          for (const row of await ctx.db.query("ledger").collect()) {
+            if (row.source.kind === "adjustment" && /^Filler [12]$/.test(row.source.reason))
+              await ctx.db.patch(row._id, { occurredAt: Date.UTC(2025, 3, 14, 12) });
+          }
+        });
+        return seeded;
+      },
     });
 
     expect(await ledgerRows()).toHaveLength(PAGE);
@@ -173,8 +192,10 @@ describe("a Team's Ledger", () => {
 
     fireEvent.click(main().getByRole("button", { name: "Show more" }));
 
-    await waitFor(() => expect(main().getAllByRole("listitem")).toHaveLength(PAGE + 2));
-    expect(main().getByText("Filler 1")).toBeTruthy();
+    const older = within(await main().findByRole("list", { name: "Mon, Apr 14, 2025" }));
+    expect(older.getAllByRole("listitem")).toHaveLength(2);
+    expect(older.getByText("Filler 1")).toBeTruthy();
+    expect(document.activeElement).toBe(older.getAllByRole("listitem")[0]);
     expect(main().queryByRole("button", { name: "Show more" })).toBeNull();
   });
 
@@ -191,7 +212,7 @@ describe("a Team's Ledger", () => {
       `/sign-in?redirect=${encodeURIComponent(`/c/${seeded.c2026}/teams/${seeded.alpha}/entries`)}`,
     );
     expect(main().getByText("Sign in to see this team's points history.")).toBeTruthy();
-    expect(main().queryByRole("list", { name: "Points history" })).toBeNull();
+    expect(dayLists()).toHaveLength(0);
     expect(main().queryByText("Penalty")).toBeNull();
   });
 });
@@ -240,6 +261,51 @@ describe("manage/ledger", () => {
     expect(within(rows[0]!).getByText("Wrong member")).toBeTruthy();
     expect(within(rows[0]!).getByText("Alpha")).toBeTruthy();
     expect(rows.some((row) => within(row).queryByText("Night Owls") !== null)).toBe(true);
+  });
+
+  test("is headed Ledger, titled by the page and the Competition", async () => {
+    await openLedger();
+
+    expect(main().getByRole("heading", { level: 1, name: "Ledger" })).toBeTruthy();
+    expect(document.title).toBe("Ledger · Urban Legends 2026 · Urban Legends");
+  });
+
+  test("groups the rows under day headings, newest first, each with the day's net, and each row shows its time only", async () => {
+    const { t } = await openLedger();
+    // Filler 1 on Mon 14 Apr 2025 at 12:00 UTC (13:00 in Lisbon), Filler 2 yesterday.
+    await t.run(async (ctx) => {
+      for (const row of await ctx.db.query("ledger").collect()) {
+        if (row.reason !== undefined || row.source.kind !== "adjustment") continue;
+        if (row.source.reason === "Filler 1")
+          await ctx.db.patch(row._id, { occurredAt: Date.UTC(2025, 3, 14, 12) });
+        if (row.source.reason === "Filler 2")
+          await ctx.db.patch(row._id, { occurredAt: Date.now() - 24 * 60 * 60 * 1000 });
+      }
+    });
+    await filterTeam("Alpha");
+    await waitFor(() => expect(listed().queryByText("Night Owls")).toBeNull());
+
+    const days = main().getAllByRole("heading", { level: 2 });
+    expect(days.map((day) => day.textContent)).toEqual(["Today", "Yesterday", "Mon, Apr 14, 2025"]);
+    // The penalty and its Reversal cancel out today.
+    expect(within(days[0]!.parentElement!).getByText("Net 0")).toBeTruthy();
+    expect(within(days[1]!.parentElement!).getByText("Net +1")).toBeTruthy();
+    const old = within(main().getByRole("list", { name: "Mon, Apr 14, 2025" }));
+    expect(old.getByText("Filler 1")).toBeTruthy();
+    expect(old.getByText("1:00 PM")).toBeTruthy();
+  });
+
+  test("the Reversals source lists only Reversals, none of them reversible", async () => {
+    await openLedger();
+
+    await filterSource("Reversals");
+    await waitFor(() => expect(listed().queryByText("Filler 1")).toBeNull());
+    const rows = await ledgerRows();
+    expect(rows).not.toHaveLength(0);
+    for (const row of rows) {
+      expect(within(row).getByText(/^Reversal of /)).toBeTruthy();
+      expect(within(row).queryByRole("button", { name: /^Reverse / })).toBeNull();
+    }
   });
 
   test("a manager posts a Team-wide Adjustment, and the row and the Team total update", async () => {
@@ -395,12 +461,17 @@ describe("manage/ledger", () => {
     await waitFor(() => expect(listed().queryByText("Night Owls")).toBeNull());
 
     const filler = rowWith(main().getAllByRole("listitem"), "Filler 2");
-    fireEvent.click(filler.getByRole("button", { name: "Reverse Filler 2, +1 for Alpha" }));
+    const opener = filler.getByRole("button", { name: "Reverse Filler 2, +1 for Alpha" });
+    const fillerRow = opener.closest("li")!;
+    opener.focus();
+    fireEvent.click(opener);
     const dialog = within(await screen.findByRole("dialog", { name: "Reverse this adjustment?" }));
     fireEvent.change(dialog.getByLabelText("Reason"), { target: { value: "Double counted" } });
     fireEvent.click(dialog.getByRole("button", { name: "Reverse" }));
 
     await dialogClosed();
+    // Reverse is gone with the write, so focus stays on its row rather than leaving for the top.
+    await waitFor(() => expect(fillerRow.contains(document.activeElement)).toBe(true));
     expect(await main().findByText("Double counted")).toBeTruthy();
     const rows = main().getAllByRole("listitem");
     expect(within(rows[0]!).getByText("-1")).toBeTruthy();
@@ -496,13 +567,13 @@ describe("manage/ledger", () => {
   test("filters by Team and by source", async () => {
     await openLedger();
 
-    await filterSource("Entry");
+    await filterSource("Entries");
     await waitFor(() => expect(listed().queryByText("Alpha")).toBeNull());
     const entries = main().getAllByRole("listitem");
     expect(entries.length).toBeGreaterThan(0);
     for (const row of entries) expect(within(row).getByText("Regular")).toBeTruthy();
 
-    await filterSource("Adjustment");
+    await filterSource("Adjustments");
     await filterTeam("Alpha");
     await waitFor(() => expect(listed().queryByText("Night Owls")).toBeNull());
     const adjustments = main().getAllByRole("listitem");
@@ -555,7 +626,7 @@ describe("manage/ledger", () => {
     expect(
       await screen.findByRole("heading", { level: 1, name: "You can't open this page" }),
     ).toBeTruthy();
-    expect(screen.queryByRole("list", { name: "Points history" })).toBeNull();
+    expect(screen.queryAllByRole("list", { name: DAY })).toHaveLength(0);
   });
 
   test("an Entry row links to the Entry's detail, not to a path under manage", async () => {
