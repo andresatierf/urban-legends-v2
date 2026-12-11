@@ -262,6 +262,17 @@ describe("creating a Team", () => {
 });
 
 describe("the Team page", () => {
+  test("arriving from the Teams list focuses its h1, which stays focused as the Team loads", async () => {
+    await renderAt(({ c2026 }: Seeded) => `/c/${c2026}/teams`, { seed: seeding() });
+    const link = await (await mainSoon()).findByRole("link", { name: "Alpha" });
+    link.focus();
+    fireEvent.click(link);
+
+    const heading = await screen.findByRole("heading", { level: 1, name: "Alpha" });
+    await waitFor(() => expect(document.activeElement).toBe(heading));
+    expect(main().getByRole("link", { name: "Teams" })).toBeTruthy();
+  });
+
   test("lists the live roster Captain first, each with when they joined", async () => {
     await renderAt(({ c2026, alpha }: Seeded) => `/c/${c2026}/teams/${alpha}`, { seed: seeding() });
 

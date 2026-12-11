@@ -8,7 +8,6 @@ import { BackArrow, DetailPage, Facts, Section } from "~/components/DetailParts"
 import { ListRow, RowList, rowTitleLink } from "~/components/ListRow";
 import { RecordCompletion } from "~/components/missions/RecordCompletion";
 import { MissionWindow } from "~/components/missions/PlayerMissionParts";
-import { PageHeader } from "~/components/PageHeader";
 import { LoadingView, NotFound, RouteError } from "~/components/states";
 import { Badge } from "~/components/ui/badge";
 import { Button, buttonVariants } from "~/components/ui/button";
@@ -33,6 +32,7 @@ type Team = NonNullable<Mission["team"]>;
 function MissionPage() {
   const { competitionId, missionId } = Route.useParams();
   const mission = useScopedMission(missionId);
+  const reasonId = useId();
   const back = (
     <TextLink to="/c/$competitionId/missions" params={{ competitionId }} className="self-start">
       <BackArrow />
@@ -43,14 +43,32 @@ function MissionPage() {
   if (mission === null) return <NotFound />;
   if (mission === undefined) {
     return (
-      <DetailPage back={back} header={<PageHeader title={m["shell.mission"]()} />}>
+      <DetailPage back={back} header={{ title: m["shell.mission"]() }}>
         <LoadingView />
       </DetailPage>
     );
   }
 
   return (
-    <DetailPage back={back} header={<MissionHeader mission={mission} />}>
+    <DetailPage
+      back={back}
+      header={{
+        title: mission.title,
+        badge: mission.status !== "open" && <Badge {...statusBadge("mission", mission.status)} />,
+        meta: (
+          <>
+            <span>{m["mission.points"]({ count: mission.points })}</span> ·{" "}
+            <MissionWindow
+              startsAt={mission.startsAt}
+              endsAt={mission.endsAt}
+              timeZone={mission.timezone}
+            />
+          </>
+        ),
+        action: mission.team !== undefined && <ClaimAction mission={mission} reasonId={reasonId} />,
+      }}
+      controls={<MissionControls mission={mission} reasonId={reasonId} />}
+    >
       <Section title={m["detail.details"]()}>
         <Facts
           facts={[
@@ -78,27 +96,10 @@ function MissionPage() {
   );
 }
 
-// The PageHeader with Claim as its one action for a Player (and why not, under
-// it), then Record completion for a Reviewer.
-function MissionHeader({ mission }: { mission: Mission }) {
-  const reasonId = useId();
+// Under the header: why Claim is disabled, and Record completion for a Reviewer.
+function MissionControls({ mission, reasonId }: { mission: Mission; reasonId: string }) {
   return (
     <>
-      <PageHeader
-        title={mission.title}
-        badge={mission.status !== "open" && <Badge {...statusBadge("mission", mission.status)} />}
-        meta={
-          <>
-            <span>{m["mission.points"]({ count: mission.points })}</span> ·{" "}
-            <MissionWindow
-              startsAt={mission.startsAt}
-              endsAt={mission.endsAt}
-              timeZone={mission.timezone}
-            />
-          </>
-        }
-        action={mission.team !== undefined && <ClaimAction mission={mission} reasonId={reasonId} />}
-      />
       {mission.team !== undefined && mission.claimBlockedBy !== undefined && (
         <p id={reasonId} className="text-body text-muted-foreground">
           {claimBlockedText(mission.claimBlockedBy)}

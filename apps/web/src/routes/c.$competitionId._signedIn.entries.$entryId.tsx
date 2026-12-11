@@ -19,7 +19,6 @@ import {
   Section,
 } from "~/components/DetailParts";
 import { ListRow, RowList } from "~/components/ListRow";
-import { PageHeader } from "~/components/PageHeader";
 import { TextLink } from "~/components/ui/text-link";
 import { ReviewActions } from "~/components/entries/ReviewActions";
 import { LoadingView, NotFound, RouteError } from "~/components/states";
@@ -59,10 +58,7 @@ function EntryPage() {
 
   if (entry === undefined || session.state !== "signedIn") {
     return (
-      <DetailPage
-        back={<BackToList entry={undefined} />}
-        header={<PageHeader title={m["detail.entry"]()} />}
-      >
+      <DetailPage back={<BackToList entry={undefined} />} header={{ title: m["detail.entry"]() }}>
         <LoadingView />
       </DetailPage>
     );
@@ -75,7 +71,13 @@ function EntryPage() {
   return (
     <DetailPage
       back={<BackToList entry={entry} />}
-      header={<EntryHeader entry={entry} own={own} onFulfil={() => setFulfilling(true)} />}
+      header={entryHeader(entry, own, () => setFulfilling(true))}
+      controls={
+        <>
+          <EntryManagement entry={entry} />
+          <ReviewActions entry={entry} />
+        </>
+      }
     >
       <EntryDetails entry={entry} />
       <EntryRoster entry={entry} viewerId={viewerId} />
@@ -96,42 +98,26 @@ function EntryPage() {
   );
 }
 
-// The PageHeader with the viewer's own part as its one action, then the
-// creator's and the Reviewer's controls.
-function EntryHeader({
-  entry,
-  own,
-  onFulfil,
-}: {
-  entry: Entry;
-  own: Participation | undefined;
-  onFulfil: () => void;
-}) {
-  return (
-    <>
-      <PageHeader
-        title={entry.tierLabel}
-        badge={entry.status !== "deleted" && <Badge {...statusBadge("entry", entry.status)} />}
-        meta={
-          <>
-            {entry.teamName} ·{" "}
-            <time dateTime={new Date(entry.occurredAt).toISOString()}>
-              {formatInstant(entry.occurredAt, entry.timezone)}
-            </time>
-          </>
-        }
-        action={
-          own !== undefined && (
-            <Button variant={own.fulfilled ? "secondary" : "default"} onClick={onFulfil}>
-              {own.fulfilled ? m["entry.replaceEvidence"]() : m["entry.fulfil"]()}
-            </Button>
-          )
-        }
-      />
-      <EntryManagement entry={entry} />
-      <ReviewActions entry={entry} />
-    </>
-  );
+// The PageHeader: Tier, status, "Team · when", and the viewer's own part as
+// its one action.
+function entryHeader(entry: Entry, own: Participation | undefined, onFulfil: () => void) {
+  return {
+    title: entry.tierLabel,
+    badge: entry.status !== "deleted" && <Badge {...statusBadge("entry", entry.status)} />,
+    meta: (
+      <>
+        {entry.teamName} ·{" "}
+        <time dateTime={new Date(entry.occurredAt).toISOString()}>
+          {formatInstant(entry.occurredAt, entry.timezone)}
+        </time>
+      </>
+    ),
+    action: own !== undefined && (
+      <Button variant={own.fulfilled ? "secondary" : "default"} onClick={onFulfil}>
+        {own.fulfilled ? m["entry.replaceEvidence"]() : m["entry.fulfil"]()}
+      </Button>
+    ),
+  };
 }
 
 function EntryDetails({ entry }: { entry: Entry }) {

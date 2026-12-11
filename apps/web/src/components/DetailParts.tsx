@@ -1,4 +1,13 @@
-import { type ReactNode, type RefObject, useEffect, useId, useRef, useState } from "react";
+import {
+  type ComponentProps,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useId,
+  useRef,
+  useState,
+} from "react";
+import { PageHeader } from "~/components/PageHeader";
 import { ArrowLeft } from "lucide-react";
 import { formatInstant } from "~/lib/datetime";
 
@@ -9,22 +18,28 @@ import { formatInstant } from "~/lib/datetime";
 
 /**
  * The page column: the back link over the PageHeader and the page's own
- * actions, then the sections.
+ * controls, then the sections. The PageHeader is rendered here, from `header`,
+ * in every state, so the `h1` a route change focused while the page loaded is
+ * the same element once it has: a remounted one would drop focus to <body>.
  */
 export function DetailPage({
   back,
   header,
+  controls,
   children,
 }: {
   back: ReactNode;
-  header: ReactNode;
+  header: ComponentProps<typeof PageHeader>;
+  /** The creator's, member's or Reviewer's controls, under the header. */
+  controls?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 p-6">
       <div className="flex flex-col gap-3">
         {back}
-        {header}
+        <PageHeader {...header} />
+        {controls}
       </div>
       {children}
     </div>

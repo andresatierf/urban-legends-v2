@@ -27,7 +27,6 @@ import {
   useInlineEdit,
 } from "~/components/DetailParts";
 import { ListRow, RowList, rowTitleLink } from "~/components/ListRow";
-import { PageHeader } from "~/components/PageHeader";
 import { IconButton } from "~/components/ui/icon-button";
 import { ClaimReviewActions } from "~/components/missions/ClaimReviewActions";
 import { ClaimNoteField, claimRefusals, useClaimDraft } from "~/components/missions/ClaimNote";
@@ -66,7 +65,7 @@ function ClaimPage() {
 
   if (claim === undefined) {
     return (
-      <DetailPage back={null} header={<PageHeader title={m["missionClaim.heading"]()} />}>
+      <DetailPage back={null} header={{ title: m["missionClaim.heading"]() }}>
         <LoadingView />
       </DetailPage>
     );
@@ -87,13 +86,13 @@ function ClaimPage() {
           {claim.missionTitle}
         </TextLink>
       }
-      header={
+      header={{
+        title: m["missionClaim.heading"](),
+        badge: <Badge {...statusBadge("claim", claim.status)} />,
+        meta: `${claim.teamName} · ${m["missionClaim.claimedAt"]({ date: formatRelative(claim.createdAt, Date.now()) })}`,
+      }}
+      controls={
         <>
-          <PageHeader
-            title={m["missionClaim.heading"]()}
-            badge={<Badge {...statusBadge("claim", claim.status)} />}
-            meta={`${claim.teamName} · ${m["missionClaim.claimedAt"]({ date: formatRelative(claim.createdAt, Date.now()) })}`}
-          />
           <ClaimReviewActions claim={claim} />
           <ClaimManagement claim={claim} timeZone={timeZone} onView={setViewing} />
         </>

@@ -11,7 +11,6 @@ import { type FormEvent, useId, useState } from "react";
 import { ConfirmDialog } from "~/components/ConfirmDialog";
 import { BackArrow, DetailPage, Facts, Section } from "~/components/DetailParts";
 import { ListRow, RowList } from "~/components/ListRow";
-import { PageHeader } from "~/components/PageHeader";
 import { TextLink } from "~/components/ui/text-link";
 import { Tooltip } from "~/components/ui/tooltip";
 import { LoadingView, NotFound, RouteError } from "~/components/states";
@@ -68,7 +67,7 @@ function TeamPage() {
 
   if (team === undefined || points === undefined) {
     return (
-      <DetailPage back={back} header={<PageHeader title={m["shell.team"]()} />}>
+      <DetailPage back={back} header={{ title: m["shell.team"]() }}>
         <LoadingView />
       </DetailPage>
     );
@@ -84,9 +83,13 @@ function TeamPage() {
   return (
     <DetailPage
       back={back}
-      header={
+      header={teamHeader(team, {
+        competitionId,
+        teamId,
+        captain: can(scope.grants, "captainTeam", { teamId }),
+      })}
+      controls={
         <>
-          <TeamHeader team={team} />
           {team.deletedAt !== undefined && (
             <p className="text-body text-muted-foreground">
               {m["teams.deletedOn"]({ date: at(team.deletedAt) })}
@@ -149,39 +152,33 @@ function TeamPage() {
 
 // The name, its deleted flag, its size and policy, and the Captain's way to
 // requests as the header's one action.
-function TeamHeader({ team }: { team: Team }) {
-  const { competitionId, teamId } = Route.useParams();
-  const { grants } = useCompetitionScope();
+function teamHeader(
+  team: Team,
+  { competitionId, teamId, captain }: { competitionId: string; teamId: string; captain: boolean },
+) {
   const deleted = team.deletedAt !== undefined;
-  return (
-    <PageHeader
-      title={team.name}
-      badge={
-        deleted && (
-          <span className="text-caption text-muted-foreground">{m["teams.deletedGroup"]()}</span>
-        )
-      }
-      meta={
-        <>
-          <span>{m["teams.memberCount"]({ count: team.memberCount, max: team.teamSize.max })}</span>
-          {" · "}
-          <span>{m[`teams.joinPolicy.${team.joinPolicy}`]()}</span>
-        </>
-      }
-      action={
-        !deleted &&
-        can(grants, "captainTeam", { teamId }) && (
-          <Link
-            to="/c/$competitionId/teams/$teamId/requests"
-            params={{ competitionId, teamId }}
-            className={buttonVariants({ variant: "secondary" })}
-          >
-            {m["teams.requests"]()}
-          </Link>
-        )
-      }
-    />
-  );
+  return {
+    title: team.name,
+    badge: deleted && (
+      <span className="text-caption text-muted-foreground">{m["teams.deletedGroup"]()}</span>
+    ),
+    meta: (
+      <>
+        <span>{m["teams.memberCount"]({ count: team.memberCount, max: team.teamSize.max })}</span>
+        {" · "}
+        <span>{m[`teams.joinPolicy.${team.joinPolicy}`]()}</span>
+      </>
+    ),
+    action: !deleted && captain && (
+      <Link
+        to="/c/$competitionId/teams/$teamId/requests"
+        params={{ competitionId, teamId }}
+        className={buttonVariants({ variant: "secondary" })}
+      >
+        {m["teams.requests"]()}
+      </Link>
+    ),
+  };
 }
 
 function TeamActionBar({
