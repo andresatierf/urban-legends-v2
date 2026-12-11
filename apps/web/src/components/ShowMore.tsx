@@ -32,10 +32,11 @@ export function ShowMore({
     const before = pending.current;
     if (before === null || shown <= before) return;
     pending.current = null;
-    const rows = list.current
-      ?.querySelector("ul, ol")
-      ?.querySelectorAll<HTMLElement>(":scope > li");
-    const first = rows?.[before];
+    // The rows of every list in it (a Ledger has one per day), not of lists inside a row.
+    const rows = [
+      ...(list.current?.querySelectorAll<HTMLElement>("ul > li, ol > li") ?? []),
+    ].filter((row) => row.parentElement?.closest("li") === null);
+    const first = rows[before];
     if (first !== undefined) {
       const target = first.querySelector<HTMLElement>(FOCUSABLE) ?? first;
       if (target === first) first.tabIndex = -1;
