@@ -117,7 +117,7 @@
   "shell.signIn": "Iniciar sessão",
   "shell.profile": "Perfil",
   "shell.switchCompetition": "Mudar de competição",
-  "shell.switcherCurrent": "Mudar de competição, atual: {name}",
+  "shell.switcherCurrent": "Mudar de competição, atual:",
   "shell.allCompetitions": "Todas as competições",
   "shell.open": "Abertas",
   "shell.past": "Anteriores",
