@@ -295,7 +295,7 @@ describe("reviewing on the Entry detail", () => {
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(await main().findByText("Rejected")).toBeTruthy();
-    expect(main().getByText("Reason: Blurry photos")).toBeTruthy();
+    expect(main().getByText("Blurry photos")).toBeTruthy();
     expect(await entryOf(t, seeded.solo)).toMatchObject({
       status: "rejected",
       rejectionReason: "Blurry photos",

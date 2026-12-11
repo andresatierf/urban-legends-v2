@@ -131,6 +131,12 @@ async function mainHeading(name: string) {
   return main().getByRole("heading", { level: 1, name });
 }
 
+/** The claim page's h1, once the claim has loaded: the h1 renders before it does. */
+async function claimHeading() {
+  await screen.findByRole("heading", { level: 2, name: "History" });
+  return mainHeading("Mission claim");
+}
+
 function queueRows() {
   return within(main().getByRole("list", { name: "Claims to review" })).getAllByRole("listitem");
 }
@@ -241,7 +247,7 @@ describe("reviewing on the claim detail", () => {
 
   test("approving says what it awards, then lands the points", async () => {
     const { t, seeded, mutation } = await renderAt(claimPath, { as: REVIEWER, seed: seedPending });
-    await mainHeading("Mission claim");
+    await claimHeading();
 
     fireEvent.click(within(reviewActions()).getByRole("button", { name: "Approve" }));
     const dialog = within(await screen.findByRole("alertdialog", { name: "Approve this claim?" }));
@@ -264,7 +270,7 @@ describe("reviewing on the claim detail", () => {
 
   test("rejecting needs a reason, which the claim then shows", async () => {
     const { t, seeded, mutation } = await renderAt(claimPath, { as: REVIEWER, seed: seedPending });
-    await mainHeading("Mission claim");
+    await claimHeading();
 
     fireEvent.click(within(reviewActions()).getByRole("button", { name: "Reject" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Reject this claim" }));
@@ -278,7 +284,7 @@ describe("reviewing on the claim detail", () => {
     fireEvent.click(dialog.getByRole("button", { name: "Reject" }));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(await main().findByText("Reason: Only one staircase")).toBeTruthy();
+    expect(await main().findByText("Only one staircase")).toBeTruthy();
     expect(await claimOf(t, seeded.claimId)).toMatchObject({
       status: "rejected",
       rejectionReason: "Only one staircase",
@@ -297,7 +303,7 @@ describe("reviewing on the claim detail", () => {
         return seeded;
       },
     });
-    await mainHeading("Mission claim");
+    await claimHeading();
     expect(within(reviewActions()).queryByRole("button", { name: "Approve" })).toBeNull();
 
     fireEvent.click(within(reviewActions()).getByRole("button", { name: "Reject" }));
@@ -309,13 +315,13 @@ describe("reviewing on the claim detail", () => {
     fireEvent.click(dialog.getByRole("button", { name: "Reject" }));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(await main().findByText("Reason: Wrong town")).toBeTruthy();
+    expect(await main().findByText("Wrong town")).toBeTruthy();
     expect(await ledgerTotal(t, seeded.alpha)).toBe(0);
   });
 
   test("a rejected claim is approved again at the Mission's points", async () => {
     const { t, seeded, mutation } = await renderAt(claimPath, { as: REVIEWER, seed: seedRejected });
-    await mainHeading("Mission claim");
+    await claimHeading();
     expect(within(reviewActions()).queryByRole("button", { name: "Reject" })).toBeNull();
 
     fireEvent.click(within(reviewActions()).getByRole("button", { name: "Approve again" }));
@@ -343,7 +349,7 @@ describe("reviewing on the claim detail", () => {
         return seeded;
       },
     });
-    await mainHeading("Mission claim");
+    await claimHeading();
     fireEvent.click(within(reviewActions()).getByRole("button", { name: "Approve" }));
     const dialog = within(await screen.findByRole("alertdialog", { name: "Approve this claim?" }));
 
@@ -380,7 +386,7 @@ describe("reviewing on the claim detail", () => {
         return seeded;
       },
     });
-    await mainHeading("Mission claim");
+    await claimHeading();
 
     fireEvent.click(within(reviewActions()).getByRole("button", { name: "Approve again" }));
     const confirm = within(
@@ -406,7 +412,7 @@ describe("reviewing on the claim detail", () => {
         return seeded;
       },
     });
-    await mainHeading("Mission claim");
+    await claimHeading();
 
     expect(main().queryByRole("group", { name: "Review" })).toBeNull();
     expect(main().queryByRole("button", { name: "Approve" })).toBeNull();

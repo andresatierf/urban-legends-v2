@@ -94,6 +94,9 @@
     // covers apps/web/** and moves into the web override above.
     {
       "files": [
+        "apps/web/src/components/DetailParts.tsx",
+        "apps/web/src/components/entries/EntryEditing.tsx",
+        "apps/web/src/components/entries/EvidenceViewer.tsx",
         "apps/web/src/components/LanguageToggle.tsx",
         "apps/web/src/components/ListRow.tsx",
         "apps/web/src/components/PageHeader.tsx",
@@ -104,9 +107,13 @@
         "apps/web/src/components/shell/**",
         "apps/web/src/components/ui/drawer.tsx",
         "apps/web/src/components/standings/**",
+        "apps/web/src/routes/c.$competitionId._signedIn.entries.$entryId.tsx",
+        "apps/web/src/routes/c.$competitionId._signedIn.missions.$missionId.claims.$claimId.tsx",
         "apps/web/src/routes/c.$competitionId.index.tsx",
+        "apps/web/src/routes/c.$competitionId.missions.$missionId.tsx",
         "apps/web/src/routes/c.$competitionId.standings.tsx",
-        "apps/web/src/routes/c.$competitionId.teams.index.tsx"
+        "apps/web/src/routes/c.$competitionId.teams.index.tsx",
+        "apps/web/src/routes/c.$competitionId.teams.$teamId.tsx"
       ],
       "rules": { "contracts-web/spacing-scale": "error" }
     },

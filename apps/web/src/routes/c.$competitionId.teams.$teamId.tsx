@@ -9,6 +9,11 @@ import type { FunctionReturnType } from "convex/server";
 import { Ellipsis } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
 import { ConfirmDialog } from "~/components/ConfirmDialog";
+import { BackArrow, DetailPage, Facts, Section } from "~/components/DetailParts";
+import { ListRow, RowList } from "~/components/ListRow";
+import { PageHeader } from "~/components/PageHeader";
+import { TextLink } from "~/components/ui/text-link";
+import { Tooltip } from "~/components/ui/tooltip";
 import { LoadingView, NotFound, RouteError } from "~/components/states";
 import { type JoinPolicy, TeamFields, teamNameIssue } from "~/components/TeamFields";
 import { Button, buttonVariants } from "~/components/ui/button";
@@ -45,6 +50,7 @@ type Confirming =
 // the way to its requests and invites while the Team is live. Every write lands
 // in the live queries, so the page never navigates: a member who leaves stays
 // on it as the public view, and a Team gone for the viewer becomes not-found.
+// Laid out per docs/design/screens.md#detail-pages-one-column.
 function TeamPage() {
   const { competitionId, teamId } = Route.useParams();
   const scope = useCompetitionScope();
@@ -53,8 +59,20 @@ function TeamPage() {
   const points = useQuery(api.standings.forTeam, { teamId: teamId as Id<"teams"> });
   const [confirming, setConfirming] = useState<Confirming | null>(null);
   const [editing, setEditing] = useState(false);
+  const back = (
+    <TextLink to="/c/$competitionId/teams" params={{ competitionId }} className="self-start">
+      <BackArrow />
+      {m["section.teams"]()}
+    </TextLink>
+  );
 
-  if (team === undefined || points === undefined) return <LoadingView />;
+  if (team === undefined || points === undefined) {
+    return (
+      <DetailPage back={back} header={<PageHeader title={m["shell.team"]()} />}>
+        <LoadingView />
+      </DetailPage>
+    );
+  }
   // Ids never cross Competitions: another one's Team is not this one's.
   if (team.competitionId !== competition._id) return <NotFound />;
   const at = (ms: number) => formatInstant(ms, competition.timezone);
@@ -64,20 +82,58 @@ function TeamPage() {
   );
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
-      <header className="flex flex-col gap-2">
-        <TeamHeading team={team} points={points} at={at} />
-        <TeamActionBar
-          actions={actions}
-          onEdit={() => setEditing(true)}
-          onConfirm={setConfirming}
+    <DetailPage
+      back={back}
+      header={
+        <>
+          <TeamHeader team={team} />
+          {team.deletedAt !== undefined && (
+            <p className="text-body text-muted-foreground">
+              {m["teams.deletedOn"]({ date: at(team.deletedAt) })}
+            </p>
+          )}
+          {actions.needed > 0 && (
+            <p className="text-body text-muted-foreground">
+              {m["teams.belowMinimum"]({ min: team.teamSize.min, needed: actions.needed })}
+            </p>
+          )}
+          <TeamActionBar
+            actions={actions}
+            onEdit={() => setEditing(true)}
+            onConfirm={setConfirming}
+          />
+        </>
+      }
+    >
+      <Section title={m["detail.details"]()}>
+        <Facts
+          facts={[
+            points.rank !== undefined && [
+              m["detail.rank"](),
+              m["standings.rank"]({ rank: points.rank }),
+            ],
+            [
+              m["detail.points"](),
+              <span key="total" className="tabular-nums">
+                {m["standings.points"]({ count: points.total })}
+              </span>,
+            ],
+            [
+              m["teams.teamAwards"](),
+              <span key="awards" className="tabular-nums">
+                {m["standings.points"]({ count: points.teamAwards })}
+              </span>,
+            ],
+          ]}
         />
-      </header>
-      {actions.needed > 0 && (
-        <p className="rounded-lg bg-muted px-4 py-3 text-body">
-          {m["teams.belowMinimum"]({ min: team.teamSize.min, needed: actions.needed })}
-        </p>
-      )}
+        <TextLink
+          to="/c/$competitionId/teams/$teamId/entries"
+          params={{ competitionId, teamId }}
+          className="self-start"
+        >
+          {m["teams.ledgerLink"]()}
+        </TextLink>
+      </Section>
       <Roster
         team={team}
         points={points}
@@ -85,68 +141,46 @@ function TeamPage() {
         onPick={actions.edit ? (kind, member) => setConfirming({ kind, member }) : undefined}
       />
       <FormerMembers formerMembers={points.formerMembers} />
-      <p className="flex gap-4 text-body">
-        <span className="text-muted-foreground">{m["teams.teamAwards"]()}</span>
-        <span className="tabular-nums">{m["standings.points"]({ count: points.teamAwards })}</span>
-      </p>
-      <Link
-        to="/c/$competitionId/teams/$teamId/entries"
-        params={{ competitionId, teamId }}
-        className="self-start text-body font-semibold text-primary underline-offset-4 hover:underline"
-      >
-        {m["teams.ledgerLink"]()}
-      </Link>
       <TeamConfirm team={team} confirming={confirming} onClose={() => setConfirming(null)} />
       <EditTeamDialog team={team} open={editing} onClose={() => setEditing(false)} />
-    </div>
+    </DetailPage>
   );
 }
 
-// The name, its deleted flag and the Captain's way to requests, then the
-// Team's size, policy, rank and total.
-function TeamHeading({
-  team,
-  points,
-  at,
-}: {
-  team: Team;
-  points: TeamPoints;
-  at: (ms: number) => string;
-}) {
+// The name, its deleted flag, its size and policy, and the Captain's way to
+// requests as the header's one action.
+function TeamHeader({ team }: { team: Team }) {
   const { competitionId, teamId } = Route.useParams();
   const { grants } = useCompetitionScope();
   const deleted = team.deletedAt !== undefined;
   return (
-    <>
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-heading font-semibold tracking-tight">{team.name}</h1>
-        {deleted && (
+    <PageHeader
+      title={team.name}
+      badge={
+        deleted && (
           <span className="text-caption text-muted-foreground">{m["teams.deletedGroup"]()}</span>
-        )}
-        {!deleted && can(grants, "captainTeam", { teamId }) && (
+        )
+      }
+      meta={
+        <>
+          <span>{m["teams.memberCount"]({ count: team.memberCount, max: team.teamSize.max })}</span>
+          {" · "}
+          <span>{m[`teams.joinPolicy.${team.joinPolicy}`]()}</span>
+        </>
+      }
+      action={
+        !deleted &&
+        can(grants, "captainTeam", { teamId }) && (
           <Link
             to="/c/$competitionId/teams/$teamId/requests"
             params={{ competitionId, teamId }}
-            className={`${buttonVariants({ variant: "outline" })} ml-auto`}
+            className={buttonVariants({ variant: "secondary" })}
           >
             {m["teams.requests"]()}
           </Link>
-        )}
-      </div>
-      <p className="flex gap-4 text-body text-muted-foreground">
-        <span>{m["teams.memberCount"]({ count: team.memberCount, max: team.teamSize.max })}</span>
-        <span>{m[`teams.joinPolicy.${team.joinPolicy}`]()}</span>
-      </p>
-      <p className="flex gap-4 text-body font-semibold">
-        {points.rank !== undefined && <span>{m["standings.rank"]({ rank: points.rank })}</span>}
-        <span>{m["standings.points"]({ count: points.total })}</span>
-      </p>
-      {team.deletedAt !== undefined && (
-        <p className="text-body text-muted-foreground">
-          {m["teams.deletedOn"]({ date: at(team.deletedAt) })}
-        </p>
-      )}
-    </>
+        )
+      }
+    />
   );
 }
 
@@ -165,13 +199,18 @@ function TeamActionBar({
   return (
     <div className="flex flex-wrap items-center gap-2">
       {edit && (
-        <Button variant="outline" onClick={onEdit}>
+        <Button variant="secondary" onClick={onEdit}>
           {m["teams.edit"]()}
         </Button>
       )}
       {leave === "transferFirst" && (
         <>
-          <Button variant="outline" disabled aria-describedby={hintId}>
+          <Button
+            variant="destructive-outline"
+            disabled
+            focusableWhenDisabled
+            aria-describedby={hintId}
+          >
             {m["teams.leave"]()}
           </Button>
           <span id={hintId} className="text-body text-muted-foreground">
@@ -185,7 +224,7 @@ function TeamActionBar({
         </Button>
       )}
       {leave === "leave" && (
-        <Button variant="outline" onClick={() => onConfirm({ kind: "leave" })}>
+        <Button variant="destructive-outline" onClick={() => onConfirm({ kind: "leave" })}>
           {m["teams.leave"]()}
         </Button>
       )}
@@ -212,53 +251,54 @@ function Roster({
 }) {
   const memberPoints = new Map(points.members.map((member) => [member.userId, member.total]));
   return (
-    <section aria-labelledby="team-roster" className="flex flex-col gap-2">
-      <h2 id="team-roster" className="text-title font-semibold">
-        {m["teams.roster"]()}
-      </h2>
-      <ul className="flex flex-col divide-y rounded-lg ring-1 ring-foreground/10">
+    <Section title={m["teams.roster"]()}>
+      <RowList label={m["teams.roster"]()}>
         {team.roster.map((member) => (
-          <li key={member.userId} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
-            <UserIdentity user={member.user} />
-            {member.role === "captain" && (
-              <span className="text-caption text-muted-foreground">
-                {m["teams.role.captain"]()}
+          <ListRow
+            key={member.userId}
+            title={<UserIdentity user={member.user} />}
+            meta={
+              <>
+                {member.role === "captain" && <span>{m["teams.role.captain"]()}</span>}
+                <span>{m["teams.joinedOn"]({ date: at(member.joinedAt) })}</span>
+              </>
+            }
+            actions={
+              <span className="text-body tabular-nums">
+                {m["standings.points"]({ count: memberPoints.get(member.userId) ?? 0 })}
               </span>
-            )}
-            <span className="ml-auto text-body text-muted-foreground">
-              {m["teams.joinedOn"]({ date: at(member.joinedAt) })}
-            </span>
-            <span className="text-body tabular-nums">
-              {m["standings.points"]({ count: memberPoints.get(member.userId) ?? 0 })}
-            </span>
-            {onPick !== undefined && member.role !== "captain" && (
-              <MemberMenu member={member} onPick={(kind) => onPick(kind, member)} />
-            )}
-          </li>
+            }
+            menu={
+              onPick !== undefined &&
+              member.role !== "captain" && (
+                <MemberMenu member={member} onPick={(kind) => onPick(kind, member)} />
+              )
+            }
+          />
         ))}
-      </ul>
-    </section>
+      </RowList>
+    </Section>
   );
 }
 
 function FormerMembers({ formerMembers }: { formerMembers: TeamPoints["formerMembers"] }) {
   if (formerMembers.length === 0) return null;
   return (
-    <section aria-labelledby="team-former" className="flex flex-col gap-2">
-      <h2 id="team-former" className="text-title font-semibold">
-        {m["teams.formerMembers"]()}
-      </h2>
-      <ul className="flex flex-col divide-y rounded-lg ring-1 ring-foreground/10">
+    <Section title={m["teams.formerMembers"]()}>
+      <RowList label={m["teams.formerMembers"]()}>
         {formerMembers.map((former) => (
-          <li key={former.userId} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
-            <UserIdentity user={former.user} />
-            <span className="ml-auto text-body tabular-nums">
-              {m["standings.points"]({ count: former.total })}
-            </span>
-          </li>
+          <ListRow
+            key={former.userId}
+            title={<UserIdentity user={former.user} />}
+            actions={
+              <span className="text-body tabular-nums">
+                {m["standings.points"]({ count: former.total })}
+              </span>
+            }
+          />
         ))}
-      </ul>
-    </section>
+      </RowList>
+    </Section>
   );
 }
 
@@ -271,14 +311,17 @@ function MemberMenu({
   member: RosterMember;
   onPick: (kind: "transfer" | "remove") => void;
 }) {
+  const label = m["teams.memberActions"]({ name: userName(member.user) });
   return (
     <Menu.Root>
-      <Menu.Trigger
-        aria-label={m["teams.memberActions"]({ name: userName(member.user) })}
-        className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
-      >
-        <Ellipsis aria-hidden="true" />
-      </Menu.Trigger>
+      <Tooltip label={label}>
+        <Menu.Trigger
+          aria-label={label}
+          className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
+        >
+          <Ellipsis aria-hidden="true" />
+        </Menu.Trigger>
+      </Tooltip>
       <MenuPopup align="end">
         <MenuItem onClick={() => onPick("transfer")}>{m["teams.transfer"]()}</MenuItem>
         <MenuItem destructive onClick={() => onPick("remove")}>

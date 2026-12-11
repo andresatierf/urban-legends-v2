@@ -577,7 +577,9 @@ describe("Team page actions", () => {
     await openTeam("user_2026_captain", (s) => s.team2026);
 
     const leave = main().getByRole("button", { name: "Leave team" }) as HTMLButtonElement;
-    expect(leave.disabled).toBe(true);
+    // Disabled with a reason: focusable and inert (docs/design/accessibility-web.md#forms).
+    expect(leave.getAttribute("aria-disabled")).toBe("true");
+    expect(leave.disabled).toBe(false);
     const hint = main().getByText("Transfer captaincy first");
     expect(leave.getAttribute("aria-describedby")).toBe(hint.id);
     fireEvent.click(leave);

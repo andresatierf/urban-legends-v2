@@ -1,5 +1,16 @@
 import { expect, test } from "@playwright/test";
-import { createCompetition, PHONE, rolePage, setTheme, settle } from "./journey";
+import {
+  acceptRequest,
+  createCompetition,
+  createTeam,
+  PHONE,
+  recordEntry,
+  requestToJoin,
+  rolePage,
+  setTheme,
+  settle,
+  step,
+} from "./journey";
 import {
   expectFirstInvalidFocused,
   expectFocusNotOnBody,
@@ -9,7 +20,7 @@ import {
   expectRouteChange,
   expectSkipLink,
 } from "./keyboard";
-import { ADMIN_STATE, PLAYER_STATE } from "./storageState";
+import { ADMIN_STATE, PLAYER_STATE, TEAMMATE_STATE } from "./storageState";
 
 // The web keyboard contract (docs/design/accessibility-web.md), one case per assertion
 // with the helpers in e2e/keyboard.ts. A case the app does not pass yet is `fixme`,
@@ -123,5 +134,50 @@ test.describe("forms", () => {
     await page.getByRole("button", { name: "Save details" }).click();
     await expect(page.getByText("Details saved.")).toBeVisible();
     await expectNoShortcut(page, "Alt+T");
+  });
+});
+
+// Detail pages (#280): the representative route is the Entry page.
+test.describe("detail", () => {
+  test("the Entry page: skip link, Fulfil's dialog returns focus, back link lands on the h1", async ({
+    browser,
+  }) => {
+    test.setTimeout(240_000);
+    const admin = await rolePage(browser, ADMIN_STATE);
+    const player = await rolePage(browser, PLAYER_STATE);
+    const teammate = await rolePage(browser, TEAMMATE_STATE);
+    const competitionId = await createCompetition(admin, "Keyboard Detail Cup");
+    await step(admin, competitionId, "Open registration", "Registration");
+    const teamId = await createTeam(player, competitionId, "Keyboard Owls");
+    await requestToJoin(teammate, competitionId, "Keyboard Owls");
+    await acceptRequest(player, competitionId, teamId);
+    await step(admin, competitionId, "Start", "Active");
+    const entryId = await recordEntry(player, competitionId);
+    const entryPath = `/c/${competitionId}/entries/${entryId}`;
+
+    // The Teammate still owes their part: Fulfil is the header's one action.
+    await teammate.goto(entryPath);
+    await settle(teammate);
+    await expectSkipLink(teammate);
+    const fulfil = teammate.locator("main").getByRole("button", { name: "Fulfil", exact: true });
+    await fulfil.focus();
+    await teammate.keyboard.press("Enter");
+    const dialog = teammate.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    await teammate.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expectFocusNotOnBody(teammate);
+    await expect(fulfil).toBeFocused();
+
+    // A Reviewer's back link goes to the Team's page, whose h1 takes focus.
+    await admin.goto(entryPath);
+    await settle(admin);
+    await expectRouteChange(
+      admin,
+      admin.locator("main").getByRole("link", { name: "Keyboard Owls" }),
+      "Keyboard Owls · Keyboard Detail Cup · Urban Legends",
+    );
+
+    for (const page of [admin, player, teammate]) await page.context().close();
   });
 });
