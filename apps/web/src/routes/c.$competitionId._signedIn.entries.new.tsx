@@ -15,8 +15,9 @@ import {
 } from "~/components/entries/EntryFields";
 import { PlayerOnly } from "~/components/entries/EntryParts";
 import { EvidencePicker, type PickedImage } from "~/components/entries/EvidencePicker";
+import { FormActions, FormSection } from "~/components/FormSection";
+import { PageHeader } from "~/components/PageHeader";
 import { LoadingView } from "~/components/states";
-import { Button } from "~/components/ui/button";
 import { Checkbox, CheckboxGroup } from "~/components/ui/checkbox";
 import { Field } from "~/components/ui/field";
 import { InlineAlert } from "~/components/ui/inline-alert";
@@ -35,8 +36,6 @@ export const Route = createFileRoute("/c/$competitionId/_signedIn/entries/new")(
   ),
 });
 
-const heading = "text-heading font-semibold tracking-tight";
-
 function RecordEntryPage() {
   const { competition, teamId } = useCompetitionScope();
   const session = useSession();
@@ -47,8 +46,8 @@ function RecordEntryPage() {
   );
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
-      <h1 className={heading}>{m["entry.record"]()}</h1>
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 p-6">
+      <PageHeader title={m["entry.record"]()} />
       {competition.status !== "active" ? (
         <p className="text-muted-foreground">{m["error.competitionNotActive"]()}</p>
       ) : options === undefined || team === undefined || session.state !== "signedIn" ? (
@@ -148,40 +147,51 @@ function RecordEntryForm({
       onSubmit={(event) => void submit(event)}
       className="flex flex-col gap-6"
     >
-      <TierSelect value={tier} onChange={setTier} tiers={options.tiers} />
+      <FormSection title={m["entry.section.what"]()} reason={m["entry.section.whatReason"]()}>
+        <TierSelect value={tier} onChange={setTier} tiers={options.tiers} />
+        <DescriptionField
+          value={description}
+          onChange={setDescription}
+          error={issues.description}
+        />
+      </FormSection>
 
-      <OccurredAtField
-        value={when}
-        onChange={setWhen}
-        timeZone={competition.timezone}
-        error={issues.when}
-      />
+      <FormSection title={m["entry.section.when"]()} reason={m["entry.section.whenReason"]()}>
+        <OccurredAtField
+          value={when}
+          onChange={setWhen}
+          timeZone={competition.timezone}
+          error={issues.when}
+        />
+      </FormSection>
 
-      <DescriptionField value={description} onChange={setDescription} error={issues.description} />
-
-      <Field label={m["entry.whoTookPart"]()} group>
-        {viewer !== undefined && (
-          <Checkbox checked disabledReason={m["entry.youTakePart"]()}>
-            {m["entry.you"]({ name: userName(viewer.user) })}
-          </Checkbox>
-        )}
-        <CheckboxGroup value={others} onValueChange={(next) => setOthers(next as Id<"users">[])}>
-          {teammates.map((member) => (
-            <Checkbox key={member.userId} value={member.userId}>
-              {userName(member.user)}
+      <FormSection title={m["entry.section.who"]()} reason={m["entry.section.whoReason"]()}>
+        <Field label={m["entry.whoTookPart"]()} group>
+          {viewer !== undefined && (
+            <Checkbox checked disabledReason={m["entry.youTakePart"]()}>
+              {m["entry.you"]({ name: userName(viewer.user) })}
             </Checkbox>
-          ))}
-        </CheckboxGroup>
-      </Field>
+          )}
+          <CheckboxGroup value={others} onValueChange={(next) => setOthers(next as Id<"users">[])}>
+            {teammates.map((member) => (
+              <Checkbox key={member.userId} value={member.userId}>
+                {userName(member.user)}
+              </Checkbox>
+            ))}
+          </CheckboxGroup>
+        </Field>
+      </FormSection>
 
-      <EvidencePicker value={images} onChange={setImages} />
+      <FormSection title={m["entry.section.proof"]()} reason={m["entry.section.proofReason"]()}>
+        <EvidencePicker value={images} onChange={setImages} />
+      </FormSection>
 
-      {error !== null && <InlineAlert focus>{error}</InlineAlert>}
-      <div>
-        <Button type="submit" pending={pending}>
-          {m["entry.record"]()}
-        </Button>
-      </div>
+      <FormActions
+        submit={m["entry.record"]()}
+        pending={pending}
+        cancel={{ to: "/c/$competitionId/entries", params: { competitionId: competition._id } }}
+        alert={error !== null && <InlineAlert focus>{error}</InlineAlert>}
+      />
     </form>
   );
 }

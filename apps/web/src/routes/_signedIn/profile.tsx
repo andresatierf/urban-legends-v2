@@ -4,6 +4,7 @@ import { PUSH_PREFERENCE_CATEGORIES, TIMEZONES } from "@urban-legends/domain";
 import { getLocale, type Locale, m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
 import { useMemo, useState } from "react";
+import { FormSection } from "~/components/FormSection";
 import { PageHeader } from "~/components/PageHeader";
 import { Shell } from "~/components/shell/Shell";
 import { Button } from "~/components/ui/button";
@@ -34,7 +35,7 @@ function Profile() {
 
   return (
     <Shell>
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 p-6">
         <PageHeader title={m["shell.profile"]()} />
         <div className="flex flex-col gap-1">
           <UserIdentity user={user} size="large" />
@@ -42,11 +43,18 @@ function Profile() {
             <p className="text-body text-muted-foreground">{user.email}</p>
           )}
         </div>
-        <TimezoneField timezone={user.timezone} />
-        <LanguageField />
-        <ThemeField />
-        <PushPreferencesField />
-        <div>
+        <FormSection
+          title={m["profile.section.display"]()}
+          reason={m["profile.section.displayReason"]()}
+        >
+          <TimezoneField timezone={user.timezone} />
+          <LanguageField />
+          <ThemeField />
+        </FormSection>
+        <FormSection title={m["pushPreferences.heading"]()} reason={m["pushPreferences.hint"]()}>
+          <PushPreferencesField />
+        </FormSection>
+        <div className="border-t border-border pt-6">
           <Button variant="outline" onClick={() => void signOut()}>
             {m["profile.signOut"]()}
           </Button>
@@ -170,9 +178,9 @@ function PushPreferencesField() {
   };
 
   return (
+    // The section's h2 shows the name; the legend gives it to the group.
     <fieldset className="flex flex-col gap-2">
-      <legend className="mb-2 text-body font-semibold">{m["pushPreferences.heading"]()}</legend>
-      <p className="text-body text-muted-foreground">{m["pushPreferences.hint"]()}</p>
+      <legend className="sr-only">{m["pushPreferences.heading"]()}</legend>
       <InlineAlert focus={refused}>{refused?.text}</InlineAlert>
       <Checkbox checked={allOn} indeterminate={mixed} onCheckedChange={setAll}>
         {m["pushPreferences.all"]()}

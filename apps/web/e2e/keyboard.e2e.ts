@@ -105,15 +105,20 @@ test.describe("forms", () => {
     await expectInsetHighlight(page, page.getByRole("listbox"));
   });
 
-  test.fixme("removing a Tier hands focus forward, never to <body> (#281)", async ({ page }) => {
+  test("removing a Tier hands focus to the next row's Actions, never to <body>", async ({
+    page,
+  }) => {
     const competitionId = await createCompetition(page, "Keyboard Tiers Cup");
     await page.goto(`/c/${competitionId}/manage/configuration`);
     await settle(page);
-    await page
-      .getByRole("button", { name: /^Remove / })
-      .first()
-      .click();
+    const tiers = page.getByRole("region", { name: "Tiers" });
+    const actions = tiers.getByRole("button", { name: /^Actions for / });
+    const next = await actions.nth(1).getAttribute("aria-label");
+    await actions.first().focus();
+    await page.keyboard.press("Enter");
+    await page.getByRole("menuitem", { name: "Remove" }).press("Enter");
     await expectFocusNotOnBody(page);
+    await expect(tiers.getByRole("button", { name: next! })).toBeFocused();
   });
 
   test("Alt+T does nothing, even with a toast up", async ({ page }) => {

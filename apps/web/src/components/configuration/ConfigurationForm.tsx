@@ -129,8 +129,6 @@ function useHandOff() {
   };
 }
 
-type HandOff = ReturnType<typeof useHandOff>;
-
 /** A Tier or Cap row's "Actions for {name}" menu: Move up and down (Tiers only), then Remove. */
 function RowActions({
   name,

@@ -13,8 +13,9 @@ import type { FormEvent } from "react";
 import { EvidencePicker } from "~/components/entries/EvidencePicker";
 import { ClaimNoteField, claimRefusals, useClaimDraft } from "~/components/missions/ClaimNote";
 import { LinkedEntriesPicker } from "~/components/missions/LinkedEntriesPicker";
+import { FormActions, FormSection } from "~/components/FormSection";
+import { PageHeader } from "~/components/PageHeader";
 import { LoadingView, NotFound, RouteError } from "~/components/states";
-import { Button } from "~/components/ui/button";
 import { InlineAlert } from "~/components/ui/inline-alert";
 import { useScopedMission } from "~/lib/scopedMission";
 import { useUploadImage } from "~/lib/uploadImage";
@@ -34,22 +35,26 @@ function ClaimMissionPage() {
   const { missionId } = Route.useParams();
   const mission = useScopedMission(missionId);
 
-  if (mission === undefined) return <LoadingView />;
   if (mission === null) return <NotFound />;
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
-      <header className="flex flex-col gap-1">
-        <h1 className="text-heading font-semibold tracking-tight">{m["mission.claim"]()}</h1>
-        <TextLink
-          to="/c/$competitionId/missions/$missionId"
-          params={{ competitionId: mission.competitionId, missionId: mission.missionId }}
-          className="w-fit"
-        >
-          {mission.title}
-        </TextLink>
-      </header>
-      {mission.canClaim ? (
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 p-6">
+      <PageHeader
+        title={m["mission.claim"]()}
+        meta={
+          mission !== undefined && (
+            <TextLink
+              to="/c/$competitionId/missions/$missionId"
+              params={{ competitionId: mission.competitionId, missionId: mission.missionId }}
+            >
+              {mission.title}
+            </TextLink>
+          )
+        }
+      />
+      {mission === undefined ? (
+        <LoadingView />
+      ) : mission.canClaim ? (
         <ClaimForm mission={mission} />
       ) : (
         mission.claimBlockedBy !== undefined && (
@@ -104,26 +109,44 @@ function ClaimForm({ mission }: { mission: Mission }) {
       onSubmit={(event) => void submit(event)}
       className="flex flex-col gap-6"
     >
-      <ClaimNoteField value={note} onChange={setNote} error={noteError} />
-      <LinkedEntriesPicker
-        competitionId={mission.competitionId}
-        timeZone={mission.timezone}
-        value={linked}
-        onChange={setLinked}
-      />
-      <div className="flex flex-col gap-1">
-        <EvidencePicker value={images} onChange={setImages} />
-        <p className="text-caption text-muted-foreground">
-          {m["missionClaim.tooManyImages"]({ max: CLAIM_EVIDENCE_MAX })}
-        </p>
-      </div>
+      <FormSection
+        title={m["missionClaim.section.what"]()}
+        reason={m["missionClaim.section.whatReason"]()}
+      >
+        <ClaimNoteField value={note} onChange={setNote} error={noteError} />
+      </FormSection>
+      <FormSection
+        title={m["missionClaim.section.entries"]()}
+        reason={m["missionClaim.section.entriesReason"]()}
+      >
+        <LinkedEntriesPicker
+          competitionId={mission.competitionId}
+          timeZone={mission.timezone}
+          value={linked}
+          onChange={setLinked}
+        />
+      </FormSection>
+      <FormSection
+        title={m["missionClaim.section.proof"]()}
+        reason={m["missionClaim.section.proofReason"]()}
+      >
+        <div className="flex flex-col gap-1">
+          <EvidencePicker value={images} onChange={setImages} />
+          <p className="text-caption text-muted-foreground">
+            {m["missionClaim.tooManyImages"]({ max: CLAIM_EVIDENCE_MAX })}
+          </p>
+        </div>
+      </FormSection>
 
-      {error !== null && <InlineAlert focus>{error}</InlineAlert>}
-      <div>
-        <Button type="submit" pending={pending}>
-          {m["mission.claim"]()}
-        </Button>
-      </div>
+      <FormActions
+        submit={m["mission.claim"]()}
+        pending={pending}
+        cancel={{
+          to: "/c/$competitionId/missions/$missionId",
+          params: { competitionId: mission.competitionId, missionId: mission.missionId },
+        }}
+        alert={error !== null && <InlineAlert focus>{error}</InlineAlert>}
+      />
     </form>
   );
 }
