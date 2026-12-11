@@ -980,6 +980,9 @@
   "ledger.reverseRow": "Reverter {source}, {amount} para {subject}",
   "entry.showMore": "Mostrar mais",
   "ledger.showMore": "Mostrar mais",
+  "ledger.today": "Hoje",
+  "ledger.yesterday": "Ontem",
+  "ledger.dayNet": "Saldo {amount}",
   "standings.lead": "A tua equipa está em #{rank}{tie}{behind}.",
   "standings.leadTiedWith": " (empatada com {name})",
   "standings.leadTiedWithMany": [

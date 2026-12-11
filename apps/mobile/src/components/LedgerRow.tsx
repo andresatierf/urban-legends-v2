@@ -4,7 +4,7 @@ import type { FunctionReturnType } from "convex/server";
 import { type Href, Link } from "expo-router";
 import type { Ref } from "react";
 import { Pressable, Text, View } from "react-native";
-import { formatInstant } from "../competition/format";
+import { formatTime } from "../competition/format";
 import { UserIdentity } from "./UserIdentity";
 
 type Row = FunctionReturnType<typeof api.ledger.listForTeam>["rows"][number];
@@ -17,7 +17,7 @@ const SOURCE_NAME = {
 } satisfies Record<Row["sourceKind"], () => string>;
 
 /** A signed amount in the app's locale: "+20", "-5". Amounts are never zero; as on web. */
-function signedAmount(amount: number) {
+export function signedAmount(amount: number) {
   return new Intl.NumberFormat(getLocale(), { signDisplay: "exceptZero" }).format(amount);
 }
 
@@ -37,7 +37,7 @@ function ledgerTarget(href: string | undefined): Href | undefined {
 /**
  * One Ledger row (docs/design/components.md#domain-components): its signed
  * points in tabular-nums, its User or "Team", its source (the label an Entry or
- * Mission gives it), when, and its Basis, the reason it was posted (authored,
+ * Mission gives it), its time (the day is the heading it sits under), and its Basis, the reason it was posted (authored,
  * so never translated). A Reversal reads "Reversal of {source}" with its amount
  * muted; the original it undid shows a muted "Reversed". The row is one stop
  * with a summary label: a link into its source's screen when it has one. Mobile
@@ -87,7 +87,7 @@ function ledgerParts(row: Row, timezone: string): Parts {
   return {
     amount: signedAmount(row.amount),
     source: row.reversal ? m["ledger.reversalOf"]({ source }) : source,
-    when: formatInstant(row.occurredAt, timezone),
+    when: formatTime(row.occurredAt, timezone),
   };
 }
 

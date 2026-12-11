@@ -279,12 +279,6 @@
       }
     },
     {
-      "files": ["apps/mobile/src/teams/TeamLedger.tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off"
-      }
-    },
-    {
       "files": ["apps/mobile/test/claimForm.test.tsx"],
       "rules": {
         "contracts-mobile/no-testid-queries": "off",
@@ -305,12 +299,6 @@
     },
     {
       "files": ["apps/mobile/test/joining.test.tsx"],
-      "rules": {
-        "contracts-mobile/no-testid-queries": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/test/ledger.test.tsx"],
       "rules": {
         "contracts-mobile/no-testid-queries": "off"
       }
