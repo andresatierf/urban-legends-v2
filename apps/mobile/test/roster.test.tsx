@@ -80,7 +80,7 @@ function sent(mutation: Mutation) {
 // The sheet's confirm button shares its label with the control that opened it:
 // once the sheet's header shows, the confirm is the last match.
 async function confirmSheet(screen: Screen, title: string, body: string, confirm: string) {
-  expect(await screen.findByRole("header", { name: title })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: title })).toBeTruthy();
   expect(screen.getByText(body)).toBeTruthy();
   fireEvent.press(screen.getAllByRole("button", { name: confirm }).at(-1)!);
 }
@@ -128,7 +128,7 @@ test("a Captain with others on the Team must transfer captaincy before leaving",
   expect(screen.getByText("Transfer captaincy first")).toBeTruthy();
 
   fireEvent.press(leave);
-  expect(screen.queryByRole("header", { name: "Leave Night Owls?" })).toBeNull();
+  expect(screen.queryByRole("heading", { name: "Leave Night Owls?" })).toBeNull();
   expect(sent(mutation)).not.toContain(getFunctionName(api.teams.leave));
 });
 
@@ -253,7 +253,8 @@ test("the Captain edits the Team's name and join policy", async () => {
 
   fireEvent.press(await screen.findByRole("link", { name: "Edit team" }));
   await waitFor(() => expect(screen.getPathname()).toBe("/team/edit"));
-  const name = await screen.findByLabelText("Name");
+  expect(await screen.findByRole("heading", { name: "Edit team" })).toBeTruthy();
+  const name = screen.getByLabelText("Name");
   expect(name.props.value).toBe("Night Owls");
   expect(screen.getByRole("radio", { name: /Open/ }).props.accessibilityState).toMatchObject({
     checked: true,
@@ -287,11 +288,14 @@ test.each([
   fireEvent.press(screen.getByRole("button", { name: "Save" }));
 
   expect(await screen.findByText("A team name needs 1 to 40 characters.")).toBeTruthy();
+  expect(screen.getByLabelText("Name").props.accessibilityHint).toContain(
+    "A team name needs 1 to 40 characters.",
+  );
   expect(sent(mutation)).not.toContain(getFunctionName(api.teams.update));
   expect(screen.getPathname()).toBe("/team/edit");
 });
 
-test("a name another Team holds is refused inline under Save", async () => {
+test("a name another Team holds is refused inline above Save", async () => {
   const { screen } = await renderAt("/team/edit", {
     as: "user_2026_captain",
     seed: (t) => seedAardvarks(t),

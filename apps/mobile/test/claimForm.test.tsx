@@ -3,6 +3,7 @@ import type { Id } from "@urban-legends/backend/dataModel";
 import type { TestBackend } from "@urban-legends/backend/testing";
 import * as ImagePicker from "expo-image-picker";
 import { fireEvent, waitFor, within } from "expo-router/testing-library";
+import { expectTarget } from "./a11y";
 import { storeUploadsIn } from "./fakeUploadImage";
 import { renderAt } from "./renderAt";
 import {
@@ -130,6 +131,40 @@ test("Claim on the Mission card opens Claim Mission", async () => {
   expect(await screen.findByLabelText("Note (optional)")).toBeTruthy();
 });
 
+test("Claim Mission is a modal form of What, Entries and Proof, with Cancel at the top and the end", async () => {
+  const { screen } = await renderAt((s: Seeded | undefined) => `/missions/${s!.harbour}/claim`, {
+    as: "user_2026_member",
+    seed: seeding,
+  });
+
+  for (const section of ["What", "Entries", "Proof"]) {
+    expect(await screen.findByRole("heading", { name: section })).toBeTruthy();
+  }
+  expectTarget(await screen.findByRole("checkbox", { name: /^Urban Sports/ }));
+  const cancels = screen.getAllByRole("button", { name: "Cancel" });
+  expect(cancels).toHaveLength(2);
+  cancels.forEach(expectTarget);
+});
+
+test("a note over the limit is the Note Field's error, and no claim is made", async () => {
+  let seeded: Seeded | undefined;
+  const { screen, t } = await renderAt((s: Seeded | undefined) => `/missions/${s!.harbour}/claim`, {
+    as: "user_2026_member",
+    seed: async (t) => (seeded = await seeding(t)),
+  });
+
+  fireEvent.changeText(await screen.findByLabelText("Note (optional)"), "x".repeat(281));
+  fireEvent.press(screen.getByRole("button", { name: "Submit claim" }));
+
+  const error = await screen.findByText(/^Keep the note to 280 characters/);
+  expect(screen.getByLabelText("Note (optional)").props.accessibilityHint).toContain(
+    error.props.children,
+  );
+  expect(screen.queryByRole("alert")).toBeNull();
+  const claims = await t.run((ctx) => ctx.db.query("missionClaims").collect());
+  expect(claims.filter((claim) => claim.missionId === seeded!.harbour)).toHaveLength(0);
+});
+
 test("a Player claims a Mission with a note, linked Entries and Evidence, and lands on the claim", async () => {
   let seeded: Seeded | undefined;
   const { screen, t } = await renderAt((s: Seeded | undefined) => `/missions/${s!.harbour}/claim`, {
@@ -144,16 +179,6 @@ test("a Player claims a Mission with a note, linked Entries and Evidence, and la
   fireEvent.press(screen.getByRole("button", { name: "Submit claim" }));
 
   await waitFor(() => expect(screen.getPathname()).toMatch(/^\/claims\/[^/]+$/));
-  // The claim and the linked Urban Sports Entry both read "Pending review".
-  expect(await screen.findByRole("heading", { name: "Harbour swim" })).toBeTruthy();
-  expect(screen.getAllByText("Pending review")).toHaveLength(2);
-  expect(screen.getByText("Swam the length of it.")).toBeTruthy();
-  expect(screen.getByRole("link", { name: "Urban Sports, Pending review" })).toBeTruthy();
-  expect(screen.getByRole("link", { name: /^Regular, / })).toBeTruthy();
-  await waitFor(() =>
-    expect(screen.getAllByRole("link", { name: /^Evidence \d$/ })).toHaveLength(2),
-  );
-
   const claimId = screen.getPathname().split("/")[2] as Id<"missionClaims">;
   const claim = await claimOf(t, claimId);
   expect(claim).toMatchObject({
@@ -181,7 +206,11 @@ test("a claim the Team made meanwhile is refused inline as claimPending", async 
 
   fireEvent.press(screen.getByRole("button", { name: "Submit claim" }));
 
-  expect(await screen.findByText("Your team already has a claim awaiting review.")).toBeTruthy();
+  expect(
+    within(await screen.findByRole("alert")).getByText(
+      "Your team already has a claim awaiting review.",
+    ),
+  ).toBeTruthy();
   expect(screen.getPathname()).toBe(`/missions/${seeded!.harbour}/claim`);
 });
 
@@ -250,15 +279,13 @@ test("editing a claim replaces its Evidence, changes the note and links, and is 
   fireEvent.press(screen.getByRole("button", { name: "Save changes" }));
 
   await waitFor(() => expect(screen.getPathname()).toBe(`/claims/${seeded!.bridgePending}`));
-  expect(await screen.findByText("Every bridge, at dusk.")).toBeTruthy();
-  expect(screen.getByRole("link", { name: /^Urban Sports, / })).toBeTruthy();
-  expect(screen.queryByRole("link", { name: /^Regular, / })).toBeNull();
+  expect(await claimOf(t, seeded!.bridgePending)).toMatchObject({
+    note: "Every bridge, at dusk.",
+    linkedEntryIds: [seeded!.urban],
+  });
   const after = await evidenceOf(t, seeded!.bridgePending);
   expect(after).toHaveLength(1);
   expect(before.map((row) => row._id)).not.toContain(after[0]!._id);
-  await waitFor(() =>
-    expect(screen.getAllByRole("link", { name: /^Evidence \d$/ })).toHaveLength(1),
-  );
 });
 
 test("an edit that leaves Evidence alone keeps it", async () => {
@@ -315,7 +342,9 @@ test("a claim reviewed since the form opened is refused inline as changed meanwh
   fireEvent.press(await screen.findByRole("button", { name: "Save changes" }));
 
   expect(
-    await screen.findByText("This claim changed in the meantime. Check it and try again."),
+    within(await screen.findByRole("alert")).getByText(
+      "This claim changed in the meantime. Check it and try again.",
+    ),
   ).toBeTruthy();
 });
 

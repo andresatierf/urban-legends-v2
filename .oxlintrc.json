@@ -121,80 +121,7 @@
     // Today's violations, one entry per file, by rule. A ticket removes its own entries and never adds
     // any: fix the code instead. Web entries repeat the web plugin list so their jsx-a11y "off" applies.
     {
-      "files": ["apps/mobile/src/app/(app)/(tabs)/entries.tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off"
-      }
-    },
-    {
       "files": ["apps/mobile/src/app/(app)/(tabs)/index.tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/src/app/(app)/(tabs)/missions.tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/src/app/(app)/(tabs)/teams.tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/src/app/(app)/claims/\\[claimId\\]/edit.tsx"],
-      "rules": {
-        "react/refs": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/src/app/(app)/entries/\\[entryId\\]/edit.tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/src/app/(app)/entries/\\[entryId\\]/fulfil.tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/src/app/(app)/inbox.tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off",
-        "react/purity": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/src/app/(app)/missions/\\[missionId\\]/claim.tsx"],
-      "rules": {
-        "react/refs": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/src/app/(app)/profile.tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/src/app/(app)/settings.tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/src/app/(app)/switch-competition.tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/src/app/(app)/teams/new.tsx"],
       "rules": {
         "contracts-mobile/no-accessibility-props": "off"
       }
@@ -218,12 +145,6 @@
       }
     },
     {
-      "files": ["apps/mobile/src/components/Sheet.tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off"
-      }
-    },
-    {
       "files": ["apps/mobile/src/components/ShowMore.tsx"],
       "rules": {
         "contracts-mobile/no-accessibility-props": "off"
@@ -242,25 +163,6 @@
       }
     },
     {
-      "files": ["apps/mobile/src/entries/EntryFields.tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off",
-        "react/purity": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/src/entries/EvidencePicker.tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/src/missions/ClaimForm.tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off"
-      }
-    },
-    {
       "files": ["apps/mobile/src/notifications/push.ts"],
       "rules": {
         "react/refs": "off"
@@ -273,19 +175,6 @@
       }
     },
     {
-      "files": ["apps/mobile/src/teams/TeamFields.tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/test/claimForm.test.tsx"],
-      "rules": {
-        "contracts-mobile/no-testid-queries": "off",
-        "eslint/no-unused-vars": "off"
-      }
-    },
-    {
       "files": ["apps/mobile/test/entries.test.tsx"],
       "rules": {
         "contracts-mobile/no-testid-queries": "off"
@@ -293,31 +182,6 @@
     },
     {
       "files": ["apps/mobile/test/joining.test.tsx"],
-      "rules": {
-        "contracts-mobile/no-testid-queries": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/test/missions.test.tsx"],
-      "rules": {
-        "contracts-mobile/no-testid-queries": "off",
-        "eslint/no-unused-vars": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/test/profile.test.tsx"],
-      "rules": {
-        "contracts-mobile/no-testid-queries": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/test/push.test.tsx"],
-      "rules": {
-        "contracts-mobile/no-testid-queries": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/test/recordEntry.test.tsx"],
       "rules": {
         "contracts-mobile/no-testid-queries": "off"
       }

@@ -10,6 +10,7 @@ import {
 } from "../../competition/SelectedCompetitionProvider";
 import { Button } from "../../components/Button";
 import { InlineAlert } from "../../components/InlineAlert";
+import { HeaderCancel } from "../../forms/Form";
 import { Loading } from "../../components/Loading";
 import { useLocale } from "../../i18n/I18nProvider";
 import { usePushBridge, usePushRegistration } from "../../notifications/push";
@@ -119,23 +120,24 @@ function ShellNavigator() {
   usePushBridge();
   const { competition } = useSelectedCompetition();
   const pushed = { headerShown: true, ...useHeaderOptions() };
+  // A page form: a modal screen with Cancel at the top left.
+  const form = { ...pushed, presentation: "modal" as const, headerLeft: () => <HeaderCancel /> };
+  // A dialog-sized form: a Sheet over the screen it was opened from.
+  const sheet = { presentation: "transparentModal" as const, animation: "none" as const };
 
   return (
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Protected guard={competition !== null}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="entries/[entryId]" options={{ ...pushed, title: m["shell.entry"]() }} />
-        <Stack.Screen
-          name="entries/new"
-          options={{ ...pushed, presentation: "modal", title: m["entry.record"]() }}
-        />
+        <Stack.Screen name="entries/new" options={{ ...form, title: m["entry.record"]() }} />
         <Stack.Screen
           name="entries/[entryId]/fulfil"
-          options={{ ...pushed, presentation: "modal", title: m["shell.fulfilParticipation"]() }}
+          options={{ ...form, title: m["shell.fulfilParticipation"]() }}
         />
         <Stack.Screen
           name="entries/[entryId]/edit"
-          options={{ ...pushed, presentation: "modal", title: m["entry.editTitle"]() }}
+          options={{ ...form, title: m["entry.editTitle"]() }}
         />
         <Stack.Screen
           name="evidence/[evidenceId]"
@@ -147,7 +149,7 @@ function ShellNavigator() {
         />
         <Stack.Screen
           name="missions/[missionId]/claim"
-          options={{ ...pushed, presentation: "modal", title: m["mission.claim"]() }}
+          options={{ ...form, title: m["mission.claim"]() }}
         />
         <Stack.Screen
           name="claims/[claimId]"
@@ -155,17 +157,11 @@ function ShellNavigator() {
         />
         <Stack.Screen
           name="claims/[claimId]/edit"
-          options={{ ...pushed, presentation: "modal", title: m["missionClaim.edit"]() }}
+          options={{ ...form, title: m["missionClaim.edit"]() }}
         />
         <Stack.Screen name="teams/[teamId]" options={{ ...pushed, title: m["shell.team"]() }} />
-        <Stack.Screen
-          name="teams/new"
-          options={{ ...pushed, presentation: "modal", title: m["teams.newTitle"]() }}
-        />
-        <Stack.Screen
-          name="team/edit"
-          options={{ ...pushed, presentation: "modal", title: m["teams.edit"]() }}
-        />
+        <Stack.Screen name="teams/new" options={sheet} />
+        <Stack.Screen name="team/edit" options={sheet} />
       </Stack.Protected>
       <Stack.Protected guard={competition === null}>
         <Stack.Screen name="no-competition" />

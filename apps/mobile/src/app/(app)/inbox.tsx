@@ -4,10 +4,12 @@ import { getLocale, m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { type Ref, useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
-import { EmptyState } from "../../components/EmptyState";
+import { ScrollView, View } from "react-native";
+import { announce } from "../../a11y/announce";
+import { Button } from "../../components/Button";
 import { useHeldPage } from "../../components/heldPage";
 import { InlineAlert, useInlineRefusal } from "../../components/InlineAlert";
+import { ListEmpty, ListRow, RowList, RowMeta } from "../../components/ListRow";
 import { Loading } from "../../components/Loading";
 import { ShowMore, useShownRows } from "../../components/ShowMore";
 import { notificationHref } from "../../notifications/href";
@@ -20,27 +22,23 @@ type Item = Page["items"][number];
 
 const PAGE_SIZE = 20;
 
-// Every Competition's notifications, newest first. A ScrollView rather than a
-// FlatList: the page is bounded, and FlatList's windowing renders only the first
-// ten rows under jest.
+// Every Competition's notifications, newest first, flat (docs/design/screens.md#lists).
+// A ScrollView rather than a FlatList: the page is bounded, and FlatList's
+// windowing renders only the first ten rows under jest.
 export default function Inbox() {
   const session = useSession();
   const [limit, setLimit] = useState(PAGE_SIZE);
+  // Relative times are read against when the Inbox opened.
+  const [now] = useState(Date.now);
   const page = useHeldPage(useQuery(api.notifications.list, { limit }));
   const rows = useShownRows(page, (loaded) => loaded.items);
-
-  const markRead = useMutation(api.notifications.markRead);
-  const markAllRead = useMutation(api.notifications.markAllRead);
-  const { message, pending, run } = useInlineRefusal();
   const navigate = useNotificationNavigation();
+  const markRead = useMutation(api.notifications.markRead);
 
   // The (app) gate renders this only for a signed-in User.
   if (session.state !== "signedIn" || page === undefined) return <Loading />;
-  if (page.items.length === 0)
-    return <EmptyState title={m["inbox.emptyTitle"]()} body={m["inbox.emptyBody"]()} />;
 
   const { timezone } = session.viewer.user;
-  const now = Date.now();
 
   // A refused markRead still navigates, as a push tap does: a tap always lands.
   const open = async (item: Item) => {
@@ -49,81 +47,93 @@ export default function Inbox() {
   };
 
   return (
-    <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-3 p-6">
-      <View className="items-end gap-2">
-        <Pressable
-          accessibilityRole="button"
-          accessibilityState={{ disabled: pending }}
-          disabled={pending}
-          onPress={() => void run(() => markAllRead({}))}
-          hitSlop={8}
-        >
-          <Text className="font-sans font-semibold text-primary">{m["inbox.markAllRead"]()}</Text>
-        </Pressable>
-        <InlineAlert message={message} />
-      </View>
-      {page.items.map((item, index) => (
-        <InboxRow
-          key={item._id}
-          ref={rows.rowRef(index)}
-          item={item}
-          now={now}
-          timezone={timezone}
-          onPress={() => void open(item)}
-        />
-      ))}
-      <ShowMore
-        rows={rows}
-        hasMore={page.hasMore}
-        label={m["inbox.showMore"]()}
-        onPress={() => setLimit((current) => current + PAGE_SIZE)}
-      />
+    <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-4 p-4">
+      {page.items.length === 0 ? (
+        <ListEmpty sentence={m["inbox.none"]()} />
+      ) : (
+        <>
+          <MarkAllRead />
+          <RowList>
+            {page.items.map((item, index) => (
+              <InboxRow
+                key={item._id}
+                ref={rows.rowRef(index)}
+                item={item}
+                when={relativeTime(item._creationTime, now, timezone)}
+                onPress={() => void open(item)}
+              />
+            ))}
+          </RowList>
+          <ShowMore
+            rows={rows}
+            hasMore={page.hasMore}
+            label={m["list.showMore"]()}
+            onPress={() => setLimit((current) => current + PAGE_SIZE)}
+          />
+        </>
+      )}
     </ScrollView>
   );
 }
 
+// A one-click action: its refusal shows above the list and takes focus; its success is announced.
+function MarkAllRead() {
+  const markAllRead = useMutation(api.notifications.markAllRead);
+  const { message, pending, run } = useInlineRefusal();
+
+  const markAll = async () => {
+    if (await run(() => markAllRead({}))) announce(m["inbox.allMarkedRead"]());
+  };
+
+  return (
+    <>
+      <InlineAlert message={message} />
+      <Button
+        label={m["inbox.markAllRead"]()}
+        variant="outline"
+        pending={pending}
+        onPress={() => void markAll()}
+      />
+    </>
+  );
+}
+
+// One notification: its title and text, its Competition and when, and a dot while unread.
 function InboxRow({
   item,
-  now,
-  timezone,
+  when,
   onPress,
   ref,
 }: {
   item: Item;
-  now: number;
-  timezone: string | undefined;
+  when: string;
   onPress: () => void;
-  ref?: Ref<View>;
+  ref?: Ref<View | null>;
 }) {
   const { title, body } = notificationText(item.event, item.names, { locale: getLocale() });
+  const unread = item.readAt === undefined;
+  const context = [item.names.competition, when].filter((part) => part !== undefined);
+  const label = [title, body, ...context, unread ? m["inbox.unread"]() : undefined]
+    .filter((part) => part !== undefined)
+    .join(", ");
 
   return (
-    <Pressable
+    <ListRow
       ref={ref}
-      accessibilityRole="button"
       onPress={onPress}
-      className="flex-row gap-3 rounded-lg border border-border bg-card p-4"
-    >
-      <View className="flex-1 gap-1">
-        <Text className="font-sans font-semibold text-card-foreground">{title}</Text>
-        <Text className="font-sans font-regular text-muted-foreground">{body}</Text>
-        <View className="flex-row flex-wrap gap-x-2">
-          {item.names.competition !== undefined && (
-            <Text className="font-sans text-body font-regular text-muted-foreground">
-              {item.names.competition}
-            </Text>
-          )}
-          <Text className="font-sans text-body font-regular text-muted-foreground">
-            {relativeTime(item._creationTime, now, timezone)}
-          </Text>
-        </View>
-      </View>
-      {item.readAt === undefined && (
-        <View
-          accessibilityLabel={m["inbox.unread"]()}
-          className="mt-1 size-2.5 rounded-full bg-primary"
-        />
-      )}
-    </Pressable>
+      label={label}
+      title={title}
+      meta={
+        <>
+          <RowMeta>{body}</RowMeta>
+          <RowMeta>{context.join(" · ")}</RowMeta>
+        </>
+      }
+      trailing={unread ? <UnreadDot /> : undefined}
+    />
   );
+}
+
+function UnreadDot() {
+  return <View aria-hidden className="mt-1.5 size-2.5 rounded-full bg-primary" />;
 }

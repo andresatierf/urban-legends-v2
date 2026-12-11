@@ -82,9 +82,9 @@ function stintsOf(t: TestBackend, userId: Id<"users">) {
   );
 }
 
-async function teamRow(screen: Screen, t: TestBackend, name: string) {
-  const teamId = await teamNamed(t, name);
-  return within(await screen.findByTestId(`team-row-${teamId}`));
+// A Team's row link on the Teams tab, which holds what describes the Team.
+async function teamRow(screen: Screen, name: string) {
+  return within(await screen.findByRole("link", { name: new RegExp(`^${name},`) }));
 }
 
 beforeEach(() => {
@@ -93,29 +93,24 @@ beforeEach(() => {
 
 // --- Teams tab ---
 
-test("the Teams tab offers a Spectator Request to join on an open Team with room", async () => {
-  const { screen, t } = await renderAt("/teams", {
-    as: "user_fresh",
-    seed: (t) => seedSpectator(t),
-  });
+test("the Teams tab offers a Spectator Request to join, named by the Team, on an open Team with room", async () => {
+  const { screen } = await renderAt("/teams", { as: "user_fresh", seed: (t) => seedSpectator(t) });
 
-  const row = await teamRow(screen, t, "Night Owls");
-  expect(row.getByRole("button", { name: "Request to join" })).toBeTruthy();
+  const request = await screen.findByRole("button", { name: "Request to join Night Owls" });
+  expect(within(request).getByText("Request to join")).toBeTruthy();
+  expectTarget(request);
 });
 
 test("a closed Team shows its Invite only label once and no Request to join", async () => {
-  const { screen, t } = await renderAt("/teams", {
-    as: "user_fresh",
-    seed: (t) => seedSpectator(t),
-  });
+  const { screen } = await renderAt("/teams", { as: "user_fresh", seed: (t) => seedSpectator(t) });
 
-  const row = await teamRow(screen, t, "Aardvarks");
-  expect(row.getAllByText("Invite only")).toHaveLength(1);
-  expect(row.queryByRole("button", { name: "Request to join" })).toBeNull();
+  const row = await teamRow(screen, "Aardvarks");
+  expect(row.getAllByText(/Invite only/)).toHaveLength(1);
+  expect(screen.queryByRole("button", { name: "Request to join Aardvarks" })).toBeNull();
 });
 
 test("a Team the Spectator has asked to join shows Requested and Cancel request", async () => {
-  const { screen, t } = await renderAt("/teams", {
+  const { screen } = await renderAt("/teams", {
     as: "user_fresh",
     seed: async (t) => {
       await seedSpectator(t);
@@ -123,14 +118,13 @@ test("a Team the Spectator has asked to join shows Requested and Cancel request"
     },
   });
 
-  const row = await teamRow(screen, t, "Night Owls");
-  expect(row.getByText("Requested")).toBeTruthy();
-  expect(row.getByRole("button", { name: "Cancel request" })).toBeTruthy();
-  expect(row.queryByRole("button", { name: "Request to join" })).toBeNull();
+  expect(await screen.findByRole("button", { name: "Cancel request to Night Owls" })).toBeTruthy();
+  expect(screen.getByText("Requested")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Request to join Night Owls" })).toBeNull();
 });
 
 test("a Team that invited the Spectator shows its message with Accept and Decline", async () => {
-  const { screen, t } = await renderAt("/teams", {
+  const { screen } = await renderAt("/teams", {
     as: "user_fresh",
     seed: async (t) => {
       await seedSpectator(t);
@@ -145,14 +139,14 @@ test("a Team that invited the Spectator shows its message with Accept and Declin
     },
   });
 
-  const row = await teamRow(screen, t, "Night Owls");
-  expect(row.getByText("Come run with us")).toBeTruthy();
-  expect(row.getByRole("button", { name: "Accept" })).toBeTruthy();
-  expect(row.getByRole("button", { name: "Decline" })).toBeTruthy();
+  expect(await screen.findByText("Come run with us")).toBeTruthy();
+  const accept = screen.getByRole("button", { name: "Accept invite from Night Owls" });
+  expect(within(accept).getByText("Accept")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Decline invite from Night Owls" })).toBeTruthy();
 });
 
 test("a Team that rejected the Spectator's request shows Rejected and no Request to join", async () => {
-  const { screen, t } = await renderAt("/teams", {
+  const { screen } = await renderAt("/teams", {
     as: "user_fresh",
     seed: async (t) => {
       await seedSpectator(t);
@@ -161,21 +155,21 @@ test("a Team that rejected the Spectator's request shows Rejected and no Request
     },
   });
 
-  const row = await teamRow(screen, t, "Night Owls");
-  expect(row.getByText("Rejected")).toBeTruthy();
-  expect(row.queryByRole("button", { name: "Request to join" })).toBeNull();
+  const row = await teamRow(screen, "Night Owls");
+  expect(row.getByText(/Rejected/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Request to join Night Owls" })).toBeNull();
 });
 
 test("a full open Team shows Full and no Request to join", async () => {
-  const { screen, t } = await renderAt("/teams", {
+  const { screen } = await renderAt("/teams", {
     as: "user_fresh",
     seed: async (t) => seedBeavers(t, await seedSpectator(t), 4),
   });
 
-  const row = await teamRow(screen, t, "Beavers");
-  expect(row.getByText("5 / 5")).toBeTruthy();
-  expect(row.getByText("Full")).toBeTruthy();
-  expect(row.queryByRole("button", { name: "Request to join" })).toBeNull();
+  const row = await teamRow(screen, "Beavers");
+  expect(row.getByText(/5 \/ 5/)).toBeTruthy();
+  expect(row.getByText(/Full/)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Request to join Beavers" })).toBeNull();
 });
 
 test("once registration has closed, no row offers a way to join", async () => {
@@ -200,8 +194,14 @@ test("once registration has closed, no row offers a way to join", async () => {
     },
   });
 
-  expect(await screen.findByRole("link", { name: /Crows/ })).toBeTruthy();
-  for (const name of ["Request to join", "Accept", "Decline", "Cancel request"]) {
+  expect(await screen.findByRole("link", { name: /^Crows/ })).toBeTruthy();
+  for (const name of [
+    "Request to join Night Owls",
+    "Cancel request to Night Owls",
+    "Accept invite from Beavers",
+    "Decline invite from Beavers",
+    "Request to join Crows",
+  ]) {
     expect(screen.queryByRole("button", { name })).toBeNull();
   }
 });
@@ -212,13 +212,12 @@ test("Request to join opens a sheet whose Send request writes the request and fl
     seed: (t) => seedSpectator(t),
   });
 
-  const row = await teamRow(screen, t, "Night Owls");
-  fireEvent.press(row.getByRole("button", { name: "Request to join" }));
-  expect(await screen.findByRole("header", { name: "Request to join Night Owls" })).toBeTruthy();
+  fireEvent.press(await screen.findByRole("button", { name: "Request to join Night Owls" }));
+  expect(await screen.findByRole("heading", { name: "Request to join Night Owls" })).toBeTruthy();
   fireEvent.changeText(screen.getByLabelText("Message (optional)"), "Hi");
   fireEvent.press(screen.getByRole("button", { name: "Send request" }));
 
-  expect(await row.findByText("Requested")).toBeTruthy();
+  expect(await screen.findByText("Requested")).toBeTruthy();
   expect(screen.queryByLabelText("Message (optional)")).toBeNull();
   const teamId = await teamNamed(t, "Night Owls");
   const userId = await act(() => userIdOf(t, "user_fresh"));
@@ -244,10 +243,9 @@ test("Cancel request withdraws the request and offers Request to join again", as
     },
   });
 
-  const row = await teamRow(screen, t, "Night Owls");
-  fireEvent.press(row.getByRole("button", { name: "Cancel request" }));
+  fireEvent.press(await screen.findByRole("button", { name: "Cancel request to Night Owls" }));
 
-  expect(await row.findByRole("button", { name: "Request to join" })).toBeTruthy();
+  expect(await screen.findByRole("button", { name: "Request to join Night Owls" })).toBeTruthy();
   expect((await joinRequest(t, joinRequestId!))?.status).toBe("cancelled");
 });
 
@@ -261,8 +259,7 @@ test("accepting an invite on the Teams tab puts the Spectator on the Team and op
     },
   });
 
-  const row = await teamRow(screen, t, "Night Owls");
-  fireEvent.press(row.getByRole("button", { name: "Accept" }));
+  fireEvent.press(await screen.findByRole("button", { name: "Accept invite from Night Owls" }));
 
   await waitFor(() => expect(screen.getPathname()).toBe("/team"));
   const teamId = await teamNamed(t, "Night Owls");
@@ -272,7 +269,7 @@ test("accepting an invite on the Teams tab puts the Spectator on the Team and op
 });
 
 test("?invite= selects the invited row and scrolls to it once laid out", async () => {
-  const { screen, t } = await renderAt((joinRequestId) => `/teams?invite=${joinRequestId}`, {
+  const { screen } = await renderAt((joinRequestId) => `/teams?invite=${joinRequestId}`, {
     as: "user_fresh",
     seed: async (t) => {
       await seedSpectator(t);
@@ -281,8 +278,8 @@ test("?invite= selects the invited row and scrolls to it once laid out", async (
     },
   });
 
-  const nightOwls = await screen.findByTestId(`team-row-${await teamNamed(t, "Night Owls")}`);
-  const aardvarks = screen.getByTestId(`team-row-${await teamNamed(t, "Aardvarks")}`);
+  const nightOwls = await screen.findByRole("link", { name: /^Night Owls,/ });
+  const aardvarks = screen.getByRole("link", { name: /^Aardvarks,/ });
   expect(nightOwls.props.accessibilityState).toMatchObject({ selected: true });
   expect(aardvarks.props.accessibilityState?.selected).toBeFalsy();
 

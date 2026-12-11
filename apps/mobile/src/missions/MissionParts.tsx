@@ -12,6 +12,13 @@ export const MISSION_STATUS_LABEL: Record<MissionStatus, () => string> = {
   closed: m["mission.status.closed"],
 };
 
+/** Each Mission status's Badge tone: open is live, closed finished (docs/design/components.md#badge). */
+export const MISSION_STATUS_TONE: Record<MissionStatus, BadgeTone> = {
+  draft: "neutral",
+  open: "success",
+  closed: "neutral",
+};
+
 /** Each MissionClaim status's translated label. */
 export const CLAIM_STATUS_LABEL: Record<ClaimStatus, () => string> = {
   pending: m["missionClaim.status.pending"],

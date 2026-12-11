@@ -3,18 +3,9 @@ import type { Id } from "@urban-legends/backend/dataModel";
 import type { TestBackend } from "@urban-legends/backend/testing";
 import type { CompetitionStatus } from "@urban-legends/domain";
 import { act, fireEvent, waitFor, within } from "expo-router/testing-library";
-import { expectDisabledWithReason, expectTarget } from "./a11y";
+import { expectAnnounced, expectDisabledWithReason, expectTarget } from "./a11y";
 import { renderAt } from "./renderAt";
-import {
-  nameUser,
-  remember,
-  seedClaim,
-  seedMission,
-  seedSeason,
-  seedTeam,
-  seedUser,
-  userIdOf,
-} from "./seed";
+import { nameUser, remember, seedClaim, seedMission, seedSeason, seedUser, userIdOf } from "./seed";
 
 // The 2026 fixture's Night Owls has Casey (`user_2026_captain`, Captain) and
 // Morgan (`user_2026_member`) on its roster, one approved 'Regular' Entry, and
@@ -136,54 +127,119 @@ function seeding(status: CompetitionStatus = "active") {
   };
 }
 
-function rowIds(screen: Screen) {
-  return screen.getAllByTestId(/^mission-/).map((row) => row.props.testID as string);
-}
+// The Missions tab's rows, by the summary each row link reads.
+const MISSION_ROW = /^(Bridge run|Harbour swim|Climb every stair in the old town|Museum night),/;
+const missionRows = (screen: Screen) => screen.queryAllByRole("link", { name: MISSION_ROW });
+const labelsOf = (screen: Screen) =>
+  missionRows(screen).map((row) => row.props.accessibilityLabel as string);
 
 // --- Missions tab ---
 
 test("as a Spectator, the Missions tab lists open Missions ending soonest first, then closed ones, with no Team state", async () => {
-  let seeded: Seeded | undefined;
-  const { screen } = await renderAt("/missions", {
-    as: "user_fresh",
-    seed: async (t) => (seeded = await seeding()(t)),
-  });
+  const { screen } = await renderAt("/missions", { as: "user_fresh", seed: seeding() });
 
-  await waitFor(() => expect(screen.getAllByTestId(/^mission-/)).toHaveLength(4));
-  const { bridge, harbour, fixtureMission, museum } = seeded!;
-  expect(rowIds(screen)).toEqual([
-    `mission-${bridge}`,
-    `mission-${harbour}`,
-    `mission-${fixtureMission}`,
-    `mission-${museum}`,
+  expect(await screen.findByText("Museum night")).toBeTruthy();
+  expect(missionRows(screen)).toHaveLength(4);
+  expect(labelsOf(screen)).toEqual([
+    expect.stringMatching(/^Bridge run, 30 points, Oct 1, 2026.*Oct 15, 2026.*, Open$/),
+    expect.stringMatching(/^Harbour swim,.*, Open$/),
+    expect.stringMatching(/^Climb every stair in the old town,.*, Open$/),
+    expect.stringMatching(/^Museum night,.*, Closed$/),
   ]);
   expect(screen.queryByText("Secret draft")).toBeNull();
 
-  const row = within(screen.getByTestId(`mission-${bridge}`));
-  expect(row.getByText("Bridge run")).toBeTruthy();
-  expect(row.getByText("30 points")).toBeTruthy();
-  expect(row.getByText(/Oct 1, 2026.*Oct 15, 2026/)).toBeTruthy();
-  expect(within(screen.getByTestId(`mission-${museum}`)).getByText("Closed")).toBeTruthy();
+  const bridge = screen.getByRole("link", { name: /^Bridge run/ });
+  expectTarget(bridge);
+  expect(within(bridge).getByText("Bridge run")).toBeTruthy();
+  expect(within(bridge).getByText("30 points")).toBeTruthy();
+  expect(
+    within(screen.getByRole("link", { name: /^Museum night/ })).getByText("Closed"),
+  ).toBeTruthy();
   for (const state of ["Claimable", "Pending", "Completed", /left$/])
     expect(screen.queryByText(state)).toBeNull();
   expect(screen.getByText("Times in Europe/Lisbon")).toBeTruthy();
 });
 
 test("as a Player, each Mission row shows the Team's state: N left, Pending, Completed or Claimable", async () => {
-  let seeded: Seeded | undefined;
+  const { screen } = await renderAt("/missions", { as: "user_2026_member", seed: seeding() });
+
+  expect(await screen.findByText("Museum night")).toBeTruthy();
+  expect(missionRows(screen)).toHaveLength(4);
+  expect(labelsOf(screen)).toEqual([
+    expect.stringMatching(/^Bridge run,.*, 2 left$/),
+    expect.stringMatching(/^Harbour swim,.*, Pending$/),
+    expect.stringMatching(/^Climb every stair in the old town,.*, Completed$/),
+    expect.stringMatching(/^Museum night,.*, Claimable$/),
+  ]);
+  expect(
+    within(screen.getByRole("link", { name: /^Bridge run/ })).getByText("2 left"),
+  ).toBeTruthy();
+});
+
+test("the Show filter opens a sheet of radios that narrows the list and announces it", async () => {
+  const { screen } = await renderAt("/missions", { as: "user_fresh", seed: seeding() });
+  expect(await screen.findByText("Museum night")).toBeTruthy();
+  expect(missionRows(screen)).toHaveLength(4);
+
+  const filter = screen.getByRole("button", { name: "Show, All missions" });
+  expectTarget(filter);
+  expect(filter.props.accessibilityState).toMatchObject({ expanded: false });
+  fireEvent.press(filter);
+
+  expect(await screen.findByRole("heading", { name: "Show" })).toBeTruthy();
+  expect(
+    screen.getByRole("button", { name: "Show, All missions" }).props.accessibilityState,
+  ).toMatchObject({ expanded: true });
+  expect(
+    screen.getByRole("radio", { name: "All missions" }).props.accessibilityState,
+  ).toMatchObject({ checked: true });
+  const closed = screen.getByRole("radio", { name: "Closed" });
+  expectTarget(closed);
+  fireEvent.press(closed);
+
+  expect(missionRows(screen)).toHaveLength(1);
+  expect(labelsOf(screen)).toEqual([expect.stringMatching(/^Museum night/)]);
+  expectAnnounced("Showing Closed");
+  expect(screen.queryByRole("radio", { name: "Closed" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Show, Closed" })).toBeTruthy();
+});
+
+test("a filter that matches nothing says so and offers Show all missions", async () => {
   const { screen } = await renderAt("/missions", {
-    as: "user_2026_member",
-    seed: async (t) => (seeded = await seeding()(t)),
+    as: "user_fresh",
+    seed: async (t) => {
+      const seeded = await seeding()(t);
+      await t.run((ctx) => ctx.db.patch(seeded.museum, { status: "open" }));
+    },
+  });
+  expect(await screen.findByText("Museum night")).toBeTruthy();
+  expect(missionRows(screen)).toHaveLength(4);
+
+  fireEvent.press(screen.getByRole("button", { name: "Show, All missions" }));
+  fireEvent.press(await screen.findByRole("radio", { name: "Closed" }));
+
+  expect(await screen.findByText("No missions match this filter.")).toBeTruthy();
+  fireEvent.press(screen.getByRole("button", { name: "Show all missions" }));
+  expect(await screen.findByText("Museum night")).toBeTruthy();
+  expect(missionRows(screen)).toHaveLength(4);
+});
+
+test("with no Missions, the tab says so", async () => {
+  const { screen } = await renderAt("/missions", {
+    as: "user_fresh",
+    seed: async (t) => {
+      await seeding()(t);
+      await t.run(async (ctx) => {
+        for (const row of await ctx.db.query("missions").collect())
+          await ctx.db.patch(row._id, { status: "draft" });
+      });
+    },
   });
 
-  await waitFor(() => expect(screen.getAllByTestId(/^mission-/)).toHaveLength(4));
-  const { bridge, harbour, fixtureMission, museum } = seeded!;
-  expect(within(screen.getByTestId(`mission-${bridge}`)).getByText("2 left")).toBeTruthy();
-  expect(within(screen.getByTestId(`mission-${harbour}`)).getByText("Pending")).toBeTruthy();
   expect(
-    within(screen.getByTestId(`mission-${fixtureMission}`)).getByText("Completed"),
+    await screen.findByText("No missions yet. They show up here once the organisers open them."),
   ).toBeTruthy();
-  expect(within(screen.getByTestId(`mission-${museum}`)).getByText("Claimable")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: /^Show,/ })).toBeNull();
 });
 
 test("a Mission row opens its Mission card", async () => {

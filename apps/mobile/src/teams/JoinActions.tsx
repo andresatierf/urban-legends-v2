@@ -12,14 +12,19 @@ import { Sheet } from "../components/Sheet";
 // A Spectator's side of a JoinRequest, shared by the Teams tab and Home. Each
 // row gets its own refusal, shown under the row that caused it.
 
-/** Accept beside its refusing counterpart (Decline, Reject), sharing one pending state. */
+/**
+ * Accept beside its refusing counterpart (Decline, Reject), sharing one pending
+ * state. In a list row, `names` names both by the row's subject.
+ */
 function DecisionButtons({
   rejectLabel,
+  names,
   pending,
   onAccept,
   onReject,
 }: {
   rejectLabel: string;
+  names?: { accept: string; reject: string };
   pending: boolean;
   onAccept: () => void;
   onReject: () => void;
@@ -27,11 +32,17 @@ function DecisionButtons({
   return (
     <View className="flex-row gap-2">
       <View className="flex-1">
-        <Button label={m["teams.accept"]()} pending={pending} onPress={onAccept} />
+        <Button
+          label={m["teams.accept"]()}
+          accessibleName={names?.accept}
+          pending={pending}
+          onPress={onAccept}
+        />
       </View>
       <View className="flex-1">
         <Button
           label={rejectLabel}
+          accessibleName={names?.reject}
           variant="destructive-outline"
           pending={pending}
           onPress={onReject}
@@ -41,14 +52,19 @@ function DecisionButtons({
   );
 }
 
-/** A pending invite: its message as the Team wrote it, then Accept and Decline. */
+/**
+ * A pending invite: its message as the Team wrote it, then Accept and Decline,
+ * named by the inviting `team` when given (a Teams tab row).
+ */
 export function InviteActions({
   joinRequestId,
   message,
+  team,
   onAccepted,
 }: {
   joinRequestId: Id<"joinRequests">;
   message?: string;
+  team?: string;
   onAccepted?: () => void;
 }) {
   const accept = useMutation(api.joinRequests.accept);
@@ -66,6 +82,14 @@ export function InviteActions({
       )}
       <DecisionButtons
         rejectLabel={m["teams.decline"]()}
+        names={
+          team === undefined
+            ? undefined
+            : {
+                accept: m["teams.acceptInvite"]({ team }),
+                reject: m["teams.declineInvite"]({ team }),
+              }
+        }
         pending={refusal.pending}
         onAccept={() => void onAccept()}
         onReject={() => void refusal.run(() => reject({ joinRequestId }))}
@@ -75,8 +99,14 @@ export function InviteActions({
   );
 }
 
-/** A pending request the viewer sent, which they may withdraw. */
-export function RequestedActions({ joinRequestId }: { joinRequestId: Id<"joinRequests"> }) {
+/** A pending request the viewer sent, which they may withdraw; Cancel is named by `team` when given. */
+export function RequestedActions({
+  joinRequestId,
+  team,
+}: {
+  joinRequestId: Id<"joinRequests">;
+  team?: string;
+}) {
   const cancel = useMutation(api.joinRequests.cancel);
   const refusal = useInlineRefusal();
 
@@ -85,6 +115,7 @@ export function RequestedActions({ joinRequestId }: { joinRequestId: Id<"joinReq
       <Text className="font-sans font-regular text-muted-foreground">{m["teams.requested"]()}</Text>
       <Button
         label={m["teams.cancelRequest"]()}
+        accessibleName={team === undefined ? undefined : m["teams.cancelRequestNamed"]({ team })}
         variant="outline"
         pending={refusal.pending}
         onPress={() => void refusal.run(() => cancel({ joinRequestId }))}

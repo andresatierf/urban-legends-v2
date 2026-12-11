@@ -2,8 +2,8 @@ import { expect, jest, test } from "@jest/globals";
 import type { Id } from "@urban-legends/backend/dataModel";
 import type { TestBackend } from "@urban-legends/backend/testing";
 import * as ImagePicker from "expo-image-picker";
-import { fireEvent, waitFor } from "expo-router/testing-library";
-import { expectAnnounced } from "./a11y";
+import { act, fireEvent, waitFor, within } from "expo-router/testing-library";
+import { expectAnnounced, expectDisabledWithReason, expectTarget } from "./a11y";
 import { storeUploadsIn } from "./fakeUploadImage";
 import { renderAt } from "./renderAt";
 import { nameUser, remember, seedEntry, seedSeason, userIdOf } from "./seed";
@@ -58,10 +58,33 @@ function pickedFromLibrary(count: number) {
   });
 }
 
+// What the form wrote: a member's Participation in an Entry, fulfilled or not, with its image count.
+async function participationOf(t: TestBackend, entryId: string, userId: Id<"users">) {
+  return act(() =>
+    t.run(async (ctx) => {
+      const row = await ctx.db
+        .query("participations")
+        .withIndex("by_entry_and_user", (q) =>
+          q.eq("entryId", entryId as Id<"entries">).eq("userId", userId),
+        )
+        .unique();
+      if (row === null) return null;
+      const evidence = await ctx.db
+        .query("evidence")
+        .withIndex("by_participation", (q) => q.eq("owner.participationId", row._id))
+        .collect();
+      return { fulfilled: row.fulfilledAt !== undefined, images: evidence.length };
+    }),
+  );
+}
+
+const entryIdIn = (pathname: string) => pathname.split("/").at(-1)!;
+
 async function pickDay(screen: Screen, instant: number) {
   fireEvent.press(await screen.findByRole("button", { name: /^Date/ }));
   fireEvent(
-    await screen.findByTestId("date-picker-date"),
+    // The picker's native view, the innermost element carrying its `mode`.
+    await waitFor(() => screen.UNSAFE_getAllByProps({ mode: "date" }).at(-1)!),
     "valueChange",
     { nativeEvent: { timestamp: instant } },
     new Date(instant),
@@ -81,8 +104,39 @@ const entryPath = /^\/entries\/(?!new$)[^/]+$/;
 
 // --- Record Entry ---
 
-test("a Player records a solo Entry with a picked day and a library photo, and lands on it", async () => {
+test("Record entry is a modal form of What, When, Who and Proof, with Cancel at the top and the end", async () => {
   const { screen } = await renderAt("/entries/new", {
+    as: "user_2026_member",
+    seed: seedNightOwls,
+  });
+
+  for (const section of ["What", "When", "Who", "Proof"]) {
+    expect(await screen.findByRole("heading", { name: section })).toBeTruthy();
+  }
+  expect(screen.getByLabelText("Tier").props.role).toBe("radiogroup");
+  expectTarget(screen.getByRole("radio", { name: "Urban Sports" }));
+  const [top, end] = screen.getAllByRole("button", { name: "Cancel" });
+  expectTarget(top!);
+  expectTarget(end!);
+  expectTarget(screen.getByRole("button", { name: "Record entry" }));
+});
+
+test("Cancel leaves Record entry without recording anything", async () => {
+  const { screen, t } = await renderAt("/entries", {
+    as: "user_2026_member",
+    seed: seedNightOwls,
+  });
+
+  fireEvent.press(await screen.findByRole("link", { name: "Record entry" }));
+  await waitFor(() => expect(screen.getPathname()).toBe("/entries/new"));
+  fireEvent.press((await screen.findAllByRole("button", { name: "Cancel" })).at(-1)!);
+
+  await waitFor(() => expect(screen.getPathname()).toBe("/entries"));
+  expect(await act(() => t.run((ctx) => ctx.db.query("entries").collect()))).toHaveLength(1);
+});
+
+test("a Player records a solo Entry with a picked day and a library photo, and lands on it", async () => {
+  const { screen, t } = await renderAt("/entries/new", {
     as: "user_2026_member",
     seed: seedNightOwls,
   });
@@ -97,33 +151,44 @@ test("a Player records a solo Entry with a picked day and a library photo, and l
 
   await waitFor(() => expect(screen.getPathname()).toMatch(entryPath));
   expectAnnounced("Entry recorded.");
-  expect(await screen.findByRole("heading", { name: "Urban Sports" })).toBeTruthy();
-  expect(screen.getByText("Pending review")).toBeTruthy();
-  expect(screen.getByText("Wall ride at the docks.")).toBeTruthy();
-  expect(screen.getByText(/Oct 1, 2026, 10:00/)).toBeTruthy();
+  const entry = await act(() =>
+    t.run((ctx) => ctx.db.get(entryIdIn(screen.getPathname()) as Id<"entries">)),
+  );
+  expect(entry).toMatchObject({
+    status: "pending",
+    description: "Wall ride at the docks.",
+    occurredAt: OCT_1_10AM_LISBON,
+  });
 });
 
 test("a Player records a multi-member Entry, which waits on the teammate's evidence", async () => {
-  const { screen } = await renderAt("/entries/new", {
+  let seeded: Season | undefined;
+  const { screen, t } = await renderAt("/entries/new", {
     as: "user_2026_captain",
-    seed: seedNightOwls,
+    seed: async (t) => (seeded = await seedNightOwls(t)),
   });
 
   const you = await screen.findByRole("checkbox", { name: "Casey (you)" });
-  expect(you.props.accessibilityState).toMatchObject({ checked: true, disabled: true });
-  fireEvent.press(screen.getByRole("checkbox", { name: "Morgan" }));
+  expect(you.props.accessibilityState).toMatchObject({ checked: true });
+  expectDisabledWithReason(you, "You recorded it, so you take part.");
+  const morgan = screen.getByRole("checkbox", { name: "Morgan" });
+  expectTarget(morgan);
+  fireEvent.press(morgan);
   await pickDay(screen, OCT_1_10AM_LISBON);
   await addFromLibrary(screen, 2);
 
   fireEvent.press(screen.getByRole("button", { name: "Record entry" }));
 
   await waitFor(() => expect(screen.getPathname()).toMatch(entryPath));
-  expect(await screen.findByText("Incomplete")).toBeTruthy();
-  expect(screen.getByLabelText("Casey (you), Fulfilled")).toBeTruthy();
-  await waitFor(() =>
-    expect(screen.getAllByRole("link", { name: /^Evidence \d from Casey$/ })).toHaveLength(2),
-  );
-  expect(screen.getByLabelText("Morgan, Waiting for their part")).toBeTruthy();
+  const entryId = entryIdIn(screen.getPathname());
+  expect(await participationOf(t, entryId, seeded!.caseyId)).toEqual({
+    fulfilled: true,
+    images: 2,
+  });
+  expect(await participationOf(t, entryId, seeded!.morganId)).toEqual({
+    fulfilled: false,
+    images: 0,
+  });
 });
 
 test("a Cap the Entry would break is refused inline as a sentence naming the member, the day and the limit", async () => {
@@ -146,7 +211,9 @@ test("a Cap the Entry would break is refused inline as a sentence naming the mem
   fireEvent.press(screen.getByRole("button", { name: "Record entry" }));
 
   expect(
-    await screen.findByText("Morgan already has 1 entry on Oct 1 (limit: 1 per person per day)."),
+    within(await screen.findByRole("alert")).getByText(
+      "Morgan already has 1 entry on Oct 1 (limit: 1 per person per day).",
+    ),
   ).toBeTruthy();
   expect(screen.getPathname()).toBe("/entries/new");
 });
@@ -160,6 +227,26 @@ test("recording with no evidence asks for the Competition's range and sends noth
   fireEvent.press(await screen.findByRole("button", { name: "Record entry" }));
 
   expect(await screen.findByText("Add 1 to 5 images.")).toBeTruthy();
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(mutation.mock.calls.some(([, args]) => args !== undefined && "storageIds" in args)).toBe(
+    false,
+  );
+});
+
+test("a description over the limit is the Description Field's error, and nothing is sent", async () => {
+  const { screen, mutation } = await renderAt("/entries/new", {
+    as: "user_2026_member",
+    seed: seedNightOwls,
+  });
+
+  fireEvent.changeText(await screen.findByLabelText("Description (optional)"), "x".repeat(281));
+  await addFromLibrary(screen, 1);
+  fireEvent.press(screen.getByRole("button", { name: "Record entry" }));
+
+  const error = "Keep the description to 280 characters.";
+  expect(await screen.findByText(error)).toBeTruthy();
+  expect(screen.getByLabelText("Description (optional)").props.accessibilityHint).toContain(error);
+  expect(screen.queryByRole("alert")).toBeNull();
   expect(mutation.mock.calls.some(([, args]) => args !== undefined && "storageIds" in args)).toBe(
     false,
   );
@@ -219,26 +306,29 @@ async function seedOpenEntry(t: TestBackend): Promise<OpenEntry> {
 
 test("a roster member fulfils their part, and the Entry goes to review", async () => {
   let seeded: OpenEntry | undefined;
-  const { screen } = await renderAt<OpenEntry>((s) => `/entries/${s!.openId}/fulfil`, {
+  const { screen, t } = await renderAt<OpenEntry>((s) => `/entries/${s!.openId}/fulfil`, {
     as: "user_2026_member",
     seed: async (t) => (seeded = await seedOpenEntry(t)),
   });
 
   expect(await screen.findByText("Fulfil your part")).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Proof" })).toBeTruthy();
   await addFromLibrary(screen, 1);
   fireEvent.press(screen.getByRole("button", { name: "Submit evidence" }));
 
   await waitFor(() => expect(screen.getPathname()).toBe(`/entries/${seeded!.openId}`));
-  expect(await screen.findByText("Pending review")).toBeTruthy();
-  expect(screen.getByLabelText(/^Morgan( \(you\))?, Fulfilled$/)).toBeTruthy();
-  await waitFor(() =>
-    expect(screen.getAllByRole("link", { name: /^Evidence \d from Morgan$/ })).toHaveLength(1),
-  );
+  expect(await participationOf(t, seeded!.openId, seeded!.morganId)).toEqual({
+    fulfilled: true,
+    images: 1,
+  });
+  expect(await act(() => t.run((ctx) => ctx.db.get(seeded!.openId)))).toMatchObject({
+    status: "pending",
+  });
 });
 
 test("a fulfilled member replaces their evidence with a new set", async () => {
   let seeded: OpenEntry | undefined;
-  const { screen } = await renderAt<OpenEntry>((s) => `/entries/${s!.openId}/fulfil`, {
+  const { screen, t } = await renderAt<OpenEntry>((s) => `/entries/${s!.openId}/fulfil`, {
     as: "user_2026_captain",
     seed: async (t) => (seeded = await seedOpenEntry(t)),
   });
@@ -248,10 +338,13 @@ test("a fulfilled member replaces their evidence with a new set", async () => {
   fireEvent.press(screen.getByRole("button", { name: "Submit evidence" }));
 
   await waitFor(() => expect(screen.getPathname()).toBe(`/entries/${seeded!.openId}`));
-  await waitFor(() =>
-    expect(screen.getAllByRole("link", { name: /^Evidence \d from Casey$/ })).toHaveLength(1),
-  );
-  expect(screen.getByText("Incomplete")).toBeTruthy();
+  expect(await participationOf(t, seeded!.openId, seeded!.caseyId)).toEqual({
+    fulfilled: true,
+    images: 1,
+  });
+  expect(await act(() => t.run((ctx) => ctx.db.get(seeded!.openId)))).toMatchObject({
+    status: "incomplete",
+  });
 });
 
 test("fulfilling with no evidence asks for the Competition's range and stays put", async () => {
@@ -263,6 +356,7 @@ test("fulfilling with no evidence asks for the Competition's range and stays put
   fireEvent.press(await screen.findByRole("button", { name: "Submit evidence" }));
 
   expect(await screen.findByText("Add 1 to 5 images.")).toBeTruthy();
+  expect(screen.queryByRole("alert")).toBeNull();
   expect(screen.getPathname()).toMatch(/\/fulfil$/);
 });
 
