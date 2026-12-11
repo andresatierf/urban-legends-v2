@@ -43,9 +43,16 @@ function reviewRefusalText(error: unknown, entry: Entry): string {
 /**
  * Approve and Reject as `entries.get` allows them (`canApprove`, `canReject`):
  * both on a pending Entry, Reject on an approved one (which reverses its
- * points) and Approve again on a rejected one. Nothing otherwise.
+ * points) and Approve again on a rejected one. Nothing otherwise. The outcome
+ * is a toast, or goes to `onDecided` (a review queue moving to the next item).
  */
-export function ReviewActions({ entry }: { entry: Entry }) {
+export function ReviewActions({
+  entry,
+  onDecided = toast.success,
+}: {
+  entry: Entry;
+  onDecided?: (message: string) => void;
+}) {
   const [opened, setOpened] = useState<Opened | null>(null);
   const approve = useMutation(api.entries.approve);
 
@@ -89,7 +96,7 @@ export function ReviewActions({ entry }: { entry: Entry }) {
         onConfirm={async () => {
           if (opened?.kind !== "approve") return;
           await approve({ entryId: entry.entryId, from: opened.from });
-          toast.success(m["review.approved"]());
+          onDecided(m["review.approved"]());
         }}
         refusalText={(error) => reviewRefusalText(error, entry)}
         onClose={close}
@@ -98,6 +105,7 @@ export function ReviewActions({ entry }: { entry: Entry }) {
         opened={opened?.kind === "reject" ? opened : null}
         entry={entry}
         onClose={close}
+        onDecided={onDecided}
       />
     </div>
   );
@@ -110,10 +118,12 @@ function RejectDialog({
   opened,
   entry,
   onClose,
+  onDecided,
 }: {
   opened: { from: "pending" | "approved" } | null;
   entry: Entry;
   onClose: () => void;
+  onDecided: (message: string) => void;
 }) {
   const { formRef, error, refuse } = useFieldRefusal();
   const reject = useMutation(api.entries.reject);
@@ -136,8 +146,8 @@ function RejectDialog({
     const { from } = opened;
     run(() => reject({ entryId: entry.entryId, from, reason: trimmed }), {
       done: () => {
-        toast.success(m["review.rejected"]());
         close();
+        onDecided(m["review.rejected"]());
       },
       onField: (thrown) => {
         const onField = refusalCode(thrown) === "invalidReason";

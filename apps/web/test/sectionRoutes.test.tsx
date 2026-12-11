@@ -79,7 +79,7 @@ describe("Review and Manage", () => {
       as: "user_reviewer",
       seed: reviewer,
     });
-    expect(await mainHeading("Entries")).toBeTruthy();
+    expect(await mainHeading("Review entries")).toBeTruthy();
     expect(screen.queryByRole("heading", { name: FORBIDDEN })).toBeNull();
   });
 
@@ -98,7 +98,7 @@ describe("Review and Manage", () => {
   ];
   for (const [as, extra] of managers) {
     for (const [path, heading] of [
-      ["review/entries", "Entries"],
+      ["review/entries", "Review entries"],
       ["manage/ledger", "Ledger"],
     ] as const) {
       test(`${as} opens ${path}`, async () => {
