@@ -29,7 +29,7 @@ export function EmptyState({
   return (
     <View className="flex-1 justify-center gap-2 bg-background p-6">
       <Text
-        accessibilityRole="header"
+        role="heading"
         className="font-sans text-heading font-semibold text-foreground"
       >
         {title}

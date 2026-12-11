@@ -35,7 +35,7 @@ export function UserIdentity({ user, variant = "full" }: Props) {
   return (
     <View
       accessible={variant === "full"}
-      accessibilityLabel={variant === "full" ? name : undefined}
+      aria-label={variant === "full" ? name : undefined}
       className="flex-row items-center gap-2"
     >
       {avatar}

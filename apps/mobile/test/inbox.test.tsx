@@ -259,7 +259,7 @@ test("a row from another Competition switches to it before opening its target", 
     },
   });
 
-  expect(await screen.findByRole("header", { name: "Urban Legends 2026" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Urban Legends 2026" })).toBeTruthy();
   fireEvent.press(screen.getByRole("link", { name: "Inbox, 1 unread" }));
   fireEvent.press(await screen.findByText("Competition ended"));
 

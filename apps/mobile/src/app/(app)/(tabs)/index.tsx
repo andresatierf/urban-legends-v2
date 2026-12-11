@@ -1,5 +1,6 @@
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
+import { statusBadge } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
 import { Link } from "expo-router";
@@ -17,7 +18,6 @@ import {
   teamIdIn,
   type Viewer,
 } from "../../../competition/standing";
-import { STATUS_LABEL, STATUS_TONE } from "../../../competition/status";
 import { Badge } from "../../../components/Badge";
 import { ButtonLink } from "../../../components/Button";
 import { TextLink } from "../../../components/TextLink";
@@ -35,13 +35,10 @@ export default function Home() {
   return (
     <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-4 p-6">
       <View className="gap-1">
-        <Text
-          accessibilityRole="header"
-          className="font-sans text-heading font-semibold text-foreground"
-        >
+        <Text role="heading" className="font-sans text-heading font-semibold text-foreground">
           {competition.name}
         </Text>
-        <Badge tone={STATUS_TONE[competition.status]} label={STATUS_LABEL[competition.status]()} />
+        <Badge {...statusBadge("competition", competition.status)} />
       </View>
 
       <View className="gap-1">
@@ -158,7 +155,7 @@ function PendingList({ heading, children }: { heading: string; children: ReactNo
 
   return (
     <View className="gap-2">
-      <Text accessibilityRole="header" className="font-sans font-semibold text-card-foreground">
+      <Text role="heading" className="font-sans font-semibold text-card-foreground">
         {heading}
       </Text>
       {children}
@@ -192,7 +189,7 @@ function NeedsYou({ teamId }: { teamId: Id<"teams"> }) {
 
   return (
     <View className="gap-3 rounded-lg border border-border bg-card p-4">
-      <Text accessibilityRole="header" className="font-sans font-semibold text-card-foreground">
+      <Text role="heading" className="font-sans font-semibold text-card-foreground">
         {m["home.needsYou"]()}
       </Text>
       <ButtonLink
@@ -216,7 +213,7 @@ function EntriesNeedingYou({ competition }: { competition: CompetitionRow }) {
 
   return (
     <View testID="needs-you-entries" className="gap-3 rounded-lg border border-border bg-card p-4">
-      <Text accessibilityRole="header" className="font-sans font-semibold text-card-foreground">
+      <Text role="heading" className="font-sans font-semibold text-card-foreground">
         {m["home.needsYou"]()}
       </Text>
       {page.rows.map((row) => {
@@ -229,8 +226,8 @@ function EntriesNeedingYou({ competition }: { competition: CompetitionRow }) {
           >
             <Pressable
               testID={`needs-you-${row.entryId}`}
-              accessibilityRole="link"
-              accessibilityLabel={`${row.tierLabel}, ${when}`}
+              role="link"
+              aria-label={`${row.tierLabel}, ${when}`}
               className="gap-1 rounded-lg border border-border p-3"
             >
               <Text className="font-sans font-semibold text-card-foreground">{row.tierLabel}</Text>
@@ -253,10 +250,7 @@ function TeamCard({ teamId, captain }: { teamId: Id<"teams">; captain: boolean }
   return (
     <View testID="team-card" className="gap-3 rounded-lg border border-border bg-card p-4">
       {team === undefined || points === undefined ? (
-        <Text
-          accessibilityLiveRegion="polite"
-          className="font-sans font-regular text-muted-foreground"
-        >
+        <Text aria-live="polite" className="font-sans font-regular text-muted-foreground">
           {m["common.loading"]()}
         </Text>
       ) : (

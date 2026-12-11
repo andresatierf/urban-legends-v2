@@ -77,10 +77,7 @@ export default function SignIn() {
 
   return (
     <View className="flex-1 justify-center gap-4 bg-background p-6">
-      <Text
-        accessibilityRole="header"
-        className="font-sans text-heading font-semibold text-foreground"
-      >
+      <Text role="heading" className="font-sans text-heading font-semibold text-foreground">
         {m["session.signInTitle"]()}
       </Text>
 
@@ -103,7 +100,7 @@ export default function SignIn() {
       )}
 
       {failed && (
-        <Text accessibilityLiveRegion="polite" className="font-sans font-regular text-destructive">
+        <Text aria-live="polite" className="font-sans font-regular text-destructive">
           {m["session.signInFailed"]()}
         </Text>
       )}
@@ -126,7 +123,7 @@ function EmailStep({
     <>
       <Field label={m["session.emailLabel"]()}>
         <TextInput
-          accessibilityLabel={m["session.emailLabel"]()}
+          aria-label={m["session.emailLabel"]()}
           value={emailAddress}
           onChangeText={onChange}
           onSubmitEditing={onSubmit}
@@ -170,7 +167,7 @@ function CodeStep({
       </Text>
       <Field label={m["session.codeLabel"]()}>
         <TextInput
-          accessibilityLabel={m["session.codeLabel"]()}
+          aria-label={m["session.codeLabel"]()}
           value={code}
           onChangeText={onChange}
           onSubmitEditing={onSubmit}
@@ -189,7 +186,7 @@ function CodeStep({
         disabled={busy || code.trim() === ""}
       />
       <Pressable
-        accessibilityRole="button"
+        role="button"
         onPress={onUseAnotherEmail}
         disabled={busy}
         className="items-center py-2"
@@ -222,8 +219,8 @@ function Button({
 }) {
   return (
     <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ disabled }}
+      role="button"
+      aria-disabled={disabled}
       onPress={onPress}
       disabled={disabled}
       className={`items-center rounded-lg bg-primary px-4 py-3 ${disabled ? "opacity-50" : ""}`}

@@ -177,7 +177,7 @@ test("with no EAS projectId, it warns once, registers nothing, and Home still re
     seed: (t) => seedSeason(t, "2026"),
   });
 
-  expect(await screen.findByRole("header", { name: "Urban Legends 2026" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Urban Legends 2026" })).toBeTruthy();
   await waitFor(() => expect(warn).toHaveBeenCalledTimes(1));
   await settle();
   expect(warn).toHaveBeenCalledTimes(1);
@@ -194,7 +194,7 @@ test("a token that cannot be fetched warns once and Home still renders", async (
     seed: (t) => seedSeason(t, "2026"),
   });
 
-  expect(await screen.findByRole("header", { name: "Urban Legends 2026" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Urban Legends 2026" })).toBeTruthy();
   await waitFor(() => expect(warn).toHaveBeenCalledTimes(1));
   await settle();
   expect(warn).toHaveBeenCalledTimes(1);
@@ -331,7 +331,7 @@ test("a push tapped while the app is open opens its target and marks it read", a
     seed: async (t) => (tapped = await seedEnded(t)),
   });
 
-  expect(await screen.findByRole("header", { name: "Urban Legends 2026" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Urban Legends 2026" })).toBeTruthy();
   const [listener] = mocked.addNotificationResponseReceivedListener.mock.calls.at(-1)!;
   await act(async () => listener(tapped!.response));
 
@@ -350,7 +350,7 @@ test("a push's custom action neither navigates nor marks it read", async () => {
     },
   });
 
-  expect(await screen.findByRole("header", { name: "Urban Legends 2026" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Urban Legends 2026" })).toBeTruthy();
   await waitFor(() => expect(mocked.getLastNotificationResponse).toHaveBeenCalled());
   await settle();
   expect(screen.getPathname()).toBe("/");

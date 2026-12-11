@@ -148,10 +148,10 @@ test("a Team of another Competition is not found on the Team screen", async () =
     },
   });
 
-  expect(await screen.findByRole("header", { name: "Urban Legends 2026" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Urban Legends 2026" })).toBeTruthy();
   act(() => router.push({ pathname: "/teams/[teamId]", params: { teamId: otherTeamId! } }));
 
-  expect(await screen.findByRole("header", { name: "Page not found" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Page not found" })).toBeTruthy();
 });
 
 test("Create a Team is a sheet with a name and the two join policies, Open by default", async () => {
