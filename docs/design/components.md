@@ -88,7 +88,7 @@ Radios and checkboxes are real `radio` and `checkbox` roles in a labelled `radio
 
 ### Switch (mobile only)
 
-The native Switch stays for Needs me and the push preferences. Its label is part of the same accessible stop. No Switch on web.
+The native Switch stays for the push preferences. Its label is part of the same accessible stop. No Switch on web.
 
 ### FieldButton (mobile, new)
 
