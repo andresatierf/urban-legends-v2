@@ -2,8 +2,10 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { api } from "@urban-legends/backend/api";
 import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
+import type { FunctionReturnType } from "convex/server";
 import { rowTitleLink } from "~/components/ListRow";
 import { PageHeader } from "~/components/PageHeader";
+import { StandingsLead, standingsRowId } from "~/components/standings/StandingsLead";
 import { StandingsRow } from "~/components/standings/StandingsRow";
 import { EmptyState, LoadingView } from "~/components/states";
 import { useCompetitionScope } from "~/lib/competitionScope";
@@ -15,21 +17,41 @@ export const Route = createFileRoute("/c/$competitionId/standings")({
 // The live Teams by total, read from the Standings aggregate, so a ledger write
 // anywhere re-ranks the page in place. Tied Teams share a rank, and each row
 // below the leader shows how far it trails the row above. The viewer's own
-// Team is marked.
+// Team is marked, and a lead sentence under the heading says where it stands.
 function Standings() {
   const { competition, teamId } = useCompetitionScope();
-  const competitionId = competition._id;
-  const standings = useQuery(api.standings.forCompetition, { competitionId });
+  const standings = useQuery(api.standings.forCompetition, { competitionId: competition._id });
 
-  // The heading waits for the read: an ended Competition's reads Final standings.
-  if (standings === undefined) return <LoadingView />;
-
-  const rows = standings.rows;
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 p-6">
       <PageHeader
-        title={standings.final ? m["standings.finalTitle"]() : m["section.standings"]()}
+        title={
+          competition.status === "ended" ? m["standings.finalTitle"]() : m["section.standings"]()
+        }
       />
+      {standings === undefined ? (
+        <LoadingView />
+      ) : (
+        <StandingsBody rows={standings.rows} competitionId={competition._id} teamId={teamId} />
+      )}
+    </div>
+  );
+}
+
+type Rows = NonNullable<FunctionReturnType<typeof api.standings.forCompetition>>["rows"];
+
+function StandingsBody({
+  rows,
+  competitionId,
+  teamId,
+}: {
+  rows: Rows;
+  competitionId: string;
+  teamId: string | undefined;
+}) {
+  return (
+    <>
+      <StandingsLead rows={rows} teamId={teamId} />
       {rows.length === 0 ? (
         <EmptyState title={m["standings.emptyTitle"]()} body={m["standings.emptyBody"]()} />
       ) : (
@@ -39,6 +61,7 @@ function Standings() {
             return (
               <StandingsRow
                 key={row.teamId}
+                id={standingsRowId(row.teamId)}
                 rank={row.rank}
                 name={
                   <Link
@@ -62,6 +85,6 @@ function Standings() {
           })}
         </ol>
       )}
-    </div>
+    </>
   );
 }
