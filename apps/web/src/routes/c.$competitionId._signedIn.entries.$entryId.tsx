@@ -9,7 +9,12 @@ import { toast } from "sonner";
 import { EntryManagement, RosterMemberAction } from "~/components/entries/EntryEditing";
 import { EvidencePicker, type PickedImage } from "~/components/entries/EvidencePicker";
 import { Dialog, DialogActions } from "~/components/ui/dialog";
-import { EvidenceGrid, EvidenceViewer, type Viewing } from "~/components/entries/EvidenceViewer";
+import {
+  EvidenceGrid,
+  EvidenceViewer,
+  entryEvidenceItems,
+  type Viewing,
+} from "~/components/entries/EvidenceViewer";
 import {
   BackArrow,
   DetailPage,
@@ -228,15 +233,7 @@ function historyOf(entry: Entry): HistoryRow[] {
 // Every member's Evidence in one grid, captioned with its owner. Absent for a
 // viewer who may not see it.
 function EntryEvidence({ entry, onView }: { entry: Entry; onView: (viewing: Viewing) => void }) {
-  const items = entry.participations.flatMap((p) => {
-    const name = userName(p.user);
-    return (p.evidenceIds ?? []).map((evidenceId, i) => ({
-      evidenceId,
-      label: m["entry.evidenceItem"]({ index: i + 1, name }),
-      title: m["entry.evidenceFrom"]({ name }),
-      owner: name,
-    }));
-  });
+  const items = entryEvidenceItems(entry.participations);
   if (items.length === 0) return null;
   return (
     <Section title={m["entry.evidence"]()}>

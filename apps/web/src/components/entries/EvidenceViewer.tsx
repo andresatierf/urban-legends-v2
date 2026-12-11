@@ -3,6 +3,7 @@ import type { Id } from "@urban-legends/backend/dataModel";
 import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
 import { Dialog, DialogClose } from "~/components/ui/dialog";
+import { userName } from "~/components/UserIdentity";
 import { cn } from "~/lib/utils";
 
 // Stored Evidence as a thumbnail that opens it full size in a dialog, for an
@@ -47,6 +48,25 @@ type EvidenceItem = {
   title: string;
   owner?: string;
 };
+
+/**
+ * An Entry's Evidence, every member's in turn, labelled and captioned with its
+ * owner. A Participation without `evidenceIds` (a viewer who may not see it)
+ * adds none.
+ */
+export function entryEvidenceItems(
+  participations: { user: Parameters<typeof userName>[0]; evidenceIds?: Id<"evidence">[] }[],
+): EvidenceItem[] {
+  return participations.flatMap((p) => {
+    const name = userName(p.user);
+    return (p.evidenceIds ?? []).map((evidenceId, i) => ({
+      evidenceId,
+      label: m["entry.evidenceItem"]({ index: i + 1, name }),
+      title: m["entry.evidenceFrom"]({ name }),
+      owner: name,
+    }));
+  });
+}
 
 /**
  * docs/design/screens.md#detail-pages-one-column: all of a detail page's

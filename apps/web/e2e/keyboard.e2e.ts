@@ -1,12 +1,10 @@
-import { expect, test } from "@playwright/test";
+import { type Browser, expect, test } from "@playwright/test";
 import {
-  acceptRequest,
+  activeEntry,
   createCompetition,
   createTeam,
   pendingEntry,
   PHONE,
-  recordEntry,
-  requestToJoin,
   rolePage,
   setTheme,
   settle,
@@ -144,16 +142,12 @@ test.describe("detail", () => {
     browser,
   }) => {
     test.setTimeout(240_000);
-    const admin = await rolePage(browser, ADMIN_STATE);
-    const player = await rolePage(browser, PLAYER_STATE);
-    const teammate = await rolePage(browser, TEAMMATE_STATE);
-    const competitionId = await createCompetition(admin, "Keyboard Detail Cup");
-    await step(admin, competitionId, "Open registration", "Registration");
-    const teamId = await createTeam(player, competitionId, "Keyboard Owls");
-    await requestToJoin(teammate, competitionId, "Keyboard Owls");
-    await acceptRequest(player, competitionId, teamId);
-    await step(admin, competitionId, "Start", "Active");
-    const entryId = await recordEntry(player, competitionId);
+    const { admin, player, teammate } = await threeRoles(browser);
+    const { competitionId, entryId } = await activeEntry(
+      { admin, player, teammate },
+      "Keyboard Detail Cup",
+      "Keyboard Owls",
+    );
     const entryPath = `/c/${competitionId}/entries/${entryId}`;
 
     // The Teammate still owes their part: Fulfil is the header's one action.
@@ -266,9 +260,7 @@ test.describe("review queues", () => {
     browser,
   }) => {
     test.setTimeout(240_000);
-    const admin = await rolePage(browser, ADMIN_STATE);
-    const player = await rolePage(browser, PLAYER_STATE);
-    const teammate = await rolePage(browser, TEAMMATE_STATE);
+    const { admin, player, teammate } = await threeRoles(browser);
     const { competitionId } = await pendingEntry(
       { admin, player, teammate },
       "Keyboard Review Cup",
@@ -324,3 +316,12 @@ test.describe("review queues", () => {
     for (const page of [admin, player, teammate]) await page.context().close();
   });
 });
+
+/** The Admin, Player and Teammate, each signed in on a page of their own. */
+async function threeRoles(browser: Browser) {
+  return {
+    admin: await rolePage(browser, ADMIN_STATE),
+    player: await rolePage(browser, PLAYER_STATE),
+    teammate: await rolePage(browser, TEAMMATE_STATE),
+  };
+}
