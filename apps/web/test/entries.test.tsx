@@ -396,9 +396,9 @@ describe("Record Entry", () => {
   test("checks the images on the client: a refused type, and too few", async () => {
     const { mutation } = await openForm();
     pick(main().getByLabelText("Your evidence"), [image("notes.gif", "image/gif")]);
-    expect(
-      await main().findByText("notes.gif isn't a JPEG, PNG or WebP image of up to 10 MB."),
-    ).toBeTruthy();
+    expect((await main().findByRole("alert")).textContent).toBe(
+      "notes.gif isn't a JPEG, PNG or WebP image of up to 10 MB.",
+    );
     expect(main().queryByRole("img", { name: "notes.gif" })).toBeNull();
 
     fireEvent.click(main().getByRole("button", { name: "Record entry" }));

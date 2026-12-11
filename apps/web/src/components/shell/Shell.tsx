@@ -11,7 +11,6 @@ import { UserIdentity } from "~/components/UserIdentity";
 import { sectionHref } from "~/lib/sections";
 import { useSession } from "~/lib/session";
 import { cn } from "~/lib/utils";
-import { focusRing } from "./focusRing";
 import {
   InboxBell,
   RailContent,
@@ -20,6 +19,7 @@ import {
   SignInLink,
 } from "./RailContent";
 import { Switcher } from "./Switcher";
+import { focusRing } from "~/lib/focusRing";
 
 type Props = {
   /** The Competition the page is in; absent outside one, where no sections show. */
@@ -138,7 +138,7 @@ function SkipLink() {
         document.getElementById(MAIN_ID)?.focus();
       }}
       className={cn(
-        "sr-only rounded-sm bg-secondary text-body font-semibold text-secondary-foreground shadow-elevation focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2",
+        "sr-only rounded-sm bg-secondary text-body font-semibold text-secondary-foreground focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2",
         focusRing,
       )}
     >

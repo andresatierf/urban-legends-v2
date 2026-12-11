@@ -69,7 +69,11 @@
         "contracts-web/icon-button-has-label": "error",
         "contracts-web/no-disabled-submit": "error",
         "contracts-web/no-error-toast": "error",
-        "contracts-web/no-toast-action": "error"
+        "contracts-web/no-toast-action": "error",
+        "contracts-web/no-focus-alpha": "error",
+        "contracts-web/outline-none-needs-ring": "error",
+        "contracts-web/no-shadow-outside-floating-layers": "error",
+        "contracts-web/spacing-scale": "error"
       }
     },
     // Mobile: no jsx-a11y, which assumes the DOM.
@@ -89,64 +93,6 @@
         "contracts-mobile/no-testid-queries": "error"
       }
     },
-    // docs/design/tokens.md#scales: the spacing steps, on for the patterns and domain rows built to the
-    // spec (#274) and the screens rebuilt on them. Widen the list as each screen ticket lands, until it
-    // covers apps/web/** and moves into the web override above.
-    {
-      "files": [
-        "apps/web/src/components/CompetitionsHome.tsx",
-        "apps/web/src/components/FilteredList.tsx",
-        "apps/web/src/components/CompetitionDetailsFields.tsx",
-        "apps/web/src/components/FormSection.tsx",
-        "apps/web/src/components/TeamFields.tsx",
-        "apps/web/src/components/configuration/**",
-        "apps/web/src/components/entries/EntryFields.tsx",
-        "apps/web/src/components/missions/MissionForm.tsx",
-        "apps/web/src/components/DetailParts.tsx",
-        "apps/web/src/components/entries/EntryEditing.tsx",
-        "apps/web/src/components/entries/EvidenceViewer.tsx",
-        "apps/web/src/components/LanguageToggle.tsx",
-        "apps/web/src/components/ListRow.tsx",
-        "apps/web/src/components/PageHeader.tsx",
-        "apps/web/src/components/ShowMore.tsx",
-        "apps/web/src/components/StatusLine.tsx",
-        "apps/web/src/components/UserIdentity.tsx",
-        "apps/web/src/components/ledger/**",
-        "apps/web/src/components/shell/**",
-        "apps/web/src/components/review/**",
-        "apps/web/src/components/standings/**",
-        "apps/web/src/components/states.tsx",
-        "apps/web/src/components/teams/JoinActions.tsx",
-        "apps/web/src/components/ui/drawer.tsx",
-        "apps/web/src/routes/_signedIn/admin.users.tsx",
-        "apps/web/src/routes/_signedIn/inbox.tsx",
-        "apps/web/src/routes/c.$competitionId._signedIn.entries.index.tsx",
-        "apps/web/src/routes/c.$competitionId._signedIn.manage.missions.index.tsx",
-        "apps/web/src/routes/c.$competitionId._signedIn.manage.roles.tsx",
-        "apps/web/src/routes/c.$competitionId._signedIn.teams.$teamId.requests.tsx",
-        "apps/web/src/routes/_signedIn/competitions.new.tsx",
-        "apps/web/src/routes/_signedIn/profile.tsx",
-        "apps/web/src/routes/c.$competitionId._signedIn.entries.new.tsx",
-        "apps/web/src/routes/c.$competitionId._signedIn.manage.configuration.tsx",
-        "apps/web/src/routes/c.$competitionId._signedIn.manage.index.tsx",
-        "apps/web/src/routes/c.$competitionId._signedIn.manage.missions.$missionId.tsx",
-        "apps/web/src/routes/c.$competitionId._signedIn.manage.missions.new.tsx",
-        "apps/web/src/routes/c.$competitionId._signedIn.missions.$missionId.claims.new.tsx",
-        "apps/web/src/routes/c.$competitionId._signedIn.teams.new.tsx",
-        "apps/web/src/routes/c.$competitionId._signedIn.entries.$entryId.tsx",
-        "apps/web/src/routes/c.$competitionId._signedIn.missions.$missionId.claims.$claimId.tsx",
-        "apps/web/src/routes/c.$competitionId._signedIn.review*.tsx",
-        "apps/web/src/routes/c.$competitionId.index.tsx",
-        "apps/web/src/routes/c.$competitionId.missions.index.tsx",
-        "apps/web/src/routes/c.$competitionId.missions.$missionId.tsx",
-        "apps/web/src/routes/c.$competitionId._signedIn.manage.ledger.tsx",
-        "apps/web/src/routes/c.$competitionId.standings.tsx",
-        "apps/web/src/routes/c.$competitionId.teams.$teamId_.entries.tsx",
-        "apps/web/src/routes/c.$competitionId.teams.index.tsx",
-        "apps/web/src/routes/c.$competitionId.teams.$teamId.tsx"
-      ],
-      "rules": { "contracts-web/spacing-scale": "error" }
-    },
     // docs/design/accessibility-mobile.md#largest-font-scale: the contract's two exceptions to
     // "font scale is never capped". Tab labels and the header badge cap their scale and pair
     // with iOS's Large Content Viewer. Not a baseline entry: this one stays.
@@ -154,146 +100,69 @@
       "files": ["apps/mobile/src/shell/TabBar.tsx", "apps/mobile/src/shell/InboxBell.tsx"],
       "rules": { "contracts-mobile/no-text-scale-caps": "off" }
     },
+    // docs/design/principles.md#1-elevation-flat-in-the-page-one-shadow-for-what-floats: the
+    // floating-layer components carry `shadow-elevation`. Their popups take focus only as a
+    // container (Base UI moves it to an item or control inside), so they drop the outline; the
+    // items and controls inside carry the ring. Not a baseline entry: this one stays.
+    {
+      "files": [
+        "apps/web/src/components/ui/{combobox,dialog,drawer,menu,select,sonner,tooltip}.tsx"
+      ],
+      "rules": {
+        "contracts-web/no-shadow-outside-floating-layers": "off",
+        "contracts-web/outline-none-needs-ring": "off"
+      }
+    },
+    // Unit tests that compile or merge class names hold them as fixtures, not as UI.
+    {
+      "files": ["apps/web/src/**/*.test.ts"],
+      "rules": { "contracts-web/no-shadow-outside-floating-layers": "off" }
+    },
     // ── Baseline (docs/design/enforcement.md#rollout-a-ratchet) ──────────────────────────────────
-    // Today's violations, one entry per file, by rule. A ticket removes its own entries and never adds
-    // any: fix the code instead. Web entries repeat the web plugin list so their jsx-a11y "off" applies.
+    // Today's violations, by rule and file. oxlint applies an override's rules to all of its files,
+    // so the baseline is one entry per rule listing its files. A ticket removes its files (and an
+    // entry once it is empty) and never adds any: fix the code instead. jsx-a11y entries repeat the
+    // web plugin list, otherwise their "off" is ignored.
     {
-      "files": ["apps/mobile/src/app/(app)/(tabs)/index.tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/src/app/account-deleted.tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/src/app/sign-in.tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/src/components/EmptyState.tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/src/components/ShowMore.tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/src/components/UserIdentity.tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/src/components/heldPage.ts"],
-      "rules": {
-        "react/refs": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/src/notifications/push.ts"],
-      "rules": {
-        "react/refs": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/src/teams/JoinActions.tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/test/entries.test.tsx"],
-      "rules": {
-        "contracts-mobile/no-testid-queries": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/test/joining.test.tsx"],
-      "rules": {
-        "contracts-mobile/no-testid-queries": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/test/userIdentity.test.tsx"],
-      "rules": {
-        "contracts-mobile/no-testid-queries": "off"
-      }
-    },
-    {
-      "files": ["apps/web/e2e/lifecycle.e2e.ts"],
-      "rules": {
-        "eslint/no-empty-pattern": "off"
-      }
-    },
-    {
-      "files": ["apps/web/src/components/entries/EvidencePicker.tsx"],
-      "rules": {
-        "react/set-state-in-effect": "off"
-      }
-    },
-    {
-      "files": ["apps/web/src/components/entries/ReviewActions.tsx"],
-      "rules": {
-        "jsx-a11y/prefer-tag-over-role": "off"
-      },
-      "plugins": ["eslint", "typescript", "unicorn", "oxc", "react", "jsx-a11y"]
-    },
-    {
-      "files": ["apps/web/src/components/missions/ClaimReviewActions.tsx"],
-      "rules": {
-        "jsx-a11y/prefer-tag-over-role": "off"
-      },
-      "plugins": ["eslint", "typescript", "unicorn", "oxc", "react", "jsx-a11y"]
-    },
-    {
-      "files": ["apps/web/src/components/missions/LinkedEntriesPicker.tsx"],
-      "rules": {
-        "react/refs": "off"
-      }
-    },
-    {
-      "files": ["apps/web/src/components/session.tsx"],
-      "rules": {
-        "jsx-a11y/prefer-tag-over-role": "off"
-      },
-      "plugins": ["eslint", "typescript", "unicorn", "oxc", "react", "jsx-a11y"]
-    },
-    {
-      "files": ["apps/web/src/components/states.tsx"],
-      "rules": {
-        "jsx-a11y/prefer-tag-over-role": "off"
-      },
-      "plugins": ["eslint", "typescript", "unicorn", "oxc", "react", "jsx-a11y"]
-    },
-    {
-      "files": ["apps/web/src/lib/heldPage.ts"],
-      "rules": {
-        "react/refs": "off"
-      }
+      "files": [
+        "apps/mobile/test/entries.test.tsx",
+        "apps/mobile/test/joining.test.tsx",
+        "apps/mobile/test/userIdentity.test.tsx"
+      ],
+      "rules": { "contracts-mobile/no-testid-queries": "off" }
     },
     {
       "files": [
-        "apps/web/src/routes/c.$competitionId._signedIn.missions.$missionId.claims.$claimId.tsx"
+        "apps/mobile/src/components/heldPage.ts",
+        "apps/mobile/src/notifications/push.ts",
+        "apps/web/src/components/missions/LinkedEntriesPicker.tsx",
+        "apps/web/src/lib/heldPage.ts"
       ],
-      "rules": {
-        "react/purity": "off"
-      }
+      "rules": { "react/refs": "off" }
     },
     {
-      "files": ["apps/web/src/routes/c.$competitionId.missions.$missionId.tsx"],
-      "rules": {
-        "react/purity": "off"
-      }
+      "files": [
+        "apps/web/src/routes/c.$competitionId._signedIn.missions.$missionId.claims.$claimId.tsx",
+        "apps/web/src/routes/c.$competitionId.missions.$missionId.tsx"
+      ],
+      "rules": { "react/purity": "off" }
+    },
+    {
+      "files": ["apps/web/src/components/entries/EvidencePicker.tsx"],
+      "rules": { "react/set-state-in-effect": "off" }
+    },
+    {
+      "files": ["apps/web/e2e/lifecycle.e2e.ts"],
+      "rules": { "eslint/no-empty-pattern": "off" }
+    },
+    {
+      "files": [
+        "apps/web/src/components/entries/ReviewActions.tsx",
+        "apps/web/src/components/missions/ClaimReviewActions.tsx",
+        "apps/web/src/components/session.tsx"
+      ],
+      "plugins": ["eslint", "typescript", "unicorn", "oxc", "react", "jsx-a11y"],
+      "rules": { "jsx-a11y/prefer-tag-over-role": "off" }
     }
   ]
 }
