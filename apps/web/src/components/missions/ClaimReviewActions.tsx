@@ -31,9 +31,16 @@ function claimReviewRefusalText(error: unknown): string {
 /**
  * Approve and Reject for a viewer `missionClaims.get` lets review
  * (`canReview`): both on a pending claim, Reject on an approved one (which
- * reverses its points) and Approve again on a rejected one.
+ * reverses its points) and Approve again on a rejected one. The outcome is a
+ * toast, or goes to `onDecided` (a review queue moving to the next item).
  */
-export function ClaimReviewActions({ claim }: { claim: Claim }) {
+export function ClaimReviewActions({
+  claim,
+  onDecided = toast.success,
+}: {
+  claim: Claim;
+  onDecided?: (message: string) => void;
+}) {
   const [opened, setOpened] = useState<Opened | null>(null);
   const approve = useMutation(api.missionClaims.approve);
 
@@ -70,7 +77,7 @@ export function ClaimReviewActions({ claim }: { claim: Claim }) {
         onConfirm={async () => {
           if (opened?.kind !== "approve") return;
           await approve({ claimId: claim.claimId, from: opened.from });
-          toast.success(m["missionClaim.approved"]());
+          onDecided(m["missionClaim.approved"]());
         }}
         refusalText={claimReviewRefusalText}
         onClose={close}
@@ -84,7 +91,14 @@ export function ClaimReviewActions({ claim }: { claim: Claim }) {
         }
       >
         {opened?.kind === "reject" && (
-          <RejectForm claim={claim} from={opened.from} onDone={close} />
+          <RejectForm
+            claim={claim}
+            from={opened.from}
+            onDone={() => {
+              close();
+              onDecided(m["missionClaim.rejected"]());
+            }}
+          />
         )}
       </Dialog>
     </div>
@@ -115,7 +129,6 @@ function RejectForm({
 
     run(() => reject({ claimId: claim.claimId, from, reason: trimmed }), {
       done: () => {
-        toast.success(m["missionClaim.rejected"]());
         onDone();
       },
       onField: (thrown) => {

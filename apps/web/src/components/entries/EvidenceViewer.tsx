@@ -26,7 +26,7 @@ export function EvidenceThumbnail({
       type="button"
       aria-label={label}
       onClick={onOpen}
-      className="block size-20 overflow-hidden rounded-sm bg-muted ring-1 ring-foreground/10"
+      className="block size-20 overflow-hidden rounded-sm bg-muted ring-1 ring-foreground/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
     >
       {typeof url === "string" && <img src={url} alt="" className="size-full object-cover" />}
     </button>
