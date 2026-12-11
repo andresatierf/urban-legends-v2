@@ -121,19 +121,7 @@
     // Today's violations, one entry per file, by rule. A ticket removes its own entries and never adds
     // any: fix the code instead. Web entries repeat the web plugin list so their jsx-a11y "off" applies.
     {
-      "files": ["apps/mobile/src/app/(app)/(tabs)/entries.tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off"
-      }
-    },
-    {
       "files": ["apps/mobile/src/app/(app)/(tabs)/index.tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/src/app/(app)/(tabs)/missions.tsx"],
       "rules": {
         "contracts-mobile/no-accessibility-props": "off"
       }
@@ -142,12 +130,6 @@
       "files": ["apps/mobile/src/app/(app)/(tabs)/team.tsx"],
       "rules": {
         "react/refs": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/src/app/(app)/(tabs)/teams.tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off"
       }
     },
     {
@@ -170,20 +152,7 @@
       }
     },
     {
-      "files": ["apps/mobile/src/app/(app)/inbox.tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off",
-        "react/purity": "off"
-      }
-    },
-    {
       "files": ["apps/mobile/src/app/(app)/missions/\\[missionId\\].tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/src/app/(app)/switch-competition.tsx"],
       "rules": {
         "contracts-mobile/no-accessibility-props": "off"
       }
@@ -281,8 +250,7 @@
     {
       "files": ["apps/mobile/test/missions.test.tsx"],
       "rules": {
-        "contracts-mobile/no-testid-queries": "off",
-        "eslint/no-unused-vars": "off"
+        "contracts-mobile/no-testid-queries": "off"
       }
     },
     {

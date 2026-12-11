@@ -336,10 +336,9 @@ test("a plain member withdraws, and the Entry, now all fulfilled, goes to review
 });
 
 test("the Captain deletes the Entry and is back on the Entries tab without it", async () => {
-  let seeded: Season | undefined;
   const { screen } = await renderAt(atOpenEntry(), {
     as: "user_2026_captain",
-    seed: async (t) => (seeded = await seedOpenEntry(t)),
+    seed: seedOpenEntry,
   });
 
   fireEvent.press(await screen.findByRole("button", { name: "Delete entry" }));
@@ -347,8 +346,10 @@ test("the Captain deletes the Entry and is back on the Entries tab without it", 
   confirmIn(screen, "Delete entry");
 
   await waitFor(() => expect(screen.getPathname()).toBe("/entries"));
-  expect(await screen.findByRole("switch", { name: "Needs me" })).toBeTruthy();
-  await waitFor(() => expect(screen.queryByTestId(`entry-${seeded!.openId}`)).toBeNull());
+  // Only the fixture's approved Entry is left, under Done.
+  expect(await screen.findByText("Done")).toBeTruthy();
+  expect(screen.queryByText("Waiting for review")).toBeNull();
+  expect(screen.queryByRole("link", { name: /^Regular, Oct 1, 2026/ })).toBeNull();
 });
 
 test("a delete refused because the Entry was approved meanwhile stays in the sheet", async () => {

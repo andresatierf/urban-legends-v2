@@ -45,7 +45,7 @@ iOS AX5, Android at its largest font and display size.
 Same rule as web: **announce the results of what the user just did, never changes they didn't cause.**
 
 - **Field errors** go on their field (marked invalid, error in its hint), and focus moves to the first one. A refusal for the whole form renders at the top of the form and takes focus. Refusals are never only spoken.
-- **Successes**: a submit from a modal closes it and announces the outcome ("Entry recorded"). In-screen results are announced politely: upload progress, filter changes (Needs me), Show more ("10 more shown"), Mark all read, selection changes in a form.
+- **Successes**: a submit from a modal closes it and announces the outcome ("Entry recorded"). In-screen results are announced politely: upload progress, filter changes ("Showing Closed"), Show more ("10 more shown"), Mark all read, selection changes in a form.
 - **How**: one shared `announce()` helper calling `AccessibilityInfo.announceForAccessibility` on both platforms; focus moves with `setAccessibilityFocus`. Live regions are not relied on (Android-only, and silent for newly mounted nodes).
 - Live data stays silent: the unread count, re-ranking, Convex updates.
 
