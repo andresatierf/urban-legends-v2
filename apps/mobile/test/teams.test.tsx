@@ -5,6 +5,7 @@ import type { TestBackend } from "@urban-legends/backend/testing";
 import { getFunctionName } from "convex/server";
 import { router } from "expo-router";
 import { act, fireEvent, waitFor, within } from "expo-router/testing-library";
+import { expectTarget } from "./a11y";
 import { renderAt } from "./renderAt";
 import { nameUser, remember, seedSeason, seedTeam, seedUser, userIdOf } from "./seed";
 import { queryTab } from "./shell";
@@ -68,17 +69,19 @@ async function expectNightOwlsRoster(screen: Screen, t: TestBackend) {
 test("the Teams tab lists each Team in name order with its Captain, head count and join policy", async () => {
   const { screen } = await renderAt("/teams", { as: "user_fresh", seed: (t) => seedSpectator(t) });
 
-  const aardvarks = await screen.findByRole("link", { name: /Aardvarks/ });
-  const nightOwls = screen.getByRole("link", { name: /Night Owls/ });
-  const rows = screen.getAllByRole("link", { name: /Aardvarks|Night Owls/ });
-  expect(rows).toEqual([aardvarks, nightOwls]);
+  const aardvarks = await screen.findByRole("link", { name: /^Aardvarks/ });
+  const nightOwls = screen.getByRole("link", { name: /^Night Owls/ });
+  expect(screen.getAllByRole("link", { name: /^(Aardvarks|Night Owls),/ })).toEqual([
+    aardvarks,
+    nightOwls,
+  ]);
+  expect(aardvarks.props.accessibilityLabel).toBe("Aardvarks, Captain Avery, 1 / 5, Invite only");
+  expect(nightOwls.props.accessibilityLabel).toBe("Night Owls, Captain Casey, 2 / 5, Open");
+  expectTarget(nightOwls);
 
   expect(within(aardvarks).getByLabelText("Avery")).toBeTruthy();
-  expect(within(aardvarks).getByText("1 / 5")).toBeTruthy();
-  expect(within(aardvarks).getByText("Invite only")).toBeTruthy();
-  expect(within(nightOwls).getByLabelText("Casey")).toBeTruthy();
-  expect(within(nightOwls).getByText("2 / 5")).toBeTruthy();
-  expect(within(nightOwls).getByText("Open")).toBeTruthy();
+  expect(within(aardvarks).getByText("1 / 5 · Invite only")).toBeTruthy();
+  expect(within(nightOwls).getByText("2 / 5 · Open")).toBeTruthy();
   expect(screen.getByRole("link", { name: "Create a Team" })).toBeTruthy();
 });
 
@@ -88,8 +91,8 @@ test("once registration has closed, the Teams tab lists the Teams but offers no 
     seed: (t) => seedSpectator(t, "active"),
   });
 
-  expect(await screen.findByRole("link", { name: /Night Owls/ })).toBeTruthy();
-  expect(screen.getByRole("link", { name: /Aardvarks/ })).toBeTruthy();
+  expect(await screen.findByRole("link", { name: /^Night Owls/ })).toBeTruthy();
+  expect(screen.getByRole("link", { name: /^Aardvarks/ })).toBeTruthy();
   expect(screen.queryByRole("link", { name: "Create a Team" })).toBeNull();
 });
 
@@ -112,8 +115,9 @@ test("with no Teams, the Teams tab says so and still offers Create a Team during
     },
   });
 
-  expect(await screen.findByRole("header", { name: "No teams yet" })).toBeTruthy();
-  expect(screen.getByText("Teams appear here as they are created.")).toBeTruthy();
+  expect(
+    await screen.findByText("No teams yet. Teams appear here as they are created."),
+  ).toBeTruthy();
   expect(screen.getByRole("link", { name: "Create a Team" })).toBeTruthy();
 });
 
