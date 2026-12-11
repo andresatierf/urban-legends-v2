@@ -22,7 +22,9 @@ export default function EvidenceViewer() {
         </Text>
       ) : (
         <Image
-          accessibilityLabel={m["entry.evidence"]()}
+          accessible
+          role="img"
+          aria-label={m["entry.evidence"]()}
           source={{ uri: url }}
           resizeMode="contain"
           className="size-full"

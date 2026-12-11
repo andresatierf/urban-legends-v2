@@ -14,7 +14,10 @@ export const ENTRY_STATUS_LABEL: Record<EntryStatus, () => string> = {
   deleted: m["entry.status.deleted"],
 };
 
-/** Each Entry status's Badge tone (docs/design/components.md#badge). */
+/**
+ * Each Entry status's Badge tone (docs/design/components.md#badge): incomplete
+ * needs a part from the team, pending waits on a Reviewer.
+ */
 export const ENTRY_STATUS_TONE: Record<EntryStatus, BadgeTone> = {
   incomplete: "warning",
   pending: "info",

@@ -4,114 +4,149 @@ import { m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { type ReactNode, useState } from "react";
-import { Pressable, Text, TextInput, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
 import { Button } from "../components/Button";
+import { Section } from "../components/DetailScreen";
+import { Field } from "../components/Field";
 import { InlineAlert, useInlineRefusal } from "../components/InlineAlert";
 import { Sheet } from "../components/Sheet";
 import { UserIdentity } from "../components/UserIdentity";
-import { DecisionButtons, MessageInput } from "./JoinActions";
+import { displayName } from "../entries/EntryFields";
+import { MessageInput } from "./JoinActions";
 
 // A Team's side of its JoinRequests, as its Captain sees them on My Team: the
 // requests to answer, the invites sent, and a way to send another. teams.requests
 // and searchInvitees refuse anyone without captainTeam, so the parent mounts
-// this only for the Captain. Each row gets its own refusal, shown under it.
+// this only for the Captain. Each row's actions are named by the person; a
+// refused one-click action shows at the top of its section and takes focus
+// (docs/design/components.md#feedback).
 
 type Pending = FunctionReturnType<typeof api.teams.requests>["requests"][number];
+type Run = (write: () => Promise<unknown>) => Promise<boolean>;
 
 export function CaptainJoinRequests({ teamId }: { teamId: Id<"teams"> }) {
   const pending = useQuery(api.teams.requests, { teamId });
   const [inviting, setInviting] = useState(false);
+  const requests = useInlineRefusal();
+  const invites = useInlineRefusal();
 
   if (pending === undefined) return null;
 
   return (
-    <View className="gap-6">
-      <Section title={m["teams.requestsHeading"]()} empty={m["teams.noRequests"]()}>
+    <>
+      <RowsSection
+        title={m["teams.requestsHeading"]()}
+        empty={m["teams.noRequests"]()}
+        refusal={requests.message}
+      >
         {pending.requests.map((request) => (
-          <RequestRow key={request.joinRequestId} request={request} />
+          <RequestRow
+            key={request.joinRequestId}
+            request={request}
+            pending={requests.pending}
+            run={requests.run}
+          />
         ))}
-      </Section>
-      <Section title={m["teams.invitesHeading"]()} empty={m["teams.noInvites"]()}>
+      </RowsSection>
+      <RowsSection
+        title={m["teams.invitesHeading"]()}
+        empty={m["teams.noInvites"]()}
+        refusal={invites.message}
+      >
         {pending.invites.map((invite) => (
-          <InviteRow key={invite.joinRequestId} invite={invite} />
+          <InviteRow
+            key={invite.joinRequestId}
+            invite={invite}
+            pending={invites.pending}
+            run={invites.run}
+          />
         ))}
-      </Section>
-      <Button label={m["teams.sendInvite"]()} onPress={() => setInviting(true)} />
+      </RowsSection>
+      <Button
+        label={m["teams.sendInvite"]()}
+        variant="secondary"
+        onPress={() => setInviting(true)}
+      />
       {inviting && <InviteSheet teamId={teamId} onClose={() => setInviting(false)} />}
-    </View>
+    </>
   );
 }
 
-function Section({
+function RowsSection({
   title,
   empty,
+  refusal,
   children,
 }: {
   title: string;
   empty: string;
+  refusal: string | undefined;
   children: ReactNode[];
 }) {
   return (
-    <View className="gap-3">
-      <Text
-        accessibilityRole="header"
-        className="font-sans text-title font-semibold text-foreground"
-      >
-        {title}
-      </Text>
+    <Section title={title}>
+      <InlineAlert message={refusal} />
       {children.length === 0 ? (
-        <Text className="font-sans font-regular text-muted-foreground">{empty}</Text>
+        <Text className="font-sans text-body font-regular text-muted-foreground">{empty}</Text>
       ) : (
-        children
+        <View className="border-t border-border">{children}</View>
       )}
-    </View>
+    </Section>
   );
 }
 
-function RequestRow({ request }: { request: Pending }) {
+function RequestRow({ request, pending, run }: { request: Pending; pending: boolean; run: Run }) {
   const accept = useMutation(api.joinRequests.accept);
   const reject = useMutation(api.joinRequests.reject);
-  const refusal = useInlineRefusal();
   const { joinRequestId } = request;
+  const name = displayName(request.user);
+  const label = request.message === undefined ? name : `${name}, ${request.message}`;
 
   return (
-    <View
-      testID={`request-${joinRequestId}`}
-      className="gap-2 rounded-lg border border-border bg-card p-4"
-    >
-      <UserIdentity user={request.user} />
-      {request.message !== undefined && (
-        <Text className="font-sans font-regular text-card-foreground">{request.message}</Text>
-      )}
-      <DecisionButtons
-        rejectLabel={m["teams.reject"]()}
-        pending={refusal.pending}
-        onAccept={() => void refusal.run(() => accept({ joinRequestId }))}
-        onReject={() => void refusal.run(() => reject({ joinRequestId }))}
-      />
-      <InlineAlert message={refusal.message} />
+    <View className="gap-2 border-b border-border py-3">
+      <View accessible aria-label={label} className="gap-1">
+        <UserIdentity user={request.user} />
+        {request.message !== undefined && (
+          <Text className="font-sans text-body font-regular text-foreground">
+            {request.message}
+          </Text>
+        )}
+      </View>
+      <View className="flex-row flex-wrap gap-2">
+        <View className="grow">
+          <Button
+            label={m["teams.acceptName"]({ name })}
+            variant="secondary"
+            pending={pending}
+            onPress={() => void run(() => accept({ joinRequestId }))}
+          />
+        </View>
+        <View className="grow">
+          <Button
+            label={m["teams.rejectName"]({ name })}
+            variant="destructive-outline"
+            pending={pending}
+            onPress={() => void run(() => reject({ joinRequestId }))}
+          />
+        </View>
+      </View>
     </View>
   );
 }
 
-function InviteRow({ invite }: { invite: Pending }) {
+function InviteRow({ invite, pending, run }: { invite: Pending; pending: boolean; run: Run }) {
   const cancel = useMutation(api.joinRequests.cancel);
-  const refusal = useInlineRefusal();
   const { joinRequestId } = invite;
 
   return (
-    <View
-      testID={`invite-${joinRequestId}`}
-      className="gap-2 rounded-lg border border-border bg-card p-4"
-    >
+    <View className="gap-2 border-b border-border py-3">
       <UserIdentity user={invite.user} />
       <Button
-        label={m["teams.cancelInvite"]()}
+        label={m["teams.cancelInviteTo"]({ name: displayName(invite.user) })}
         variant="outline"
-        pending={refusal.pending}
-        onPress={() => void refusal.run(() => cancel({ joinRequestId }))}
+        pending={pending}
+        onPress={() => void run(() => cancel({ joinRequestId }))}
       />
-      <InlineAlert message={refusal.message} />
     </View>
   );
 }
@@ -131,25 +166,28 @@ function Invitees({
   if (results === undefined) return null;
   if (results.length === 0)
     return (
-      <Text className="font-sans font-regular text-muted-foreground">
+      <Text className="font-sans text-body font-regular text-muted-foreground">
         {m["teams.noInvitees"]()}
       </Text>
     );
 
   return (
-    <View accessibilityRole="radiogroup" className="gap-2">
-      {results.map(({ userId, displayName }) => {
+    <View role="radiogroup" aria-label={m["teams.inviteSearch"]()} className="gap-2">
+      {results.map(({ userId, displayName: name }) => {
         const checked = invitee === userId;
         return (
           <Pressable
             key={userId}
-            accessibilityRole="radio"
-            accessibilityLabel={displayName}
-            accessibilityState={{ checked }}
+            role="radio"
+            aria-label={name}
+            aria-checked={checked}
             onPress={() => onPick(userId)}
-            className={`rounded-lg border bg-card px-4 py-3 ${checked ? "border-primary" : "border-border"}`}
+            className="min-h-12 flex-row items-center gap-3 rounded-lg border border-border bg-background px-4 py-3"
           >
-            <Text className="font-sans font-semibold text-card-foreground">{displayName}</Text>
+            <View className="size-5 items-center justify-center rounded-full border-2 border-primary">
+              {checked && <View className="size-2 rounded-full bg-primary" />}
+            </View>
+            <Text className="shrink font-sans text-body font-semibold text-foreground">{name}</Text>
           </Pressable>
         );
       })}
@@ -181,14 +219,13 @@ function InviteSheet({ teamId, onClose }: { teamId: Id<"teams">; onClose: () => 
 
   return (
     <Sheet title={m["teams.sendInvite"]()} onClose={onClose}>
-      <TextInput
-        accessibilityLabel={m["teams.inviteSearch"]()}
-        placeholder={m["teams.inviteSearch"]()}
+      <InlineAlert message={refusal.message} />
+      <Field
+        label={m["teams.inviteSearch"]()}
         value={query}
         onChangeText={setQuery}
         autoCapitalize="none"
         autoCorrect={false}
-        className="rounded-lg border border-input bg-background px-3 py-2 font-sans font-regular text-foreground"
       />
       <Invitees results={results} invitee={invitee} onPick={setPicked} />
       <MessageInput value={message} onChangeText={setMessage} />
@@ -198,7 +235,6 @@ function InviteSheet({ teamId, onClose }: { teamId: Id<"teams">; onClose: () => 
         disabledReason={invitee === undefined ? m["teams.pickInviteeFirst"]() : undefined}
         onPress={() => void send()}
       />
-      <InlineAlert message={refusal.message} />
     </Sheet>
   );
 }

@@ -3,7 +3,7 @@ import type { Id } from "@urban-legends/backend/dataModel";
 import type { Membership } from "@urban-legends/domain";
 import { useQuery } from "convex/react";
 import { Redirect, useLocalSearchParams } from "expo-router";
-import { useRef } from "react";
+import { useEffect, useRef } from "react";
 import { ScrollView } from "react-native";
 import { useCompetition } from "../../../competition/SelectedCompetitionProvider";
 import { membershipIn, teamIdIn } from "../../../competition/standing";
@@ -40,24 +40,23 @@ function OwnTeam({ teamId, membership }: { teamId: Id<"teams">; membership: Memb
   const { scrollRef, onLedgerLayout } = useScrollOnceTo(focus === "ledger");
 
   return (
-    <ScrollView
+    <TeamDetails
       ref={scrollRef}
-      className="flex-1 bg-background"
-      contentContainerClassName="grow gap-6 p-6"
-    >
-      <TeamDetails
-        teamId={teamId}
-        memberActions={(member, team) => (
-          <MemberActions member={member} team={team} membership={membership} />
-        )}
-      >
-        {(team) => <MyTeamFooter team={team} membership={membership} />}
-      </TeamDetails>
-      {answersJoinRequests(membership, competition.status) && (
-        <CaptainJoinRequests teamId={teamId} />
+      teamId={teamId}
+      memberActions={(member, team) => (
+        <MemberActions member={member} team={team} membership={membership} />
       )}
-      <TeamLedger teamId={teamId} onLayout={onLedgerLayout} />
-    </ScrollView>
+    >
+      {(team) => (
+        <>
+          <MyTeamFooter team={team} membership={membership} />
+          {answersJoinRequests(membership, competition.status) && (
+            <CaptainJoinRequests teamId={teamId} />
+          )}
+          <TeamLedger teamId={teamId} onLayout={onLedgerLayout} />
+        </>
+      )}
+    </TeamDetails>
   );
 }
 
@@ -66,7 +65,9 @@ function OwnTeam({ teamId, membership }: { teamId: Id<"teams">; membership: Memb
 function useScrollOnceTo(focused: boolean) {
   const scrollRef = useRef<ScrollView>(null);
   const scrolled = useRef(false);
-  if (!focused) scrolled.current = false;
+  useEffect(() => {
+    if (!focused) scrolled.current = false;
+  }, [focused]);
 
   const scrollOnce = (y: number) => {
     if (scrolled.current) return;

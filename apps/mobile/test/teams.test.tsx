@@ -54,16 +54,12 @@ function teamsNamed(t: TestBackend, name: string) {
   );
 }
 
-async function expectNightOwlsRoster(screen: Screen, t: TestBackend) {
-  expect(await screen.findByRole("header", { name: "Night Owls" })).toBeTruthy();
-  expect(screen.getByText("2 / 5")).toBeTruthy();
-  expect(screen.getByText("Open")).toBeTruthy();
-  const captain = screen.getByTestId(`roster-${await act(() => userIdOf(t, "user_2026_captain"))}`);
-  const member = screen.getByTestId(`roster-${await act(() => userIdOf(t, "user_2026_member"))}`);
-  expect(within(captain).getByLabelText("Casey")).toBeTruthy();
-  expect(within(captain).getByText("Captain")).toBeTruthy();
-  expect(within(member).getByLabelText("Morgan")).toBeTruthy();
-  expect(within(member).queryByText("Captain")).toBeNull();
+async function expectNightOwlsRoster(screen: Screen) {
+  expect(await screen.findByRole("heading", { name: "Night Owls" })).toBeTruthy();
+  expect(screen.getByLabelText("Members, 2 / 5")).toBeTruthy();
+  expect(screen.getByLabelText("Who can join, Open")).toBeTruthy();
+  expect(screen.getByLabelText(/^Casey, Captain, \d+ points?, Joined /)).toBeTruthy();
+  expect(screen.getByLabelText(/^Morgan, \d+ points?, Joined /)).toBeTruthy();
 }
 
 test("the Teams tab lists each Team in name order with its Captain, head count and join policy", async () => {
@@ -131,7 +127,7 @@ test("pressing a row opens the Team screen with its roster, the Captain marked",
 
   const teamId = await nightOwlsOf(t);
   await waitFor(() => expect(screen.getPathname()).toBe(`/teams/${teamId}`));
-  await expectNightOwlsRoster(screen, t);
+  await expectNightOwlsRoster(screen);
   // The pushed header is native: under jest it is only its config's props.
   expect(
     screen.UNSAFE_queryAllByProps({ title: "Team", hidden: false, hideBackButton: false }),
@@ -232,12 +228,10 @@ test("creating a Team makes the creator its Captain and opens My Team", async ()
     { userId: creatorId, role: "captain" },
   ]);
 
-  expect(await screen.findByRole("header", { name: "Zebras" })).toBeTruthy();
-  expect(screen.getByText("1 / 5")).toBeTruthy();
-  expect(screen.getByText("Invite only")).toBeTruthy();
-  const row = screen.getByTestId(`roster-${creatorId}`);
-  expect(within(row).getByLabelText("Frankie")).toBeTruthy();
-  expect(within(row).getByText("Captain")).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Zebras" })).toBeTruthy();
+  expect(screen.getByLabelText("Members, 1 / 5")).toBeTruthy();
+  expect(screen.getByLabelText("Who can join, Invite only")).toBeTruthy();
+  expect(screen.getByLabelText(/^Frankie, Captain, 0 points, Joined /)).toBeTruthy();
 
   await waitFor(() => expect(queryTab(screen, "Teams")).toBeNull());
   expect(queryTab(screen, "My Team")).not.toBeNull();
@@ -277,12 +271,12 @@ test("a name another Team holds is refused inline above the submit button", asyn
 });
 
 test("My Team shows a Player's Team and its roster, the Captain marked", async () => {
-  const { screen, t } = await renderAt("/team", {
+  const { screen } = await renderAt("/team", {
     as: "user_2026_member",
     seed: (t) => seedNamedSeason(t, "active"),
   });
 
-  await expectNightOwlsRoster(screen, t);
+  await expectNightOwlsRoster(screen);
 });
 
 test.each([
