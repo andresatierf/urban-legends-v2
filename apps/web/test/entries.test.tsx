@@ -5,6 +5,7 @@ import type { TestBackend } from "@urban-legends/backend/testing";
 import { toast } from "sonner";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { checkedOf, chooseOption, descriptionOf } from "./controls";
+import { expectPageForm } from "./forms";
 import { renderAt } from "./renderAt";
 import { seedFixtures, seedReviewer, seedTeam, seedUser } from "./seed";
 
@@ -300,6 +301,17 @@ describe("Record Entry", () => {
   function fillWhen(local: string) {
     fireEvent.change(main().getByLabelText("When it happened"), { target: { value: local } });
   }
+
+  test("is a page form: What, When, Who and Proof, then Record entry and Cancel", async () => {
+    const { seeded } = await openForm();
+
+    expectPageForm({
+      title: "Record entry · Urban Legends 2026 · Urban Legends",
+      sections: ["What", "When", "Who", "Proof"],
+      submit: "Record entry",
+      cancel: `/c/${seeded.c2026}/entries`,
+    });
+  });
 
   test("records a solo Entry and opens it", async () => {
     const { router, seeded, t } = await openForm();

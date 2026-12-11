@@ -5,8 +5,9 @@ import {
   missionIssues,
 } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
+import type { LinkProps } from "@tanstack/react-router";
 import { type FormEvent, useState } from "react";
-import { Button } from "~/components/ui/button";
+import { FormActions, FormSection } from "~/components/FormSection";
 import { Checkbox } from "~/components/ui/checkbox";
 import { Field } from "~/components/ui/field";
 import { Input, Textarea } from "~/components/ui/input";
@@ -78,6 +79,8 @@ type Props = {
   refusalText?: (error: unknown) => string;
   /** Shows the Mission without a way to change it. */
   readOnly?: boolean;
+  /** Where Cancel goes. */
+  cancel: LinkProps;
 };
 
 export function MissionForm({
@@ -87,6 +90,7 @@ export function MissionForm({
   onSubmit,
   refusalText,
   readOnly = false,
+  cancel,
 }: Props) {
   const [values, setValues] = useState(initial);
   const [issues, setIssues] = useState<MissionIssue[]>([]);
@@ -120,25 +124,33 @@ export function MissionForm({
 
   return (
     <form ref={formRef} noValidate onSubmit={submit} className="flex flex-col gap-6">
-      <Field label={m["mission.manage.title"]()} error={issueOf("title")}>
-        <Input
-          value={values.title}
-          disabled={readOnly}
-          onChange={(e) => set({ title: e.target.value })}
-          className="max-w-sm"
-        />
-      </Field>
+      <FormSection
+        title={m["mission.manage.section.what"]()}
+        reason={m["mission.manage.section.whatReason"]()}
+      >
+        <Field label={m["mission.manage.title"]()} error={issueOf("title")}>
+          <Input
+            value={values.title}
+            disabled={readOnly}
+            onChange={(e) => set({ title: e.target.value })}
+            className="max-w-sm"
+          />
+        </Field>
 
-      <Field label={m["mission.criterion"]()} error={issueOf("description")}>
-        <Textarea
-          value={values.description}
-          disabled={readOnly}
-          onChange={(e) => set({ description: e.target.value })}
-          rows={4}
-        />
-      </Field>
+        <Field label={m["mission.criterion"]()} error={issueOf("description")}>
+          <Textarea
+            value={values.description}
+            disabled={readOnly}
+            onChange={(e) => set({ description: e.target.value })}
+            rows={4}
+          />
+        </Field>
+      </FormSection>
 
-      <div className="flex flex-col gap-3">
+      <FormSection
+        title={m["mission.manage.section.when"]()}
+        reason={m["mission.manage.section.whenReason"]()}
+      >
         <p className="text-body text-muted-foreground">
           {m["competition.timesIn"]({ timezone: timeZone })}
         </p>
@@ -158,50 +170,58 @@ export function MissionForm({
             </Field>
           ))}
         </div>
-      </div>
+      </FormSection>
 
-      <Field label={m["mission.manage.pointsLabel"]()} error={issueOf("points")}>
-        <Input
-          type="number"
-          inputMode="numeric"
-          min={1}
-          value={values.points}
-          disabled={readOnly}
-          onChange={(e) => set({ points: e.target.value })}
-          className="max-w-sm"
-        />
-      </Field>
-
-      <div className="flex flex-col gap-2">
-        <Field label={m["mission.manage.limitLabel"]()} error={issueOf("maxCompletionsPerTeam")}>
+      <FormSection
+        title={m["mission.manage.section.points"]()}
+        reason={m["mission.manage.section.pointsReason"]()}
+      >
+        <Field label={m["mission.manage.pointsLabel"]()} error={issueOf("points")}>
           <Input
             type="number"
             inputMode="numeric"
             min={1}
-            value={values.unlimited ? "" : values.limit}
-            disabled={readOnly || values.unlimited}
-            onChange={(e) => set({ limit: e.target.value })}
+            value={values.points}
+            disabled={readOnly}
+            onChange={(e) => set({ points: e.target.value })}
             className="max-w-sm"
           />
         </Field>
-        {readOnly ? (
-          values.unlimited && (
-            <p className="text-body text-muted-foreground">{m["mission.manage.unlimited"]()}</p>
-          )
-        ) : (
-          <Checkbox checked={values.unlimited} onCheckedChange={(unlimited) => set({ unlimited })}>
-            {m["mission.manage.unlimited"]()}
-          </Checkbox>
-        )}
-      </div>
 
-      <InlineAlert focus={refused}>{refused?.text}</InlineAlert>
-      {!readOnly && (
-        <div>
-          <Button type="submit" pending={pending}>
-            {submitLabel}
-          </Button>
+        <div className="flex flex-col gap-2">
+          <Field label={m["mission.manage.limitLabel"]()} error={issueOf("maxCompletionsPerTeam")}>
+            <Input
+              type="number"
+              inputMode="numeric"
+              min={1}
+              value={values.unlimited ? "" : values.limit}
+              disabled={readOnly || values.unlimited}
+              onChange={(e) => set({ limit: e.target.value })}
+              className="max-w-sm"
+            />
+          </Field>
+          {readOnly ? (
+            values.unlimited && (
+              <p className="text-body text-muted-foreground">{m["mission.manage.unlimited"]()}</p>
+            )
+          ) : (
+            <Checkbox
+              checked={values.unlimited}
+              onCheckedChange={(unlimited) => set({ unlimited })}
+            >
+              {m["mission.manage.unlimited"]()}
+            </Checkbox>
+          )}
         </div>
+      </FormSection>
+
+      {!readOnly && (
+        <FormActions
+          submit={submitLabel}
+          pending={pending}
+          cancel={cancel}
+          alert={<InlineAlert focus={refused}>{refused?.text}</InlineAlert>}
+        />
       )}
     </form>
   );

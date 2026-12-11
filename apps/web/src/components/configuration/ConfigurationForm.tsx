@@ -1,11 +1,14 @@
+import { Menu } from "@base-ui/react/menu";
 import { type Configuration, type ConfigurationIssue, TIMEZONES } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
-import { ArrowDown, ArrowUp, Trash2 } from "lucide-react";
-import { useState } from "react";
-import { Button } from "~/components/ui/button";
+import { Ellipsis } from "lucide-react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { FormSection } from "~/components/FormSection";
+import { Button, buttonVariants } from "~/components/ui/button";
 import { Combobox } from "~/components/ui/combobox";
 import { Field } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
+import { MenuItem, MenuPopup } from "~/components/ui/menu";
 import { Select } from "~/components/ui/select";
 import {
   addCap,
@@ -15,6 +18,7 @@ import {
   removeCap,
   removeTier,
 } from "~/lib/configurationDraft";
+import { useFieldRefusal } from "~/lib/invalidFocus";
 
 type Props = {
   value: Configuration;
@@ -25,6 +29,7 @@ type Props = {
   readOnly: boolean;
 };
 
+type Tier = Configuration["scoring"]["tiers"][number];
 type Cap = Configuration["caps"][number];
 
 // Each Select's choices; the labels are read at render, so they follow the locale.
@@ -55,9 +60,6 @@ const CAP_COUNTS = [
   option("group", m["configuration.capCounts.group"]),
 ];
 
-const section = "flex flex-col gap-4 rounded-lg p-4 ring-1 ring-foreground/10";
-const legend = "px-1 text-body font-semibold";
-const row = "flex flex-col gap-3 rounded-sm p-3 ring-1 ring-foreground/10";
 const grid = "grid gap-4 sm:grid-cols-2";
 
 // A number input holds NaN while empty: it renders as '' and an empty field
@@ -66,46 +68,420 @@ const grid = "grid gap-4 sm:grid-cols-2";
 const shown = (value: number) => (Number.isNaN(value) ? "" : value);
 const parsed = (raw: string) => (raw === "" ? Number.NaN : Number(raw));
 
-/**
- * A Configuration as seven named sections, each field showing its
- * configurationIssues entry inline. Presentational: the caller owns the value.
- * Read-only for a snapshot or an ended Competition, which also drops the
- * add, move and remove controls.
- */
-export function ConfigurationForm({ value, onChange, issues, timezoneLocked, readOnly }: Props) {
-  const locked = readOnly || onChange === undefined;
-  const change = (next: Configuration) => onChange?.(next);
-  const { tiers, groupRule } = value.scoring;
-  const evidence = value.entry.evidencePerParticipation;
+const issueMessage = (issue: ConfigurationIssue | undefined) =>
+  issue === undefined ? null : m[`configuration.issue.${issue.code}`]();
 
-  const issueOf = (path: string) => issueMessage(issueAt(issues, path));
-  const issueText = (path: string) => <IssueText issue={issueAt(issues, path)} />;
-
-  const numberField = (
-    path: string,
-    label: string,
-    current: number,
-    set: (n: number) => void,
-    step = "1",
-  ) => (
-    <Field label={label} error={issueOf(path)}>
+/** A labelled number input showing the issue at `path`. */
+function NumberField({
+  issues,
+  path,
+  label,
+  value,
+  onChange,
+  step = "1",
+}: {
+  issues: readonly ConfigurationIssue[];
+  path: string;
+  label: string;
+  value: number;
+  onChange: (n: number) => void;
+  step?: string;
+}) {
+  return (
+    <Field label={label} error={issueMessage(issueAt(issues, path))}>
       <Input
         type="number"
         step={step}
-        value={shown(current)}
-        onChange={(e) => set(parsed(e.target.value))}
+        value={shown(value)}
+        onChange={(e) => onChange(parsed(e.target.value))}
         className="max-w-sm"
       />
     </Field>
   );
+}
 
-  const setTier = (index: number, tier: (typeof tiers)[number]) =>
+/** An issue of a whole section or row, which no one field holds. */
+function IssueText({ issue }: { issue: ConfigurationIssue | undefined }) {
+  if (issue === undefined) return null;
+  return <p className="text-body text-destructive">{issueMessage(issue)}</p>;
+}
+
+/**
+ * Where focus goes after a row control removed or moved a row
+ * (docs/design/accessibility-web.md#controls-that-remove-themselves): a row's
+ * "Actions for …" trigger by its key, else the section's Add button.
+ */
+function useHandOff() {
+  const targets = useRef(new Map<string, HTMLElement>());
+  const [next, setNext] = useState<{ key: string } | null>(null);
+  useEffect(() => {
+    if (next === null) return;
+    // After the menu has closed and handed focus back to its (possibly gone) trigger.
+    const frame = requestAnimationFrame(() => targets.current.get(next.key)?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [next]);
+  return {
+    ref: (key: string) => (element: HTMLElement | null) => {
+      if (element === null) targets.current.delete(key);
+      else targets.current.set(key, element);
+    },
+    focus: (key: string) => setNext({ key }),
+  };
+}
+
+/** A Tier or Cap row's "Actions for {name}" menu: Move up and down (Tiers only), then Remove. */
+function RowActions({
+  name,
+  triggerRef,
+  onMove,
+  onRemove,
+}: {
+  name: string;
+  triggerRef: (element: HTMLElement | null) => void;
+  onMove?: (delta: -1 | 1) => void;
+  onRemove: () => void;
+}) {
+  return (
+    <Menu.Root>
+      <Menu.Trigger
+        ref={triggerRef}
+        aria-label={m["configuration.rowActions"]({ name })}
+        className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
+      >
+        <Ellipsis aria-hidden="true" />
+      </Menu.Trigger>
+      <MenuPopup align="end">
+        {onMove !== undefined && (
+          <>
+            <MenuItem onClick={() => onMove(-1)}>{m["configuration.moveUp"]()}</MenuItem>
+            <MenuItem onClick={() => onMove(1)}>{m["configuration.moveDown"]()}</MenuItem>
+          </>
+        )}
+        <MenuItem destructive onClick={onRemove}>
+          {m["configuration.remove"]()}
+        </MenuItem>
+      </MenuPopup>
+    </Menu.Root>
+  );
+}
+
+/** One Tier or Cap: a named group with its heading and, when editable, its Actions menu. */
+function Row({
+  title,
+  actions,
+  children,
+}: {
+  title: string;
+  actions: ReactNode;
+  children: ReactNode;
+}) {
+  const id = useId();
+  return (
+    <fieldset
+      aria-labelledby={id}
+      className="flex min-w-0 flex-col gap-4 border-b border-border pb-6 last-of-type:border-b-0"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p id={id} className="text-body font-semibold">
+          {title}
+        </p>
+        {actions}
+      </div>
+      {children}
+    </fieldset>
+  );
+}
+
+type Editing = {
+  value: Configuration;
+  change: (next: Configuration) => void;
+  issues: readonly ConfigurationIssue[];
+  locked: boolean;
+};
+
+const ADD_TIER = "add-tier";
+const ADD_CAP = "add-cap";
+
+function TierRows({ value, change, issues, locked }: Editing) {
+  const { tiers } = value.scoring;
+  const handOff = useHandOff();
+  const setTier = (index: number, tier: Tier) =>
     change({
       ...value,
       scoring: { ...value.scoring, tiers: tiers.map((t, i) => (i === index ? tier : t)) },
     });
+  const remove = (index: number) => {
+    change(removeTier(value, index));
+    handOff.focus(tiers[index + 1]?.key ?? ADD_TIER);
+  };
+  const move = (index: number, delta: -1 | 1) => {
+    change(moveTier(value, index, delta));
+    handOff.focus(tiers[index]!.key);
+  };
+
+  return (
+    <>
+      <IssueText issue={issueAt(issues, "scoring.tiers")} />
+      {tiers.map((tier, index) => {
+        const path = `scoring.tiers.${index}`;
+        const points = (key: "individual" | "group") => (n: number) =>
+          setTier(index, { ...tier, points: { ...tier.points, [key]: n } });
+        return (
+          // Tier labels are authored data, never translated.
+          <Row
+            key={tier.key}
+            title={m["configuration.tier"]({ n: index + 1 })}
+            actions={
+              !locked && (
+                <RowActions
+                  name={tier.label}
+                  triggerRef={handOff.ref(tier.key)}
+                  onMove={(delta) => move(index, delta)}
+                  onRemove={() => remove(index)}
+                />
+              )
+            }
+          >
+            <p className="text-body text-muted-foreground">
+              {m["configuration.tierKey"]({ key: tier.key })}
+            </p>
+            <IssueText issue={issueAt(issues, `${path}.key`)} />
+            <Field
+              label={m["configuration.tierLabel"]()}
+              error={issueMessage(issueAt(issues, `${path}.label`))}
+            >
+              <Input
+                value={tier.label}
+                onChange={(e) => setTier(index, { ...tier, label: e.target.value })}
+                className="max-w-sm"
+              />
+            </Field>
+            <div className={grid}>
+              <NumberField
+                issues={issues}
+                path={`${path}.points.individual`}
+                label={m["configuration.individualPoints"]()}
+                value={tier.points.individual}
+                onChange={points("individual")}
+              />
+              <NumberField
+                issues={issues}
+                path={`${path}.points.group`}
+                label={m["configuration.groupPoints"]()}
+                value={tier.points.group}
+                onChange={points("group")}
+              />
+            </div>
+          </Row>
+        );
+      })}
+      {!locked && (
+        <NewTier addRef={handOff.ref(ADD_TIER)} onAdd={(label) => change(addTier(value, label))} />
+      )}
+    </>
+  );
+}
+
+// The label is typed first, since a Tier's key comes from it once and never
+// changes. Add stays enabled: an empty label is refused on its field.
+function NewTier({
+  addRef,
+  onAdd,
+}: {
+  addRef: (element: HTMLElement | null) => void;
+  onAdd: (label: string) => void;
+}) {
+  const [label, setLabel] = useState("");
+  const { formRef, error, refuse } = useFieldRefusal<HTMLDivElement>();
+  const add = () => {
+    if (refuse(label.trim() === "" ? m["configuration.newTierLabelRequired"]() : null)) return;
+    onAdd(label.trim());
+    setLabel("");
+  };
+  return (
+    <div ref={formRef} className="flex flex-wrap items-end gap-2">
+      <Field label={m["configuration.newTierLabel"]()} error={error}>
+        <Input value={label} onChange={(e) => setLabel(e.target.value)} />
+      </Field>
+      <Button ref={addRef} variant="outline" onClick={add}>
+        {m["configuration.addTier"]()}
+      </Button>
+    </div>
+  );
+}
+
+function CapRows({ value, change, issues, locked }: Editing) {
+  const handOff = useHandOff();
   const setCap = (index: number, cap: Cap) =>
     change({ ...value, caps: value.caps.map((c, i) => (i === index ? cap : c)) });
+  // Caps have no key of their own, so a row is its position: after a removal
+  // the next Cap takes this one's place, trigger and all.
+  const remove = (index: number) => {
+    change(removeCap(value, index));
+    handOff.focus(index + 1 < value.caps.length ? String(index) : ADD_CAP);
+  };
+
+  return (
+    <>
+      {value.caps.map((cap, index) => {
+        const name = m["configuration.cap"]({ n: index + 1 });
+        return (
+          <Row
+            key={index}
+            title={name}
+            actions={
+              !locked && (
+                <RowActions
+                  name={name}
+                  triggerRef={handOff.ref(String(index))}
+                  onRemove={() => remove(index)}
+                />
+              )
+            }
+          >
+            <div className={grid}>
+              <Field label={m["configuration.capScope"]()}>
+                <Select
+                  value={cap.scope}
+                  onValueChange={(scope) => setCap(index, { ...cap, scope })}
+                  options={CAP_SCOPES}
+                  disabled={locked}
+                />
+              </Field>
+              <Field label={m["configuration.capWindow"]()}>
+                <Select
+                  value={cap.window}
+                  onValueChange={(window) => setCap(index, { ...cap, window })}
+                  options={CAP_WINDOWS}
+                  disabled={locked}
+                />
+              </Field>
+              <NumberField
+                issues={issues}
+                path={`caps.${index}.max`}
+                label={m["configuration.maximum"]()}
+                value={cap.max}
+                onChange={(max) => setCap(index, { ...cap, max })}
+              />
+              <Field label={m["configuration.capCounts"]()}>
+                <Select
+                  value={cap.counts}
+                  onValueChange={(counts) => setCap(index, { ...cap, counts })}
+                  options={CAP_COUNTS}
+                  disabled={locked}
+                />
+              </Field>
+            </div>
+          </Row>
+        );
+      })}
+      {!locked && (
+        <div>
+          <Button
+            ref={handOff.ref(ADD_CAP)}
+            variant="outline"
+            onClick={() => change(addCap(value))}
+          >
+            {m["configuration.addCap"]()}
+          </Button>
+        </div>
+      )}
+    </>
+  );
+}
+
+function GroupRuleFields({ value, change, issues, locked }: Editing) {
+  const { groupRule } = value.scoring;
+  const setRule = (rule: Configuration["scoring"]["groupRule"]) =>
+    change({ ...value, scoring: { ...value.scoring, groupRule: rule } });
+  return (
+    <div className={grid}>
+      <Field label={m["configuration.groupRuleKind"]()}>
+        <Select
+          value={groupRule.kind}
+          onValueChange={(kind) => {
+            if (kind === groupRule.kind) return;
+            setRule(kind === "ratio" ? { kind, min: 0.5 } : { kind, min: 2 });
+          }}
+          options={GROUP_RULE_KINDS}
+          disabled={locked}
+        />
+      </Field>
+      <NumberField
+        issues={issues}
+        path="scoring.groupRule.min"
+        label={m["configuration.minimum"]()}
+        value={groupRule.min}
+        onChange={(min) => setRule({ ...groupRule, min })}
+        step={groupRule.kind === "ratio" ? "any" : "1"}
+      />
+    </div>
+  );
+}
+
+/** A min/max pair of number fields at `path`. */
+function RangeFields({
+  issues,
+  path,
+  range,
+  onChange,
+}: {
+  issues: readonly ConfigurationIssue[];
+  path: string;
+  range: { min: number; max: number };
+  onChange: (range: { min: number; max: number }) => void;
+}) {
+  return (
+    <div className={grid}>
+      <NumberField
+        issues={issues}
+        path={`${path}.min`}
+        label={m["configuration.minimum"]()}
+        value={range.min}
+        onChange={(min) => onChange({ ...range, min })}
+      />
+      <NumberField
+        issues={issues}
+        path={`${path}.max`}
+        label={m["configuration.maximum"]()}
+        value={range.max}
+        onChange={(max) => onChange({ ...range, max })}
+      />
+    </div>
+  );
+}
+
+function ReviewFields({ value, change, locked }: Editing) {
+  const modes = [
+    ["entries", m["configuration.reviewEntries"]()],
+    ["missionClaims", m["configuration.reviewMissionClaims"]()],
+  ] as const;
+  return (
+    <div className={grid}>
+      {modes.map(([key, label]) => (
+        <Field key={key} label={label}>
+          <Select
+            value={value.review[key]}
+            onValueChange={(mode) => change({ ...value, review: { ...value.review, [key]: mode } })}
+            options={REVIEW_MODES}
+            disabled={locked}
+          />
+        </Field>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * A Configuration as seven side-labelled sections, each field showing its
+ * configurationIssues entry inline. Presentational: the caller owns the value.
+ * Read-only for a snapshot or an ended Competition, which also drops the
+ * add and row Actions controls.
+ */
+export function ConfigurationForm({ value, onChange, issues, timezoneLocked, readOnly }: Props) {
+  const locked = readOnly || onChange === undefined;
+  const editing: Editing = { value, change: (next) => onChange?.(next), issues, locked };
+  const evidence = value.entry.evidencePerParticipation;
 
   // A stored zone missing from the list stays selectable, so the picker never
   // shows a zone the Configuration does not hold.
@@ -113,17 +489,19 @@ export function ConfigurationForm({ value, onChange, issues, timezoneLocked, rea
 
   return (
     <fieldset disabled={locked} className="flex min-w-0 flex-col gap-6">
-      <fieldset className={section}>
-        <legend className={legend}>{m["configuration.section.timezone"]()}</legend>
+      <FormSection
+        title={m["configuration.section.timezone"]()}
+        reason={m["configuration.reason.timezone"]()}
+      >
         <Field
           label={m["configuration.timezone"]()}
           hint={timezoneLocked ? m["configuration.timezoneLocked"]() : undefined}
-          error={issueOf("timezone")}
+          error={issueMessage(issueAt(issues, "timezone"))}
         >
           <Combobox
             items={zones}
             value={value.timezone}
-            onValueChange={(timezone) => change({ ...value, timezone })}
+            onValueChange={(timezone) => editing.change({ ...value, timezone })}
             itemToStringLabel={(zone) => zone}
             isItemEqualToValue={(zone, selected) => zone === selected}
             itemKey={(zone) => zone}
@@ -131,276 +509,64 @@ export function ConfigurationForm({ value, onChange, issues, timezoneLocked, rea
             disabled={locked || timezoneLocked}
           />
         </Field>
-      </fieldset>
+      </FormSection>
 
-      <fieldset className={section}>
-        <legend className={legend}>{m["configuration.section.tiers"]()}</legend>
-        {issueText("scoring.tiers")}
-        {tiers.map((tier, index) => {
-          const path = `scoring.tiers.${index}`;
-          return (
-            // Tier labels are authored data, never translated.
-            <div
-              key={tier.key}
-              role="group"
-              aria-label={m["configuration.tier"]({ n: index + 1 })}
-              className={row}
-            >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-body font-semibold">
-                  {m["configuration.tier"]({ n: index + 1 })}
-                </p>
-                {!locked && (
-                  <div className="flex gap-1">
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={m["configuration.moveTierUp"]({ tier: tier.label })}
-                      disabled={index === 0}
-                      onClick={() => change(moveTier(value, index, -1))}
-                    >
-                      <ArrowUp />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={m["configuration.moveTierDown"]({ tier: tier.label })}
-                      disabled={index === tiers.length - 1}
-                      onClick={() => change(moveTier(value, index, 1))}
-                    >
-                      <ArrowDown />
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={m["configuration.removeTier"]({ tier: tier.label })}
-                      onClick={() => change(removeTier(value, index))}
-                    >
-                      <Trash2 />
-                    </Button>
-                  </div>
-                )}
-              </div>
-              <p className="text-body text-muted-foreground">
-                {m["configuration.tierKey"]({ key: tier.key })}
-              </p>
-              {issueText(`${path}.key`)}
-              <Field label={m["configuration.tierLabel"]()} error={issueOf(`${path}.label`)}>
-                <Input
-                  value={tier.label}
-                  onChange={(e) => setTier(index, { ...tier, label: e.target.value })}
-                  className="max-w-sm"
-                />
-              </Field>
-              <div className={grid}>
-                {numberField(
-                  `${path}.points.individual`,
-                  m["configuration.individualPoints"](),
-                  tier.points.individual,
-                  (n) => setTier(index, { ...tier, points: { ...tier.points, individual: n } }),
-                )}
-                {numberField(
-                  `${path}.points.group`,
-                  m["configuration.groupPoints"](),
-                  tier.points.group,
-                  (n) => setTier(index, { ...tier, points: { ...tier.points, group: n } }),
-                )}
-              </div>
-            </div>
-          );
-        })}
-        {!locked && <NewTier onAdd={(label) => change(addTier(value, label))} />}
-      </fieldset>
+      <FormSection
+        title={m["configuration.section.tiers"]()}
+        reason={m["configuration.reason.tiers"]()}
+      >
+        <TierRows {...editing} />
+      </FormSection>
 
-      <fieldset className={section}>
-        <legend className={legend}>{m["configuration.section.groupRule"]()}</legend>
-        <div className={grid}>
-          <Field label={m["configuration.groupRuleKind"]()}>
-            <Select
-              value={groupRule.kind}
-              onValueChange={(kind) => {
-                if (kind === groupRule.kind) return;
-                change({
-                  ...value,
-                  scoring: {
-                    ...value.scoring,
-                    groupRule: kind === "ratio" ? { kind, min: 0.5 } : { kind, min: 2 },
-                  },
-                });
-              }}
-              options={GROUP_RULE_KINDS}
-              disabled={locked}
-            />
-          </Field>
-          {numberField(
-            "scoring.groupRule.min",
-            m["configuration.minimum"](),
-            groupRule.min,
-            (min) =>
-              change({ ...value, scoring: { ...value.scoring, groupRule: { ...groupRule, min } } }),
-            groupRule.kind === "ratio" ? "any" : "1",
-          )}
-        </div>
-      </fieldset>
+      <FormSection
+        title={m["configuration.section.groupRule"]()}
+        reason={m["configuration.reason.groupRule"]()}
+      >
+        <GroupRuleFields {...editing} />
+      </FormSection>
 
-      <fieldset className={section}>
-        <legend className={legend}>{m["configuration.section.evidence"]()}</legend>
-        <div className={grid}>
-          {numberField(
-            "entry.evidencePerParticipation.min",
-            m["configuration.minimum"](),
-            evidence.min,
-            (min) =>
-              change({
-                ...value,
-                entry: { ...value.entry, evidencePerParticipation: { ...evidence, min } },
-              }),
-          )}
-          {numberField(
-            "entry.evidencePerParticipation.max",
-            m["configuration.maximum"](),
-            evidence.max,
-            (max) =>
-              change({
-                ...value,
-                entry: { ...value.entry, evidencePerParticipation: { ...evidence, max } },
-              }),
-          )}
-        </div>
-      </fieldset>
+      <FormSection
+        title={m["configuration.section.evidence"]()}
+        reason={m["configuration.reason.evidence"]()}
+      >
+        <RangeFields
+          issues={issues}
+          path="entry.evidencePerParticipation"
+          range={evidence}
+          onChange={(range) =>
+            editing.change({
+              ...value,
+              entry: { ...value.entry, evidencePerParticipation: range },
+            })
+          }
+        />
+      </FormSection>
 
-      <fieldset className={section}>
-        <legend className={legend}>{m["configuration.section.review"]()}</legend>
-        <div className={grid}>
-          {(
-            [
-              ["entries", m["configuration.reviewEntries"]()],
-              ["missionClaims", m["configuration.reviewMissionClaims"]()],
-            ] as const
-          ).map(([key, label]) => (
-            <Field key={key} label={label}>
-              <Select
-                value={value.review[key]}
-                onValueChange={(mode) =>
-                  change({ ...value, review: { ...value.review, [key]: mode } })
-                }
-                options={REVIEW_MODES}
-                disabled={locked}
-              />
-            </Field>
-          ))}
-        </div>
-      </fieldset>
+      <FormSection
+        title={m["configuration.section.review"]()}
+        reason={m["configuration.reason.review"]()}
+      >
+        <ReviewFields {...editing} />
+      </FormSection>
 
-      <fieldset className={section}>
-        <legend className={legend}>{m["configuration.section.caps"]()}</legend>
-        {value.caps.map((cap, index) => {
-          const n = index + 1;
-          const path = `caps.${index}`;
-          return (
-            // Caps have no key of their own, so a row is its position.
-            <div
-              key={index}
-              role="group"
-              aria-label={m["configuration.cap"]({ n })}
-              className={row}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-body font-semibold">{m["configuration.cap"]({ n })}</p>
-                {!locked && (
-                  <Button
-                    variant="ghost"
-                    size="icon"
-                    aria-label={m["configuration.removeCap"]({ n })}
-                    onClick={() => change(removeCap(value, index))}
-                  >
-                    <Trash2 />
-                  </Button>
-                )}
-              </div>
-              <div className={grid}>
-                <Field label={m["configuration.capScope"]()}>
-                  <Select
-                    value={cap.scope}
-                    onValueChange={(scope) => setCap(index, { ...cap, scope })}
-                    options={CAP_SCOPES}
-                    disabled={locked}
-                  />
-                </Field>
-                <Field label={m["configuration.capWindow"]()}>
-                  <Select
-                    value={cap.window}
-                    onValueChange={(window) => setCap(index, { ...cap, window })}
-                    options={CAP_WINDOWS}
-                    disabled={locked}
-                  />
-                </Field>
-                {numberField(`${path}.max`, m["configuration.maximum"](), cap.max, (max) =>
-                  setCap(index, { ...cap, max }),
-                )}
-                <Field label={m["configuration.capCounts"]()}>
-                  <Select
-                    value={cap.counts}
-                    onValueChange={(counts) => setCap(index, { ...cap, counts })}
-                    options={CAP_COUNTS}
-                    disabled={locked}
-                  />
-                </Field>
-              </div>
-            </div>
-          );
-        })}
-        {!locked && (
-          <div>
-            <Button variant="outline" onClick={() => change(addCap(value))}>
-              {m["configuration.addCap"]()}
-            </Button>
-          </div>
-        )}
-      </fieldset>
+      <FormSection
+        title={m["configuration.section.caps"]()}
+        reason={m["configuration.reason.caps"]()}
+      >
+        <CapRows {...editing} />
+      </FormSection>
 
-      <fieldset className={section}>
-        <legend className={legend}>{m["configuration.section.teamSize"]()}</legend>
-        <div className={grid}>
-          {numberField("teamSize.min", m["configuration.minimum"](), value.teamSize.min, (min) =>
-            change({ ...value, teamSize: { ...value.teamSize, min } }),
-          )}
-          {numberField("teamSize.max", m["configuration.maximum"](), value.teamSize.max, (max) =>
-            change({ ...value, teamSize: { ...value.teamSize, max } }),
-          )}
-        </div>
-      </fieldset>
+      <FormSection
+        title={m["configuration.section.teamSize"]()}
+        reason={m["configuration.reason.teamSize"]()}
+      >
+        <RangeFields
+          issues={issues}
+          path="teamSize"
+          range={value.teamSize}
+          onChange={(teamSize) => editing.change({ ...value, teamSize })}
+        />
+      </FormSection>
     </fieldset>
   );
-}
-
-// The label is typed first, since a Tier's key comes from it once and never changes.
-function NewTier({ onAdd }: { onAdd: (label: string) => void }) {
-  const [label, setLabel] = useState("");
-  return (
-    <div className="flex flex-wrap items-end gap-2">
-      <Field label={m["configuration.newTierLabel"]()}>
-        <Input value={label} onChange={(e) => setLabel(e.target.value)} />
-      </Field>
-      <Button
-        variant="outline"
-        disabled={label.trim() === ""}
-        onClick={() => {
-          onAdd(label.trim());
-          setLabel("");
-        }}
-      >
-        {m["configuration.addTier"]()}
-      </Button>
-    </div>
-  );
-}
-
-const issueMessage = (issue: ConfigurationIssue | undefined) =>
-  issue === undefined ? null : m[`configuration.issue.${issue.code}`]();
-
-/** An issue of a whole section or row, which no one field holds. */
-function IssueText({ issue }: { issue: ConfigurationIssue | undefined }) {
-  if (issue === undefined) return null;
-  return <p className="text-body text-destructive">{issueMessage(issue)}</p>;
 }

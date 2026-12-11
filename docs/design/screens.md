@@ -43,7 +43,7 @@ Team, Entry, Mission, MissionClaim.
 
 - **Page forms** are sections (named per form, e.g. **What**, **When**, **Who**, **Proof**), each with a heading and a one-line reason. From `lg`, the heading and reason sit in a left column and the Fields on the right, with a hairline between sections; below `lg` they stack.
 - **Actions** come at the end: the `default` submit, then a `secondary` Cancel. Submit is never disabled for validation; on submit, focus goes to the first invalid Field. A server refusal is an InlineAlert above the actions and takes focus.
-- **Page or dialog**: a form is an `md` Dialog when it has **four fields or fewer, no Evidence, and no choice that changes the form**; otherwise it is a page. So Post adjustment is a dialog; Record entry, MissionClaim, MissionForm and Create competition are pages.
+- **Page or dialog**: a form is an `md` Dialog when it has **four fields or fewer, no Evidence, and no choice that changes the form**; otherwise it is a page. So Post adjustment is a dialog; Record entry, MissionClaim, MissionForm and Create competition are pages. Create Team stays a page although it is dialog-sized: it is a route that two pages link to and that sign-in returns a signed-out viewer to, which a dialog can't be.
 - **Mobile**: page forms are modal screens with Cancel and stacked sections; dialog-sized forms are Sheets.
 
 ## Review queues: split pane

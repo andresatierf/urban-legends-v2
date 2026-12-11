@@ -18,9 +18,10 @@ import {
   detailsIssues,
   NO_DETAILS,
 } from "~/components/CompetitionDetailsFields";
+import { FormActions, FormSection } from "~/components/FormSection";
+import { PageHeader } from "~/components/PageHeader";
 import { Shell } from "~/components/shell/Shell";
 import { Forbidden } from "~/components/states";
-import { Button } from "~/components/ui/button";
 import { Field } from "~/components/ui/field";
 import { Radio, RadioGroup } from "~/components/ui/radio-group";
 import { useInvalidFocus } from "~/lib/invalidFocus";
@@ -96,45 +97,46 @@ function NewCompetitionForm({ userTimezone }: { userTimezone: string | undefined
   };
 
   return (
-    <form
-      ref={formRef}
-      noValidate
-      onSubmit={submit}
-      className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6"
-    >
-      <h1 className="text-heading font-semibold tracking-tight">{m["page.newCompetition"]()}</h1>
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 p-6">
+      <PageHeader title={m["page.newCompetition"]()} />
+      <form ref={formRef} noValidate onSubmit={submit} className="flex flex-col gap-6">
+        <FormSection
+          title={m["newCompetition.section.start"]()}
+          reason={m["newCompetition.section.startReason"]()}
+        >
+          <Field label={m["newCompetition.startingPoint"]()} hideLabel group>
+            <RadioGroup value={start} onValueChange={setStart}>
+              {PRESET_KEYS.map((key) => (
+                <Radio
+                  key={key}
+                  value={key}
+                  label={PRESETS[key].label}
+                  description={PRESETS[key].description}
+                />
+              ))}
+              <Radio
+                value="blank"
+                label={m["newCompetition.blank"]()}
+                description={m["newCompetition.blankDescription"]()}
+              />
+            </RadioGroup>
+          </Field>
+        </FormSection>
 
-      <Field label={m["newCompetition.startingPoint"]()} group>
-        <RadioGroup value={start} onValueChange={setStart}>
-          {PRESET_KEYS.map((key) => (
-            <Radio
-              key={key}
-              value={key}
-              label={PRESETS[key].label}
-              description={PRESETS[key].description}
-            />
-          ))}
-          <Radio
-            value="blank"
-            label={m["newCompetition.blank"]()}
-            description={m["newCompetition.blankDescription"]()}
-          />
-        </RadioGroup>
-      </Field>
+        <CompetitionDetailsFields
+          value={details}
+          onChange={setDetails}
+          timezone={timezone}
+          issues={issues}
+        />
 
-      <CompetitionDetailsFields
-        value={details}
-        onChange={setDetails}
-        timezone={timezone}
-        issues={issues}
-      />
-
-      <InlineAlert focus={serverRefused}>{serverRefused?.text}</InlineAlert>
-      <div>
-        <Button type="submit" pending={pending}>
-          {m["newCompetition.create"]()}
-        </Button>
-      </div>
-    </form>
+        <FormActions
+          submit={m["newCompetition.create"]()}
+          pending={pending}
+          cancel={{ to: "/" }}
+          alert={<InlineAlert focus={serverRefused}>{serverRefused?.text}</InlineAlert>}
+        />
+      </form>
+    </div>
   );
 }

@@ -3,8 +3,9 @@ import { api } from "@urban-legends/backend/api";
 import { m } from "@urban-legends/i18n";
 import { useMutation } from "convex/react";
 import { type FormEvent, useState } from "react";
+import { FormActions, FormSection } from "~/components/FormSection";
+import { PageHeader } from "~/components/PageHeader";
 import { type JoinPolicy, TeamFields, teamNameIssue } from "~/components/TeamFields";
-import { Button } from "~/components/ui/button";
 import { type ScopedCompetition, useCompetitionScope } from "~/lib/competitionScope";
 import { useFieldRefusal } from "~/lib/invalidFocus";
 import { useRefusal } from "~/lib/refusal";
@@ -59,28 +60,26 @@ function NewTeamForm({ competition }: { competition: ScopedCompetition }) {
   };
 
   return (
-    <form
-      ref={formRef}
-      noValidate
-      onSubmit={submit}
-      className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6"
-    >
-      <h1 className="text-heading font-semibold tracking-tight">{m["teams.newTitle"]()}</h1>
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 p-6">
+      <PageHeader title={m["teams.newTitle"]()} />
+      <form ref={formRef} noValidate onSubmit={submit} className="flex flex-col gap-6">
+        <FormSection title={m["teams.section.team"]()} reason={m["teams.section.teamReason"]()}>
+          <TeamFields
+            name={name}
+            onNameChange={setName}
+            nameError={error}
+            joinPolicy={joinPolicy}
+            onJoinPolicyChange={setJoinPolicy}
+          />
+        </FormSection>
 
-      <TeamFields
-        name={name}
-        onNameChange={setName}
-        nameError={error}
-        joinPolicy={joinPolicy}
-        onJoinPolicyChange={setJoinPolicy}
-      />
-
-      <InlineAlert focus={serverRefused}>{serverRefused?.text}</InlineAlert>
-      <div>
-        <Button type="submit" pending={pending}>
-          {m["teams.submit"]()}
-        </Button>
-      </div>
-    </form>
+        <FormActions
+          submit={m["teams.submit"]()}
+          pending={pending}
+          cancel={{ to: "/c/$competitionId/teams", params: { competitionId } }}
+          alert={<InlineAlert focus={serverRefused}>{serverRefused?.text}</InlineAlert>}
+        />
+      </form>
+    </div>
   );
 }

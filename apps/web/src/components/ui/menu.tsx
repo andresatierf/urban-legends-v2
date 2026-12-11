@@ -41,7 +41,7 @@ export function MenuItem({
   return (
     <BaseMenu.Item
       className={cn(
-        "flex min-h-(--row-height) cursor-default items-center rounded-sm px-2 text-body outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-highlighted:outline-2 data-highlighted:-outline-offset-2 data-highlighted:outline-ring",
+        "flex min-h-(--row-height) cursor-default items-center rounded-sm px-2 text-body outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground data-highlighted:outline-2 data-highlighted:-outline-offset-2 data-highlighted:outline-ring data-highlighted:outline-solid",
         destructive &&
           "text-destructive data-highlighted:text-destructive data-highlighted:outline-ring-danger",
       )}

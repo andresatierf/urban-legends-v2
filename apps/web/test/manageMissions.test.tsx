@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { afterEach, describe, expect, test } from "vitest";
 import { chooseOption, expectInvalidFocus } from "./controls";
 import { renderAt } from "./renderAt";
+import { expectPageForm } from "./forms";
 import { seedFixtures, seedReviewer, setStatus } from "./seed";
 
 // A refusal is shown inline as an alert, never as a toast.
@@ -181,7 +182,33 @@ const change = (label: string, value: string) =>
 const dialog = async () => within(await screen.findByRole("alertdialog"));
 const dialogClosed = () => waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
 
+describe("a Mission's page", () => {
+  test("is a page form: Status, What, When and Reward, then Save changes and Cancel", async () => {
+    const { seeded } = await openPage(detail);
+    await screen.findByRole("heading", { level: 1, name: "Statue selfie" });
+
+    expectPageForm({
+      title: "Statue selfie · Urban Legends 2026 · Urban Legends",
+      sections: ["Status", "What", "When", "Reward"],
+      submit: "Save changes",
+      cancel: `/c/${seeded.c2026}/manage/missions`,
+    });
+  });
+});
+
 describe("manage/missions/new", () => {
+  test("is a page form: What, When and Reward, then Create mission and Cancel", async () => {
+    const { seeded } = await openPage(({ c2026 }) => `/c/${c2026}/manage/missions/new`);
+    await screen.findByRole("heading", { level: 1, name: "New mission" });
+
+    expectPageForm({
+      title: "New mission · Urban Legends 2026 · Urban Legends",
+      sections: ["What", "When", "Reward"],
+      submit: "Create mission",
+      cancel: `/c/${seeded.c2026}/manage/missions`,
+    });
+  });
+
   test("creates a draft from the form, the window read as Lisbon wall times, and lands on its page", async () => {
     const { t, seeded, router } = await openPage(({ c2026 }) => `/c/${c2026}/manage/missions/new`);
     await screen.findByRole("heading", { level: 1, name: "New mission" });

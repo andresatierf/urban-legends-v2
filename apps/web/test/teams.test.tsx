@@ -10,6 +10,7 @@ import { afterEach, describe, expect, test } from "vitest";
 import { formatInstant } from "~/lib/datetime";
 import { checkedOf, expectInvalidFocus } from "./controls";
 import { renderAt } from "./renderAt";
+import { expectPageForm } from "./forms";
 import {
   ledgerTotal,
   seedAdjustment,
@@ -169,6 +170,17 @@ describe("creating a Team", () => {
   const fill = (name: string) =>
     fireEvent.change(main().getByLabelText("Name"), { target: { value: name } });
   const submit = () => fireEvent.click(main().getByRole("button", { name: "Create team" }));
+
+  test("is a page form: one Team section, then Create team and Cancel", async () => {
+    const { seeded } = await openForm();
+
+    expectPageForm({
+      title: "New team · Urban Legends 2026 · Urban Legends",
+      sections: ["Team"],
+      submit: "Create team",
+      cancel: `/c/${seeded.c2026}/teams`,
+    });
+  });
 
   test("an open Team lands on its page, with the creator as its Captain", async () => {
     const { router, t, seeded } = await openForm();

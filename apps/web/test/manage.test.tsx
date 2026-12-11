@@ -7,6 +7,7 @@ import { afterEach, describe, expect, test } from "vitest";
 import { wallTime } from "~/lib/datetime";
 import { expectInvalidFocus } from "./controls";
 import { renderAt } from "./renderAt";
+import { expectPageForm } from "./forms";
 import { seedAdmin, seedFixtures, seedPendingReviews, setStatus } from "./seed";
 
 // A refusal is shown inline as an alert, never as a toast.
@@ -59,6 +60,16 @@ const DATE_LABELS = [
 ] as const;
 
 const valueOf = (element: HTMLElement) => (element as HTMLInputElement).value;
+
+test("is a page form: Details and Dates, then Save details; then the Status section", async () => {
+  await openLifecycle();
+
+  expectPageForm({
+    title: "Lifecycle · Urban Legends 2026 · Urban Legends",
+    sections: ["Details", "Dates", "Status"],
+    submit: "Save details",
+  });
+});
 
 describe("the Details form", () => {
   test("is prefilled with the stored name, the dates as Lisbon wall times and the starting Preset", async () => {

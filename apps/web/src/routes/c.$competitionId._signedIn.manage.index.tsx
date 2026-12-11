@@ -10,7 +10,7 @@ import {
 import { m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 import {
   CompetitionDetailsFields,
@@ -23,6 +23,8 @@ import {
 } from "~/components/CompetitionDetailsFields";
 import { Button } from "~/components/ui/button";
 import { ConfirmDialog } from "~/components/ConfirmDialog";
+import { FormActions, FormSection } from "~/components/FormSection";
+import { PageHeader } from "~/components/PageHeader";
 import { type ScopedCompetition, useCompetitionScope } from "~/lib/competitionScope";
 import { wallTime } from "~/lib/datetime";
 import { useInvalidFocus } from "~/lib/invalidFocus";
@@ -42,15 +44,13 @@ function Lifecycle() {
   const { competition } = useCompetitionScope();
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 p-6">
-      <h1 className="text-heading font-semibold tracking-tight">{m["section.lifecycle"]()}</h1>
+      <PageHeader title={m["section.lifecycle"]()} />
       {/* Initialised from the scope once, so switching Competition starts it afresh. */}
       <DetailsForm key={competition._id} competition={competition} />
       <LifecycleStatus competition={competition} />
     </div>
   );
 }
-
-const sectionHeading = "text-title font-semibold";
 
 function storedDetails(competition: ScopedCompetition): Details {
   const dates = Object.fromEntries(
@@ -68,7 +68,6 @@ function DetailsForm({ competition }: { competition: ScopedCompetition }) {
   const [pending, setPending] = useState(false);
   const [formRef, focusFirstInvalid] = useInvalidFocus();
   const { refused, refuse, clear } = useRefusal();
-  const headingId = useId();
   const ended = competition.status === "ended";
 
   // `presetKey` is stored as any string, so an unknown one reads as Blank.
@@ -94,34 +93,31 @@ function DetailsForm({ competition }: { competition: ScopedCompetition }) {
       ref={formRef}
       noValidate
       onSubmit={submit}
-      aria-labelledby={headingId}
+      aria-label={m["lifecycle.details"]()}
       className="flex flex-col gap-6"
     >
-      <h2 id={headingId} className={sectionHeading}>
-        {m["lifecycle.details"]()}
-      </h2>
-      <div className="flex flex-col gap-2">
-        <p className="text-body font-semibold">{m["lifecycle.startingPoint"]()}</p>
-        <p className="text-body text-muted-foreground">
-          {presetKey === undefined ? m["newCompetition.blank"]() : PRESETS[presetKey].label}
-        </p>
-      </div>
-
       <CompetitionDetailsFields
         value={details}
         onChange={setDetails}
         timezone={competition.timezone}
         issues={issues}
         disabled={ended}
+        before={
+          <div className="flex flex-col gap-2">
+            <p className="text-body font-semibold">{m["lifecycle.startingPoint"]()}</p>
+            <p className="text-body text-muted-foreground">
+              {presetKey === undefined ? m["newCompetition.blank"]() : PRESETS[presetKey].label}
+            </p>
+          </div>
+        }
       />
 
-      <InlineAlert focus={refused}>{refused?.text}</InlineAlert>
       {!ended && (
-        <div>
-          <Button type="submit" pending={pending}>
-            {m["lifecycle.saveDetails"]()}
-          </Button>
-        </div>
+        <FormActions
+          submit={m["lifecycle.saveDetails"]()}
+          pending={pending}
+          alert={<InlineAlert focus={refused}>{refused?.text}</InlineAlert>}
+        />
       )}
     </form>
   );
@@ -137,18 +133,14 @@ const stepAfter = (status: CompetitionStatus) => nextLifecycleStep(status) as St
 // meanwhile is refused rather than repeated.
 function LifecycleStatus({ competition }: { competition: ScopedCompetition }) {
   const [confirming, setConfirming] = useState<CompetitionStatus | null>(null);
-  const headingId = useId();
   const next = stepAfter(competition.status);
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3">
-      <h2 id={headingId} className={sectionHeading}>
-        {m["lifecycle.status"]()}
-      </h2>
+    <FormSection title={m["lifecycle.status"]()} reason={m["lifecycle.statusReason"]()}>
       <div className="flex flex-wrap items-center gap-3">
         <Badge {...statusBadge("competition", competition.status)} />
         {next !== null && (
-          <Button onClick={() => setConfirming(competition.status)}>
+          <Button variant="secondary" onClick={() => setConfirming(competition.status)}>
             {m[`lifecycle.action.${next}`]()}
           </Button>
         )}
@@ -161,7 +153,7 @@ function LifecycleStatus({ competition }: { competition: ScopedCompetition }) {
         from={confirming}
         onClose={() => setConfirming(null)}
       />
-    </section>
+    </FormSection>
   );
 }
 
@@ -222,7 +214,7 @@ function StepWarnings({
   }
   if (to === "active") return <StartWarnings teams={warnings.teamsBelowMinimum} />;
   return (
-    <ul className="list-disc pl-5 text-body">
+    <ul className="list-disc pl-6 text-body">
       <li>{m["lifecycle.pendingEntries"]({ count: warnings.pendingEntries })}</li>
       <li>{m["lifecycle.pendingMissionClaims"]({ count: warnings.pendingMissionClaims })}</li>
     </ul>
@@ -238,7 +230,7 @@ function StartWarnings({
   return (
     <>
       <p>{m["lifecycle.teamsBelowMinimum"]()}</p>
-      <ul className="list-disc pl-5">
+      <ul className="list-disc pl-6">
         {teams.map((team) => (
           <li key={team.teamId}>
             {m["lifecycle.teamMemberCount"]({ name: team.name, count: team.memberCount })}
