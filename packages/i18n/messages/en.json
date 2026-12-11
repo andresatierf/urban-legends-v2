@@ -112,6 +112,7 @@
   "inbox.unread": "Unread",
   "inbox.emptyTitle": "No notifications yet",
   "inbox.emptyBody": "Updates about your teams, entries and competitions will show up here.",
+  "inbox.allMarkedRead": "All marked read",
   "inbox.none": "No notifications yet. Updates about your teams, entries and competitions show up here.",
   "shell.signIn": "Sign in",
   "shell.profile": "Profile",
@@ -161,6 +162,7 @@
   "competition.openOnWeb": "Open on the web",
   "competition.past": "Past",
   "competition.switchEmpty": "No competitions to show.",
+  "competition.current": "Current",
   "competition.noneOpenTitle": "No competition open",
   "competition.noneOpenBody": "There's no competition open to you right now. Switch to a past one, or check back when registration opens.",
   "shell.tabHome": "Home",
@@ -577,6 +579,7 @@
   "teams.acceptRequestFrom": "Accept request from {name}",
   "teams.rejectRequestFrom": "Reject request from {name}",
   "teams.cancelInviteTo": "Cancel invite to {name}",
+  "teams.captainNamed": "Captain {name}",
   "teams.requestsHeading": "Join requests",
   "teams.invitesHeading": "Sent invites",
   "teams.cancelInvite": "Cancel invite",
@@ -588,10 +591,8 @@
   "overview.requestsHeading": "Your requests",
   "entry.record": "Record entry",
   "entry.recorded": "Entry recorded.",
-  "entry.needsMe": "Needs me",
   "entry.emptyTitle": "No entries yet",
   "entry.emptyBody": "Entries your team records show up here.",
-  "entry.needsMeEmptyBody": "Nothing is waiting on your evidence.",
   "entry.group.needsYourPart": "Needs your part",
   "entry.group.waiting": "Waiting for review",
   "entry.group.done": "Done",
@@ -710,6 +711,37 @@
   "review.reason": "Reason",
   "review.approved": "Entry approved.",
   "review.rejected": "Entry rejected.",
+  "review.entriesTitle": "Review entries",
+  "review.claimsTitle": "Review claims",
+  "review.waiting": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} waiting, oldest first",
+        "countPlural=other": "{count} waiting, oldest first"
+      }
+    }
+  ],
+  "review.left": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{message} {count} left to review.",
+        "countPlural=other": "{message} {count} left to review."
+      }
+    }
+  ],
+  "review.noneLeft": "{message} Nothing left to review.",
+  "review.backToQueue": "Back to the queue",
+  "review.factTeam": "Team",
+  "review.factAward": "Would award",
+  "review.factMission": "Mission",
+  "review.factClaimed": "Claimed",
+  "review.factLinked": "Linked entries",
+  "review.noEvidence": "No evidence.",
+  "review.noLinked": "None",
   "entry.title": "Entries",
   "entry.tier": "Tier",
   "entry.occurredAt": "When it happened",
@@ -790,6 +822,12 @@
   "ledger.reverseTitle": "Reverse this adjustment?",
   "ledger.reverseBody": "A reversal cancels its points. Say why.",
   "ledger.ended": "This competition has ended, so its ledger can no longer change.",
+  "ledger.sourceEntries": "Entries",
+  "ledger.sourceMissions": "Missions",
+  "ledger.sourceAdjustments": "Adjustments",
+  "ledger.sourceReversals": "Reversals",
+  "ledger.noMatchTitle": "Nothing matches",
+  "ledger.noMatchBody": "No Ledger rows match these filters.",
   "mission.points": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],
@@ -984,12 +1022,12 @@
   "list.allShown": "All {count} shown",
   "list.show": "Show",
   "competition.none": "No competitions yet. They show up here once they open.",
+  "list.filterApplied": "Showing {value}",
   "standings.tied": "tied",
   "ledger.reversalOf": "Reversal of {source}",
   "page.title": "{page} · {competition} · Urban Legends",
   "page.titleNoCompetition": "{page} · Urban Legends",
   "ledger.reverseRow": "Reverse {source}, {amount} for {subject}",
-  "entry.showMore": "Show more",
   "ledger.showMore": "Show more",
   "ledger.today": "Today",
   "ledger.yesterday": "Yesterday",

@@ -2,6 +2,7 @@ import { expect, test } from "@jest/globals";
 import type { Id } from "@urban-legends/backend/dataModel";
 import type { TestBackend } from "@urban-legends/backend/testing";
 import { act, fireEvent, waitFor, within } from "expo-router/testing-library";
+import { expectAnnounced, expectTarget } from "./a11y";
 import { renderAt } from "./renderAt";
 import { nameUser, remember, seedEntry, seedSeason, seedUser, userIdOf } from "./seed";
 
@@ -64,70 +65,98 @@ async function seedOpenWork(t: TestBackend) {
   return { ...season, openId, rejectedId };
 }
 
-function rowIds(screen: Screen) {
-  return screen.getAllByTestId(/^entry-/).map((row) => row.props.testID as string);
+// An Entry row's link, found by the start of its summary ("{Tier}, {when}, …").
+function entryRow(screen: Screen, name: RegExp) {
+  return screen.getByRole("link", { name });
 }
+
+const ENTRY_ROW = /^(Regular|Urban Sports), [A-Z][a-z]{2} \d/;
+const entryRows = (screen: Screen) => screen.queryAllByRole("link", { name: ENTRY_ROW });
 
 // --- Entries tab ---
 
-test("the Entries tab lists the Team's Entries newest first, with status, roster marks and any rejection reason", async () => {
-  let seeded: OpenWork | undefined;
+test("the Entries tab groups the Team's Entries by status: Needs your part, Waiting for review, Done", async () => {
   const { screen } = await renderAt("/entries", {
     as: "user_2026_member",
-    seed: async (t) => (seeded = await seedOpenWork(t)),
+    seed: async (t) => {
+      const seeded = await seedOpenWork(t);
+      await seedEntry(t, {
+        teamId: seeded.teamId,
+        occurredAt: at(9, 25),
+        status: "pending",
+        roster: [{ userId: seeded.morganId, evidence: 1 }],
+      });
+    },
   });
 
-  await waitFor(() => expect(screen.getAllByTestId(/^entry-/)).toHaveLength(3));
-  const { openId, rejectedId, approvedId } = seeded!;
-  expect(rowIds(screen)).toEqual([`entry-${openId}`, `entry-${rejectedId}`, `entry-${approvedId}`]);
+  expect(await screen.findByText("Needs your part")).toBeTruthy();
+  expect(entryRows(screen)).toHaveLength(4);
+  for (const name of ["Needs your part", "Waiting for review", "Done"])
+    expect(screen.getByRole("heading", { name })).toBeTruthy();
+  // Sections in order, each newest first: the open Entry, the pending one, then the rejected and approved.
+  expect(entryRows(screen).map((row) => row.props.accessibilityLabel)).toEqual([
+    expect.stringMatching(/^Urban Sports, Oct 1, 2026.*1 of 2 confirmed/),
+    expect.stringMatching(/^Regular, Sep 25, 2026/),
+    expect.stringMatching(/^Regular, Sep 20, 2026.*Rejected.*Reason: The photos are too blurry\./),
+    expect.stringMatching(/^Regular, Sep 15, 2026.*Approved/),
+  ]);
 
-  const open = within(screen.getByTestId(`entry-${openId}`));
-  expect(open.getByText("Urban Sports")).toBeTruthy();
-  expect(open.getByText("Incomplete")).toBeTruthy();
-  expect(open.getByText(/Oct 1, 2026/)).toBeTruthy();
-  expect(
-    within(open.getByTestId(`fulfilment-${seeded!.caseyId}`)).getByText("Fulfilled"),
-  ).toBeTruthy();
-  expect(
-    within(open.getByTestId(`fulfilment-${seeded!.morganId}`)).getByText("Waiting"),
-  ).toBeTruthy();
-
-  const rejected = within(screen.getByTestId(`entry-${rejectedId}`));
-  expect(rejected.getByText("Rejected")).toBeTruthy();
-  expect(rejected.getByText("Reason: The photos are too blurry.")).toBeTruthy();
-
-  expect(within(screen.getByTestId(`entry-${approvedId}`)).getByText("Approved")).toBeTruthy();
+  // Only Done shows status Badges; the other headings already say the status.
+  expect(within(entryRow(screen, /^Regular, Sep 20/)).getByText("Rejected")).toBeTruthy();
+  expect(within(entryRow(screen, /^Regular, Sep 15/)).getByText("Approved")).toBeTruthy();
+  expect(screen.queryByText("Incomplete")).toBeNull();
+  expect(screen.queryByText("Pending")).toBeNull();
   expect(screen.getByRole("link", { name: "Record entry" })).toBeTruthy();
 });
 
-test("Needs me keeps only the open Entries waiting on the viewer's Fulfilment, and turns back off", async () => {
+test("a Needs your part row carries Confirm my part, named by its Entry, opening Fulfil", async () => {
   let seeded: OpenWork | undefined;
   const { screen } = await renderAt("/entries", {
     as: "user_2026_member",
     seed: async (t) => (seeded = await seedOpenWork(t)),
   });
-  await waitFor(() => expect(screen.getAllByTestId(/^entry-/)).toHaveLength(3));
 
-  fireEvent(screen.getByRole("switch", { name: "Needs me" }), "valueChange", true);
+  const confirm = await screen.findByRole("link", {
+    name: /^Confirm my part in Urban Sports, Oct 1, 2026/,
+  });
+  expect(within(confirm).getByText("Confirm my part")).toBeTruthy();
+  expectTarget(confirm);
 
-  await waitFor(() => expect(rowIds(screen)).toEqual([`entry-${seeded!.openId}`]));
-  expect(screen.getByRole("switch", { name: "Needs me" }).props.value).toBe(true);
-
-  fireEvent(screen.getByRole("switch", { name: "Needs me" }), "valueChange", false);
-  await waitFor(() => expect(screen.getAllByTestId(/^entry-/)).toHaveLength(3));
+  fireEvent.press(confirm);
+  await waitFor(() => expect(screen.getPathname()).toBe(`/entries/${seeded!.openId}/fulfil`));
 });
 
-test("with nothing waiting on the viewer, Needs me says so", async () => {
-  const { screen } = await renderAt("/entries?needsMe=1", {
+test("an open Entry waiting only on a Teammate is Waiting for review to the viewer, with no Confirm my part", async () => {
+  const { screen } = await renderAt("/entries", {
     as: "user_2026_captain",
     seed: seedOpenWork,
   });
 
-  expect(await screen.findByText("Nothing is waiting on your evidence.")).toBeTruthy();
-  expect(screen.queryAllByTestId(/^entry-/)).toHaveLength(0);
+  expect(await screen.findByText("Waiting for review")).toBeTruthy();
+  expect(entryRows(screen)).toHaveLength(3);
+  expect(screen.queryByRole("heading", { name: "Needs your part" })).toBeNull();
+  expect(screen.getByRole("heading", { name: "Waiting for review" })).toBeTruthy();
+  expect(screen.queryByRole("link", { name: /^Confirm my part/ })).toBeNull();
 });
 
-test("Show more loads the next page and goes once nothing is left", async () => {
+test("with no Entries, the tab says so and offers Record entry", async () => {
+  const { screen } = await renderAt("/entries", {
+    as: "user_2026_member",
+    seed: async (t) => {
+      await seedNightOwls(t);
+      await t.run(async (ctx) => {
+        for (const row of await ctx.db.query("entries").collect())
+          await ctx.db.patch(row._id, { status: "deleted" });
+      });
+    },
+  });
+
+  expect(await screen.findByText("No entries yet. Record your team's first one.")).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Record entry" })).toBeTruthy();
+  expect(screen.queryByRole("heading", { name: "Done" })).toBeNull();
+});
+
+test("Show more under Done loads the next page, announces it and then says all are shown", async () => {
   const { screen } = await renderAt("/entries", {
     as: "user_2026_member",
     seed: async (t) => {
@@ -137,18 +166,23 @@ test("Show more loads the next page and goes once nothing is left", async () => 
         await seedEntry(t, {
           teamId,
           occurredAt: at(10, day),
-          status: "pending",
+          status: "approved",
           roster: [{ userId: morganId, evidence: 1 }],
         });
       }
     },
   });
 
-  await waitFor(() => expect(screen.getAllByTestId(/^entry-/)).toHaveLength(10));
-  fireEvent.press(screen.getByRole("button", { name: "Show more" }));
+  // Waits poll a cheap text query: a role query names every node on each poll.
+  const more = await screen.findByText("Show more");
+  expect(entryRows(screen)).toHaveLength(10);
+  expectTarget(screen.getByRole("button", { name: "Show more" }));
+  fireEvent.press(more);
 
-  await waitFor(() => expect(screen.getAllByTestId(/^entry-/)).toHaveLength(11));
-  expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+  expect(await screen.findByText("All 11 shown")).toBeTruthy();
+  expect(entryRows(screen)).toHaveLength(11);
+  expectAnnounced("1 more shown");
+  expect(screen.queryByText("Show more")).toBeNull();
 });
 
 test("a row opens its Entry", async () => {
@@ -158,7 +192,9 @@ test("a row opens its Entry", async () => {
     seed: async (t) => (seeded = await seedOpenWork(t)),
   });
 
-  fireEvent.press(await screen.findByTestId(`entry-${seeded!.openId}`));
+  const row = await screen.findByRole("link", { name: /^Urban Sports, Oct 1/ });
+  expectTarget(row);
+  fireEvent.press(row);
 
   await waitFor(() => expect(screen.getPathname()).toBe(`/entries/${seeded!.openId}`));
 });
@@ -283,16 +319,15 @@ test("Home's Needs you card lists up to three Entries waiting on the viewer, eac
   await waitFor(() => expect(screen.getPathname()).toBe(`/entries/${open[3]}/fulfil`));
 });
 
-test("Home's See all opens the Entries tab with Needs me on", async () => {
+test("Home's See all opens the Entries tab, Needs your part first", async () => {
   const { screen } = await renderAt("/", { as: "user_2026_member", seed: seedOpenWork });
 
   const card = within(await screen.findByTestId("needs-you-entries"));
   fireEvent.press(card.getByRole("link", { name: "See all" }));
 
   await waitFor(() => expect(screen.getPathname()).toBe("/entries"));
-  expect(screen.getSearchParams()).toEqual({ needsMe: "1" });
-  expect((await screen.findByRole("switch", { name: "Needs me" })).props.value).toBe(true);
-  await waitFor(() => expect(screen.getAllByTestId(/^entry-/)).toHaveLength(1));
+  expect(await screen.findByText("Needs your part")).toBeTruthy();
+  expect(entryRows(screen)).toHaveLength(3);
 });
 
 test("with nothing waiting on the viewer, Home shows no Needs you card", async () => {

@@ -102,8 +102,9 @@
         "apps/web/src/components/ShowMore.tsx",
         "apps/web/src/components/StatusLine.tsx",
         "apps/web/src/components/UserIdentity.tsx",
-        "apps/web/src/components/ledger/Ledger.tsx",
+        "apps/web/src/components/ledger/**",
         "apps/web/src/components/shell/**",
+        "apps/web/src/components/review/**",
         "apps/web/src/components/standings/**",
         "apps/web/src/components/states.tsx",
         "apps/web/src/components/teams/JoinActions.tsx",
@@ -114,8 +115,10 @@
         "apps/web/src/routes/c.$competitionId._signedIn.manage.missions.index.tsx",
         "apps/web/src/routes/c.$competitionId._signedIn.manage.roles.tsx",
         "apps/web/src/routes/c.$competitionId._signedIn.teams.$teamId.requests.tsx",
+        "apps/web/src/routes/c.$competitionId._signedIn.review*.tsx",
         "apps/web/src/routes/c.$competitionId.index.tsx",
         "apps/web/src/routes/c.$competitionId.missions.index.tsx",
+        "apps/web/src/routes/c.$competitionId._signedIn.manage.ledger.tsx",
         "apps/web/src/routes/c.$competitionId.standings.tsx",
         "apps/web/src/routes/c.$competitionId.teams.$teamId_.entries.tsx",
         "apps/web/src/routes/c.$competitionId.teams.index.tsx"
@@ -133,19 +136,7 @@
     // Today's violations, one entry per file, by rule. A ticket removes its own entries and never adds
     // any: fix the code instead. Web entries repeat the web plugin list so their jsx-a11y "off" applies.
     {
-      "files": ["apps/mobile/src/app/(app)/(tabs)/entries.tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off"
-      }
-    },
-    {
       "files": ["apps/mobile/src/app/(app)/(tabs)/index.tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/src/app/(app)/(tabs)/missions.tsx"],
       "rules": {
         "contracts-mobile/no-accessibility-props": "off"
       }
@@ -154,12 +145,6 @@
       "files": ["apps/mobile/src/app/(app)/(tabs)/team.tsx"],
       "rules": {
         "react/refs": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/src/app/(app)/(tabs)/teams.tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off"
       }
     },
     {
@@ -182,20 +167,7 @@
       }
     },
     {
-      "files": ["apps/mobile/src/app/(app)/inbox.tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off",
-        "react/purity": "off"
-      }
-    },
-    {
       "files": ["apps/mobile/src/app/(app)/missions/\\[missionId\\].tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/src/app/(app)/switch-competition.tsx"],
       "rules": {
         "contracts-mobile/no-accessibility-props": "off"
       }
@@ -293,8 +265,7 @@
     {
       "files": ["apps/mobile/test/missions.test.tsx"],
       "rules": {
-        "contracts-mobile/no-testid-queries": "off",
-        "eslint/no-unused-vars": "off"
+        "contracts-mobile/no-testid-queries": "off"
       }
     },
     {
@@ -384,12 +355,6 @@
       "files": [
         "apps/web/src/routes/c.$competitionId._signedIn.missions.$missionId.claims.$claimId.tsx"
       ],
-      "rules": {
-        "react/purity": "off"
-      }
-    },
-    {
-      "files": ["apps/web/src/routes/c.$competitionId._signedIn.review.claims.tsx"],
       "rules": {
         "react/purity": "off"
       }

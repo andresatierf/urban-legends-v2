@@ -1,9 +1,21 @@
 import { type ReactNode, type RefObject, useEffect, useId, useRef } from "react";
 
-/** The list ListRows sit in: hairline dividers, no card. */
-export function RowList({ label, children }: { label?: string; children: ReactNode }) {
+/** The list ListRows sit in: hairline dividers, no card. Named by `label`, or by the heading `labelledBy` names. */
+export function RowList({
+  label,
+  labelledBy,
+  children,
+}: {
+  label?: string;
+  labelledBy?: string;
+  children: ReactNode;
+}) {
   return (
-    <ul aria-label={label} className="flex flex-col border-t border-border">
+    <ul
+      aria-label={label}
+      aria-labelledby={labelledBy}
+      className="flex flex-col border-t border-border"
+    >
       {children}
     </ul>
   );

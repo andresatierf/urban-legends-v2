@@ -12,6 +12,11 @@ export function formatInstant(ms: number, timeZone: string, locale: string = get
   }).format(ms);
 }
 
+/** The clock time alone of an instant in the Competition's zone, under a heading that names its day. */
+export function formatTime(ms: number, timeZone: string, locale: string = getLocale()): string {
+  return new Intl.DateTimeFormat(locale, { timeStyle: "short", timeZone }).format(ms);
+}
+
 const WALL_TIME = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})$/;
 
 // How far `timeZone`'s clock runs ahead of UTC at `instant`, in ms. The parts

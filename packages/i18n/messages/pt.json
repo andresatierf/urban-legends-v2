@@ -112,6 +112,7 @@
   "inbox.unread": "Por ler",
   "inbox.emptyTitle": "Ainda sem notificações",
   "inbox.emptyBody": "As novidades sobre as tuas equipas, registos e competições vão aparecer aqui.",
+  "inbox.allMarkedRead": "Tudo marcado como lido",
   "inbox.none": "Ainda sem notificações. As novidades sobre as tuas equipas, registos e competições aparecem aqui.",
   "shell.signIn": "Iniciar sessão",
   "shell.profile": "Perfil",
@@ -161,6 +162,7 @@
   "competition.openOnWeb": "Abrir na web",
   "competition.past": "Anteriores",
   "competition.switchEmpty": "Não há competições para mostrar.",
+  "competition.current": "Atual",
   "competition.noneOpenTitle": "Nenhuma competição aberta",
   "competition.noneOpenBody": "Não tens nenhuma competição aberta neste momento. Muda para uma anterior ou volta quando as inscrições abrirem.",
   "shell.tabHome": "Início",
@@ -559,6 +561,7 @@
   "teams.acceptRequestFrom": "Aceitar o pedido de {name}",
   "teams.rejectRequestFrom": "Rejeitar o pedido de {name}",
   "teams.cancelInviteTo": "Cancelar o convite a {name}",
+  "teams.captainNamed": "Capitão {name}",
   "teams.requestsHeading": "Pedidos de entrada",
   "teams.invitesHeading": "Convites enviados",
   "teams.cancelInvite": "Cancelar convite",
@@ -570,10 +573,8 @@
   "overview.requestsHeading": "Os teus pedidos",
   "entry.record": "Novo registo",
   "entry.recorded": "Registo guardado.",
-  "entry.needsMe": "Precisa de mim",
   "entry.emptyTitle": "Ainda sem registos",
   "entry.emptyBody": "Os registos da tua equipa aparecem aqui.",
-  "entry.needsMeEmptyBody": "Nada está à espera das tuas provas.",
   "entry.group.needsYourPart": "Precisam da tua parte",
   "entry.group.waiting": "À espera de revisão",
   "entry.group.done": "Concluídos",
@@ -692,6 +693,37 @@
   "review.reason": "Motivo",
   "review.approved": "Registo aprovado.",
   "review.rejected": "Registo rejeitado.",
+  "review.entriesTitle": "Rever registos",
+  "review.claimsTitle": "Rever pedidos",
+  "review.waiting": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} à espera, o mais antigo primeiro",
+        "countPlural=other": "{count} à espera, os mais antigos primeiro"
+      }
+    }
+  ],
+  "review.left": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{message} Falta {count} por rever.",
+        "countPlural=other": "{message} Faltam {count} por rever."
+      }
+    }
+  ],
+  "review.noneLeft": "{message} Não falta nada por rever.",
+  "review.backToQueue": "Voltar à fila",
+  "review.factTeam": "Equipa",
+  "review.factAward": "Atribuiria",
+  "review.factMission": "Missão",
+  "review.factClaimed": "Pedido",
+  "review.factLinked": "Registos ligados",
+  "review.noEvidence": "Sem provas.",
+  "review.noLinked": "Nenhum",
   "entry.title": "Registos",
   "entry.tier": "Nível",
   "entry.occurredAt": "Quando aconteceu",
@@ -772,6 +804,12 @@
   "ledger.reverseTitle": "Reverter este ajuste?",
   "ledger.reverseBody": "Uma reversão anula os seus pontos. Indica o motivo.",
   "ledger.ended": "Esta competição terminou, por isso o seu registo de pontos já não pode mudar.",
+  "ledger.sourceEntries": "Registos",
+  "ledger.sourceMissions": "Missões",
+  "ledger.sourceAdjustments": "Ajustes",
+  "ledger.sourceReversals": "Reversões",
+  "ledger.noMatchTitle": "Nada corresponde",
+  "ledger.noMatchBody": "Nenhuma linha do registo de pontos corresponde a estes filtros.",
   "mission.points": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],
@@ -966,12 +1004,12 @@
   "list.allShown": "Todos os {count} mostrados",
   "list.show": "Mostrar",
   "competition.none": "Ainda sem competições. Aparecem aqui quando abrirem.",
+  "list.filterApplied": "A mostrar: {value}",
   "standings.tied": "empatada",
   "ledger.reversalOf": "Reversão de {source}",
   "page.title": "{page} · {competition} · Urban Legends",
   "page.titleNoCompetition": "{page} · Urban Legends",
   "ledger.reverseRow": "Reverter {source}, {amount} para {subject}",
-  "entry.showMore": "Mostrar mais",
   "ledger.showMore": "Mostrar mais",
   "ledger.today": "Hoje",
   "ledger.yesterday": "Ontem",
