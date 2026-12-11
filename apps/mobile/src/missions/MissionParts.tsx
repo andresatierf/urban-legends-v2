@@ -1,5 +1,6 @@
 import { m } from "@urban-legends/i18n";
 import { formatInstant } from "../competition/format";
+import type { BadgeTone } from "../components/Badge";
 
 type MissionStatus = "draft" | "open" | "closed";
 type ClaimStatus = "pending" | "approved" | "rejected" | "withdrawn";
@@ -9,6 +10,13 @@ export const MISSION_STATUS_LABEL: Record<MissionStatus, () => string> = {
   draft: m["mission.status.draft"],
   open: m["mission.status.open"],
   closed: m["mission.status.closed"],
+};
+
+/** Each Mission status's Badge tone: open is live, closed finished (docs/design/components.md#badge). */
+export const MISSION_STATUS_TONE: Record<MissionStatus, BadgeTone> = {
+  draft: "neutral",
+  open: "success",
+  closed: "neutral",
 };
 
 /** Each MissionClaim status's translated label. */

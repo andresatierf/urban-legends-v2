@@ -44,15 +44,18 @@ const label = (variant: ButtonVariant) =>
  * spinner, the name stays, and it is natively disabled and busy. With a
  * `disabledReason` it stays reachable but inert, and shows the reason under it
  * and in its hint (docs/design/accessibility-mobile.md#disabled-with-a-reason).
+ * In a row, `accessibleName` names it by the row's subject behind a short label.
  */
 export function Button({
   label: text,
+  accessibleName = text,
   onPress,
   variant = "default",
   pending = false,
   disabledReason,
 }: {
   label: string;
+  accessibleName?: string;
   onPress: () => void;
   variant?: ButtonVariant;
   pending?: boolean;
@@ -62,7 +65,7 @@ export function Button({
   const button = (
     <Pressable
       role="button"
-      aria-label={text}
+      aria-label={accessibleName}
       aria-busy={pending}
       aria-disabled={inert || undefined}
       accessibilityHint={disabledReason}
@@ -89,19 +92,24 @@ export function Button({
   );
 }
 
-/** A button that navigates, as a `link`: empty states, placeholders and next steps. */
+/**
+ * A button that navigates, as a `link`: empty states, placeholders and next steps.
+ * In a row, `accessibleName` names it by the row's subject behind a short label.
+ */
 export function ButtonLink({
   href,
   label: text,
+  accessibleName,
   variant = "secondary",
 }: {
   href: Href;
   label: string;
+  accessibleName?: string;
   variant?: ButtonVariant;
 }) {
   return (
     <Link href={href} asChild>
-      <Pressable role="link" className={box(variant)}>
+      <Pressable role="link" aria-label={accessibleName} className={box(variant)}>
         <Text className={label(variant)}>{text}</Text>
       </Pressable>
     </Link>
