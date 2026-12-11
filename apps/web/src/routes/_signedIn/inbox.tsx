@@ -5,6 +5,7 @@ import { getLocale, m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
+import { PageHeader } from "~/components/PageHeader";
 import { Shell } from "~/components/shell/Shell";
 import { useHeldPage } from "~/lib/heldPage";
 import { EmptyState, LoadingView } from "~/components/states";
@@ -41,20 +42,23 @@ function Inbox() {
   return (
     <Shell>
       <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 p-6">
-        <div className="flex items-center justify-between gap-4">
-          <h1 className="text-heading font-semibold tracking-tight">{m["shell.inbox"]()}</h1>
-          {page !== undefined && page.items.length > 0 && (
-            <Button
-              variant="outline"
-              onClick={() => {
-                clear();
-                markAllRead().catch(refuse);
-              }}
-            >
-              {m["inbox.markAllRead"]()}
-            </Button>
-          )}
-        </div>
+        <PageHeader
+          title={m["shell.inbox"]()}
+          action={
+            page !== undefined &&
+            page.items.length > 0 && (
+              <Button
+                variant="outline"
+                onClick={() => {
+                  clear();
+                  markAllRead().catch(refuse);
+                }}
+              >
+                {m["inbox.markAllRead"]()}
+              </Button>
+            )
+          }
+        />
         <InlineAlert focus={refused}>{refused?.text}</InlineAlert>
         {page === undefined ? (
           <LoadingView />

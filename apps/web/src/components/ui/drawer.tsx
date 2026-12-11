@@ -9,18 +9,21 @@ import { overlayBackdrop, useReturnFocus } from "~/components/ui/dialog";
  * The shell's modal Drawer on --scrim (docs/design/components.md#overlays): the
  * rail from the left, with a visible Close. It opens with focus on the current
  * section's link and returns focus to whichever button opened it
- * (docs/design/accessibility-web.md#skip-link-and-landmarks).
+ * (docs/design/accessibility-web.md#skip-link-and-shell-order). When it closes because a link in
+ * it changed the route, `returnFocus` is off: the route change focuses the new page's `h1`.
  */
 export function Drawer({
   open,
   onOpenChange,
   title,
+  returnFocus = true,
   children,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** The drawer's accessible name. */
   title: string;
+  returnFocus?: boolean;
   children: ReactNode;
 }) {
   const popup = useRef<HTMLDivElement>(null);
@@ -34,7 +37,7 @@ export function Drawer({
         <BaseDialog.Popup
           ref={popup}
           initialFocus={current}
-          finalFocus={finalFocus}
+          finalFocus={returnFocus ? finalFocus : false}
           className="fixed inset-y-0 left-0 z-50 flex w-72 max-w-[85vw] flex-col border-r border-border bg-background text-foreground shadow-elevation outline-none lg:hidden"
         >
           <div className="flex justify-end px-3 py-2">

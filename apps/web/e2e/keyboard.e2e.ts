@@ -21,13 +21,13 @@ test.use({ actionTimeout: 30_000 });
 test.describe("shell", () => {
   test.use({ storageState: PLAYER_STATE });
 
-  test.fixme("the skip link is the first Tab stop and lands in main (#277)", async ({ page }) => {
+  test("the skip link is the first Tab stop and lands in main", async ({ page }) => {
     await page.goto("/profile");
     await settle(page);
     await expectSkipLink(page);
   });
 
-  test.fixme("a route change focuses the h1 and sets the title (#277)", async ({ page }) => {
+  test("a route change focuses the h1 and sets the title", async ({ page }) => {
     await page.goto("/profile");
     await settle(page);
     const rail = page.getByRole("complementary", { name: "Sidebar" });
@@ -42,7 +42,7 @@ test.describe("shell", () => {
     const page = await rolePage(browser, PLAYER_STATE, PHONE);
     await page.goto("/profile");
     await settle(page);
-    const opener = page.getByRole("button", { name: "Open menu" });
+    const opener = page.getByRole("button", { name: "Menu" });
     await opener.focus();
     await page.keyboard.press("Enter");
     const drawer = page.getByRole("dialog");

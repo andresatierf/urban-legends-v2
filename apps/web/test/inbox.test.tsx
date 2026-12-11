@@ -33,12 +33,16 @@ const adminGranted: SeededNotification = {
 // jsdom applies no CSS, so the rail and the phone header are both in the DOM:
 // every query is scoped to its landmark.
 const sidebar = () => within(screen.getByRole("complementary", { name: "Sidebar" }));
-const banner = () => within(screen.getByRole("banner"));
+// The phone header; jsdom also counts the PageHeader's <header> inside main as a banner.
+const banner = () => within(screen.getAllByRole("banner")[0]!);
 const main = () => within(screen.getByRole("main"));
 // The shell mounts once the session resolves; until then there are no landmarks.
 const shellReady = () => screen.findByRole("main");
+// The rail's Inbox and the phone header's bell.
 const bells = () =>
   [sidebar(), banner()].map((landmark) => landmark.getByRole("link", { name: /^Inbox/ }));
+// The visible count: the rail shows the "Inbox" label before it, the bell the count alone.
+const countOf = (bell: HTMLElement) => bell.textContent?.replace(/^Inbox/, "");
 
 const readAts = (t: TestBackend, ids: Id<"notifications">[]) =>
   t.run(async (ctx) => Promise.all(ids.map(async (id) => (await ctx.db.get(id))?.readAt)));
@@ -51,7 +55,7 @@ describe("the bell", () => {
 
     for (const bell of bells()) {
       expect(bell.getAttribute("aria-label")).toBe("Inbox");
-      expect(bell.textContent).toBe("");
+      expect(countOf(bell)).toBe("");
     }
   });
 
@@ -68,7 +72,7 @@ describe("the bell", () => {
 
     await sidebar().findByRole("link", { name: "Inbox, 5 unread" });
     expect(banner().getByRole("link", { name: "Inbox, 5 unread" })).toBeTruthy();
-    for (const bell of bells()) expect(bell.textContent).toBe("5");
+    for (const bell of bells()) expect(countOf(bell)).toBe("5");
   });
 
   test("shows 99+ past 99", async () => {
@@ -79,7 +83,7 @@ describe("the bell", () => {
     await shellReady();
 
     await sidebar().findByRole("link", { name: "Inbox, 99+ unread" });
-    for (const bell of bells()) expect(bell.textContent).toBe("99+");
+    for (const bell of bells()) expect(countOf(bell)).toBe("99+");
   });
 });
 
@@ -157,7 +161,7 @@ test("Mark all read clears every Competition's unread rows and the bell", async 
   await shellReady();
 
   await sidebar().findByRole("link", { name: "Inbox, 3 unread" });
-  for (const bell of bells()) expect(bell.textContent).toBe("3");
+  for (const bell of bells()) expect(countOf(bell)).toBe("3");
   expect(main().getAllByText("Unread")).toHaveLength(3);
 
   fireEvent.click(main().getByRole("button", { name: "Mark all read" }));
@@ -165,7 +169,7 @@ test("Mark all read clears every Competition's unread rows and the bell", async 
   await waitFor(() => expect(main().queryByText("Unread")).toBeNull());
   await waitFor(() => {
     for (const bell of bells()) {
-      expect(bell.textContent).toBe("");
+      expect(countOf(bell)).toBe("");
       expect(bell.getAttribute("aria-label")).toBe("Inbox");
     }
   });
