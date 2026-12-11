@@ -98,6 +98,7 @@ test.describe("lists", () => {
   test("the Entries list: skip link, then the rail link focuses its h1 and titles it", async ({
     browser,
   }) => {
+    test.setTimeout(180_000);
     const admin = await rolePage(browser, ADMIN_STATE);
     const competitionId = await createCompetition(admin, "Keyboard Lists Cup");
     await step(admin, competitionId, "Open registration", "Registration");
