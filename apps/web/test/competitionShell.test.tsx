@@ -226,6 +226,94 @@ describe("the phone drawer", () => {
   });
 });
 
+describe("the frame", () => {
+  // The phone header; jsdom also counts the PageHeader's <header> inside main as a banner.
+  const banner = () => screen.getAllByRole("banner")[0]!;
+  const atStandings = (as: string) =>
+    renderAt(({ c2026 }: Ids) => `/c/${c2026}/standings`, { as, seed: seeding() });
+
+  test("the skip link is the first Tab stop and moves focus to main", async () => {
+    await atStandings("user_2026_requester");
+    await screen.findByRole("heading", { name: "Standings" });
+
+    const stops = document.querySelectorAll<HTMLElement>(
+      "a[href], button, input, [tabindex]:not([tabindex='-1'])",
+    );
+    const skip = screen.getByRole("link", { name: "Skip to content" });
+    expect(stops[0]).toBe(skip);
+
+    fireEvent.click(skip);
+
+    expect(document.activeElement).toBe(screen.getByRole("main"));
+  });
+
+  test("the phone header's Menu button is labelled, not icon-only, and opens the drawer", async () => {
+    await atStandings("user_2026_requester");
+    await screen.findByRole("heading", { name: "Standings" });
+
+    const menu = within(banner()).getByRole("button", { name: "Menu" });
+    expect(menu.textContent).toBe("Menu");
+    expect(menu.getAttribute("aria-haspopup")).toBe("dialog");
+    fireEvent.click(menu);
+
+    expect(await screen.findByRole("dialog", { name: "Sidebar" })).toBeTruthy();
+    expect(menu.getAttribute("aria-expanded")).toBe("true");
+  });
+
+  test("the Inbox is labelled in the rail footer and a bell in the phone header", async () => {
+    await atStandings("user_2026_member");
+    await screen.findByRole("heading", { name: "Standings" });
+
+    expect(within(sidebar()).getByRole("link", { name: "Inbox" }).textContent).toBe("Inbox");
+    const bell = within(banner()).getByRole("link", { name: "Inbox" });
+    expect(bell.textContent).toBe("");
+  });
+
+  test("the bottom tabs are labels only", async () => {
+    await atStandings("user_2026_requester");
+    const tabs = await screen.findByRole("navigation", { name: "Tabs" });
+
+    expect(tabs.querySelector("svg")).toBeNull();
+  });
+});
+
+describe("a route change", () => {
+  test("focuses the new page's h1 and titles the document; the first load moves nothing", async () => {
+    await renderAt(({ c2026 }: Ids) => `/c/${c2026}/standings`, {
+      as: "user_2026_requester",
+      seed: seeding(),
+    });
+    const standings = await screen.findByRole("heading", { level: 1, name: "Standings" });
+    expect(document.activeElement).not.toBe(standings);
+
+    const teamsLink = within(sections()).getByRole("link", { name: "Teams" });
+    teamsLink.focus();
+    fireEvent.click(teamsLink);
+
+    const teams = await screen.findByRole("heading", { level: 1, name: "Teams" });
+    await waitFor(() => expect(document.activeElement).toBe(teams));
+    expect(document.title).toBe("Teams · Urban Legends 2026 · Urban Legends");
+  });
+
+  test("from a link in the drawer lands on the h1, not back on the drawer's opener", async () => {
+    await renderAt(({ c2026 }: Ids) => `/c/${c2026}/standings`, {
+      as: "user_2026_requester",
+      seed: seeding(),
+    });
+    await screen.findByRole("heading", { level: 1, name: "Standings" });
+    const menu = screen.getByRole("button", { name: "Menu" });
+    menu.focus();
+    fireEvent.click(menu);
+    const drawer = within(await screen.findByRole("dialog", { name: "Sidebar" }));
+
+    fireEvent.click(drawer.getByRole("link", { name: "Teams" }));
+
+    const teams = await screen.findByRole("heading", { level: 1, name: "Teams" });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Sidebar" })).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(teams));
+  });
+});
+
 describe("the switcher", () => {
   async function pick(name: string) {
     fireEvent.click(
