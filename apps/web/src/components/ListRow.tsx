@@ -22,7 +22,8 @@ export function RowList({
 }
 
 /** The class of a row's title link, the row's only primary link. */
-export const rowTitleLink = "font-semibold text-primary underline-offset-4 hover:underline";
+export const rowTitleLink =
+  "rounded-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 /**
  * docs/design/components.md#patterns: the one row pattern for every list. At

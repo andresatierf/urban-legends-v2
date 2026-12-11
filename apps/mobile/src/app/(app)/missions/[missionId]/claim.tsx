@@ -4,9 +4,9 @@ import { type ClaimBlock, claimBlockedText } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useRef } from "react";
 import { EmptyState } from "../../../../components/EmptyState";
 import { Loading } from "../../../../components/Loading";
+import { useStaysOpen } from "../../../../forms/Form";
 import { ClaimForm } from "../../../../missions/ClaimForm";
 
 // Claim Mission: the caller's Team claims an open Mission with a note, linked
@@ -18,13 +18,10 @@ export default function ClaimMission() {
   const mission = useQuery(api.missions.get, { missionId: missionId as Id<"missions"> });
   const create = useMutation(api.missionClaims.create);
   const router = useRouter();
-  // Once the form is up it stays, so a claim made meanwhile is refused inline
-  // rather than swapping the form out from under the Player.
-  const formShown = useRef(false);
+  const formShown = useStaysOpen(mission?.canClaim);
 
   if (mission === undefined) return <Loading />;
-  if (mission.canClaim) formShown.current = true;
-  if (!formShown.current) return <CannotClaim blockedBy={mission.claimBlockedBy} />;
+  if (!formShown) return <CannotClaim blockedBy={mission.claimBlockedBy} />;
   return (
     <ClaimForm
       title={m["missionClaim.claimTitle"]({ title: mission.title })}
