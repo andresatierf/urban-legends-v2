@@ -10,7 +10,7 @@ const en_teams_cancelinviteto2 = /** @type {(inputs: Teams_Cancelinviteto2Inputs
 };
 
 const pt_teams_cancelinviteto2 = /** @type {(inputs: Teams_Cancelinviteto2Inputs) => LocalizedString} */ (i) => {
-	return /** @type {LocalizedString} */ (`Cancelar convite a ${i?.name}`)
+	return /** @type {LocalizedString} */ (`Cancelar o convite a ${i?.name}`)
 };
 
 /**

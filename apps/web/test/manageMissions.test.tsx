@@ -5,7 +5,7 @@ import type { CompetitionStatus } from "@urban-legends/domain";
 import { type FunctionReference, getFunctionName } from "convex/server";
 import { toast } from "sonner";
 import { afterEach, describe, expect, test } from "vitest";
-import { expectInvalidFocus } from "./controls";
+import { chooseOption, expectInvalidFocus } from "./controls";
 import { renderAt } from "./renderAt";
 import { expectPageForm } from "./forms";
 import { seedFixtures, seedReviewer, setStatus } from "./seed";
@@ -112,7 +112,7 @@ const missionsOf = (t: TestBackend, competitionId: Id<"competitions">) =>
   );
 
 describe("manage/missions", () => {
-  test("lists every Mission grouped by status with its pending count, and links New mission", async () => {
+  test("lists every Mission flat, with its status, pending count and a Show filter, and links New mission", async () => {
     await openPage(({ c2026 }) => `/c/${c2026}/manage/missions`, {
       mission: { title: "Draft idea" },
       extra: async (t, ids) => {
@@ -122,23 +122,35 @@ describe("manage/missions", () => {
     });
 
     await screen.findByRole("heading", { level: 1, name: "Missions" });
-    for (const [group, title, pending] of [
-      ["Draft", "Draft idea", "No pending claims"],
-      ["Open", "Open hunt", "2 pending claims"],
-      ["Closed", "Closed hunt", "1 pending claim"],
+    const list = await main().findByRole("list", { name: "Missions" });
+    const row = (title: string) =>
+      within(within(list).getByRole("link", { name: title }).closest("li")!);
+    for (const [title, status, pending] of [
+      ["Draft idea", "Draft", "No pending claims"],
+      ["Open hunt", null, "2 pending claims"],
+      ["Closed hunt", "Closed", "1 pending claim"],
     ] as const) {
-      const section = within(await main().findByRole("region", { name: group }));
-      const link = section.getByRole("link", { name: new RegExp(title) });
-      expect(within(link).getByText(pending)).toBeTruthy();
+      expect(row(title).getByText(pending)).toBeTruthy();
+      if (status !== null) expect(row(title).getByText(status)).toBeTruthy();
     }
+    expect(row("Open hunt").queryByText("Open")).toBeNull();
     expect(main().getByRole("link", { name: "New mission" })).toBeTruthy();
+
+    await chooseOption(main().getByRole("combobox", { name: "Show" }), "Draft");
+    await waitFor(() =>
+      expect(
+        within(main().getByRole("list", { name: "Missions" }))
+          .getAllByRole("listitem")
+          .map((li) => within(li).getAllByRole("link")[0]!.textContent),
+      ).toEqual(["Draft idea"]),
+    );
   });
 
   test("an ended Competition lists its Missions read-only, with no New mission", async () => {
     await openPage(({ c2026 }) => `/c/${c2026}/manage/missions`, { status: "ended" });
     await screen.findByRole("heading", { level: 1, name: "Missions" });
 
-    expect(await main().findByRole("link", { name: /Statue selfie/ })).toBeTruthy();
+    expect(await main().findByRole("link", { name: "Statue selfie" })).toBeTruthy();
     expect(
       main().getByText("This competition has ended, so its missions can no longer change."),
     ).toBeTruthy();

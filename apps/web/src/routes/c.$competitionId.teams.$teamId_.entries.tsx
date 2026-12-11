@@ -6,12 +6,15 @@ import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 import { LEDGER_PAGE, LedgerList, LedgerRow } from "~/components/ledger/Ledger";
+import { ListRow, RowList, RowSection, rowTitleLink } from "~/components/ListRow";
+import { PageHeader } from "~/components/PageHeader";
 import { ShowMore } from "~/components/ShowMore";
-import { OccurredAt } from "~/components/entries/EntryParts";
 import { EmptyState, LoadingView, NotFound, RouteError } from "~/components/states";
 import { buttonVariants } from "~/components/ui/button";
+import { TextLink } from "~/components/ui/text-link";
 import { UserIdentity } from "~/components/UserIdentity";
 import { useCompetitionScope } from "~/lib/competitionScope";
+import { formatInstant } from "~/lib/datetime";
 import { useHeldPage } from "~/lib/heldPage";
 import { refusalCode } from "~/lib/refusal";
 import { useSession } from "~/lib/session";
@@ -34,29 +37,42 @@ function TeamEntries() {
   const team = useQuery(api.teams.get, { teamId: teamId as Id<"teams"> });
   const session = useSession();
 
-  if (team === undefined || session.state === "loading") return <LoadingView />;
   // Ids never cross Competitions: another one's Team is not this one's.
-  if (team.competitionId !== competition._id) return <NotFound />;
+  if (team !== undefined && team.competitionId !== competition._id) return <NotFound />;
+  const loaded = team !== undefined && session.state !== "loading";
 
+  // One header tree in every state, so the route-focused h1 is never remounted.
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
-      <h1 className="text-heading font-semibold tracking-tight">{team.name}</h1>
-      <section aria-labelledby="team-approved-entries" className="flex flex-col gap-3">
-        <h2 id="team-approved-entries" className="text-title font-semibold">
-          {m["entry.approvedTitle"]()}
-        </h2>
-        <ApprovedEntries teamId={team.teamId} timeZone={competition.timezone} />
-      </section>
-      <section aria-labelledby="team-ledger" className="flex flex-col gap-3">
-        <h2 id="team-ledger" className="text-title font-semibold">
-          {m["ledger.title"]()}
-        </h2>
-        {session.state === "signedIn" ? (
-          <TeamLedger teamId={team.teamId} timeZone={competition.timezone} />
-        ) : (
-          <SignInPrompt />
-        )}
-      </section>
+      {team !== undefined && (
+        <TextLink
+          to="/c/$competitionId/teams/$teamId"
+          params={{ competitionId: competition._id, teamId: team.teamId }}
+          className="self-start"
+        >
+          {team.name}
+        </TextLink>
+      )}
+      <PageHeader title={team?.name ?? m["entry.approvedTitle"]()} />
+      {!loaded ? (
+        <LoadingView />
+      ) : (
+        <>
+          <RowSection title={m["entry.approvedTitle"]()}>
+            <ApprovedEntries teamId={team.teamId} timeZone={competition.timezone} />
+          </RowSection>
+          <section aria-labelledby="team-ledger" className="flex flex-col gap-3">
+            <h2 id="team-ledger" className="text-title font-semibold">
+              {m["ledger.title"]()}
+            </h2>
+            {session.state === "signedIn" ? (
+              <TeamLedger teamId={team.teamId} timeZone={competition.timezone} />
+            ) : (
+              <SignInPrompt />
+            )}
+          </section>
+        </>
+      )}
     </div>
   );
 }
@@ -85,25 +101,18 @@ function ApprovedEntries({ teamId, timeZone }: { teamId: Id<"teams">; timeZone: 
   const page = useHeldPage(useQuery(api.entries.listApproved, { teamId, limit }), teamId);
 
   if (page === undefined) return <LoadingView />;
-  if (page.rows.length === 0) {
-    return (
-      <EmptyState title={m["entry.approvedEmptyTitle"]()} body={m["entry.approvedEmptyBody"]()} />
-    );
-  }
+  if (page.rows.length === 0) return <EmptyState sentence={m["entry.approvedNone"]()} />;
   return (
     <ShowMore
       shown={page.rows.length}
       hasMore={page.hasMore}
       onShowMore={() => setLimit((current) => current + ENTRY_PAGE)}
     >
-      <ul
-        aria-label={m["entry.approvedTitle"]()}
-        className="flex flex-col divide-y rounded-lg ring-1 ring-foreground/10"
-      >
+      <RowList label={m["entry.approvedTitle"]()}>
         {page.rows.map((row) => (
           <ApprovedEntry key={row.entryId} row={row} timeZone={timeZone} />
         ))}
-      </ul>
+      </RowList>
     </ShowMore>
   );
 }
@@ -112,28 +121,28 @@ function ApprovedEntries({ teamId, timeZone }: { teamId: Id<"teams">; timeZone: 
 function ApprovedEntry({ row, timeZone }: { row: ApprovedRow; timeZone: string }) {
   const { competitionId } = Route.useParams();
   return (
-    <li aria-label={row.tierLabel} className="flex flex-col gap-2 px-4 py-3">
-      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+    <ListRow
+      title={
         <Link
           to="/c/$competitionId/entries/$entryId"
           params={{ competitionId, entryId: row.entryId }}
-          className="font-semibold underline-offset-4 hover:underline"
+          className={rowTitleLink}
         >
           {row.tierLabel}
         </Link>
-        <span className="text-body tabular-nums">
-          {m["standings.points"]({ count: row.points })}
-        </span>
-        <OccurredAt at={row.occurredAt} timeZone={timeZone} />
-      </div>
-      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-body">
-        {row.roster.map((member) => (
-          <li key={member.userId}>
-            <UserIdentity user={member.user} />
-          </li>
-        ))}
-      </ul>
-    </li>
+      }
+      meta={
+        <>
+          <time dateTime={new Date(row.occurredAt).toISOString()}>
+            {formatInstant(row.occurredAt, timeZone)}
+          </time>
+          <span className="tabular-nums">{m["standings.points"]({ count: row.points })}</span>
+          {row.roster.map((member) => (
+            <UserIdentity key={member.userId} user={member.user} />
+          ))}
+        </>
+      }
+    />
   );
 }
 

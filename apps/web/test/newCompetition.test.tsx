@@ -141,8 +141,9 @@ describe("creating a Competition", () => {
     });
 
     await router.navigate({ to: "/", search: { all: true } });
-    const drafts = await screen.findByRole("region", { name: "Drafts" });
-    expect(within(drafts).getByText("Night Run 2027")).toBeTruthy();
+    const home = await screen.findByRole("list", { name: "Competitions" });
+    const listed = within(home).getByRole("link", { name: "Night Run 2027" }).closest("li")!;
+    expect(within(listed).getByText("Draft")).toBeTruthy();
   });
 
   test("Blank lands on its Configuration page, with no presetKey, in the creator's own zone", async () => {

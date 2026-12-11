@@ -44,6 +44,9 @@ const bells = () =>
 // The visible count: the rail shows the "Inbox" label before it, the bell the count alone.
 const countOf = (bell: HTMLElement) => bell.textContent?.replace(/^Inbox/, "");
 
+const EMPTY =
+  "No notifications yet. Updates about your teams, entries and competitions show up here.";
+
 const readAts = (t: TestBackend, ids: Id<"notifications">[]) =>
   t.run(async (ctx) => Promise.all(ids.map(async (id) => (await ctx.db.get(id))?.readAt)));
 
@@ -51,7 +54,7 @@ describe("the bell", () => {
   test("with nothing unread it is a plain Inbox link", async () => {
     await renderAt("/inbox", { as: MEMBER, seed: seeding(() => []) });
     await shellReady();
-    await main().findByRole("heading", { name: "No notifications yet" });
+    await main().findByText(EMPTY);
 
     for (const bell of bells()) {
       expect(bell.getAttribute("aria-label")).toBe("Inbox");
@@ -110,7 +113,7 @@ test("with no rows it shows the empty state and no actions", async () => {
   await renderAt("/inbox", { as: "user_2026_requester", seed: seedFixtures });
   await shellReady();
 
-  expect(await main().findByRole("heading", { name: "No notifications yet" })).toBeTruthy();
+  expect(await main().findByText(EMPTY)).toBeTruthy();
   expect(main().getByRole("heading", { level: 1, name: "Inbox" })).toBeTruthy();
   expect(main().queryByRole("button", { name: "Mark all read" })).toBeNull();
   expect(main().queryByRole("button", { name: "Show more" })).toBeNull();
@@ -139,14 +142,16 @@ test("Show more reveals the older rows and goes once there are none", async () =
   expect(main().queryByRole("button", { name: "Show more" })).toBeNull();
 });
 
-test("opening an item marks it read and goes to its route", async () => {
+test("an item's title is a link to its route, and following it marks it read", async () => {
   const { router, t, seeded } = await renderAt<Seeded>("/inbox", {
     as: MEMBER,
     seed: seeding(({ c2026 }) => [started(c2026)]),
   });
   await shellReady();
 
-  fireEvent.click(await main().findByRole("button", { name: /Competition started/ }));
+  const link = await main().findByRole("link", { name: "Competition started" });
+  expect(link.getAttribute("href")).toBe(`/c/${seeded.c2026}`);
+  fireEvent.click(link);
 
   await waitFor(() => expect(router.state.location.pathname).toBe(`/c/${seeded.c2026}`));
   expect(await screen.findByRole("heading", { level: 1, name: "Urban Legends 2026" })).toBeTruthy();

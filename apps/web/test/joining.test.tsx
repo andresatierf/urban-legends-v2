@@ -165,7 +165,9 @@ describe("the Teams list's join actions", () => {
       seed: seeding("registration"),
     });
 
-    click((await rowSoon("Night Owls")).getByRole("button", { name: "Request" }));
+    click(
+      (await rowSoon("Night Owls")).getByRole("button", { name: "Request to join Night Owls" }),
+    );
     expect(await screen.findByRole("dialog", { name: "Ask to join Night Owls" })).toBeTruthy();
     fireEvent.change(dialog().getByLabelText("Message (optional)"), {
       target: { value: "  hi  " },
@@ -194,7 +196,9 @@ describe("the Teams list's join actions", () => {
       seed: seeding("registration"),
     });
 
-    click((await rowSoon("Night Owls")).getByRole("button", { name: "Request" }));
+    click(
+      (await rowSoon("Night Owls")).getByRole("button", { name: "Request to join Night Owls" }),
+    );
     await screen.findByRole("dialog");
     fireEvent.change(dialog().getByLabelText("Message (optional)"), {
       target: { value: "x".repeat(281) },
@@ -221,12 +225,12 @@ describe("the Teams list's join actions", () => {
       }),
     });
 
-    click((await rowSoon("Charlie")).getByRole("button", { name: "Decline" }));
-    await row("Charlie").findByRole("button", { name: "Request" });
+    click((await rowSoon("Charlie")).getByRole("button", { name: "Decline invite from Charlie" }));
+    await row("Charlie").findByRole("button", { name: "Request to join Charlie" });
     expect((await joinRequest(t, invite!))?.status).toBe("rejected");
 
-    click(row("Alpha").getByRole("button", { name: "Cancel" }));
-    await row("Alpha").findByRole("button", { name: "Request" });
+    click(row("Alpha").getByRole("button", { name: "Cancel request to Alpha" }));
+    await row("Alpha").findByRole("button", { name: "Request to join Alpha" });
     expect((await joinRequest(t, request!))?.status).toBe("cancelled");
   });
 
@@ -238,7 +242,7 @@ describe("the Teams list's join actions", () => {
         request = await seedJoinRequest(t, alpha, "user_plain");
       }),
     });
-    await (await rowSoon("Alpha")).findByRole("button", { name: "Cancel" });
+    await (await rowSoon("Alpha")).findByRole("button", { name: "Cancel request to Alpha" });
     expect(main().getByRole("link", { name: "Create a Team" })).toBeTruthy();
 
     await t
@@ -366,7 +370,8 @@ describe("the Requests page", () => {
   const url = ({ c2026, alpha }: Seeded) => `/c/${c2026}/teams/${alpha}/requests`;
   const incoming = () => within(main().getByRole("region", { name: "Requests to join" }));
   const sent = () => within(main().getByRole("region", { name: "Sent invites" }));
-  const pageSoon = () => screen.findByRole("heading", { level: 1, name: "Requests" });
+  // The h1 renders before the data; the sections come with it.
+  const pageSoon = () => screen.findByRole("region", { name: "Requests to join" });
 
   for (const as of ["user_alpha_member", "user_2026_captain"]) {
     test(`${as} is forbidden`, async () => {
@@ -402,7 +407,7 @@ describe("the Requests page", () => {
     expect(within(sam).getByText("Let me in")).toBeTruthy();
     expect(main().getByText("2 / 5")).toBeTruthy();
 
-    click(within(sam).getByRole("button", { name: "Accept" }));
+    click(within(sam).getByRole("button", { name: "Accept request from Sam" }));
 
     await incoming().findByText("No one is asking to join.");
     await main().findByText("3 / 5");
@@ -432,12 +437,20 @@ describe("the Requests page", () => {
     });
 
     await pageSoon();
-    click(await incoming().findByRole("button", { name: "Reject" }));
+    const reject = await incoming().findByRole("button", { name: "Reject request from Sam" });
+    reject.focus();
+    click(reject);
     await incoming().findByText("No one is asking to join.");
     expect((await joinRequest(t, request!))?.status).toBe("rejected");
+    // The row went with its last action: focus moves to its section, never <body>.
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        main().getByRole("heading", { level: 2, name: "Requests to join" }),
+      ),
+    );
 
     expect(sent().getByText("Rita")).toBeTruthy();
-    click(sent().getByRole("button", { name: "Cancel" }));
+    click(sent().getByRole("button", { name: "Cancel invite to Rita" }));
     await sent().findByText("No invites are waiting for an answer.");
     expect((await joinRequest(t, invite!))?.status).toBe("cancelled");
   });
@@ -527,7 +540,7 @@ describe("the Requests page", () => {
 
     await pageSoon();
     await main().findByText("5 / 5");
-    click(await incoming().findByRole("button", { name: "Accept" }));
+    click(await incoming().findByRole("button", { name: "Accept request from Sam" }));
 
     expect(await screen.findByText("That team is full.", { selector: ALERT })).toBeTruthy();
     expect(incoming().getByText("Sam")).toBeTruthy();

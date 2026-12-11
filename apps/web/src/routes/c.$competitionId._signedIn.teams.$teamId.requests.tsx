@@ -1,12 +1,14 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
 import { can } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { type FormEvent, type ReactNode, useId, useState } from "react";
-import { Forbidden, LoadingView, NotFound, RouteError } from "~/components/states";
+import { type FormEvent, type ReactNode, useState } from "react";
+import { ListRow, RowList, RowSection } from "~/components/ListRow";
+import { PageHeader } from "~/components/PageHeader";
+import { EmptyState, Forbidden, LoadingView, NotFound, RouteError } from "~/components/states";
 import {
   CancelRequest,
   MessageField,
@@ -20,7 +22,8 @@ import { Dialog, DialogActions } from "~/components/ui/dialog";
 import { Field } from "~/components/ui/field";
 import { InlineAlert } from "~/components/ui/inline-alert";
 import { Input } from "~/components/ui/input";
-import { UserIdentity } from "~/components/UserIdentity";
+import { TextLink } from "~/components/ui/text-link";
+import { UserIdentity, userName } from "~/components/UserIdentity";
 import { useCompetitionScope } from "~/lib/competitionScope";
 import { useInvalidFocus } from "~/lib/invalidFocus";
 import { refusalCode } from "~/lib/refusal";
@@ -33,8 +36,6 @@ export const Route = createFileRoute("/c/$competitionId/_signedIn/teams/$teamId/
 });
 
 type Pending = FunctionReturnType<typeof api.teams.requests>["requests"][number];
-
-const sectionHeading = "text-title font-semibold";
 
 // teams.requests refuses anyone but the Team's Captain, so it is only asked
 // once the gate above has passed.
@@ -55,44 +56,63 @@ function Requests({ teamId }: { teamId: Id<"teams"> }) {
   const team = useQuery(api.teams.get, { teamId });
   const pending = useQuery(api.teams.requests, { teamId });
 
-  if (team === undefined || pending === undefined) return <LoadingView />;
-  if (team.competitionId !== competition._id) return <NotFound />;
+  if (team !== undefined && team.competitionId !== competition._id) return <NotFound />;
 
+  // One header tree in every state, so the route-focused h1 is never remounted
+  // when the data arrives (docs/design/screens.md#every-family).
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
-      <header className="flex flex-col gap-2">
-        <p className="flex gap-4 text-body">
-          <Link
-            to="/c/$competitionId/teams/$teamId"
-            params={{ competitionId: competition._id, teamId }}
-            className="font-semibold text-primary underline-offset-4 hover:underline"
-          >
-            {team.name}
-          </Link>
-          <span className="text-muted-foreground">
-            {m["teams.memberCount"]({ count: team.memberCount, max: team.teamSize.max })}
-          </span>
-        </p>
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="text-heading font-semibold tracking-tight">{m["teams.requests"]()}</h1>
-          {competition.status === "registration" && (
-            <InviteDialog teamId={teamId} name={team.name} />
-          )}
-        </div>
-      </header>
+      {team !== undefined && (
+        <TextLink
+          to="/c/$competitionId/teams/$teamId"
+          params={{ competitionId: competition._id, teamId }}
+          className="self-start"
+        >
+          {team.name}
+        </TextLink>
+      )}
+      <PageHeader
+        title={m["teams.requests"]()}
+        meta={
+          team === undefined ? undefined : (
+            <span className="tabular-nums">
+              {m["teams.memberCount"]({ count: team.memberCount, max: team.teamSize.max })}
+            </span>
+          )
+        }
+        action={
+          team !== undefined &&
+          competition.status === "registration" && <InviteDialog teamId={teamId} name={team.name} />
+        }
+      />
+      {pending === undefined ? <LoadingView /> : <PendingLists pending={pending} />}
+    </div>
+  );
+}
+
+function PendingLists({ pending }: { pending: FunctionReturnType<typeof api.teams.requests> }) {
+  return (
+    <>
       <PendingSection
         title={m["teams.incomingRequests"]()}
         empty={m["teams.noRequests"]()}
         rows={pending.requests}
-        action={(row) => <RequestAnswer joinRequestId={row.joinRequestId} />}
+        action={(row) => (
+          <RequestAnswer joinRequestId={row.joinRequestId} from={userName(row.user)} />
+        )}
       />
       <PendingSection
         title={m["teams.sentInvites"]()}
         empty={m["teams.noInvites"]()}
         rows={pending.invites}
-        action={(row) => <CancelRequest joinRequestId={row.joinRequestId} />}
+        action={(row) => (
+          <CancelRequest
+            joinRequestId={row.joinRequestId}
+            name={m["teams.cancelInviteTo"]({ name: userName(row.user) })}
+          />
+        )}
       />
-    </div>
+    </>
   );
 }
 
@@ -107,33 +127,23 @@ function PendingSection({
   rows: Pending[];
   action: (row: Pending) => ReactNode;
 }) {
-  const headingId = useId();
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-2">
-      <h2 id={headingId} className={sectionHeading}>
-        {title}
-      </h2>
+    <RowSection title={title}>
       {rows.length === 0 ? (
-        <p className="text-body text-muted-foreground">{empty}</p>
+        <EmptyState sentence={empty} />
       ) : (
-        <ul className="flex flex-col divide-y rounded-lg ring-1 ring-foreground/10">
+        <RowList label={title}>
           {rows.map((row) => (
-            <li
+            <ListRow
               key={row.joinRequestId}
-              className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3"
-            >
-              <div className="flex min-w-0 flex-1 flex-col gap-1">
-                <UserIdentity user={row.user} />
-                {row.message !== undefined && (
-                  <p className="text-body text-muted-foreground">{row.message}</p>
-                )}
-              </div>
-              {action(row)}
-            </li>
+              title={<UserIdentity user={row.user} />}
+              meta={row.message}
+              actions={action(row)}
+            />
           ))}
-        </ul>
+        </RowList>
       )}
-    </section>
+    </RowSection>
   );
 }
 

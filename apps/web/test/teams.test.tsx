@@ -151,7 +151,9 @@ describe("the Teams list", () => {
       },
     });
 
-    expect(await (await mainSoon()).findByRole("heading", { name: "No teams yet" })).toBeTruthy();
+    expect(
+      await (await mainSoon()).findByText("No teams yet. Teams appear here as they are created."),
+    ).toBeTruthy();
     expect(main().getByRole("link", { name: "Create a Team" })).toBeTruthy();
   });
 });

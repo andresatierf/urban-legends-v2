@@ -2,7 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { api } from "@urban-legends/backend/api";
 import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
-import { ListRow, RowList, rowTitleLink } from "~/components/ListRow";
+import { ListRow, RowList, RowSection, rowTitleLink } from "~/components/ListRow";
 import { PageHeader } from "~/components/PageHeader";
 import { EmptyState, LoadingView } from "~/components/states";
 import { RowAction } from "~/components/teams/JoinActions";
@@ -13,8 +13,6 @@ import { useCompetitionScope } from "~/lib/competitionScope";
 export const Route = createFileRoute("/c/$competitionId/teams/")({
   component: TeamsList,
 });
-
-const sectionHeading = "text-title font-semibold";
 
 // The live Teams in name order, and for the Competition's managers the deleted
 // ones after them. A Spectator in registration may create one: signed out is a
@@ -40,7 +38,7 @@ function TeamsList() {
       ) : (
         <>
           {data.teams.length === 0 ? (
-            <EmptyState title={m["teams.emptyTitle"]()} body={m["teams.emptyBody"]()} />
+            <EmptyState sentence={m["teams.none"]()} />
           ) : (
             <RowList>
               {data.teams.map((team) => (
@@ -70,10 +68,7 @@ function TeamsList() {
             </RowList>
           )}
           {data.deleted !== undefined && data.deleted.length > 0 && (
-            <section aria-labelledby="teams-deleted" className="flex flex-col gap-2">
-              <h2 id="teams-deleted" className={sectionHeading}>
-                {m["teams.deletedGroup"]()}
-              </h2>
+            <RowSection title={m["teams.deletedGroup"]()}>
               <RowList>
                 {data.deleted.map((team) => (
                   <ListRow
@@ -90,7 +85,7 @@ function TeamsList() {
                   />
                 ))}
               </RowList>
-            </section>
+            </RowSection>
           )}
         </>
       )}

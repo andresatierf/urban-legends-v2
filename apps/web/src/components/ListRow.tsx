@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, type RefObject, useEffect, useId, useRef } from "react";
 
 /** The list ListRows sit in: hairline dividers, no card. Named by `label`, or by the heading `labelledBy` names. */
 export function RowList({
@@ -21,7 +21,70 @@ export function RowList({
   );
 }
 
-/** The class of a row's title link, the row's only primary link. */
+const FOCUSABLE = "a[href], button:not([disabled]), input:not([disabled]), [role=combobox]";
+
+/**
+ * docs/design/accessibility-web.md: removing a row never leaves focus on
+ * `<body>`. When the focused control's row leaves the section (its last action
+ * went through, or the live list dropped it), focus moves forward to the row
+ * now in its place, else the one before, else the section's heading. A control
+ * still on the page (disabled while pending) is waited for.
+ */
+function useFocusForward(section: RefObject<HTMLElement | null>) {
+  useEffect(() => {
+    const root = section.current;
+    if (root === null) return;
+    const rows = () => [...root.querySelectorAll<HTMLElement>("ul > li")];
+    let last: { control: HTMLElement; index: number } | null = null;
+
+    const remember = (event: FocusEvent) => {
+      const control = event.target as HTMLElement;
+      const row = control.closest("li");
+      last = row === null ? null : { control, index: rows().indexOf(row) };
+    };
+    const handOff = () => {
+      const focused = document.activeElement;
+      if (last === null || last.control.isConnected) return;
+      if (focused !== null && focused !== document.body) return;
+      const left = rows();
+      const row = left[Math.min(last.index, left.length - 1)];
+      const heading = root.querySelector<HTMLElement>("h2");
+      const target = row?.querySelector<HTMLElement>(FOCUSABLE) ?? heading;
+      last = null;
+      if (target === heading && heading !== null) heading.tabIndex = -1;
+      target?.focus();
+    };
+
+    const observer = new MutationObserver(handOff);
+    observer.observe(root, { childList: true, subtree: true });
+    root.addEventListener("focusin", remember);
+    return () => {
+      observer.disconnect();
+      root.removeEventListener("focusin", remember);
+    };
+  }, [section]);
+}
+
+/**
+ * docs/design/screens.md#lists-grouped-for-your-own-work-flat-with-filters-otherwise:
+ * a headed section of a list page, a region named by its `h2`, which hands
+ * focus forward when a row with focus leaves it.
+ */
+export function RowSection({ title, children }: { title: string; children: ReactNode }) {
+  const headingId = useId();
+  const section = useRef<HTMLElement>(null);
+  useFocusForward(section);
+  return (
+    <section ref={section} aria-labelledby={headingId} className="flex flex-col gap-2">
+      <h2 id={headingId} className="text-title font-semibold">
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+/** The class of a row's title link, the row's only primary link, with the contract focus ring. */
 export const rowTitleLink =
   "rounded-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 

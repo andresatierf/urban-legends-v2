@@ -94,6 +94,38 @@ test.describe("shell", () => {
   });
 });
 
+// Lists (#279): the Team's Entries, grouped by what the viewer owes.
+test.describe("lists", () => {
+  test("the Entries list: skip link, then the rail link focuses its h1 and titles it", async ({
+    browser,
+  }) => {
+    test.setTimeout(180_000);
+    const admin = await rolePage(browser, ADMIN_STATE);
+    const competitionId = await createCompetition(admin, "Keyboard Lists Cup");
+    await step(admin, competitionId, "Open registration", "Registration");
+    const player = await rolePage(browser, PLAYER_STATE);
+    await createTeam(player, competitionId, "Keyboard Listers");
+    await step(admin, competitionId, "Start", "Active");
+
+    await player.goto(`/c/${competitionId}/teams`);
+    await settle(player);
+    await expectSkipLink(player);
+    const rail = player.getByRole("complementary", { name: "Sidebar" });
+    await expectRouteChange(
+      player,
+      rail.getByRole("link", { name: "Entries" }),
+      "Entries · Keyboard Lists Cup · Urban Legends",
+    );
+    await expect(player.getByText("No entries yet. Record your team's first one.")).toBeVisible();
+    // The next stop after the h1 is the page's one action.
+    await player.keyboard.press("Tab");
+    await expect(player.getByRole("link", { name: "Record entry" })).toBeFocused();
+    await expectFocusNotOnBody(player);
+    await admin.context().close();
+    await player.context().close();
+  });
+});
+
 test.describe("forms", () => {
   test.use({ storageState: ADMIN_STATE });
 

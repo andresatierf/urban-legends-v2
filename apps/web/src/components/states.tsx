@@ -26,20 +26,27 @@ export function LoadingView() {
   return <Loading className="justify-center" />;
 }
 
-export function EmptyState({
-  title,
-  body,
-  action,
-}: {
-  title: string;
-  body: string;
-  action?: ReactNode;
-}) {
+/**
+ * docs/design/components.md#patterns: an empty list. The spec's form is one
+ * `sentence` and at most one action, under the list's h1 or filters; the older
+ * `title` and `body` form is centred and goes as its screens are rebuilt.
+ */
+export function EmptyState(
+  props: { action?: ReactNode } & ({ sentence: string } | { title: string; body: string }),
+) {
+  if ("sentence" in props) {
+    return (
+      <div className="flex flex-col items-start gap-3">
+        <p className="text-body text-muted-foreground">{props.sentence}</p>
+        {props.action}
+      </div>
+    );
+  }
   return (
     <Centred>
-      <h2 className="text-title font-semibold">{title}</h2>
-      <p className="text-muted-foreground">{body}</p>
-      {action}
+      <h2 className="text-title font-semibold">{props.title}</h2>
+      <p className="text-muted-foreground">{props.body}</p>
+      {props.action}
     </Centred>
   );
 }
