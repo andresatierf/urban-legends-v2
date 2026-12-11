@@ -95,6 +95,15 @@ test.describe("forms", () => {
     await expect(form.getByRole("textbox", { name: "Name" })).toBeFocused();
   });
 
+  test("a date field shows the focus ring in both themes", async ({ page }) => {
+    await page.goto("/competitions/new");
+    await settle(page);
+    for (const theme of ["light", "dark"] as const) {
+      await setTheme(page, theme);
+      await expectFocusRing(page, page.getByLabel("Registration opens"));
+    }
+  });
+
   test("a highlighted Select item shows the inset ring", async ({ page }) => {
     const competitionId = await createCompetition(page, "Keyboard Select Cup");
     await page.goto(`/c/${competitionId}/manage/ledger`);
