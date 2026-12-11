@@ -3,7 +3,7 @@ import { api } from "@urban-legends/backend/api";
 import { claimBlockedText, refusalCode } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import type { FunctionReturnType } from "convex/server";
-import { useId } from "react";
+import { useId, useState } from "react";
 import { BackArrow, DetailPage, Facts, Section } from "~/components/DetailParts";
 import { ListRow, RowList, rowTitleLink } from "~/components/ListRow";
 import { RecordCompletion } from "~/components/missions/RecordCompletion";
@@ -135,6 +135,8 @@ function TeamClaims({ mission, team }: { mission: Mission; team: Team }) {
   const limit = mission.maxCompletionsPerTeam;
   const approved = team.claims.filter((claim) => claim.status === "approved").length;
   const params = { competitionId: mission.competitionId, missionId: mission.missionId };
+  // Relative times read against the moment the list first showed.
+  const [now] = useState(Date.now);
 
   return (
     <Section
@@ -159,7 +161,7 @@ function TeamClaims({ mission, team }: { mission: Mission; team: Team }) {
                   className={rowTitleLink}
                 >
                   {m["missionClaim.claimedAt"]({
-                    date: formatRelative(claim.createdAt, Date.now()),
+                    date: formatRelative(claim.createdAt, now),
                   })}
                 </Link>
               }

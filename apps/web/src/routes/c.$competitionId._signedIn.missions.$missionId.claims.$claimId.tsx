@@ -62,6 +62,8 @@ function ClaimPage() {
   const { competition } = useCompetitionScope();
   const claim = useQuery(api.missionClaims.get, { claimId: claimId as Id<"missionClaims"> });
   const [viewing, setViewing] = useState<Viewing | null>(null);
+  // The claimed-at time reads against the moment the page first showed.
+  const [now] = useState(Date.now);
 
   if (claim === undefined) {
     return (
@@ -89,7 +91,7 @@ function ClaimPage() {
       header={{
         title: m["missionClaim.heading"](),
         badge: <Badge {...statusBadge("claim", claim.status)} />,
-        meta: `${claim.teamName} · ${m["missionClaim.claimedAt"]({ date: formatRelative(claim.createdAt, Date.now()) })}`,
+        meta: `${claim.teamName} · ${m["missionClaim.claimedAt"]({ date: formatRelative(claim.createdAt, now) })}`,
       }}
       controls={
         <>

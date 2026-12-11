@@ -307,21 +307,19 @@ async function seedInvitedAndRequesting(t: TestBackend) {
 }
 
 test("Home shows a Spectator their invites and requests beside Create and Browse", async () => {
-  let ids: { invite: Id<"joinRequests">; request: Id<"joinRequests"> } | undefined;
   const { screen } = await renderAt("/", {
     as: "user_fresh",
-    seed: async (t) => (ids = await seedInvitedAndRequesting(t)),
+    seed: (t) => seedInvitedAndRequesting(t),
   });
 
   expect(await screen.findByText("Your invites")).toBeTruthy();
-  const invite = within(screen.getByTestId(`invite-${ids!.invite}`));
-  expect(invite.getByText("Night Owls")).toBeTruthy();
-  expect(invite.getByRole("button", { name: "Accept" })).toBeTruthy();
-  expect(invite.getByRole("button", { name: "Decline" })).toBeTruthy();
+  // One invite (Night Owls) and one request (Beavers), each with its own actions.
+  expect(screen.getByText("Night Owls")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Accept" })).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Decline" })).toBeTruthy();
   expect(screen.getByText("Your requests")).toBeTruthy();
-  const request = within(screen.getByTestId(`request-${ids!.request}`));
-  expect(request.getByText("Beavers")).toBeTruthy();
-  expect(request.getByRole("button", { name: "Cancel request" })).toBeTruthy();
+  expect(screen.getByText("Beavers")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Cancel request" })).toBeTruthy();
   expect(screen.getByRole("link", { name: "Create a Team" })).toBeTruthy();
   expect(screen.getByRole("link", { name: "Browse Teams" })).toBeTruthy();
 });
@@ -335,14 +333,12 @@ test("Home shows no invite or request headings when there are none", async () =>
 });
 
 test("accepting an invite on Home swaps the join block for the Team card", async () => {
-  let ids: { invite: Id<"joinRequests">; request: Id<"joinRequests"> } | undefined;
   const { screen, t } = await renderAt("/", {
     as: "user_fresh",
-    seed: async (t) => (ids = await seedInvitedAndRequesting(t)),
+    seed: (t) => seedInvitedAndRequesting(t),
   });
 
-  const invite = within(await screen.findByTestId(`invite-${ids!.invite}`));
-  fireEvent.press(invite.getByRole("button", { name: "Accept" }));
+  fireEvent.press(await screen.findByRole("button", { name: "Accept" }));
 
   expect(await screen.findByText("3 / 5")).toBeTruthy();
   expect(screen.getByText("Night Owls")).toBeTruthy();
@@ -362,12 +358,13 @@ test("declining an invite on Home rejects it and drops it from the block", async
     seed: async (t) => (ids = await seedInvitedAndRequesting(t)),
   });
 
-  const invite = within(await screen.findByTestId(`invite-${ids!.invite}`));
-  fireEvent.press(invite.getByRole("button", { name: "Decline" }));
+  fireEvent.press(await screen.findByRole("button", { name: "Decline" }));
 
-  await waitFor(() => expect(screen.queryByTestId(`invite-${ids!.invite}`)).toBeNull());
+  await waitFor(() => expect(screen.queryByText("Night Owls")).toBeNull());
   expect(screen.queryByText("Your invites")).toBeNull();
-  expect(screen.getByTestId(`request-${ids!.request}`)).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Accept" })).toBeNull();
+  expect(screen.getByText("Beavers")).toBeTruthy();
+  expect(screen.getByRole("button", { name: "Cancel request" })).toBeTruthy();
   expect((await joinRequest(t, ids!.invite))?.status).toBe("rejected");
 });
 

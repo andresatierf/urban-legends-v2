@@ -62,7 +62,7 @@ export function ReviewActions({
   const again = entry.status === "rejected";
 
   return (
-    <div role="group" aria-label={m["review.actions"]()} className="flex flex-wrap gap-2">
+    <fieldset aria-label={m["review.actions"]()} className="flex min-w-0 flex-wrap gap-2">
       {entry.canApprove && (
         <Button
           onClick={() => setOpened({ kind: "approve", from: again ? "rejected" : "pending" })}
@@ -107,7 +107,7 @@ export function ReviewActions({
         onClose={close}
         onDecided={onDecided}
       />
-    </div>
+    </fieldset>
   );
 }
 

@@ -52,13 +52,21 @@ async function openProfile(fields?: { timezone?: string }) {
   return rendered;
 }
 
-const timezoneInput = () =>
-  screen.getByRole<HTMLInputElement>("combobox", { name: "Display timezone" });
+// The Combobox's trigger shows the chosen zone; its search input opens in the popup.
+const timezoneTrigger = () =>
+  within(screen.getByRole("main")).getByRole("combobox", { name: "Display timezone" });
 
-// Typed, not pasted: Base UI opens the popup only for an input event with an
-// inputType, and treats a bare change as autofill.
-function typeZone(text: string) {
-  fireEvent.input(timezoneInput(), { target: { value: text }, inputType: "insertText" });
+async function openZones() {
+  fireEvent.click(timezoneTrigger());
+  return within(await screen.findByRole("dialog")).getByRole<HTMLInputElement>("combobox", {
+    name: "Display timezone",
+  });
+}
+
+// Typed, not pasted: Base UI filters only on an input event with an inputType, and
+// treats a bare change as autofill.
+async function typeZone(text: string) {
+  fireEvent.input(await openZones(), { target: { value: text }, inputType: "insertText" });
 }
 
 function rowOf(t: TestBackend, userId: unknown) {
@@ -103,37 +111,37 @@ test("is side-labelled sections: Display, then Push notifications", async () => 
 test("picking a zone saves it as the display timezone", async () => {
   const { t, seeded } = await openProfile();
 
-  typeZone("Lisbon");
+  await typeZone("Lisbon");
   fireEvent.click(await screen.findByRole("option", { name: "Europe/Lisbon" }));
 
   await waitFor(async () => expect((await rowOf(t, seeded))?.timezone).toBe("Europe/Lisbon"));
-  await waitFor(() => expect(timezoneInput().value).toBe("Europe/Lisbon"));
+  await waitFor(() => expect(timezoneTrigger().textContent).toBe("Europe/Lisbon"));
 });
 
 test("picking the device entry clears the display timezone", async () => {
   const { t, seeded } = await openProfile({ timezone: "Europe/Lisbon" });
-  expect(timezoneInput().value).toBe("Europe/Lisbon");
+  expect(timezoneTrigger().textContent).toBe("Europe/Lisbon");
 
-  fireEvent.keyDown(timezoneInput(), { key: "ArrowDown" });
+  await openZones();
   const options = await screen.findAllByRole("option");
   expect(options[0]?.textContent).toBe(deviceLabel());
   fireEvent.click(options[0]!);
 
   await waitFor(async () => expect((await rowOf(t, seeded))?.timezone).toBeUndefined());
-  await waitFor(() => expect(timezoneInput().value).toBe(deviceLabel()));
+  await waitFor(() => expect(timezoneTrigger().textContent).toBe(deviceLabel()));
 });
 
 test("a refused zone shows the refusal as an alert and snaps back to the stored zone", async () => {
   const { t, seeded } = await openProfile({ timezone: "Europe/Lisbon" });
 
-  typeZone("Chatham");
+  await typeZone("Chatham");
   fireEvent.click(await screen.findByRole("option", { name: REFUSED_ZONE }));
 
   expect(
     await screen.findByText("That isn't a valid time zone.", { selector: ALERT }),
   ).toBeTruthy();
   expect((await rowOf(t, seeded))?.timezone).toBe("Europe/Lisbon");
-  await waitFor(() => expect(timezoneInput().value).toBe("Europe/Lisbon"));
+  await waitFor(() => expect(timezoneTrigger().textContent).toBe("Europe/Lisbon"));
 });
 
 test("the theme applies to this device at once", async () => {

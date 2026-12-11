@@ -131,14 +131,14 @@ function JoinCard({ competitionId }: { competitionId: Id<"competitions"> }) {
       </View>
       <PendingList heading={m["overview.invitesHeading"]()}>
         {invites.map(({ teamId, name, relation }) => (
-          <PendingTeam key={teamId} testID={`invite-${relation.joinRequestId}`} name={name}>
+          <PendingTeam key={teamId} name={name}>
             <InviteActions joinRequestId={relation.joinRequestId} message={relation.message} />
           </PendingTeam>
         ))}
       </PendingList>
       <PendingList heading={m["overview.requestsHeading"]()}>
         {requests.map(({ teamId, name, relation }) => (
-          <PendingTeam key={teamId} testID={`request-${relation.joinRequestId}`} name={name}>
+          <PendingTeam key={teamId} name={name}>
             <RequestedActions joinRequestId={relation.joinRequestId} />
           </PendingTeam>
         ))}
@@ -163,17 +163,9 @@ function PendingList({ heading, children }: { heading: string; children: ReactNo
   );
 }
 
-function PendingTeam({
-  testID,
-  name,
-  children,
-}: {
-  testID: string;
-  name: string;
-  children: ReactNode;
-}) {
+function PendingTeam({ name, children }: { name: string; children: ReactNode }) {
   return (
-    <View testID={testID} className="gap-2 rounded-lg border border-border p-3">
+    <View className="gap-2 rounded-lg border border-border p-3">
       <Text className="font-sans font-semibold text-card-foreground">{name}</Text>
       {children}
     </View>
@@ -212,7 +204,7 @@ function EntriesNeedingYou({ competition }: { competition: CompetitionRow }) {
   if (page === undefined || page.rows.length === 0) return null;
 
   return (
-    <View testID="needs-you-entries" className="gap-3 rounded-lg border border-border bg-card p-4">
+    <View className="gap-3 rounded-lg border border-border bg-card p-4">
       <Text role="heading" className="font-sans font-semibold text-card-foreground">
         {m["home.needsYou"]()}
       </Text>
@@ -225,7 +217,6 @@ function EntriesNeedingYou({ competition }: { competition: CompetitionRow }) {
             asChild
           >
             <Pressable
-              testID={`needs-you-${row.entryId}`}
               role="link"
               aria-label={`${row.tierLabel}, ${when}`}
               className="gap-1 rounded-lg border border-border p-3"

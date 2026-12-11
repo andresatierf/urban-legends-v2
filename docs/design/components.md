@@ -72,7 +72,7 @@ Replaces every native `select`: the Ledger filters, Post adjustment, Record comp
 
 ### Combobox (web, Base UI)
 
-Kept for the timezone picker only, styled like Select.
+Kept for the timezone picker only, styled like Select: the trigger shows the chosen zone, and the search input opens at the top of the popup. Not an input-as-trigger Combobox: open, Base UI would `aria-hidden` the rest of the page, focusable controls included.
 
 ### Checkbox and CheckboxGroup (web, Base UI, new)
 

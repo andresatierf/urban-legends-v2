@@ -19,7 +19,7 @@ export function UserIdentity({ user, variant = "full" }: Props) {
 
   let avatar;
   if (deleted) {
-    avatar = <View testID="user-identity-deleted" className="size-8 rounded-full bg-muted" />;
+    avatar = <View className="size-8 rounded-full bg-muted" />;
   } else if (user.imageUrl !== undefined) {
     avatar = <Image source={{ uri: user.imageUrl }} className="size-8 rounded-full" />;
   } else {

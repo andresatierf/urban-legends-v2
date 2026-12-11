@@ -6,8 +6,11 @@ import { renderAt } from "./renderAt";
 test("a first sign-in shows the setup status until the user row lands, then the signed-in page", async () => {
   const { t } = await renderAt("/profile", { as: "user_new" });
 
-  const status = await screen.findByText("Setting up your account…");
-  expect(status.closest("[role=status]")).not.toBeNull();
+  await waitFor(() =>
+    expect(screen.getAllByRole("status").map((el) => el.textContent)).toContain(
+      "Setting up your account…",
+    ),
+  );
 
   await t.mutation(internal.users.upsertFromClerk, {
     clerkUserId: "user_new",

@@ -27,6 +27,8 @@ One spec, grown from the audit's.
 - **Overlays**: one open overlay of each type (Dialog, Menu, Select, Combobox, Drawer, toast).
 - **Themes and locale**: light and dark, EN only.
 - **Rules**: tags `wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22aa`, axe-core pinned at ≥ 4.11.1. No rule disabled globally; exceptions are per rule and per selector, each with a linked issue.
+- **Exceptions**: one, for third-party markup our code cannot change.
+  - Clerk's development-mode overlay on `/sign-in` and `/sign-up` (#319). A Clerk development instance draws a dotted "Development mode" pattern behind the card footer's "Secured by" and "Development mode" lines. axe takes the overlay's warning colour as their background and reports `color-contrast`; on screen they sit on the footer surface. `axe.e2e.ts` excludes the overlay's siblings (`[data-clerk-dev-mode-overlay] ~ *`) on those two scans. A production instance renders no overlay, so there the selector matches nothing and the whole footer is scanned. Clerk's own colours come from the Coupon tokens through `appearance.variables` (`apps/web/src/lib/clerkAppearance.ts`), so the rest of its components pass in both themes.
 
 ## Keyboard contract tests on web
 

@@ -25,7 +25,8 @@ async function signedIn(browser: Browser, role: string, storageState: string): P
   return page;
 }
 
-test.afterEach(async ({}, testInfo) => {
+test.afterEach(async () => {
+  const testInfo = test.info();
   for (const [role, page] of pages) {
     if (testInfo.status !== testInfo.expectedStatus) {
       const path = testInfo.outputPath(`${role}.png`);

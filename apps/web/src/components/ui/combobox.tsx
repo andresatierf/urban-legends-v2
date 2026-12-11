@@ -1,10 +1,14 @@
 import { Combobox as ComboboxPrimitive } from "@base-ui/react/combobox";
 import { fieldBox, useFieldControl } from "~/components/ui/field";
 import { listItem, listPopup } from "~/components/ui/select";
+import { cn } from "~/lib/utils";
+import { ChevronDown } from "lucide-react";
 
 // Combobox (docs/design/components.md#combobox-web-base-ui): kept for the
-// timezone picker, styled like Select. Its input takes its Field's name,
-// description and invalid state.
+// timezone picker, styled like Select. The trigger shows the choice and takes
+// its Field's name, description and invalid state; the search input opens in
+// the popup. An input-as-trigger Combobox would make Base UI aria-hide the rest
+// of the page while open, focusable controls included (axe aria-hidden-focus).
 
 export function Combobox<Item>({
   items,
@@ -36,10 +40,24 @@ export function Combobox<Item>({
       isItemEqualToValue={isItemEqualToValue}
       disabled={disabled}
     >
-      <ComboboxPrimitive.Input {...field} className={fieldBox} />
+      <ComboboxPrimitive.Trigger
+        {...field}
+        className={cn(fieldBox, "flex items-center justify-between gap-2 text-start")}
+      >
+        <ComboboxPrimitive.Value>
+          {(item: Item) => <span className="truncate">{itemToStringLabel(item)}</span>}
+        </ComboboxPrimitive.Value>
+        <ComboboxPrimitive.Icon className="text-muted-foreground">
+          <ChevronDown className="size-4" aria-hidden />
+        </ComboboxPrimitive.Icon>
+      </ComboboxPrimitive.Trigger>
       <ComboboxPrimitive.Portal>
         <ComboboxPrimitive.Positioner sideOffset={4} align="start" className="z-50">
-          <ComboboxPrimitive.Popup className={listPopup}>
+          <ComboboxPrimitive.Popup aria-labelledby={field["aria-labelledby"]} className={listPopup}>
+            <ComboboxPrimitive.Input
+              aria-labelledby={field["aria-labelledby"]}
+              className={cn(fieldBox, "mb-1")}
+            />
             <ComboboxPrimitive.Empty className="px-2 py-1 text-body text-muted-foreground empty:hidden">
               {empty}
             </ComboboxPrimitive.Empty>
