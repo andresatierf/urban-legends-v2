@@ -956,5 +956,28 @@
   "page.titleNoCompetition": "{page} · Urban Legends",
   "ledger.reverseRow": "Reverter {source}, {amount} para {subject}",
   "entry.showMore": "Mostrar mais",
-  "ledger.showMore": "Mostrar mais"
+  "ledger.showMore": "Mostrar mais",
+  "standings.lead": "A tua equipa está em #{rank}{tie}{behind}.",
+  "standings.leadTiedWith": " (empatada com {name})",
+  "standings.leadTiedWithMany": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": " (empatada com {count} outra equipa)",
+        "countPlural=other": " (empatada com {count} outras equipas)"
+      }
+    }
+  ],
+  "standings.leadBehind": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": ", a {count} ponto de {name}",
+        "countPlural=other": ", a {count} pontos de {name}"
+      }
+    }
+  ],
+  "standings.showInStandings": "Ver na classificação"
 }
