@@ -1,11 +1,12 @@
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
-import { refusalCode, refusalMessage } from "@urban-legends/domain";
+import { refusalCode, refusalMessage, statusBadge } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import type { View } from "react-native";
 import { formatInstant } from "../../../competition/format";
 import { Badge } from "../../../components/Badge";
 import { Button, ButtonLink } from "../../../components/Button";
@@ -14,9 +15,7 @@ import { DetailScreen, DetailsSection, History, Section } from "../../../compone
 import { ListRow, RowList } from "../../../components/ListRow";
 import { Loading } from "../../../components/Loading";
 import { TextLink } from "../../../components/TextLink";
-import { ENTRY_STATUS_LABEL, ENTRY_STATUS_TONE } from "../../../entries/EntryParts";
 import { EvidenceGrid } from "../../../entries/EvidenceThumbnail";
-import { CLAIM_STATUS_LABEL, CLAIM_STATUS_TONE } from "../../../missions/MissionParts";
 
 type Claim = FunctionReturnType<typeof api.missionClaims.get>;
 
@@ -33,9 +32,7 @@ export default function MissionClaim() {
   return (
     <DetailScreen
       title={claim.missionTitle}
-      badge={
-        <Badge tone={CLAIM_STATUS_TONE[claim.status]} label={CLAIM_STATUS_LABEL[claim.status]()} />
-      }
+      badge={<Badge {...statusBadge("claim", claim.status)} />}
       meta={claim.initiator === "reviewer" ? m["missionClaim.recordedByReviewer"]() : undefined}
       footer={editAction(claim)}
     >
@@ -75,14 +72,14 @@ function LinkedEntries({ entries }: { entries: Claim["linkedEntries"] }) {
     <Section title={m["missionClaim.linkedEntries"]()}>
       <RowList>
         {entries.map((entry) => {
-          const status = ENTRY_STATUS_LABEL[entry.status]();
+          const status = statusBadge("entry", entry.status);
           return (
             <ListRow
               key={entry.entryId}
               href={{ pathname: "/entries/[entryId]", params: { entryId: entry.entryId } }}
-              label={m["detail.fact"]({ label: entry.tierLabel, value: status })}
+              label={m["detail.fact"]({ label: entry.tierLabel, value: status.label })}
               title={entry.tierLabel}
-              trailing={<Badge tone={ENTRY_STATUS_TONE[entry.status]} label={status} />}
+              trailing={<Badge {...status} />}
             />
           );
         })}
@@ -113,7 +110,7 @@ function claimHistory(claim: Claim) {
   if (claim.reviewedAt !== undefined)
     rows.push({
       at: formatInstant(claim.reviewedAt, claim.timezone),
-      text: m["detail.reviewed"]({ status: CLAIM_STATUS_LABEL[claim.status]() }),
+      text: m["detail.reviewed"]({ status: statusBadge("claim", claim.status).label }),
     });
   return rows;
 }
@@ -147,6 +144,7 @@ function withdrawRefusal(error: unknown): string {
 function WithdrawAction({ claim }: { claim: Claim }) {
   const withdraw = useMutation(api.missionClaims.withdraw);
   const [confirming, setConfirming] = useState(false);
+  const opener = useRef<View>(null);
 
   return (
     <>
@@ -154,11 +152,13 @@ function WithdrawAction({ claim }: { claim: Claim }) {
         <Button
           label={m["missionClaim.withdraw"]()}
           variant="destructive-outline"
+          ref={opener}
           onPress={() => setConfirming(true)}
         />
       )}
       {confirming && (
         <ConfirmSheet
+          trigger={opener}
           title={m["missionClaim.withdrawTitle"]()}
           body={m["missionClaim.withdrawBody"]()}
           confirmLabel={m["missionClaim.withdraw"]()}

@@ -1,3 +1,4 @@
+import type { StatusTone } from "@urban-legends/domain";
 import { Text, View } from "react-native";
 
 // docs/design/components.md#badge: a -subtle background with text in the status
@@ -8,16 +9,10 @@ const TONE = {
   warning: { box: "bg-warning-subtle", label: "text-warning" },
   success: { box: "bg-success-subtle", label: "text-success" },
   danger: { box: "bg-destructive-subtle", label: "text-destructive" },
-} as const;
-
-/**
- * Its tone: neutral nothing to do or finished, info waiting on someone else,
- * warning needs the viewer, success approved or live, danger rejected.
- */
-export type BadgeTone = keyof typeof TONE;
+} as const satisfies Record<StatusTone, { box: string; label: string }>;
 
 /** The lifecycle status of the screen's subject or of a row. */
-export function Badge({ tone, label }: { tone: BadgeTone; label: string }) {
+export function Badge({ tone, label }: { tone: StatusTone; label: string }) {
   return (
     <View className={`self-start rounded-sm px-2 py-0.5 ${TONE[tone].box}`}>
       <Text className={`font-sans text-caption font-semibold ${TONE[tone].label}`}>{label}</Text>

@@ -1,5 +1,6 @@
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
+import { statusBadge } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -14,7 +15,6 @@ import { useHeldPage } from "../../../components/heldPage";
 import { ListEmpty, ListRow, RowList, RowMeta, RowSection } from "../../../components/ListRow";
 import { Loading } from "../../../components/Loading";
 import { ShowMore, useShownRows } from "../../../components/ShowMore";
-import { ENTRY_STATUS_LABEL, ENTRY_STATUS_TONE } from "../../../entries/EntryParts";
 
 type Page = FunctionReturnType<typeof api.entries.listForTeam>;
 type Row = Page["rows"][number];
@@ -149,7 +149,7 @@ function confirmedOf(row: Row) {
 // What an Entry row says: its subject ("{Tier}, {when}") and the summary the screen reader reads.
 function entryText(row: Row, timezone: string) {
   const when = formatInstant(row.occurredAt, timezone);
-  const status = isDone(row) ? ENTRY_STATUS_LABEL[row.status]() : undefined;
+  const status = isDone(row) ? statusBadge("entry", row.status).label : undefined;
   const confirmed = confirmedOf(row);
   const reason =
     row.rejectionReason === undefined
@@ -184,7 +184,7 @@ function EntryRow({
         <>
           <RowMeta>{[text.when, text.confirmed].filter(Boolean).join(" · ")}</RowMeta>
           {text.status !== undefined && (
-            <Badge tone={ENTRY_STATUS_TONE[row.status]} label={text.status} />
+            <Badge tone={statusBadge("entry", row.status).tone} label={text.status} />
           )}
           {text.reason !== undefined && <RowMeta>{text.reason}</RowMeta>}
         </>

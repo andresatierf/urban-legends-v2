@@ -30,9 +30,11 @@ export * from "./authority";
 export * from "./configuration";
 export * from "./entries";
 export * from "./ledger";
+export * from "./ledgerDays";
 export * from "./missions";
 export * from "./refusals";
 export * from "./standings";
+export * from "./statuses";
 export * from "./teams";
 export * from "./timezones";
 

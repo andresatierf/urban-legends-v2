@@ -1,5 +1,6 @@
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
+import { statusBadge } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useQueries } from "convex/react";
 import { useLocalSearchParams } from "expo-router";
@@ -18,7 +19,6 @@ import {
 import { Loading } from "../../../components/Loading";
 import { type Entry as EntryView, EntryActions } from "../../../entries/EntryEditing";
 import { displayName } from "../../../entries/EntryFields";
-import { ENTRY_STATUS_LABEL, ENTRY_STATUS_TONE } from "../../../entries/EntryParts";
 import { EntryRoster } from "../../../entries/EntryRoster";
 import { EvidenceGrid } from "../../../entries/EvidenceThumbnail";
 import { unlessLeaving } from "../../../entries/leaving";
@@ -64,9 +64,7 @@ function EntryPage({
   return (
     <DetailScreen
       title={entry.tierLabel}
-      badge={
-        <Badge tone={ENTRY_STATUS_TONE[entry.status]} label={ENTRY_STATUS_LABEL[entry.status]()} />
-      }
+      badge={<Badge {...statusBadge("entry", entry.status)} />}
       meta={owesPart ? m["entry.needsYourPart"]() : undefined}
       footer={fulfilAction(entry, own)}
     >
@@ -123,7 +121,7 @@ function EntryEvidence({ participations }: { participations: Participation[] }) 
 function entryHistory(entry: EntryView) {
   if (entry.reviewedAt === undefined) return [];
   const at = formatInstant(entry.reviewedAt, entry.timezone);
-  return [{ at, text: m["detail.reviewed"]({ status: ENTRY_STATUS_LABEL[entry.status]() }) }];
+  return [{ at, text: m["detail.reviewed"]({ status: statusBadge("entry", entry.status).label }) }];
 }
 
 // The one primary action, pinned: Fulfil, or Replace evidence once fulfilled.

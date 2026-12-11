@@ -1,5 +1,6 @@
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
+import { ledgerDays } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -11,7 +12,6 @@ import { useHeldPage } from "../components/heldPage";
 import { Loading } from "../components/Loading";
 import { LedgerRow, signedAmount } from "../components/LedgerRow";
 import { ShowMore, useShownRows } from "../components/ShowMore";
-import { ledgerDays } from "./ledgerDays";
 
 type Page = FunctionReturnType<typeof api.ledger.listForTeam>;
 type ShownRows = ReturnType<typeof useShownRows>;
@@ -66,8 +66,7 @@ function LedgerRows({ page, rows }: { page: Page | undefined; rows: ShownRows })
   return (
     <View className="gap-6">
       {ledgerDays(page.rows, competition.timezone, now).map((day) => (
-        // Rows list in the order they were written, so a day can recur: its first row keys it.
-        <View key={day.rows[0]!.index} className="gap-2">
+        <View key={day.key} className="gap-2">
           <DayHeading heading={day.heading} net={day.net} />
           <View role="list" className="border-t border-border">
             {day.rows.map(({ row, index }) => (

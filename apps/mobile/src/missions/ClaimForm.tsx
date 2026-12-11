@@ -1,6 +1,11 @@
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
-import { claimIssue, claimRefusalText, ENTRY_DESCRIPTION_MAX } from "@urban-legends/domain";
+import {
+  claimIssue,
+  claimRefusalText,
+  ENTRY_DESCRIPTION_MAX,
+  statusBadge,
+} from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -12,7 +17,6 @@ import { Checkbox } from "../components/Choice";
 import { Field } from "../components/Field";
 import { useHeldPage } from "../components/heldPage";
 import { ShowMore, useShownRows } from "../components/ShowMore";
-import { ENTRY_STATUS_LABEL } from "../entries/EntryParts";
 import { EvidencePicker } from "../entries/EvidencePicker";
 import { EvidenceStrip } from "../entries/EvidenceThumbnail";
 import { uploadAll } from "../entries/uploadAll";
@@ -306,7 +310,7 @@ function LinkableRows({
   return page.rows.map((entry, index) => {
     const checked = value.includes(entry.entryId);
     const when = formatInstant(entry.occurredAt, timezone);
-    const status = ENTRY_STATUS_LABEL[entry.status]();
+    const status = statusBadge("entry", entry.status).label;
     return (
       <Checkbox
         key={entry.entryId}
