@@ -249,7 +249,7 @@ test("tapping a row pushes that Team's screen over the tabs", async () => {
   fireEvent.press(await screen.findByRole("link", { name: /^#1, bravo, / }));
 
   await waitFor(() => expect(screen.getPathname()).toBe(`/teams/${bravo}`));
-  expect(await screen.findByRole("header", { name: "bravo" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "bravo" })).toBeTruthy();
   expect(router.canGoBack()).toBe(true);
   act(() => router.back());
   await waitFor(() => expect(screen.getPathname()).toBe("/standings"));
@@ -293,50 +293,29 @@ async function seedBreakdown(t: TestBackend) {
 }
 type Breakdown = Awaited<ReturnType<typeof seedBreakdown>>;
 
-// The number a points line shows: '12 points' or '1 point'.
+// The number a breakdown line's label carries: '…, 12 points…' or '…, 1 point…'.
 function pointsIn(element: Parameters<typeof within>[0]) {
-  const text = within(element).getByText(/^-?\d+ points?$/).props.children as string;
-  return Number.parseInt(text, 10);
+  const label = String(element.props["aria-label"]);
+  return Number.parseInt(/(-?\d+) points?/.exec(label)![1]!, 10);
 }
-
-// The breakdown line that holds `element` (a member's name, the Team awards
-// label): its nearest container that also shows a points figure.
-function lineOf(element: Parameters<typeof within>[0]) {
-  let line = element;
-  while (within(line).queryByText(/^-?\d+ points?$/) === null) {
-    if (line.parent === null) throw new Error("no points line holds this element");
-    line = line.parent;
-  }
-  return line;
-}
-
-// The Team's rank and total, one stop labelled "#1, 120 points".
-const summaryOf = (screen: Screen) => screen.findByLabelText(/^#\d+, -?\d+ points?$/);
 
 // Alpha's rank and total, and its breakdown lines (members with the Captain
 // marked, former members, Team awards), which add up to the total summed by
 // hand from the raw ledger.
 async function expectBreakdown(screen: Screen, t: TestBackend, seeded: Breakdown) {
   const total = await act(() => ledgerTotal(t, seeded.alpha));
-  const summary = await summaryOf(screen);
-  expect(summary.props["aria-label"]).toBe(`#1, ${total} points`);
-  for (const text of ["#1", `${total} points`]) {
-    expect(within(summary).getByText(text).props.className).toContain("tabular-nums");
-  }
+  expect(await screen.findByLabelText("Rank, #1")).toBeTruthy();
+  expect(pointsIn(screen.getByLabelText(/^Points, /))).toBe(total);
 
-  // The first of each name: My Team's Ledger, further down, names them again.
-  const [al, sam, rui] = ["Al", "Sam", "Rui"].map((name) =>
-    lineOf(screen.getAllByLabelText(name)[0]!),
-  );
-  const awards = lineOf(screen.getByText("Team awards"));
-  expect(within(al!).getByText("Captain")).toBeTruthy();
-  expect(pointsIn(al!)).toBe(20);
-  expect(within(sam!).queryByText("Captain")).toBeNull();
-  expect(pointsIn(sam!)).toBe(5);
-  expect(screen.getByRole("header", { name: "Former members" })).toBeTruthy();
-  expect(pointsIn(rui!)).toBe(7);
-  expect(screen.queryByLabelText("Zé")).toBeNull();
+  const al = screen.getByLabelText(/^Al, Captain, 20 points, Joined /);
+  const sam = screen.getByLabelText(/^Sam, 5 points, Joined /);
+  expect(screen.getByRole("heading", { name: "Former members" })).toBeTruthy();
+  const rui = screen.getByLabelText("Rui, 7 points");
+  expect(screen.queryByLabelText(/^Zé/)).toBeNull();
+  const awards = screen.getByLabelText(/^Team awards, /);
   expect(pointsIn(awards)).toBe(seeded.owls + 10 + 30);
+  // Points line up as tabular figures.
+  expect(screen.getAllByText("20 points").at(-1)!.props.className).toMatch(/tabular-nums/);
 
   expect([al!, sam!, rui!, awards].map(pointsIn).reduce((sum, points) => sum + points, 0)).toBe(
     total,
@@ -350,7 +329,7 @@ test("the Team screen shows its rank and total, broken down into lines that sum 
     seed: async (t) => (seeded = await seedBreakdown(t)),
   });
 
-  expect(await screen.findByRole("header", { name: "Alpha" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Alpha" })).toBeTruthy();
   await expectBreakdown(screen, t, seeded!);
 });
 
@@ -361,9 +340,9 @@ test("a Team no one has left with points shows no Former members", async () => {
     seed: async (t) => (seeded = await seeding()(t)),
   });
 
-  const awards = lineOf(await screen.findByText("Team awards"));
+  const awards = await screen.findByLabelText(/^Team awards, /);
   expect(pointsIn(awards)).toBe(seeded!.owls + 10);
-  expect(screen.queryByRole("header", { name: "Former members" })).toBeNull();
+  expect(screen.queryByRole("heading", { name: "Former members" })).toBeNull();
 });
 
 test("My Team shows the same rank, total and breakdown, above the roster actions", async () => {
@@ -373,10 +352,10 @@ test("My Team shows the same rank, total and breakdown, above the roster actions
     seed: async (t) => (seeded = await seedBreakdown(t)),
   });
 
-  expect(await screen.findByRole("header", { name: "Alpha" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Alpha" })).toBeTruthy();
   await expectBreakdown(screen, t, seeded!);
 
-  const summary = await summaryOf(screen);
+  const summary = screen.getByLabelText(/^Points, /);
   const leave = await screen.findByRole("button", { name: "Leave team" });
   expect(screen.UNSAFE_root.findAll((node) => node === summary || node === leave)).toEqual([
     summary,

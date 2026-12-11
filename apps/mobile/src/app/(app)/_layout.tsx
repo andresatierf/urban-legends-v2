@@ -141,7 +141,7 @@ function ShellNavigator() {
         />
         <Stack.Screen
           name="evidence/[evidenceId]"
-          options={{ ...pushed, presentation: "modal", title: m["entry.evidence"]() }}
+          options={{ ...form, title: m["entry.evidence"]() }}
         />
         <Stack.Screen
           name="missions/[missionId]"

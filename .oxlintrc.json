@@ -96,6 +96,9 @@
       "files": [
         "apps/web/src/components/CompetitionsHome.tsx",
         "apps/web/src/components/FilteredList.tsx",
+        "apps/web/src/components/DetailParts.tsx",
+        "apps/web/src/components/entries/EntryEditing.tsx",
+        "apps/web/src/components/entries/EvidenceViewer.tsx",
         "apps/web/src/components/LanguageToggle.tsx",
         "apps/web/src/components/ListRow.tsx",
         "apps/web/src/components/PageHeader.tsx",
@@ -115,13 +118,17 @@
         "apps/web/src/routes/c.$competitionId._signedIn.manage.missions.index.tsx",
         "apps/web/src/routes/c.$competitionId._signedIn.manage.roles.tsx",
         "apps/web/src/routes/c.$competitionId._signedIn.teams.$teamId.requests.tsx",
+        "apps/web/src/routes/c.$competitionId._signedIn.entries.$entryId.tsx",
+        "apps/web/src/routes/c.$competitionId._signedIn.missions.$missionId.claims.$claimId.tsx",
         "apps/web/src/routes/c.$competitionId._signedIn.review*.tsx",
         "apps/web/src/routes/c.$competitionId.index.tsx",
         "apps/web/src/routes/c.$competitionId.missions.index.tsx",
+        "apps/web/src/routes/c.$competitionId.missions.$missionId.tsx",
         "apps/web/src/routes/c.$competitionId._signedIn.manage.ledger.tsx",
         "apps/web/src/routes/c.$competitionId.standings.tsx",
         "apps/web/src/routes/c.$competitionId.teams.$teamId_.entries.tsx",
-        "apps/web/src/routes/c.$competitionId.teams.index.tsx"
+        "apps/web/src/routes/c.$competitionId.teams.index.tsx",
+        "apps/web/src/routes/c.$competitionId.teams.$teamId.tsx"
       ],
       "rules": { "contracts-web/spacing-scale": "error" }
     },
@@ -137,37 +144,6 @@
     // any: fix the code instead. Web entries repeat the web plugin list so their jsx-a11y "off" applies.
     {
       "files": ["apps/mobile/src/app/(app)/(tabs)/index.tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/src/app/(app)/(tabs)/team.tsx"],
-      "rules": {
-        "react/refs": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/src/app/(app)/claims/\\[claimId\\].tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/src/app/(app)/entries/\\[entryId\\].tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off",
-        "react/refs": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/src/app/(app)/evidence/\\[evidenceId\\].tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/src/app/(app)/missions/\\[missionId\\].tsx"],
       "rules": {
         "contracts-mobile/no-accessibility-props": "off"
       }
@@ -209,37 +185,13 @@
       }
     },
     {
-      "files": ["apps/mobile/src/entries/EntryEditing.tsx"],
-      "rules": {
-        "react/immutability": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/src/entries/EvidenceThumbnail.tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off"
-      }
-    },
-    {
       "files": ["apps/mobile/src/notifications/push.ts"],
       "rules": {
         "react/refs": "off"
       }
     },
     {
-      "files": ["apps/mobile/src/teams/CaptainJoinRequests.tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off"
-      }
-    },
-    {
       "files": ["apps/mobile/src/teams/JoinActions.tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/src/teams/TeamDetails.tsx"],
       "rules": {
         "contracts-mobile/no-accessibility-props": "off"
       }
@@ -251,31 +203,7 @@
       }
     },
     {
-      "files": ["apps/mobile/test/entryEdits.test.tsx"],
-      "rules": {
-        "contracts-mobile/no-testid-queries": "off"
-      }
-    },
-    {
       "files": ["apps/mobile/test/joining.test.tsx"],
-      "rules": {
-        "contracts-mobile/no-testid-queries": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/test/missions.test.tsx"],
-      "rules": {
-        "contracts-mobile/no-testid-queries": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/test/roster.test.tsx"],
-      "rules": {
-        "contracts-mobile/no-testid-queries": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/test/teams.test.tsx"],
       "rules": {
         "contracts-mobile/no-testid-queries": "off"
       }

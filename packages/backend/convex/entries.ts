@@ -841,10 +841,13 @@ export const get = query({
       own: participations.find((p) => p.userId === user._id) ?? null,
     };
     const teamSize = (await liveRoster(ctx.db, entry.teamId)).length;
+    const team = (await ctx.db.get("teams", entry.teamId))!;
 
     return {
       entryId: entry._id,
       teamId: entry.teamId,
+      teamName: team.name,
+      createdAt: entry._creationTime,
       competitionId: entry.competitionId,
       tier: entry.tier,
       tierLabel: tierLabel(competition, entry.tier),
@@ -857,6 +860,7 @@ export const get = query({
         participations.map(async (p, i) => ({
           participationId: p._id,
           ...roster[i]!,
+          ...(p.fulfilledAt !== undefined && { fulfilledAt: p.fulfilledAt }),
           ...(viewEvidence && {
             evidenceIds: (await evidenceOf(ctx.db, p._id)).map((row) => row._id),
           }),
