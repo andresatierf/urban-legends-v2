@@ -37,33 +37,42 @@ function TeamEntries() {
   const team = useQuery(api.teams.get, { teamId: teamId as Id<"teams"> });
   const session = useSession();
 
-  if (team === undefined || session.state === "loading") return <LoadingView />;
   // Ids never cross Competitions: another one's Team is not this one's.
-  if (team.competitionId !== competition._id) return <NotFound />;
+  if (team !== undefined && team.competitionId !== competition._id) return <NotFound />;
+  const loaded = team !== undefined && session.state !== "loading";
 
+  // One header tree in every state, so the route-focused h1 is never remounted.
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
-      <TextLink
-        to="/c/$competitionId/teams/$teamId"
-        params={{ competitionId: competition._id, teamId: team.teamId }}
-        className="self-start"
-      >
-        {team.name}
-      </TextLink>
-      <PageHeader title={team.name} />
-      <RowSection title={m["entry.approvedTitle"]()}>
-        <ApprovedEntries teamId={team.teamId} timeZone={competition.timezone} />
-      </RowSection>
-      <section aria-labelledby="team-ledger" className="flex flex-col gap-3">
-        <h2 id="team-ledger" className="text-title font-semibold">
-          {m["ledger.title"]()}
-        </h2>
-        {session.state === "signedIn" ? (
-          <TeamLedger teamId={team.teamId} timeZone={competition.timezone} />
-        ) : (
-          <SignInPrompt />
-        )}
-      </section>
+      {team !== undefined && (
+        <TextLink
+          to="/c/$competitionId/teams/$teamId"
+          params={{ competitionId: competition._id, teamId: team.teamId }}
+          className="self-start"
+        >
+          {team.name}
+        </TextLink>
+      )}
+      <PageHeader title={team?.name ?? m["entry.approvedTitle"]()} />
+      {!loaded ? (
+        <LoadingView />
+      ) : (
+        <>
+          <RowSection title={m["entry.approvedTitle"]()}>
+            <ApprovedEntries teamId={team.teamId} timeZone={competition.timezone} />
+          </RowSection>
+          <section aria-labelledby="team-ledger" className="flex flex-col gap-3">
+            <h2 id="team-ledger" className="text-title font-semibold">
+              {m["ledger.title"]()}
+            </h2>
+            {session.state === "signedIn" ? (
+              <TeamLedger teamId={team.teamId} timeZone={competition.timezone} />
+            ) : (
+              <SignInPrompt />
+            )}
+          </section>
+        </>
+      )}
     </div>
   );
 }

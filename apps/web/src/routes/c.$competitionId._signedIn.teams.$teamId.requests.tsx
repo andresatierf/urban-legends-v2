@@ -56,37 +56,43 @@ function Requests({ teamId }: { teamId: Id<"teams"> }) {
   const team = useQuery(api.teams.get, { teamId });
   const pending = useQuery(api.teams.requests, { teamId });
 
-  // The h1 renders before the data (docs/design/screens.md#every-family).
-  if (team === undefined || pending === undefined) {
-    return (
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
-        <PageHeader title={m["teams.requests"]()} />
-        <LoadingView />
-      </div>
-    );
-  }
-  if (team.competitionId !== competition._id) return <NotFound />;
+  if (team !== undefined && team.competitionId !== competition._id) return <NotFound />;
 
+  // One header tree in every state, so the route-focused h1 is never remounted
+  // when the data arrives (docs/design/screens.md#every-family).
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
-      <TextLink
-        to="/c/$competitionId/teams/$teamId"
-        params={{ competitionId: competition._id, teamId }}
-        className="self-start"
-      >
-        {team.name}
-      </TextLink>
+      {team !== undefined && (
+        <TextLink
+          to="/c/$competitionId/teams/$teamId"
+          params={{ competitionId: competition._id, teamId }}
+          className="self-start"
+        >
+          {team.name}
+        </TextLink>
+      )}
       <PageHeader
         title={m["teams.requests"]()}
         meta={
-          <span className="tabular-nums">
-            {m["teams.memberCount"]({ count: team.memberCount, max: team.teamSize.max })}
-          </span>
+          team === undefined ? undefined : (
+            <span className="tabular-nums">
+              {m["teams.memberCount"]({ count: team.memberCount, max: team.teamSize.max })}
+            </span>
+          )
         }
         action={
+          team !== undefined &&
           competition.status === "registration" && <InviteDialog teamId={teamId} name={team.name} />
         }
       />
+      {pending === undefined ? <LoadingView /> : <PendingLists pending={pending} />}
+    </div>
+  );
+}
+
+function PendingLists({ pending }: { pending: FunctionReturnType<typeof api.teams.requests> }) {
+  return (
+    <>
       <PendingSection
         title={m["teams.incomingRequests"]()}
         empty={m["teams.noRequests"]()}
@@ -106,7 +112,7 @@ function Requests({ teamId }: { teamId: Id<"teams"> }) {
           />
         )}
       />
-    </div>
+    </>
   );
 }
 

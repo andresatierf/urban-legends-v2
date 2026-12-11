@@ -692,6 +692,7 @@
   "review.reason": "Motivo",
   "review.approved": "Registo aprovado.",
   "review.rejected": "Registo rejeitado.",
+  "entry.title": "Registos",
   "entry.tier": "Nível",
   "entry.occurredAt": "Quando aconteceu",
   "entry.description": "Descrição (opcional)",

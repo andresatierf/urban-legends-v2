@@ -437,9 +437,17 @@ describe("the Requests page", () => {
     });
 
     await pageSoon();
-    click(await incoming().findByRole("button", { name: "Reject request from Sam" }));
+    const reject = await incoming().findByRole("button", { name: "Reject request from Sam" });
+    reject.focus();
+    click(reject);
     await incoming().findByText("No one is asking to join.");
     expect((await joinRequest(t, request!))?.status).toBe("rejected");
+    // The row went with its last action: focus moves to its section, never <body>.
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        main().getByRole("heading", { level: 2, name: "Requests to join" }),
+      ),
+    );
 
     expect(sent().getByText("Rita")).toBeTruthy();
     click(sent().getByRole("button", { name: "Cancel invite to Rita" }));

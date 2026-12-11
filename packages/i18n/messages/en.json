@@ -710,6 +710,7 @@
   "review.reason": "Reason",
   "review.approved": "Entry approved.",
   "review.rejected": "Entry rejected.",
+  "entry.title": "Entries",
   "entry.tier": "Tier",
   "entry.occurredAt": "When it happened",
   "entry.description": "Description (optional)",

@@ -130,9 +130,14 @@ describe("the Roles page", COLD_START, () => {
     );
     await holders().findByText("Rita Reis");
 
-    fireEvent.click(ritaHolder().getByRole("button", { name: "Revoke role from Rita Reis" }));
+    const revoke = ritaHolder().getByRole("button", { name: "Revoke role from Rita Reis" });
+    revoke.focus();
+    fireEvent.click(revoke);
 
     await waitFor(() => expect(holders().queryByText("Rita Reis")).toBeNull());
+    // Focus moves forward to the row that took its place, never <body>.
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body));
+    expect(holders().getAllByRole("listitem")[0]!.contains(document.activeElement)).toBe(true);
     expect(live(await ritaRoles(t, seeded))).toHaveLength(0);
   });
 

@@ -159,6 +159,7 @@ export * from "./entry_submitevidence1.js";
 export * from "./entry_takephoto1.js";
 export * from "./entry_tier.js";
 export * from "./entry_time.js";
+export * from "./entry_title.js";
 export * from "./entry_waiting.js";
 export * from "./entry_whatreason1.js";
 export * from "./entry_whenreason1.js";
