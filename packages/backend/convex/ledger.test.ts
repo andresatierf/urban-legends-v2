@@ -1368,7 +1368,11 @@ describe("listForCompetition", () => {
     const world = await seedAdjustmentWorld(t);
     const ids = await seedMixedRows(t, world);
     const manager = as(t, "user_manager");
-    const list = (args: { limit: number; teamId?: Id<"teams">; sourceKind?: "adjustment" }) =>
+    const list = (args: {
+      limit: number;
+      teamId?: Id<"teams">;
+      sourceKind?: "adjustment" | "reversal";
+    }) =>
       manager.query(api.ledger.listForCompetition, { competitionId: world.competitionId, ...args });
 
     const teamB = await list({ teamId: world.teamB, limit: 3 });
@@ -1385,6 +1389,20 @@ describe("listForCompetition", () => {
     ]);
     expect(adjustments.hasMore).toBe(false);
     expect((await list({ sourceKind: "adjustment", limit: 3 })).hasMore).toBe(true);
+  });
+
+  test("the reversal source lists only Reversals, of any kind", async () => {
+    const t = testConvex(modules);
+    const world = await seedAdjustmentWorld(t);
+    const ids = await seedMixedRows(t, world);
+    const reversals = await as(t, "user_manager").query(api.ledger.listForCompetition, {
+      competitionId: world.competitionId,
+      sourceKind: "reversal",
+      limit: 4,
+    });
+    expect(reversals.rows.map((row) => row.ledgerId)).toEqual([ids.b1Reversal]);
+    expect(reversals.rows.every((row) => row.reversal)).toBe(true);
+    expect(reversals.hasMore).toBe(false);
   });
 });
 

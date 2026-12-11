@@ -140,6 +140,46 @@ test.describe("forms", () => {
   });
 });
 
+// The Ledger family's representative route: manage/ledger.
+test.describe("ledger", () => {
+  test.use({ storageState: ADMIN_STATE });
+
+  test("the Ledger: h1 focus and title, Post adjustment's first invalid field, Esc back to Post", async ({
+    page,
+    browser,
+  }) => {
+    const competitionId = await createCompetition(page, "Keyboard Ledger Cup");
+    await step(page, competitionId, "Open registration", "Registration");
+    const player = await rolePage(browser, PLAYER_STATE);
+    await createTeam(player, competitionId, "Ledger Owls");
+    await player.context().close();
+
+    await page.goto(`/c/${competitionId}/manage`);
+    await settle(page);
+    const rail = page.getByRole("complementary", { name: "Sidebar" });
+    await expectRouteChange(
+      page,
+      rail.getByRole("link", { name: "Ledger" }),
+      "Ledger · Keyboard Ledger Cup · Urban Legends",
+    );
+    await settle(page);
+
+    const post = page.locator("main").getByRole("button", { name: "Post adjustment" });
+    await post.focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Post adjustment" });
+    await expect(dialog).toBeVisible();
+    const form = dialog.locator("form");
+    await expectFirstInvalidFocused(form, form.getByRole("button", { name: "Post adjustment" }));
+    await expect(form.getByRole("textbox", { name: "Points" })).toBeFocused();
+
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    await expectFocusNotOnBody(page);
+    await expect(post).toBeFocused();
+  });
+});
+
 test.describe("standings", () => {
   test("Standings: route change, the lead's jump to the Team's row, and the row ring", async ({
     browser,
