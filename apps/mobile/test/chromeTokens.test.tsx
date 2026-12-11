@@ -1,7 +1,6 @@
 import { expect, jest, test } from "@jest/globals";
 import type { TestBackend } from "@urban-legends/backend/testing";
-import { within } from "expo-router/testing-library";
-import { StyleSheet, Switch as NativeSwitch, Text } from "react-native";
+import { StyleSheet, Switch as NativeSwitch } from "react-native";
 import { renderAt } from "./renderAt";
 import { nameUser, remember, seedSeason, seedUser } from "./seed";
 
@@ -36,7 +35,7 @@ test("every Switch takes its track and thumb tints from the tokens", async () =>
   }
 });
 
-test("the tab bar tints the active tab with the accent and the others with muted text", async () => {
+test("a tab's header takes its colours from the tokens and sets its title in Atkinson", async () => {
   const { screen } = await renderAt("/", {
     as: "user_2026_member",
     seed: async (t: TestBackend) => {
@@ -46,9 +45,12 @@ test("the tab bar tints the active tab with the accent and the others with muted
     },
   });
 
-  const colourOf = (testID: string) =>
-    StyleSheet.flatten(within(screen.getByTestId(testID)).UNSAFE_getByType(Text).props.style).color;
-  await screen.findByTestId("tab-home");
-  expect(colourOf("tab-home")).toBe("token(--primary)");
-  expect(colourOf("tab-standings")).toBe("token(--muted-foreground)");
+  const title = StyleSheet.flatten(
+    (await screen.findByRole("heading", { name: "Home" })).props.style,
+  );
+  expect(title).toMatchObject({
+    color: "token(--foreground)",
+    fontFamily: "Atkinson Hyperlegible Next",
+    fontWeight: "600",
+  });
 });

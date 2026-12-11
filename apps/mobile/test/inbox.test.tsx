@@ -7,6 +7,7 @@ import { router } from "expo-router";
 import { act, fireEvent, waitFor, within } from "expo-router/testing-library";
 import { renderAt } from "./renderAt";
 import { seedNotifications, seedSeason, seedUser, userIdOf } from "./seed";
+import { bellBadge, findTab } from "./shell";
 
 // `user_2026_member` has no fixture notifications, so every row these tests count
 // is one they seeded. The fixture's captain has its own: entryApproved,
@@ -58,8 +59,8 @@ test("the bell shows no badge and reads Inbox when nothing is unread", async () 
   });
 
   expect(await screen.findByRole("link", { name: "Inbox" })).toBeTruthy();
-  await waitFor(() => expect(screen.queryByTestId("tab-entries")).not.toBeNull());
-  expect(screen.queryByTestId("inbox-badge")).toBeNull();
+  await findTab(screen, "Entries");
+  expect(bellBadge(screen)).toBeNull();
 });
 
 test("the bell is the lucide Bell icon, not an emoji, inside its named link", async () => {
@@ -86,8 +87,8 @@ test.each([
     seed: (t) => seedMemberRows(t, count, 1),
   });
 
-  expect((await screen.findByTestId("inbox-badge")).props.children).toBe(text);
-  expect(screen.getByRole("link", { name: `Inbox, ${text} unread` })).toBeTruthy();
+  expect(await screen.findByRole("link", { name: `Inbox, ${text} unread` })).toBeTruthy();
+  expect(bellBadge(screen)).toBe(text);
 });
 
 test("the Inbox lists each row's text and Competition, with a dot on the unread one", async () => {
@@ -251,7 +252,7 @@ test("a row from another Competition switches to it before opening its target", 
 
   await waitFor(() => expect(screen.getPathname()).toBe("/standings"));
   // A Spectator in 2025, so the tabs are 2025's.
-  await waitFor(() => expect(screen.queryByTestId("tab-teams")).not.toBeNull());
+  await findTab(screen, "Teams");
   expect(screen.getPathname()).toBe("/standings");
   expect(await AsyncStorage.getItem("selectedCompetition")).toBe(y2025);
 });
@@ -262,13 +263,12 @@ test("Mark all read clears every dot and the bell's badge", async () => {
     seed: (t) => seedMemberRows(t, 2),
   });
 
-  expect((await screen.findByTestId("inbox-badge")).props.children).toBe("2");
-  fireEvent.press(screen.getByRole("link", { name: "Inbox, 2 unread" }));
+  fireEvent.press(await screen.findByRole("link", { name: "Inbox, 2 unread" }));
   fireEvent.press(await screen.findByRole("button", { name: "Mark all read" }));
 
   await waitFor(() => expect(screen.queryByLabelText("Unread")).toBeNull());
   await act(() => router.back());
   await waitFor(() => expect(screen.getPathname()).toBe("/"));
-  expect(screen.queryByTestId("inbox-badge")).toBeNull();
+  await waitFor(() => expect(bellBadge(screen)).toBeNull());
   for (const row of await notificationsOf(t, "user_2026_member")) expect(row.readAt).toBeDefined();
 });

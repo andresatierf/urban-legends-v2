@@ -11,7 +11,7 @@ The accessibility contract every mobile screen honours. It mirrors [`accessibili
 
 ## Roles and labels
 
-- **`role` and `aria-*` only**, matching the web vocabulary. Never the `accessibility*` props they replace (`accessibilityHint` and `accessibilityLanguage` stay: they have no `aria-*` replacement).
+- **`role` and `aria-*` only**, matching the web vocabulary. Never the `accessibility*` props they replace (`accessibilityHint`, `accessibilityLanguage` and the Large Content Viewer pair `accessibilityShowsLargeContentViewer` / `accessibilityLargeContentTitle` stay: they have no `aria-*` replacement).
 - **A row that navigates is one `link` stop** with a short summarising `aria-label` ("Tier 2, 3 Dec, Pending, 2 of 3 fulfilled"). Elements inside it, such as `UserIdentity`, are hidden from the screen reader.
 - **Row actions**: up to two inline actions, then a "More actions for {name}" menu. Each names its subject ("Accept Ana", "Request to join {Team}"). No action exists only behind swipe or long-press.
 - **Choices** are real `radio` and `checkbox` controls in a labelled `radiogroup` (Tier, JoinPolicy, theme, language, timezone, invitee). Selection shows a mark that isn't colour: ✓ for checkboxes, a filled dot for radios. A border colour is never the only cue. "Current" items carry a visible text label.

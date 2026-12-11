@@ -3,18 +3,20 @@ import { isLocale, m } from "@urban-legends/i18n";
 import { useMutation } from "convex/react";
 import { type ErrorBoundaryProps, Stack } from "expo-router";
 import { useEffect, useRef, useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { ScrollView } from "react-native";
 import {
   SelectedCompetitionProvider,
   useSelectedCompetition,
 } from "../../competition/SelectedCompetitionProvider";
+import { Button } from "../../components/Button";
+import { InlineAlert } from "../../components/InlineAlert";
 import { Loading } from "../../components/Loading";
 import { useLocale } from "../../i18n/I18nProvider";
 import { usePushBridge, usePushRegistration } from "../../notifications/push";
 import { refusalMessage } from "../../session/refusal";
 import { useMarkAccountDeleted } from "../../session/RootLayout";
 import { useSession, useSessionAuth } from "../../session/session";
-import { useThemeColors } from "../../theme/colors";
+import { useHeaderOptions } from "../../shell/headerOptions";
 
 // Every screen under here needs a live User. The root guard has already checked
 // Clerk; this gate waits for Convex and handles the User row.
@@ -37,23 +39,10 @@ export default function SignedInGate() {
 // A render error anywhere under (app): expo-router shows this in place of the layout.
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   return (
-    <View className="flex-1 items-center justify-center gap-4 bg-background p-6">
-      <Text
-        accessibilityLiveRegion="polite"
-        className="text-center font-sans font-regular text-foreground"
-      >
-        {refusalMessage(error)}
-      </Text>
-      <Pressable
-        accessibilityRole="button"
-        onPress={() => void retry()}
-        className="rounded-lg bg-primary px-4 py-3"
-      >
-        <Text className="font-sans font-semibold text-primary-foreground">
-          {m["common.retry"]()}
-        </Text>
-      </Pressable>
-    </View>
+    <ScrollView className="bg-background" contentContainerClassName="grow justify-center gap-4 p-6">
+      <InlineAlert message={refusalMessage(error)} />
+      <Button label={m["common.retry"]()} onPress={() => void retry()} />
+    </ScrollView>
   );
 }
 
@@ -129,12 +118,7 @@ function SignedIn({ locale: userLocale }: { locale: string | undefined }) {
 function ShellNavigator() {
   usePushBridge();
   const { competition } = useSelectedCompetition();
-  const colors = useThemeColors();
-  const pushed = {
-    headerShown: true,
-    headerStyle: { backgroundColor: colors["--background"] },
-    headerTintColor: colors["--foreground"],
-  };
+  const pushed = { headerShown: true, ...useHeaderOptions() };
 
   return (
     <Stack screenOptions={{ headerShown: false }}>

@@ -7,6 +7,7 @@ import { act, fireEvent, waitFor, within } from "expo-router/testing-library";
 import { expectDisabledWithReason } from "./a11y";
 import { renderAt } from "./renderAt";
 import { nameUser, remember, seedSeason, seedTeam, seedUser, userIdOf } from "./seed";
+import { queryTab } from "./shell";
 
 // The 2026 fixture's Night Owls is open, with `user_2026_captain` (Casey) and
 // `user_2026_member` (Morgan) on its roster, a `teamSize.min` of 3 and a max of
@@ -92,7 +93,7 @@ async function confirmSheet(screen: Screen, title: string, body: string, confirm
 async function expectHome(screen: Screen) {
   await waitFor(() => expect(screen.getPathname()).toBe("/"));
   expect(await screen.findByRole("header", { name: "Urban Legends 2026" })).toBeTruthy();
-  await waitFor(() => expect(screen.queryByTestId("tab-team")).toBeNull());
+  await waitFor(() => expect(queryTab(screen, "My Team")).toBeNull());
   expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
 }
 

@@ -7,6 +7,7 @@ testRule("no-accessibility-props", mobile.rules["no-accessibility-props"]!, {
     `<Pressable role="link" accessibilityHint="Opens in your browser" />`,
     `<Text accessibilityLanguage="pt-PT">Olá</Text>`,
     `<View accessible />`,
+    `<Pressable role="tab" accessibilityShowsLargeContentViewer accessibilityLargeContentTitle="Home" />`,
   ],
   invalid: [
     { code: `<Pressable accessibilityRole="button" />`, errors: [{ messageId: "ariaInstead" }] },

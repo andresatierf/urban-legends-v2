@@ -110,6 +110,13 @@
       ],
       "rules": { "contracts-web/spacing-scale": "error" }
     },
+    // docs/design/accessibility-mobile.md#largest-font-scale: the contract's two exceptions to
+    // "font scale is never capped". Tab labels and the header badge cap their scale and pair
+    // with iOS's Large Content Viewer. Not a baseline entry: this one stays.
+    {
+      "files": ["apps/mobile/src/shell/TabBar.tsx", "apps/mobile/src/shell/InboxBell.tsx"],
+      "rules": { "contracts-mobile/no-text-scale-caps": "off" }
+    },
     // ── Baseline (docs/design/enforcement.md#rollout-a-ratchet) ──────────────────────────────────
     // Today's violations, one entry per file, by rule. A ticket removes its own entries and never adds
     // any: fix the code instead. Web entries repeat the web plugin list so their jsx-a11y "off" applies.
@@ -145,12 +152,6 @@
     },
     {
       "files": ["apps/mobile/src/app/(app)/(tabs)/teams.tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/src/app/(app)/_layout.tsx"],
       "rules": {
         "contracts-mobile/no-accessibility-props": "off"
       }
@@ -254,12 +255,6 @@
       }
     },
     {
-      "files": ["apps/mobile/src/components/HeaderActions.tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off"
-      }
-    },
-    {
       "files": ["apps/mobile/src/components/Sheet.tsx"],
       "rules": {
         "contracts-mobile/no-accessibility-props": "off"
@@ -351,12 +346,6 @@
       }
     },
     {
-      "files": ["apps/mobile/test/chromeTokens.test.tsx"],
-      "rules": {
-        "contracts-mobile/no-testid-queries": "off"
-      }
-    },
-    {
       "files": ["apps/mobile/test/claimForm.test.tsx"],
       "rules": {
         "contracts-mobile/no-testid-queries": "off",
@@ -371,12 +360,6 @@
     },
     {
       "files": ["apps/mobile/test/entryEdits.test.tsx"],
-      "rules": {
-        "contracts-mobile/no-testid-queries": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/test/inbox.test.tsx"],
       "rules": {
         "contracts-mobile/no-testid-queries": "off"
       }
@@ -420,12 +403,6 @@
     },
     {
       "files": ["apps/mobile/test/roster.test.tsx"],
-      "rules": {
-        "contracts-mobile/no-testid-queries": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/test/shell.test.tsx"],
       "rules": {
         "contracts-mobile/no-testid-queries": "off"
       }
