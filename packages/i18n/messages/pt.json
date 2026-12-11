@@ -959,5 +959,28 @@
   "ledger.showMore": "Mostrar mais",
   "ledger.today": "Hoje",
   "ledger.yesterday": "Ontem",
-  "ledger.dayNet": "Saldo {amount}"
+  "ledger.dayNet": "Saldo {amount}",
+  "standings.lead": "A tua equipa está em #{rank}{tie}{behind}.",
+  "standings.leadTiedWith": " (empatada com {name})",
+  "standings.leadTiedWithMany": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": " (empatada com {count} outra equipa)",
+        "countPlural=other": " (empatada com {count} outras equipas)"
+      }
+    }
+  ],
+  "standings.leadBehind": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": ", a {count} ponto de {name}",
+        "countPlural=other": ", a {count} pontos de {name}"
+      }
+    }
+  ],
+  "standings.showInStandings": "Ver na classificação"
 }

@@ -977,5 +977,28 @@
   "ledger.showMore": "Show more",
   "ledger.today": "Today",
   "ledger.yesterday": "Yesterday",
-  "ledger.dayNet": "Net {amount}"
+  "ledger.dayNet": "Net {amount}",
+  "standings.lead": "Your team is #{rank}{tie}{behind}.",
+  "standings.leadTiedWith": " (tied with {name})",
+  "standings.leadTiedWithMany": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": " (tied with {count} other team)",
+        "countPlural=other": " (tied with {count} other teams)"
+      }
+    }
+  ],
+  "standings.leadBehind": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": ", {count} point behind {name}",
+        "countPlural=other": ", {count} points behind {name}"
+      }
+    }
+  ],
+  "standings.showInStandings": "Show in standings"
 }

@@ -4,7 +4,9 @@ import { Text, View } from "react-native";
 /**
  * A Team's rank (absent for a Team outside the Standings) and total, from
  * `standings.forTeam`: the Team screen's and My Team's summary, and Home's
- * card. `onCard` takes the card's foreground colour.
+ * card (docs/design/components.md#domain-components). One stop that reads
+ * "#1, 120 points"; the figures in tabular-nums, wrapping at large text.
+ * `onCard` takes the card's foreground colour.
  */
 export function TeamPoints({
   rank,
@@ -17,11 +19,18 @@ export function TeamPoints({
   onCard?: boolean;
   testID?: string;
 }) {
-  const text = `font-sans font-semibold ${onCard ? "text-card-foreground" : "text-foreground"}`;
+  const text = `font-sans font-semibold tabular-nums ${onCard ? "text-card-foreground" : "text-foreground"}`;
+  const rankText = rank === undefined ? undefined : m["standings.rank"]({ rank });
+  const points = m["standings.points"]({ count: total });
   return (
-    <View testID={testID} className="flex-row gap-4">
-      {rank !== undefined && <Text className={text}>{m["standings.rank"]({ rank })}</Text>}
-      <Text className={text}>{m["standings.points"]({ count: total })}</Text>
+    <View
+      testID={testID}
+      accessible
+      aria-label={[rankText, points].filter(Boolean).join(", ")}
+      className="flex-row flex-wrap gap-x-4"
+    >
+      {rankText !== undefined && <Text className={text}>{rankText}</Text>}
+      <Text className={text}>{points}</Text>
     </View>
   );
 }
