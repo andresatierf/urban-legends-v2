@@ -1,16 +1,5 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
-import {
-  acceptRequest,
-  approve,
-  claimMission,
-  createCompetition,
-  createTeam,
-  fulfil,
-  openMission,
-  recordEntry,
-  requestToJoin,
-  step,
-} from "./journey";
+import { pendingEntry, approve, claimMission, openMission, step } from "./journey";
 import { ADMIN_STATE, PLAYER_STATE, TEAMMATE_STATE } from "./storageState";
 
 // The MVP lifecycle journey (#225): one Competition from the 2026 Preset to its
@@ -53,22 +42,14 @@ test("the MVP lifecycle: 2026 Preset to Final standings", async ({ browser }) =>
   const player = await signedIn(browser, "player", PLAYER_STATE);
   const teammate = await signedIn(browser, "teammate", TEAMMATE_STATE);
 
-  // 1. The Admin creates a Competition from the 2026 Preset and opens registration.
-  const competitionId = await createCompetition(admin, "Lifecycle Cup");
-  await step(admin, competitionId, "Open registration", "Registration");
-
-  // 2. The Player creates a Team; the Teammate asks to join and the Captain accepts.
-  const teamId = await createTeam(player, competitionId, "Night Owls");
-  await requestToJoin(teammate, competitionId, "Night Owls");
-  await acceptRequest(player, competitionId, teamId);
-
-  // 3. The Competition starts.
-  await step(admin, competitionId, "Start", "Active");
-
-  // 4. The Player records an Entry with the Teammate on its roster, uploading
-  //    their Evidence; the Teammate fulfils with their own; the Reviewer approves.
-  const entryId = await recordEntry(player, competitionId);
-  await fulfil(teammate, competitionId, entryId);
+  // 1–4. The Admin creates a Competition from the 2026 Preset and opens registration;
+  //    the Player creates a Team, the Teammate asks to join and the Captain accepts;
+  //    the Competition starts; the Player records an Entry with the Teammate on its
+  //    roster and the Teammate fulfils it. Then the Reviewer approves.
+  const { competitionId, entryId } = await pendingEntry(
+    { admin, player, teammate },
+    "Lifecycle Cup",
+  );
   let entryAwards = 0;
   await approve(
     admin,
