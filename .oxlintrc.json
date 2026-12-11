@@ -94,6 +94,8 @@
     // covers apps/web/** and moves into the web override above.
     {
       "files": [
+        "apps/web/src/components/CompetitionsHome.tsx",
+        "apps/web/src/components/FilteredList.tsx",
         "apps/web/src/components/LanguageToggle.tsx",
         "apps/web/src/components/ListRow.tsx",
         "apps/web/src/components/PageHeader.tsx",
@@ -102,10 +104,20 @@
         "apps/web/src/components/UserIdentity.tsx",
         "apps/web/src/components/ledger/Ledger.tsx",
         "apps/web/src/components/shell/**",
-        "apps/web/src/components/ui/drawer.tsx",
         "apps/web/src/components/standings/**",
+        "apps/web/src/components/states.tsx",
+        "apps/web/src/components/teams/JoinActions.tsx",
+        "apps/web/src/components/ui/drawer.tsx",
+        "apps/web/src/routes/_signedIn/admin.users.tsx",
+        "apps/web/src/routes/_signedIn/inbox.tsx",
+        "apps/web/src/routes/c.$competitionId._signedIn.entries.index.tsx",
+        "apps/web/src/routes/c.$competitionId._signedIn.manage.missions.index.tsx",
+        "apps/web/src/routes/c.$competitionId._signedIn.manage.roles.tsx",
+        "apps/web/src/routes/c.$competitionId._signedIn.teams.$teamId.requests.tsx",
         "apps/web/src/routes/c.$competitionId.index.tsx",
+        "apps/web/src/routes/c.$competitionId.missions.index.tsx",
         "apps/web/src/routes/c.$competitionId.standings.tsx",
+        "apps/web/src/routes/c.$competitionId.teams.$teamId_.entries.tsx",
         "apps/web/src/routes/c.$competitionId.teams.index.tsx"
       ],
       "rules": { "contracts-web/spacing-scale": "error" }
@@ -485,37 +497,10 @@
       }
     },
     {
-      "files": ["apps/web/src/routes/_signedIn/admin.users.tsx"],
-      "rules": {
-        "jsx-a11y/prefer-tag-over-role": "off"
-      },
-      "plugins": ["eslint", "typescript", "unicorn", "oxc", "react", "jsx-a11y"]
-    },
-    {
-      "files": ["apps/web/src/routes/_signedIn/inbox.tsx"],
-      "rules": {
-        "react/purity": "off"
-      }
-    },
-    {
-      "files": ["apps/web/src/routes/c.$competitionId._signedIn.entries.index.tsx"],
-      "rules": {
-        "jsx-a11y/prefer-tag-over-role": "off"
-      },
-      "plugins": ["eslint", "typescript", "unicorn", "oxc", "react", "jsx-a11y"]
-    },
-    {
       "files": ["apps/web/src/routes/c.$competitionId._signedIn.manage.configuration.tsx"],
       "rules": {
         "react/set-state-in-effect": "off"
       }
-    },
-    {
-      "files": ["apps/web/src/routes/c.$competitionId._signedIn.manage.roles.tsx"],
-      "rules": {
-        "jsx-a11y/prefer-tag-over-role": "off"
-      },
-      "plugins": ["eslint", "typescript", "unicorn", "oxc", "react", "jsx-a11y"]
     },
     {
       "files": [

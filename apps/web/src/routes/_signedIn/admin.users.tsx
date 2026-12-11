@@ -6,7 +6,9 @@ import { m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
 import { useState } from "react";
 import { Shell } from "~/components/shell/Shell";
-import { Forbidden, LoadingView } from "~/components/states";
+import { ListRow, RowList } from "~/components/ListRow";
+import { PageHeader } from "~/components/PageHeader";
+import { EmptyState, Forbidden, LoadingView } from "~/components/states";
 import { Checkbox } from "~/components/ui/checkbox";
 import { Field } from "~/components/ui/field";
 import { Input } from "~/components/ui/input";
@@ -24,7 +26,16 @@ function AdminUsers() {
   const session = useSession();
   const allowed = session.state === "signedIn" && can(session.viewer.grants, "grantSystemRole");
   return (
-    <Shell>{allowed ? <UsersAdmin viewerId={session.viewer.user._id} /> : <Forbidden />}</Shell>
+    <Shell>
+      {allowed ? (
+        <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
+          <PageHeader title={m["page.adminUsers"]()} />
+          <UsersAdmin viewerId={session.viewer.user._id} />
+        </div>
+      ) : (
+        <Forbidden />
+      )}
+    </Shell>
   );
 }
 
@@ -52,8 +63,7 @@ function UsersAdmin({ viewerId }: { viewerId: Id<"users"> }) {
   };
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
-      <h1 className="text-heading font-semibold tracking-tight">{m["page.adminUsers"]()}</h1>
+    <>
       <InlineAlert focus={refused}>{refused?.text}</InlineAlert>
       <Field label={m["users.search"]()}>
         <Input
@@ -65,26 +75,18 @@ function UsersAdmin({ viewerId }: { viewerId: Id<"users"> }) {
       </Field>
       {users === undefined ? (
         <LoadingView />
+      ) : users.length === 0 ? (
+        <EmptyState sentence={m["users.noMatches"]()} />
       ) : (
-        <>
-          {users.length === 0 && (
-            <p className="text-body text-muted-foreground">{m["users.noMatches"]()}</p>
-          )}
-          <ul aria-label={m["adminUsers.list"]()} className="flex flex-col gap-2">
-            {users.map((user) => (
-              <li
-                key={user.userId}
-                role="group"
-                aria-label={user.displayName}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-sm p-3 ring-1 ring-foreground/10"
-              >
-                <div className="flex min-w-0 flex-col gap-1">
-                  <UserIdentity user={user} />
-                  {user.email !== undefined && (
-                    <p className="truncate text-body text-muted-foreground">{user.email}</p>
-                  )}
-                </div>
-                <div className="flex gap-4">
+        <RowList label={m["adminUsers.list"]()}>
+          {users.map((user) => (
+            <ListRow
+              key={user.userId}
+              title={<UserIdentity user={user} />}
+              meta={user.email !== undefined && <span className="break-all">{user.email}</span>}
+              actions={
+                // Each row's checkboxes are a group named by its User, so "Admin" reads with whose.
+                <fieldset aria-label={user.displayName} className="flex flex-wrap gap-4">
                   {ROLES.map(({ role, label }) => {
                     // An Admin may not revoke their own Admin role; the server refuses it too.
                     const locked = role === "admin" && user.userId === viewerId;
@@ -99,12 +101,12 @@ function UsersAdmin({ viewerId }: { viewerId: Id<"users"> }) {
                       </Checkbox>
                     );
                   })}
-                </div>
-              </li>
-            ))}
-          </ul>
-        </>
+                </fieldset>
+              }
+            />
+          ))}
+        </RowList>
       )}
-    </div>
+    </>
   );
 }

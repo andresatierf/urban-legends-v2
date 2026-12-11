@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useId } from "react";
 
 /** The list ListRows sit in: hairline dividers, no card. */
 export function RowList({ label, children }: { label?: string; children: ReactNode }) {
@@ -6,6 +6,22 @@ export function RowList({ label, children }: { label?: string; children: ReactNo
     <ul aria-label={label} className="flex flex-col border-t border-border">
       {children}
     </ul>
+  );
+}
+
+/**
+ * docs/design/screens.md#lists-grouped-for-your-own-work-flat-with-filters-otherwise:
+ * a headed section of a list page, a region named by its `h2`.
+ */
+export function RowSection({ title, children }: { title: string; children: ReactNode }) {
+  const headingId = useId();
+  return (
+    <section aria-labelledby={headingId} className="flex flex-col gap-2">
+      <h2 id={headingId} className="text-title font-semibold">
+        {title}
+      </h2>
+      {children}
+    </section>
   );
 }
 

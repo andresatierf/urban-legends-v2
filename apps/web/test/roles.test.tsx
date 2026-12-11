@@ -72,8 +72,11 @@ const live = <Row extends { revokedAt?: number }>(rows: Row[]) =>
 // Rita can sit in both lists, so every lookup is scoped to one of them.
 const holders = () => within(screen.getByRole("list", { name: "People with a role" }));
 const results = () => within(screen.getByRole("list", { name: "Search results" }));
-const ritaHolder = () => within(holders().getByRole("group", { name: "Rita Reis" }));
-const roleSelect = () => ritaHolder().getByRole("combobox", { name: "Role" });
+// A row, found by the person's name in it.
+const rowOf = (list: ReturnType<typeof within>, name: string) =>
+  within(list.getByText(name).closest("li")!);
+const ritaHolder = () => rowOf(holders(), "Rita Reis");
+const roleSelect = () => ritaHolder().getByRole("combobox", { name: "Role for Rita Reis" });
 
 function search(query: string) {
   fireEvent.change(screen.getByRole("searchbox", { name: "Search by name or email" }), {
@@ -83,9 +86,10 @@ function search(query: string) {
 
 async function addRitaFromSearch() {
   search("rita");
-  const result = await results().findByRole("group", { name: "Rita Reis" });
-  expect(within(result).getByText("rita@example.com")).toBeTruthy();
-  fireEvent.click(within(result).getByRole("button", { name: "Add" }));
+  await screen.findByRole("list", { name: "Search results" });
+  const result = rowOf(results(), "Rita Reis");
+  expect(result.getByText("rita@example.com")).toBeTruthy();
+  fireEvent.click(result.getByRole("button", { name: "Add Rita Reis" }));
 }
 
 // The file's first test pays its cold route load, which under the full turbo run
@@ -110,7 +114,7 @@ describe("the Roles page", COLD_START, () => {
 
   test("changing a holder's role revokes the old row and writes the new one", async () => {
     const { t, seeded } = await openRoles((t, seeded) => grantRole(t, seeded, "reviewer"));
-    await holders().findByRole("group", { name: "Rita Reis" });
+    await holders().findByText("Rita Reis");
 
     await chooseOption(roleSelect(), "Competition manager");
 
@@ -124,22 +128,22 @@ describe("the Roles page", COLD_START, () => {
     const { t, seeded } = await openRoles((t, seeded) =>
       grantRole(t, seeded, "competition_manager"),
     );
-    await holders().findByRole("group", { name: "Rita Reis" });
+    await holders().findByText("Rita Reis");
 
-    fireEvent.click(ritaHolder().getByRole("button", { name: "Revoke" }));
+    fireEvent.click(ritaHolder().getByRole("button", { name: "Revoke role from Rita Reis" }));
 
-    await waitFor(() => expect(holders().queryByRole("group", { name: "Rita Reis" })).toBeNull());
+    await waitFor(() => expect(holders().queryByText("Rita Reis")).toBeNull());
     expect(live(await ritaRoles(t, seeded))).toHaveLength(0);
   });
 
   test("a current holder is left out of the search results", async () => {
     await openRoles((t, seeded) => grantRole(t, seeded, "reviewer"));
-    await holders().findByRole("group", { name: "Rita Reis" });
+    await holders().findByText("Rita Reis");
 
     search("rita");
 
     expect(await screen.findByText("No one matches that search.")).toBeTruthy();
-    expect(results().queryByRole("group", { name: "Rita Reis" })).toBeNull();
+    expect(screen.queryByRole("list", { name: "Search results" })).toBeNull();
   });
 
   test("an ended Competition still opens and still takes a grant", async () => {
@@ -155,12 +159,13 @@ describe("the Roles page", COLD_START, () => {
   test("a refused grant shows the refusal as an alert and writes nothing", async () => {
     const { t, seeded, mutation } = await openRoles();
     search("rita");
-    const result = await results().findByRole("group", { name: "Rita Reis" });
+    await screen.findByRole("list", { name: "Search results" });
+    const result = rowOf(results(), "Rita Reis");
     mutation.mockImplementationOnce(async () => {
       throw new ConvexError({ code: "userDeleted" });
     });
 
-    fireEvent.click(within(result).getByRole("button", { name: "Add" }));
+    fireEvent.click(result.getByRole("button", { name: "Add Rita Reis" }));
 
     expect(
       await screen.findByText("This account no longer exists.", { selector: ALERT }),

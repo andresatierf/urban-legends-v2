@@ -166,80 +166,108 @@ function rosterRows() {
   return [...main().getByRole("list", { name: "Roster" }).children] as HTMLElement[];
 }
 
+/** A status section of the Entries list, found by its heading. */
+const section = (name: string) => within(main().getByRole("region", { name }));
+const rowLinks = (name: string) =>
+  section(name)
+    .getAllByRole("listitem")
+    .map((row) => within(row).getAllByRole("link")[0]!.textContent);
+
 describe("the Entries list", () => {
-  test("lists the Team's Entries newest first, with Tier, time in the Competition's zone, status and roster", async () => {
+  test("groups the Team's Entries by what the viewer owes: Needs your part, then Waiting for review", async () => {
     await renderAt(({ c2026 }: World) => `/c/${c2026}/entries`, { as: MEMBER, seed: seedEntries });
 
     expect(await mainHeading("Entries")).toBeTruthy();
-    const list = await (await mainSoon()).findByRole("list", { name: "Entries" });
-    const rows = within(list).getAllByRole("listitem", { name: /Regular|Urban Sports/ });
-    expect(rows.map((row) => row.getAttribute("aria-label"))).toEqual(["Regular", "Urban Sports"]);
+    await screen.findByRole("region", { name: "Needs your part" });
+    expect(
+      main()
+        .getAllByRole("heading", { level: 2 })
+        .map((h) => h.textContent),
+    ).toEqual(["Needs your part", "Waiting for review"]);
+    expect(rowLinks("Needs your part")).toEqual(["Regular"]);
+    expect(rowLinks("Waiting for review")).toEqual(["Urban Sports"]);
 
-    const [withSam, solo] = rows.map((row) => within(row));
-    expect(withSam!.getByText("Mar 12, 2026, 10:00 AM")).toBeTruthy();
-    expect(withSam!.getByText("Incomplete")).toBeTruthy();
-    expect(withSam!.getByText("Alpha Lead").closest("li")?.textContent).toContain("Fulfilled");
-    expect(withSam!.getByText("Sam").closest("li")?.textContent).toContain("Waiting");
-    expect(solo!.getByText("Mar 10, 2026, 9:30 AM")).toBeTruthy();
-    expect(solo!.getByText("Pending review")).toBeTruthy();
+    const needs = section("Needs your part");
+    expect(needs.getByText("Mar 12, 2026, 10:00 AM")).toBeTruthy();
+    expect(needs.getByText("1 of 2 confirmed")).toBeTruthy();
+    // Only Done carries status Badges; the headings already say the status.
+    expect(main().queryByText("Incomplete")).toBeNull();
+    expect(main().queryByText("Pending review")).toBeNull();
     expect(main().getByText("Times in Europe/Lisbon")).toBeTruthy();
   });
 
-  test("filters by Needs me and by status, with an empty state", async () => {
-    await renderAt(({ c2026 }: World) => `/c/${c2026}/entries`, { as: MEMBER, seed: seedEntries });
-    const list = await (await mainSoon()).findByRole("list", { name: "Entries" });
-    expect(within(list).getAllByRole("listitem", { name: /Regular|Urban Sports/ })).toHaveLength(2);
-
-    fireEvent.click(main().getByRole("button", { name: "Needs me" }));
-    await waitFor(() =>
-      expect(
-        within(main().getByRole("list", { name: "Entries" }))
-          .getAllByRole("listitem", { name: /Regular|Urban Sports/ })
-          .map((row) => row.getAttribute("aria-label")),
-      ).toEqual(["Regular"]),
-    );
-    expect(main().getByRole("button", { name: "Needs me" }).getAttribute("aria-pressed")).toBe(
-      "true",
-    );
-
-    fireEvent.click(main().getByRole("button", { name: "Pending" }));
-    await waitFor(() =>
-      expect(
-        within(main().getByRole("list", { name: "Entries" }))
-          .getAllByRole("listitem", { name: /Regular|Urban Sports/ })
-          .map((row) => row.getAttribute("aria-label")),
-      ).toEqual(["Urban Sports"]),
-    );
-
-    fireEvent.click(main().getByRole("button", { name: "Approved" }));
-    expect(await main().findByText("No entries match this filter.")).toBeTruthy();
+  test("an Entry waiting on a Teammate, not the viewer, is Waiting for review", async () => {
+    await renderAt(({ c2026 }: World) => `/c/${c2026}/entries`, {
+      as: CAPTAIN,
+      seed: seedEntries,
+    });
+    await screen.findByRole("region", { name: "Waiting for review" });
+    expect(main().queryByRole("region", { name: "Needs your part" })).toBeNull();
+    expect(rowLinks("Waiting for review")).toEqual(["Regular", "Urban Sports"]);
   });
 
-  test("Show more raises the limit", async () => {
+  test("a Needs-your-part row offers Confirm my part, named by its subject", async () => {
+    const { seeded } = await renderAt(({ c2026 }: World) => `/c/${c2026}/entries`, {
+      as: MEMBER,
+      seed: seedEntries,
+    });
+    await screen.findByRole("region", { name: "Needs your part" });
+    const confirm = section("Needs your part").getByRole("link", {
+      name: "Confirm my part in Regular, Mar 12, 2026, 10:00 AM",
+    });
+    expect(confirm.textContent).toBe("Confirm my part");
+    expect(confirm.getAttribute("href")).toBe(`/c/${seeded.c2026}/entries/${seeded.withSam}`);
+    expect(
+      section("Waiting for review").queryByRole("link", { name: /Confirm my part/ }),
+    ).toBeNull();
+  });
+
+  test("Done shows status Badges and the rejection reason", async () => {
+    await renderAt(({ c2026 }: World) => `/c/${c2026}/entries`, {
+      as: MEMBER,
+      seed: async (t) => {
+        const world = await seedEntries(t);
+        await t.run((ctx) =>
+          ctx.db.patch(world.solo, { status: "rejected", rejectionReason: "Blurry" }),
+        );
+        return world;
+      },
+    });
+    await screen.findByRole("region", { name: "Done" });
+    expect(rowLinks("Done")).toEqual(["Urban Sports"]);
+    expect(section("Done").getByText("Rejected")).toBeTruthy();
+    expect(section("Done").getByText("Reason: Blurry")).toBeTruthy();
+    expect(main().queryByRole("region", { name: "Waiting for review" })).toBeNull();
+  });
+
+  test("with no Entries, one sentence", async () => {
+    await renderAt(({ c2026 }: World) => `/c/${c2026}/entries`, { as: MEMBER, seed: seedWorld });
+    expect(
+      await (await mainSoon()).findByText("No entries yet. Record your team's first one."),
+    ).toBeTruthy();
+    expect(main().queryByRole("heading", { level: 2 })).toBeNull();
+  });
+
+  test("Show more, under Done only, raises the limit", async () => {
     await renderAt(({ c2026 }: World) => `/c/${c2026}/entries`, {
       as: MEMBER,
       seed: async (t) => {
         const world = await seedWorld(t);
-        // One a day, under the daily Cap.
+        // One a day, under the daily Cap, all approved.
         for (let day = 1; day <= 21; day++) {
-          await recordEntry(t, CAPTAIN, world.c2026, { occurredAt: Date.UTC(2026, 1, day, 12) });
+          const entryId = await recordEntry(t, CAPTAIN, world.c2026, {
+            occurredAt: Date.UTC(2026, 1, day, 12),
+          });
+          await t.run((ctx) => ctx.db.patch(entryId, { status: "approved" }));
         }
         return world;
       },
     });
-    const list = await (await mainSoon()).findByRole("list", { name: "Entries" });
-    await waitFor(() =>
-      expect(within(list).getAllByRole("listitem", { name: "Regular" })).toHaveLength(20),
-    );
+    await screen.findByRole("region", { name: "Done" });
+    await waitFor(() => expect(section("Done").getAllByRole("listitem")).toHaveLength(20));
 
-    fireEvent.click(main().getByRole("button", { name: "Show more" }));
-    await waitFor(() =>
-      expect(
-        within(main().getByRole("list", { name: "Entries" })).getAllByRole("listitem", {
-          name: "Regular",
-        }),
-      ).toHaveLength(21),
-    );
+    fireEvent.click(section("Done").getByRole("button", { name: "Show more" }));
+    await waitFor(() => expect(section("Done").getAllByRole("listitem")).toHaveLength(21));
     expect(main().queryByRole("button", { name: "Show more" })).toBeNull();
   });
 
@@ -248,12 +276,12 @@ describe("the Entries list", () => {
       as: MEMBER,
       seed: seedEntries,
     });
-    const list = await (await mainSoon()).findByRole("list", { name: "Entries" });
-
-    const [first] = within(list).getAllByRole("listitem", { name: /Regular|Urban Sports/ });
-    expect(within(first!).getByRole("link", { name: "Regular" }).getAttribute("href")).toBe(
-      `/c/${seeded.c2026}/entries/${seeded.withSam}`,
-    );
+    await screen.findByRole("region", { name: "Waiting for review" });
+    expect(
+      section("Waiting for review")
+        .getByRole("link", { name: "Urban Sports" })
+        .getAttribute("href"),
+    ).toBe(`/c/${seeded.c2026}/entries/${seeded.solo}`);
     expect(main().getByRole("link", { name: "Record entry" }).getAttribute("href")).toBe(
       `/c/${seeded.c2026}/entries/new`,
     );

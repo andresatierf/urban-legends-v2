@@ -699,8 +699,9 @@ describe("a Team's approved Entries", () => {
 
   const approvedList = async () =>
     (await mainSoon()).findByRole("list", { name: "Approved entries" });
-  const approvedRows = async () =>
-    within(await approvedList()).getAllByRole("listitem", { name: /Regular|Urban/ });
+  const approvedRows = async () => within(await approvedList()).getAllByRole("listitem");
+  // A row's title: its first link, the Entry's Tier.
+  const titleOf = (row: HTMLElement) => within(row).getAllByRole("link")[0]!.textContent;
 
   test("signed out, lists the approved Entries with Tier, date, roster and points, and no Evidence", async () => {
     const { seeded } = await renderAt(
@@ -711,7 +712,7 @@ describe("a Team's approved Entries", () => {
     );
 
     const rows = await approvedRows();
-    expect(rows.map((row) => row.getAttribute("aria-label"))).toEqual(["Regular"]);
+    expect(rows.map(titleOf)).toEqual(["Regular"]);
     const row = within(rows[0]!);
     expect(row.getByText("Mar 10, 2026, 10:00 AM")).toBeTruthy();
     expect(row.getByText("Mia Costa")).toBeTruthy();
@@ -734,9 +735,7 @@ describe("a Team's approved Entries", () => {
       },
     );
 
-    expect((await approvedRows()).map((row) => row.getAttribute("aria-label"))).toEqual([
-      "Regular",
-    ]);
+    expect((await approvedRows()).map(titleOf)).toEqual(["Regular"]);
     const headings = main()
       .getAllByRole("heading", { level: 2 })
       .map((heading) => heading.textContent);
@@ -760,7 +759,11 @@ describe("a Team's approved Entries", () => {
       seed: seeding(),
     });
 
-    expect(await (await mainSoon()).findByText("No approved entries yet")).toBeTruthy();
+    expect(
+      await (
+        await mainSoon()
+      ).findByText("No approved entries yet. Entries show up here once a Reviewer approves them."),
+    ).toBeTruthy();
     expect(main().queryByRole("list", { name: "Approved entries" })).toBeNull();
   });
 
@@ -776,7 +779,9 @@ describe("a Team's approved Entries", () => {
     fireEvent.click(section.getByRole("button", { name: "Show more" }));
 
     await waitFor(() =>
-      expect(section.getAllByRole("listitem", { name: "Regular" })).toHaveLength(PAGE + 1),
+      expect(
+        within(section.getByRole("list", { name: "Approved entries" })).getAllByRole("listitem"),
+      ).toHaveLength(PAGE + 1),
     );
     expect(main().getByText("Jan 2, 2026, 10:00 AM")).toBeTruthy();
     expect(section.queryByRole("button", { name: "Show more" })).toBeNull();

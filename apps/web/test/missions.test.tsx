@@ -4,7 +4,7 @@ import type { Doc, Id } from "@urban-legends/backend/dataModel";
 import type { TestBackend } from "@urban-legends/backend/testing";
 import { toast } from "sonner";
 import { afterEach, describe, expect, test, vi } from "vitest";
-import { checkedOf } from "./controls";
+import { checkedOf, chooseOption } from "./controls";
 import { renderAt } from "./renderAt";
 import { seedFixtures, seedTeam, seedUser } from "./seed";
 
@@ -131,10 +131,15 @@ async function mainHeading(name: string) {
   return main().getByRole("heading", { level: 1, name });
 }
 
-/** The list's rows by title, in order. */
+/** The list's rows, in order. */
 async function missionRows() {
   const list = await (await mainSoon()).findByRole("list", { name: "Missions" });
   return within(list).getAllByRole("listitem");
+}
+/** A row's title: its first link, the Mission's name. */
+const titleOf = (row: HTMLElement) => within(row).getAllByRole("link")[0]!.textContent;
+async function rowTitled(title: string) {
+  return within((await missionRows()).find((row) => titleOf(row) === title)!);
 }
 
 describe("the Missions list", () => {
@@ -148,6 +153,7 @@ describe("the Missions list", () => {
     await seedClaim(t, world, completed, { status: "approved" });
     await seedMission(t, world, "Three times", { maxCompletionsPerTeam: 3 });
     await seedMission(t, world, "Hidden draft", { status: "draft" });
+    await seedMission(t, world, "Closed one", { status: "closed" });
     return world;
   }
 
@@ -155,19 +161,17 @@ describe("the Missions list", () => {
     await renderAt(({ c2026 }: World) => `/c/${c2026}/missions`, { seed: seedStates });
 
     expect(await mainHeading("Missions")).toBeTruthy();
-    await waitFor(async () => expect(await missionRows()).toHaveLength(5));
-    const rows = await missionRows();
-    const titles = rows.map((row) => row.getAttribute("aria-label"));
+    await waitFor(async () => expect(await missionRows()).toHaveLength(6));
+    const titles = (await missionRows()).map(titleOf);
     expect(titles).not.toContain("Hidden draft");
     expect(titles).toContain("Climb every stair in the old town");
 
-    const claimable = within(
-      rows.find((row) => row.getAttribute("aria-label") === "Claimable one")!,
-    );
+    const claimable = await rowTitled("Claimable one");
     expect(claimable.getByRole("link", { name: "Claimable one" })).toBeTruthy();
     expect(claimable.getByText("30 points")).toBeTruthy();
     expect(claimable.getByText("Mar 12, 2026, 10:00 AM – Mar 12, 2026, 6:00 PM")).toBeTruthy();
     expect(claimable.queryByText("Claimable")).toBeNull();
+    expect((await rowTitled("Closed one")).getByText("Closed")).toBeTruthy();
     expect(main().getByText("Times in Europe/Lisbon")).toBeTruthy();
   });
 
@@ -176,21 +180,48 @@ describe("the Missions list", () => {
       as: MEMBER,
       seed: seedStates,
     });
-    await waitFor(async () => expect(await missionRows()).toHaveLength(5));
+    await waitFor(async () => expect(await missionRows()).toHaveLength(6));
 
-    const state = async (title: string) => {
-      const row = (await missionRows()).find((li) => li.getAttribute("aria-label") === title)!;
-      return within(row).getByTestId("claim-state").textContent;
-    };
-    expect(await state("Claimable one")).toBe("Claimable");
-    expect(await state("Pending one")).toBe("Pending");
-    expect(await state("Completed one")).toBe("Completed");
-    expect(await state("Three times")).toBe("3 left");
+    expect((await rowTitled("Claimable one")).getByText("Claimable")).toBeTruthy();
+    expect((await rowTitled("Pending one")).getByText("Pending")).toBeTruthy();
+    expect((await rowTitled("Completed one")).getByText("Completed")).toBeTruthy();
+    expect((await rowTitled("Three times")).getByText("3 left")).toBeTruthy();
     // Night Owls completed the fixture's Mission, not Alpha.
-    expect(await state("Climb every stair in the old town")).toBe("Claimable");
+    expect(
+      (await rowTitled("Climb every stair in the old town")).getByText("Claimable"),
+    ).toBeTruthy();
 
     const link = within((await missionRows())[0]!).getAllByRole("link")[0]!;
     expect(link.getAttribute("href")).toMatch(new RegExp(`^/c/${seeded.c2026}/missions/`));
+  });
+
+  test("a Show filter narrows the list to open or closed Missions", async () => {
+    await renderAt(({ c2026 }: World) => `/c/${c2026}/missions`, { seed: seedStates });
+    await waitFor(async () => expect(await missionRows()).toHaveLength(6));
+    const show = main().getByRole("combobox", { name: "Show" });
+
+    await chooseOption(show, "Closed");
+    await waitFor(async () => expect((await missionRows()).map(titleOf)).toEqual(["Closed one"]));
+
+    await chooseOption(show, "Open");
+    await waitFor(async () => expect(await missionRows()).toHaveLength(5));
+    expect((await missionRows()).map(titleOf)).not.toContain("Closed one");
+  });
+
+  test("filtered to nothing, one sentence and a way back to every Mission", async () => {
+    await renderAt(({ c2026 }: World) => `/c/${c2026}/missions`, {
+      seed: async (t) => {
+        const world = await seedWorld(t);
+        await seedMission(t, world, "Open one");
+        return world;
+      },
+    });
+    await waitFor(async () => expect(await missionRows()).toHaveLength(2));
+    await chooseOption(main().getByRole("combobox", { name: "Show" }), "Closed");
+    expect(await main().findByText("No missions match this filter.")).toBeTruthy();
+
+    fireEvent.click(main().getByRole("button", { name: "Show all missions" }));
+    await waitFor(async () => expect(await missionRows()).toHaveLength(2));
   });
 });
 

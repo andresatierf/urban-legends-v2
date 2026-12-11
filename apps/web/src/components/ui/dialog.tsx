@@ -63,8 +63,9 @@ function useDismissal(open: boolean, onOpenChange: (open: boolean) => void) {
 
 /**
  * A titled modal: a form dialog (its first field takes focus) or a viewer.
- * `trigger` adds the button that opens it; without one the caller opens it
- * through `open`. Base UI mounts the popup only while it is open, so a form
+ * `trigger` adds the button that opens it, styled by `triggerStyle` and named
+ * by `triggerName` when its visible label leans on its row (a ListRow's inline
+ * action); without one the caller opens it through `open`. Base UI mounts the popup only while it is open, so a form
  * inside starts afresh every time.
  */
 export function Dialog({
@@ -73,6 +74,8 @@ export function Dialog({
   title,
   description,
   trigger,
+  triggerStyle,
+  triggerName,
   size = "md",
   children,
 }: {
@@ -81,6 +84,8 @@ export function Dialog({
   title: ReactNode;
   description?: ReactNode;
   trigger?: string;
+  triggerStyle?: Parameters<typeof buttonVariants>[0];
+  triggerName?: string;
   size?: keyof typeof widths;
   children: ReactNode;
 }) {
@@ -89,7 +94,9 @@ export function Dialog({
   return (
     <BaseDialog.Root open={open} onOpenChange={dismissal.onOpenChange}>
       {trigger !== undefined && (
-        <BaseDialog.Trigger className={buttonVariants()}>{trigger}</BaseDialog.Trigger>
+        <BaseDialog.Trigger aria-label={triggerName} className={buttonVariants(triggerStyle)}>
+          {trigger}
+        </BaseDialog.Trigger>
       )}
       <BaseDialog.Portal>
         <BaseDialog.Backdrop className={overlayBackdrop} />

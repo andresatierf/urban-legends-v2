@@ -4,7 +4,9 @@ import type { Doc, Id } from "@urban-legends/backend/dataModel";
 import { m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { useId, useState } from "react";
+import { useState } from "react";
+import { ListRow, RowList, RowSection } from "~/components/ListRow";
+import { PageHeader } from "~/components/PageHeader";
 import { EmptyState, LoadingView } from "~/components/states";
 import { Button } from "~/components/ui/button";
 import { Field } from "~/components/ui/field";
@@ -28,10 +30,6 @@ const ROLE_NAME: Record<Role, () => string> = {
 };
 const ROLES = Object.keys(ROLE_NAME) as Role[];
 
-const sectionHeading = "text-title font-semibold";
-const row =
-  "flex flex-wrap items-center justify-between gap-3 rounded-sm p-3 ring-1 ring-foreground/10";
-
 // Nothing checks the status: roles stay editable once a Competition has ended.
 // Every control reads the live list, so a refused write snaps it back by itself;
 // the refusal is an alert at the top of its section, which takes focus.
@@ -41,7 +39,7 @@ function Roles() {
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 p-6">
-      <h1 className="text-heading font-semibold tracking-tight">{m["section.roles"]()}</h1>
+      <PageHeader title={m["section.roles"]()} />
       <Holders competitionId={competition._id} holders={holders} />
       <AddPerson competitionId={competition._id} holders={holders} />
     </div>
@@ -57,7 +55,6 @@ function Holders({
 }) {
   const set = useMutation(api.competitionRoles.set);
   const revoke = useMutation(api.competitionRoles.revoke);
-  const headingId = useId();
   const { refused, refuse, clear } = useRefusal();
   const write = (written: Promise<unknown>) => {
     clear();
@@ -65,38 +62,41 @@ function Holders({
   };
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3">
-      <h2 id={headingId} className={sectionHeading}>
-        {m["roles.holders"]()}
-      </h2>
+    <RowSection title={m["roles.holders"]()}>
       <InlineAlert focus={refused}>{refused?.text}</InlineAlert>
       {holders === undefined ? (
         <LoadingView />
       ) : holders.length === 0 ? (
-        <EmptyState title={m["roles.emptyTitle"]()} body={m["roles.emptyBody"]()} />
+        <EmptyState sentence={m["roles.none"]()} />
       ) : (
-        <ul aria-labelledby={headingId} className="flex flex-col gap-2">
+        <RowList label={m["roles.holders"]()}>
           {holders.map((holder) => (
-            <li key={holder.userId} role="group" aria-label={holder.displayName} className={row}>
-              <Person person={holder} />
-              <div className="flex items-center gap-2">
-                <RoleSelect
-                  label={m["roles.role"]()}
-                  value={holder.role}
-                  onChange={(role) => write(set({ competitionId, userId: holder.userId, role }))}
-                />
-                <Button
-                  variant="outline"
-                  onClick={() => write(revoke({ competitionId, userId: holder.userId }))}
-                >
-                  {m["roles.revoke"]()}
-                </Button>
-              </div>
-            </li>
+            <ListRow
+              key={holder.userId}
+              title={<UserIdentity user={holder} />}
+              meta={holder.email !== undefined && <span className="break-all">{holder.email}</span>}
+              actions={
+                <>
+                  <RoleSelect
+                    label={m["roles.roleFor"]({ name: holder.displayName })}
+                    value={holder.role}
+                    onChange={(role) => write(set({ competitionId, userId: holder.userId, role }))}
+                  />
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    aria-label={m["roles.revokeFrom"]({ name: holder.displayName })}
+                    onClick={() => write(revoke({ competitionId, userId: holder.userId }))}
+                  >
+                    {m["roles.revoke"]()}
+                  </Button>
+                </>
+              }
+            />
           ))}
-        </ul>
+        </RowList>
       )}
-    </section>
+    </RowSection>
   );
 }
 
@@ -116,7 +116,6 @@ function AddPerson({
     api.competitionRoles.searchUsers,
     query.trim() === "" ? "skip" : { competitionId, query },
   );
-  const headingId = useId();
   const { refused, refuse, clear } = useRefusal();
 
   const held = new Set(holders?.map((holder) => holder.userId));
@@ -130,10 +129,7 @@ function AddPerson({
   };
 
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-3">
-      <h2 id={headingId} className={sectionHeading}>
-        {m["roles.addPerson"]()}
-      </h2>
+    <RowSection title={m["roles.addPerson"]()}>
       <InlineAlert focus={refused}>{refused?.text}</InlineAlert>
       <div className="flex flex-wrap items-end gap-3">
         <Field label={m["users.search"]()} className="flex-1">
@@ -142,28 +138,30 @@ function AddPerson({
         <RoleSelect label={m["roles.grantAs"]()} value={role} onChange={setRole} showLabel />
       </div>
       {results !== undefined && results.length === 0 && (
-        <p className="text-body text-muted-foreground">{m["users.noMatches"]()}</p>
+        <EmptyState sentence={m["users.noMatches"]()} />
       )}
-      <ul aria-label={m["roles.results"]()} className="flex flex-col gap-2">
-        {results?.map((user) => (
-          <li key={user.userId} role="group" aria-label={user.displayName} className={row}>
-            <Person person={user} />
-            <Button onClick={() => add(user.userId)}>{m["roles.add"]()}</Button>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
-function Person({ person }: { person: { displayName: string; email?: string } }) {
-  return (
-    <div className="flex min-w-0 flex-col gap-1">
-      <UserIdentity user={person} />
-      {person.email !== undefined && (
-        <p className="truncate text-body text-muted-foreground">{person.email}</p>
+      {results !== undefined && results.length > 0 && (
+        <RowList label={m["roles.results"]()}>
+          {results.map((user) => (
+            <ListRow
+              key={user.userId}
+              title={<UserIdentity user={user} />}
+              meta={user.email !== undefined && <span className="break-all">{user.email}</span>}
+              actions={
+                <Button
+                  variant="outline"
+                  size="sm"
+                  aria-label={m["roles.addNamed"]({ name: user.displayName })}
+                  onClick={() => add(user.userId)}
+                >
+                  {m["roles.add"]()}
+                </Button>
+              }
+            />
+          ))}
+        </RowList>
       )}
-    </div>
+    </RowSection>
   );
 }
 

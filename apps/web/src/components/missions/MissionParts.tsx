@@ -9,17 +9,17 @@ export function pendingText(count: number): string {
   return count === 0 ? m["mission.noPendingClaims"]() : m["mission.pendingClaims"]({ count });
 }
 
-/** Points, the window in the Competition's zone and the completion limit, on one line. */
+/** Points, the window in the Competition's zone and the completion limit, for a row's meta line. */
 export function MissionFacts({ mission, timeZone }: { mission: MissionDraft; timeZone: string }) {
   const limit = mission.maxCompletionsPerTeam;
   return (
-    <span className="flex flex-wrap gap-x-3 text-body text-muted-foreground">
-      <span>{m["mission.points"]({ count: mission.points })}</span>
+    <>
+      <span className="tabular-nums">{m["mission.points"]({ count: mission.points })}</span>
       <MissionWindow startsAt={mission.startsAt} endsAt={mission.endsAt} timeZone={timeZone} />
       <span>
         {limit === null ? m["mission.unlimited"]() : m["mission.limit"]({ count: limit })}
       </span>
-    </span>
+    </>
   );
 }
 

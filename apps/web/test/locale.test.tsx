@@ -91,7 +91,7 @@ test("choosing Português on the profile saves it on the User before the page re
 test("signed out, the header and the rail offer a language toggle, which switches the page", async () => {
   await renderAt("/");
 
-  const banner = await screen.findByRole("banner");
+  const banner = (await screen.findAllByRole("banner"))[0]!;
   expect(within(banner).getByRole("group", { name: "Language" })).toBeTruthy();
   const sidebar = screen.getByRole("complementary", { name: "Sidebar" });
   expect(within(sidebar).getByRole("group", { name: "Language" })).toBeTruthy();

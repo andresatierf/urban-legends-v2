@@ -47,20 +47,31 @@ function WithRefusal({ refused, children }: { refused: Refused; children: ReactN
   );
 }
 
+/** An inline row action (docs/design/components.md#patterns): `outline`, `sm`. */
+const inRow = { variant: "outline", size: "sm" } as const;
+
 /**
- * A signed-in Spectator's action for one row of the Teams list in registration.
- * A pending invite or request outranks Full, so it stays answerable and
- * cancellable: accepting onto a full Team is the server's call. A closed Team
- * gets nothing more than its JoinPolicy label, which already reads Invite only.
+ * A signed-in Spectator's action for one row of the Teams list in registration,
+ * each button named with the row's Team. A pending invite or request outranks
+ * Full, so it stays answerable and cancellable: accepting onto a full Team is
+ * the server's call. A closed Team gets nothing more than its JoinPolicy label,
+ * which already reads Invite only.
  */
 export function RowAction({ team }: { team: TeamRow }) {
   const { relation } = team;
+  const named = { team: team.name };
   if (relation === undefined || relation.kind === "member") return null;
   if (relation.kind === "invited") {
     return (
       <div className="flex items-center gap-2">
         <span className={note}>{m["teams.invited"]()}</span>
-        <InviteAnswer joinRequestId={relation.joinRequestId} />
+        <InviteAnswer
+          joinRequestId={relation.joinRequestId}
+          names={{
+            accept: m["teams.acceptInvite"](named),
+            reject: m["teams.declineInvite"](named),
+          }}
+        />
       </div>
     );
   }
@@ -68,7 +79,10 @@ export function RowAction({ team }: { team: TeamRow }) {
     return (
       <div className="flex items-center gap-2">
         <span className={note}>{m["teams.requested"]()}</span>
-        <CancelRequest joinRequestId={relation.joinRequestId} />
+        <CancelRequest
+          joinRequestId={relation.joinRequestId}
+          name={m["teams.cancelRequestNamed"](named)}
+        />
       </div>
     );
   }
@@ -78,23 +92,37 @@ export function RowAction({ team }: { team: TeamRow }) {
   return <RequestDialog teamId={team.teamId} name={team.name} />;
 }
 
+/** The accessible names of a row's Accept and Reject, which carry its subject. */
+type AnswerNames = { accept: string; reject: string };
+
 function Answer({
   joinRequestId,
   rejectLabel,
+  names,
 }: {
   joinRequestId: JoinRequestId;
   rejectLabel: string;
+  /** In a row: named by its subject, and `outline` `sm`. */
+  names?: AnswerNames;
 }) {
   const accept = useMutation(api.joinRequests.accept);
   const reject = useMutation(api.joinRequests.reject);
   const [pending, run, refused] = usePendingWrite();
+  const style = names === undefined ? {} : inRow;
   return (
     <WithRefusal refused={refused}>
-      <Button disabled={pending} onClick={() => run(() => accept({ joinRequestId }))}>
+      <Button
+        {...style}
+        aria-label={names?.accept}
+        disabled={pending}
+        onClick={() => run(() => accept({ joinRequestId }))}
+      >
         {m["teams.accept"]()}
       </Button>
       <Button
         variant="outline"
+        size={names === undefined ? "default" : "sm"}
+        aria-label={names?.reject}
         disabled={pending}
         onClick={() => run(() => reject({ joinRequestId }))}
       >
@@ -105,23 +133,61 @@ function Answer({
 }
 
 /** The invitee's answer to a Team's invite: Accept, or Decline, which locks nothing. */
-export function InviteAnswer({ joinRequestId }: { joinRequestId: JoinRequestId }) {
-  return <Answer joinRequestId={joinRequestId} rejectLabel={m["teams.decline"]()} />;
+export function InviteAnswer({
+  joinRequestId,
+  names,
+}: {
+  joinRequestId: JoinRequestId;
+  names?: AnswerNames;
+}) {
+  return (
+    <Answer
+      joinRequestId={joinRequestId}
+      rejectLabel={m["teams.decline"]()}
+      {...(names !== undefined && { names })}
+    />
+  );
 }
 
-/** The Captain's answer to a User's request: Accept, or Reject, which locks them out. */
-export function RequestAnswer({ joinRequestId }: { joinRequestId: JoinRequestId }) {
-  return <Answer joinRequestId={joinRequestId} rejectLabel={m["teams.reject"]()} />;
+/** The Captain's answer to a User's request, in its row: Accept, or Reject, which locks them out. */
+export function RequestAnswer({
+  joinRequestId,
+  from,
+}: {
+  joinRequestId: JoinRequestId;
+  from: string;
+}) {
+  return (
+    <Answer
+      joinRequestId={joinRequestId}
+      rejectLabel={m["teams.reject"]()}
+      names={{
+        accept: m["teams.acceptRequestFrom"]({ name: from }),
+        reject: m["teams.rejectRequestFrom"]({ name: from }),
+      }}
+    />
+  );
 }
 
-/** Withdraws a pending JoinRequest by the side that sent it: a User's request or a Team's invite. */
-export function CancelRequest({ joinRequestId }: { joinRequestId: JoinRequestId }) {
+/**
+ * Withdraws a pending JoinRequest by the side that sent it: a User's request
+ * or a Team's invite. In a row, `name` names it with the row's subject.
+ */
+export function CancelRequest({
+  joinRequestId,
+  name,
+}: {
+  joinRequestId: JoinRequestId;
+  name?: string;
+}) {
   const cancel = useMutation(api.joinRequests.cancel);
   const [pending, run, refused] = usePendingWrite();
   return (
     <WithRefusal refused={refused}>
       <Button
         variant="outline"
+        size={name === undefined ? "default" : "sm"}
+        aria-label={name}
         disabled={pending}
         onClick={() => run(() => cancel({ joinRequestId }))}
       >
@@ -168,6 +234,8 @@ function RequestDialog({ teamId, name }: { teamId: Id<"teams">; name: string }) 
   return (
     <Dialog
       trigger={m["teams.request"]()}
+      triggerStyle={inRow}
+      triggerName={m["teams.requestToJoinNamed"]({ team: name })}
       title={m["teams.requestTitle"]({ name })}
       open={open}
       onOpenChange={setOpen}
