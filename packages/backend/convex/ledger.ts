@@ -499,7 +499,13 @@ export const listForCompetition = query({
     limit: v.number(),
     teamId: v.optional(v.id("teams")),
     sourceKind: v.optional(
-      v.union(v.literal("entry"), v.literal("missionClaim"), v.literal("adjustment")),
+      v.union(
+        v.literal("entry"),
+        v.literal("missionClaim"),
+        v.literal("adjustment"),
+        // Every Reversal, whatever it reverses.
+        v.literal("reversal"),
+      ),
     ),
   },
   handler: async (
@@ -519,7 +525,11 @@ export const listForCompetition = query({
         )
         .collect()
     )
-      .filter((row) => sourceKind === undefined || row.source.kind === sourceKind)
+      .filter((row) =>
+        sourceKind === "reversal"
+          ? row.reversalOf !== undefined
+          : sourceKind === undefined || row.source.kind === sourceKind,
+      )
       .sort((a, b) => b._creationTime - a._creationTime);
     return {
       rows: await Promise.all(

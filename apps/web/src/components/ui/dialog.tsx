@@ -19,26 +19,46 @@ export const dialogDescription = "text-body text-muted-foreground";
 
 /**
  * Where focus goes when an overlay closes: back to what had it when the overlay
- * opened, or, once that is gone (a removed row, a step that moved on), the
- * page `h1`. Never `<body>`. Pass the result as the popup's `finalFocus`.
+ * opened; once that is gone but its list row stays (a row action the write
+ * used up), that row's first control, or the row itself; once the row is gone
+ * too (a removed row, a step that moved on), the page `h1`. Never `<body>`.
+ * Pass the result as the popup's `finalFocus`.
  */
 export function useReturnFocus(open: boolean) {
-  const [opener, setOpener] = useState<Element | null>(null);
+  const [opener, setOpener] = useState<{ element: Element | null; row: HTMLElement | null }>({
+    element: null,
+    row: null,
+  });
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
     // Read while rendering the open state, before the popup moves focus into itself.
-    if (open) setOpener(document.activeElement);
+    if (open) {
+      const element = document.activeElement;
+      setOpener({ element, row: element?.closest("li") ?? null });
+    }
   }
   return (): HTMLElement | boolean => {
-    if (opener instanceof HTMLElement && opener.isConnected && opener !== document.body) {
-      return opener;
+    const { element } = opener;
+    if (element instanceof HTMLElement && element.isConnected && element !== document.body) {
+      return element;
     }
+    const row = survivingRow(opener.row);
+    if (row !== null) return row;
     const heading = document.querySelector<HTMLElement>("main h1");
     if (heading === null) return true;
     heading.tabIndex = -1;
     return heading;
   };
+}
+
+// The opener's list row while it is still on the page: its first control, else the row.
+function survivingRow(row: HTMLElement | null): HTMLElement | null {
+  if (row === null || !row.isConnected) return null;
+  const control = row.querySelector<HTMLElement>("a[href], button:not([disabled])");
+  if (control !== null) return control;
+  row.tabIndex = -1;
+  return row;
 }
 
 /**

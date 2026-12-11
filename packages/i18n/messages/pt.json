@@ -765,6 +765,15 @@
   "ledger.reverseTitle": "Reverter este ajuste?",
   "ledger.reverseBody": "Uma reversão anula os seus pontos. Indica o motivo.",
   "ledger.ended": "Esta competição terminou, por isso o seu registo de pontos já não pode mudar.",
+  "ledger.sourceEntries": "Registos",
+  "ledger.sourceMissions": "Missões",
+  "ledger.sourceAdjustments": "Ajustes",
+  "ledger.sourceReversals": "Reversões",
+  "ledger.today": "Hoje",
+  "ledger.yesterday": "Ontem",
+  "ledger.dayNet": "Saldo {amount}",
+  "ledger.noMatchTitle": "Nada corresponde",
+  "ledger.noMatchBody": "Nenhuma linha do registo de pontos corresponde a estes filtros.",
   "mission.points": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],
