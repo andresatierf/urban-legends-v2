@@ -3,7 +3,7 @@ import type { Id } from "@urban-legends/backend/dataModel";
 import { JOIN_MESSAGE_MAX } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useMutation } from "convex/react";
-import { useState } from "react";
+import { type RefObject, useState } from "react";
 import { Text, TextInput, View } from "react-native";
 import { Button } from "../components/Button";
 import { InlineAlert, useInlineRefusal } from "../components/InlineAlert";
@@ -129,10 +129,12 @@ export function RequestedActions({
 export function RequestSheet({
   teamId,
   teamName,
+  trigger,
   onClose,
 }: {
   teamId: Id<"teams">;
   teamName: string;
+  trigger: RefObject<View | null>;
   onClose: () => void;
 }) {
   const request = useMutation(api.joinRequests.request);
@@ -145,7 +147,11 @@ export function RequestSheet({
   };
 
   return (
-    <Sheet title={m["teams.requestSheetTitle"]({ team: teamName })} onClose={onClose}>
+    <Sheet
+      title={m["teams.requestSheetTitle"]({ team: teamName })}
+      trigger={trigger}
+      onClose={onClose}
+    >
       <MessageInput value={message} onChangeText={setMessage} />
       <Button
         label={m["teams.sendRequest"]()}
@@ -169,7 +175,7 @@ export function MessageInput({
     <View className="gap-2">
       <Text className="font-sans font-semibold text-foreground">{m["teams.messageLabel"]()}</Text>
       <TextInput
-        accessibilityLabel={m["teams.messageLabel"]()}
+        aria-label={m["teams.messageLabel"]()}
         value={value}
         onChangeText={onChangeText}
         maxLength={JOIN_MESSAGE_MAX}

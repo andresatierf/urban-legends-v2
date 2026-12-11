@@ -1,6 +1,7 @@
 import { expect, jest, test } from "@jest/globals";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
-import { AccessibilityInfo } from "react-native";
+import { createRef } from "react";
+import { AccessibilityInfo, View } from "react-native";
 import { expectAnnounced, expectDisabledWithReason, expectTarget } from "./a11y";
 import { announce } from "../src/a11y/announce";
 import { Badge } from "../src/components/Badge";
@@ -8,6 +9,7 @@ import { Button, ButtonLink } from "../src/components/Button";
 import { Field, FieldButton } from "../src/components/Field";
 import { InlineAlert } from "../src/components/InlineAlert";
 import { Loading } from "../src/components/Loading";
+import { Sheet } from "../src/components/Sheet";
 import { TextLink } from "../src/components/TextLink";
 
 test("announce() speaks its message on both platforms", () => {
@@ -153,4 +155,30 @@ test("a Badge shows its status as text, in its tone", () => {
   render(<Badge tone="success" label="Active" />);
 
   expect(screen.getByText("Active").props.className).toContain("text-success");
+});
+
+test("a Sheet focuses its title on open and returns focus to its trigger on close", () => {
+  const focus = jest
+    .spyOn(AccessibilityInfo, "sendAccessibilityEvent")
+    .mockImplementation(() => {});
+  focus.mockClear();
+  const trigger = createRef<View>();
+  const screenWith = (open: boolean) => (
+    <>
+      <View ref={trigger} accessible />
+      {open && (
+        <Sheet title="Show" trigger={trigger} onClose={() => {}}>
+          <View />
+        </Sheet>
+      )}
+    </>
+  );
+  const { rerender } = render(screenWith(true));
+  expect(focus).toHaveBeenCalledTimes(1);
+  expect(focus.mock.calls[0]![0]).not.toBe(trigger.current);
+
+  rerender(screenWith(false));
+
+  expect(focus).toHaveBeenLastCalledWith(trigger.current, "focus");
+  focus.mockRestore();
 });

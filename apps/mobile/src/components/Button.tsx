@@ -1,4 +1,5 @@
 import { type Href, Link } from "expo-router";
+import type { Ref } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 
 // docs/design/components.md#button: six variants, one size (min-h-12, 48pt). The
@@ -47,6 +48,7 @@ const label = (variant: ButtonVariant) =>
  * In a row, `accessibleName` names it by the row's subject behind a short label.
  */
 export function Button({
+  ref,
   label: text,
   accessibleName = text,
   onPress,
@@ -54,6 +56,8 @@ export function Button({
   pending = false,
   disabledReason,
 }: {
+  /** For a Sheet's `trigger`: where focus returns when the Sheet it opens closes. */
+  ref?: Ref<View>;
   label: string;
   accessibleName?: string;
   onPress: () => void;
@@ -64,6 +68,7 @@ export function Button({
   const inert = disabledReason !== undefined;
   const button = (
     <Pressable
+      ref={ref}
       role="button"
       aria-label={accessibleName}
       aria-busy={pending}

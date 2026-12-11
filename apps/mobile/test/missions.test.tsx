@@ -187,6 +187,8 @@ test("the Show filter opens a sheet of radios that narrows the list and announce
   fireEvent.press(filter);
 
   expect(await screen.findByRole("heading", { name: "Show" })).toBeTruthy();
+  // The Sheet's title names the radios: "Show" is on the trigger and the title, not a third time.
+  expect(screen.getAllByText("Show")).toHaveLength(2);
   expect(
     screen.getByRole("button", { name: "Show, All missions" }).props.accessibilityState,
   ).toMatchObject({ expanded: true });

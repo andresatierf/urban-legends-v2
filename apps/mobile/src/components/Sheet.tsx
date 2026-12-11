@@ -1,5 +1,5 @@
 import { m } from "@urban-legends/i18n";
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, type RefObject, useEffect, useRef } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
@@ -19,7 +19,8 @@ const KEYBOARD_BEHAVIOR = Platform.OS === "ios" ? "padding" : undefined;
 /**
  * A card over the bottom of the screen for a single decision or a dialog-sized
  * form (docs/design/components.md#overlays). It is an RN `Modal`, so the screen
- * reader stays inside it; its title takes focus on open. It scrolls within a
+ * reader stays inside it; its title takes focus on open, and focus goes back to
+ * its `trigger` on close (docs/design/enforcement.md#mobile-on-device-pass). It scrolls within a
  * max height and rises with the keyboard. It slides, or fades under Reduce
  * Motion. The parent mounts it only while open, and `onClose` runs on Cancel,
  * the scrim and Android's back button. Cancel comes after `children`, and
@@ -28,18 +29,26 @@ const KEYBOARD_BEHAVIOR = Platform.OS === "ios" ? "padding" : undefined;
  */
 export function Sheet({
   title,
+  trigger,
   onClose,
   children,
   actions,
 }: {
   title: string;
+  /** What opened the Sheet; screen-reader focus returns to it when the Sheet closes. */
+  trigger?: RefObject<View | null>;
   onClose: () => void;
   children: ReactNode;
   actions?: ReactNode;
 }) {
   const titleRef = useRef<View>(null);
   const reduceMotion = useReduceMotion();
-  useEffect(() => focusAccessibility(titleRef), []);
+  useEffect(() => {
+    focusAccessibility(titleRef);
+    return () => {
+      if (trigger !== undefined) focusAccessibility(trigger);
+    };
+  }, [trigger]);
 
   return (
     <Modal

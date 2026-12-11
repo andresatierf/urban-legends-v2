@@ -3,7 +3,7 @@ import type { Id } from "@urban-legends/backend/dataModel";
 import { m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { type ReactNode, useState } from "react";
+import { type ReactNode, type RefObject, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
 import { Button } from "../components/Button";
 import { Section } from "../components/DetailScreen";
@@ -27,6 +27,7 @@ type Run = (write: () => Promise<unknown>) => Promise<boolean>;
 export function CaptainJoinRequests({ teamId }: { teamId: Id<"teams"> }) {
   const pending = useQuery(api.teams.requests, { teamId });
   const [inviting, setInviting] = useState(false);
+  const opener = useRef<View>(null);
   const requests = useInlineRefusal();
   const invites = useInlineRefusal();
 
@@ -65,9 +66,12 @@ export function CaptainJoinRequests({ teamId }: { teamId: Id<"teams"> }) {
       <Button
         label={m["teams.sendInvite"]()}
         variant="secondary"
+        ref={opener}
         onPress={() => setInviting(true)}
       />
-      {inviting && <InviteSheet teamId={teamId} onClose={() => setInviting(false)} />}
+      {inviting && (
+        <InviteSheet teamId={teamId} trigger={opener} onClose={() => setInviting(false)} />
+      )}
     </>
   );
 }
@@ -196,7 +200,15 @@ function Invitees({
 }
 
 /** Finds someone to invite, picked from the search results; closes once the invite lands. */
-function InviteSheet({ teamId, onClose }: { teamId: Id<"teams">; onClose: () => void }) {
+function InviteSheet({
+  teamId,
+  trigger,
+  onClose,
+}: {
+  teamId: Id<"teams">;
+  trigger: RefObject<View | null>;
+  onClose: () => void;
+}) {
   const invite = useMutation(api.joinRequests.invite);
   const refusal = useInlineRefusal();
   const [query, setQuery] = useState("");
@@ -218,7 +230,7 @@ function InviteSheet({ teamId, onClose }: { teamId: Id<"teams">; onClose: () => 
   };
 
   return (
-    <Sheet title={m["teams.sendInvite"]()} onClose={onClose}>
+    <Sheet title={m["teams.sendInvite"]()} trigger={trigger} onClose={onClose}>
       <InlineAlert message={refusal.message} />
       <Field
         label={m["teams.inviteSearch"]()}

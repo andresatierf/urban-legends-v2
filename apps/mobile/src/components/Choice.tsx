@@ -29,11 +29,14 @@ export function RadioGroup<T extends string>({
   pending = false,
   error,
   heading = false,
+  hideLabel = false,
   before,
   children,
 }: {
   label: string;
   heading?: boolean;
+  /** The group is named by what holds it (a Sheet's title): `label` names it but is not shown. */
+  hideLabel?: boolean;
   before?: ReactNode;
   options: Option<T>[];
   value: T | undefined;
@@ -44,7 +47,7 @@ export function RadioGroup<T extends string>({
 }) {
   return (
     <View role="radiogroup" aria-label={label} className="gap-1">
-      {heading ? (
+      {hideLabel ? null : heading ? (
         <Text role="heading" className="font-sans text-title font-semibold text-foreground">
           {label}
         </Text>

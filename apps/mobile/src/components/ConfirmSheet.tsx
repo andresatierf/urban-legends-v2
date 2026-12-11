@@ -1,3 +1,4 @@
+import type { ComponentProps } from "react";
 import { Text } from "react-native";
 import { Button } from "./Button";
 import { InlineAlert, useInlineRefusal } from "./InlineAlert";
@@ -10,6 +11,7 @@ import { Sheet } from "./Sheet";
  */
 export function ConfirmSheet({
   title,
+  trigger,
   body,
   confirmLabel,
   onConfirm,
@@ -17,6 +19,7 @@ export function ConfirmSheet({
   describeRefusal,
 }: {
   title: string;
+  trigger?: ComponentProps<typeof Sheet>["trigger"];
   body: string;
   confirmLabel: string;
   onConfirm: () => Promise<unknown>;
@@ -32,6 +35,7 @@ export function ConfirmSheet({
   return (
     <Sheet
       title={title}
+      trigger={trigger}
       onClose={onClose}
       actions={
         <>

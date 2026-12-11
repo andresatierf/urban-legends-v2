@@ -146,6 +146,7 @@ function EditForm({ entry, options, team }: { entry: Entry; options: Options; te
 function RosterRow({ entry, participation }: { entry: Entry; participation: Participation }) {
   const removeMember = useMutation(api.entries.removeMember);
   const [confirming, setConfirming] = useState(false);
+  const opener = useRef<View>(null);
   const name = displayName(participation.user);
 
   return (
@@ -155,11 +156,13 @@ function RosterRow({ entry, participation }: { entry: Entry; participation: Part
         <Button
           label={m["entry.removeMember"]({ name })}
           variant="destructive-outline"
+          ref={opener}
           onPress={() => setConfirming(true)}
         />
       )}
       {confirming && (
         <ConfirmSheet
+          trigger={opener}
           title={m["entry.removeMemberTitle"]({ name })}
           body={m["entry.removeMemberBody"]()}
           confirmLabel={m["entry.removeMemberConfirm"]()}
