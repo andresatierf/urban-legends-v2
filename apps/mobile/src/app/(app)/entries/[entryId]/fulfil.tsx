@@ -4,17 +4,16 @@ import { m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { useRef, useState } from "react";
+import { Text, View } from "react-native";
 import { formatInstant } from "../../../../competition/format";
-import { Button } from "../../../../components/Button";
 import { EmptyState } from "../../../../components/EmptyState";
-import { InlineAlert } from "../../../../components/InlineAlert";
 import { Loading } from "../../../../components/Loading";
-import { EvidencePicker } from "../../../../entries/EvidencePicker";
+import { EvidencePicker, evidenceCountError } from "../../../../entries/EvidencePicker";
 import { uploadAll } from "../../../../entries/uploadAll";
 import { type PickedImage, useUploadImage } from "../../../../entries/uploadImage";
 import { entryRefusalText } from "@urban-legends/domain";
+import { FormActions, FormScreen, FormSection, focusFirstInvalid } from "../../../../forms/Form";
 import { useSession } from "../../../../session/session";
 
 type Entry = FunctionReturnType<typeof api.entries.get>;
@@ -71,17 +70,18 @@ function FulfilForm({
   const fulfil = useMutation(api.entries.fulfil);
   const uploadImage = useUploadImage(entry.competitionId);
   const [images, setImages] = useState<PickedImage[]>([]);
-  const [message, setMessage] = useState<string | undefined>(undefined);
+  const [countError, setCountError] = useState<string | undefined>(undefined);
+  const [refusal, setRefusal] = useState<string | undefined>(undefined);
   const [pending, setPending] = useState(false);
+  const evidenceRef = useRef<View>(null);
   const { min, max } = options.evidencePerParticipation;
   const title = replacing ? m["entry.replaceTitle"]() : m["entry.fulfilTitle"]();
 
   const submit = async () => {
-    if (images.length < min || images.length > max) {
-      setMessage(m["error.invalidEvidenceCount.range"]({ min, max }));
-      return;
-    }
-    setMessage(undefined);
+    const error = evidenceCountError(images.length, { min, max });
+    setCountError(error);
+    setRefusal(undefined);
+    if (focusFirstInvalid([[error, evidenceRef]])) return;
     setPending(true);
     try {
       await fulfil({ entryId: entry.entryId, storageIds: await uploadAll(images, uploadImage) });
@@ -89,7 +89,7 @@ function FulfilForm({
       router.dismissTo({ pathname: "/entries/[entryId]", params: { entryId: entry.entryId } });
     } catch (error) {
       // Fulfil names no member: a Cap is never checked here.
-      setMessage(
+      setRefusal(
         entryRefusalText(error, { timeZone: entry.timezone, memberName: () => undefined }),
       );
       setPending(false);
@@ -97,27 +97,30 @@ function FulfilForm({
   };
 
   return (
-    <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-6 p-6">
+    <FormScreen>
       <View className="gap-1">
-        <Text
-          accessibilityRole="header"
-          className="font-sans text-heading font-semibold text-foreground"
-        >
+        <Text role="heading" className="font-sans text-heading font-semibold text-foreground">
           {title}
         </Text>
-        <Text className="font-sans font-regular text-muted-foreground">
+        <Text className="font-sans text-body font-regular text-muted-foreground">
           {entry.tierLabel} · {formatInstant(entry.occurredAt, entry.timezone)}
         </Text>
       </View>
-      <EvidencePicker images={images} onChange={setImages} max={max} />
-      <View className="gap-2">
-        <Button
-          label={m["entry.submitEvidence"]()}
-          pending={pending}
-          onPress={() => void submit()}
+      <FormSection title={m["form.proof"]()} reason={m["entry.proofReason"]()}>
+        <EvidencePicker
+          ref={evidenceRef}
+          images={images}
+          onChange={setImages}
+          max={max}
+          error={countError}
         />
-        <InlineAlert message={message} />
-      </View>
-    </ScrollView>
+      </FormSection>
+      <FormActions
+        submitLabel={m["entry.submitEvidence"]()}
+        onSubmit={() => void submit()}
+        pending={pending}
+        refusal={refusal}
+      />
+    </FormScreen>
   );
 }

@@ -158,14 +158,21 @@ test("a Team of another Competition is not found on the Team screen", async () =
   expect(await screen.findByRole("header", { name: "Page not found" })).toBeTruthy();
 });
 
-test("Create a Team offers a name and the two join policies, Open by default", async () => {
+test("Create a Team is a sheet with a name and the two join policies, Open by default", async () => {
   const { screen } = await renderAt("/teams/new", {
     as: "user_fresh",
     seed: (t) => seedSpectator(t),
   });
 
-  expect(await screen.findByLabelText("Name")).toBeTruthy();
-  expect(screen.getByRole("radio", { name: /Open/ }).props.accessibilityState).toMatchObject({
+  expect(await screen.findByRole("heading", { name: "New team" })).toBeTruthy();
+  expect(screen.getByLabelText("Name")).toBeTruthy();
+  expect(screen.getByLabelText("Who can join").props.role).toBe("radiogroup");
+  const open = screen.getByRole("radio", { name: "Open" });
+  expectTarget(open);
+  expect(open.props.accessibilityHint).toBe(
+    "Anyone can ask to join, and the Captain accepts or rejects each request.",
+  );
+  expect(open.props.accessibilityState).toMatchObject({
     checked: true,
   });
   expect(screen.getByRole("radio", { name: /Invite only/ }).props.accessibilityState).toMatchObject(
@@ -188,6 +195,9 @@ test.each([
   fireEvent.press(screen.getByRole("button", { name: "Create team" }));
 
   expect(await screen.findByText("A team name needs 1 to 40 characters.")).toBeTruthy();
+  expect(screen.getByLabelText("Name").props.accessibilityHint).toContain(
+    "A team name needs 1 to 40 characters.",
+  );
   const sent = mutation.mock.calls.map(([reference]) => getFunctionName(reference));
   expect(sent).not.toContain(getFunctionName(api.teams.create));
   expect(await act(() => t.run((ctx) => ctx.db.query("teams").collect()))).toHaveLength(2);
@@ -235,7 +245,23 @@ test("creating a Team makes the creator its Captain and opens My Team", async ()
   expect(screen.getPathname()).toBe("/team");
 });
 
-test("a name another Team holds is refused inline under the submit button", async () => {
+test("Cancel closes Create a Team without creating anything", async () => {
+  const { screen, t } = await renderAt("/teams", {
+    as: "user_fresh",
+    seed: (t) => seedSpectator(t),
+  });
+
+  fireEvent.press(await screen.findByRole("link", { name: "Create a Team" }));
+  fireEvent.changeText(await screen.findByLabelText("Name"), "Zebras");
+  const cancel = screen.getByRole("button", { name: "Cancel" });
+  expectTarget(cancel);
+  fireEvent.press(cancel);
+
+  await waitFor(() => expect(screen.getPathname()).toBe("/teams"));
+  expect(await teamsNamed(t, "Zebras")).toHaveLength(0);
+});
+
+test("a name another Team holds is refused inline above the submit button", async () => {
   const { screen } = await renderAt("/teams/new", {
     as: "user_fresh",
     seed: (t) => seedSpectator(t),
@@ -244,7 +270,9 @@ test("a name another Team holds is refused inline under the submit button", asyn
   fireEvent.changeText(await screen.findByLabelText("Name"), "night owls");
   fireEvent.press(screen.getByRole("button", { name: "Create team" }));
 
-  expect(await screen.findByText("That name is already taken.")).toBeTruthy();
+  expect(
+    within(await screen.findByRole("alert")).getByText("That name is already taken."),
+  ).toBeTruthy();
   expect(screen.getPathname()).toBe("/teams/new");
 });
 

@@ -48,8 +48,8 @@ const storedLocale = (t: TestBackend) =>
   // Read outside t.run, which returns undefined as null.
   act(async () => (await t.run((ctx) => ctx.db.query("users").first()))?.locale);
 
-const selected = (element: { props: { accessibilityState?: { selected?: boolean } } }) =>
-  element.props.accessibilityState?.selected === true;
+const checked = (element: { props: { accessibilityState?: { checked?: boolean | "mixed" } } }) =>
+  element.props.accessibilityState?.checked === true;
 
 test("a language picked on Settings applies only once it is saved, and Settings stays open", async () => {
   const { screen, t, releaseMutations } = await renderAt("/settings", {
@@ -58,7 +58,7 @@ test("a language picked on Settings applies only once it is saved, and Settings 
     holdMutations: true,
   });
 
-  fireEvent.press(await screen.findByRole("button", { name: "Português" }));
+  fireEvent.press(await screen.findByRole("radio", { name: "Português" }));
 
   expect(screen.getByText("Language")).toBeTruthy();
   expect(await AsyncStorage.getItem("locale")).toBeNull();
@@ -77,7 +77,7 @@ test("a refused language shows the refusal under the control and leaves the lang
     seed: seedRita("en"),
   });
 
-  const portuguese = await screen.findByRole("button", { name: "Português" });
+  const portuguese = await screen.findByRole("radio", { name: "Português" });
   mutation.mockImplementationOnce(async () => {
     throw new ConvexError({ code: "forbidden" });
   });
@@ -85,8 +85,8 @@ test("a refused language shows the refusal under the control and leaves the lang
 
   expect(await screen.findByText("You're not allowed to do that.")).toBeTruthy();
   expect(screen.getByText("Language")).toBeTruthy();
-  expect(selected(screen.getByRole("button", { name: "English" }))).toBe(true);
-  expect(selected(screen.getByRole("button", { name: "Português" }))).toBe(false);
+  expect(checked(screen.getByRole("radio", { name: "English" }))).toBe(true);
+  expect(checked(screen.getByRole("radio", { name: "Português" }))).toBe(false);
   expect(await storedLocale(t)).toBe("en");
   expect(await AsyncStorage.getItem("locale")).toBeNull();
 });

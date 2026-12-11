@@ -186,7 +186,7 @@ test("the Show filter opens a sheet of radios that narrows the list and announce
   expect(filter.props.accessibilityState).toMatchObject({ expanded: false });
   fireEvent.press(filter);
 
-  expect(await screen.findByRole("header", { name: "Show" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Show" })).toBeTruthy();
   expect(
     screen.getByRole("button", { name: "Show, All missions" }).props.accessibilityState,
   ).toMatchObject({ expanded: true });

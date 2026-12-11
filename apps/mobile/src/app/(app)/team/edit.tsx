@@ -2,65 +2,32 @@ import { api } from "@urban-legends/backend/api";
 import { m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
 import { useRouter } from "expo-router";
-import { useState } from "react";
-import { ScrollView, View } from "react-native";
 import { useCompetition } from "../../../competition/SelectedCompetitionProvider";
 import { teamIdIn } from "../../../competition/standing";
-import { Button } from "../../../components/Button";
-import { InlineAlert, useInlineRefusal } from "../../../components/InlineAlert";
 import { Loading } from "../../../components/Loading";
-import { type JoinPolicy, TeamFields, teamNameValid } from "../../../teams/TeamFields";
-import type { Team } from "../../../teams/TeamDetails";
+import { TeamFormSheet } from "../../../teams/TeamFormSheet";
 
 // Edit Team: the Captain renames the viewer's Team or changes its JoinPolicy.
 // Only a Captain is offered the way here; the server refuses anyone else, and a
-// taken name, inline under Save. Once the write lands the modal pops back to My Team.
+// taken name, inline above Save. The fields are seeded once from the Team as it
+// was on opening, so a live update does not overwrite what the Captain is
+// typing. Once the write lands the sheet pops back to My Team.
 export default function EditTeam() {
   const competition = useCompetition();
   const viewer = useQuery(api.users.viewer, { competitionId: competition._id });
   const teamId = teamIdIn(viewer);
   const team = useQuery(api.teams.get, teamId === undefined ? "skip" : { teamId });
-
-  if (team === undefined) return <Loading />;
-  return <EditTeamForm team={team} />;
-}
-
-// Seeded once from the Team as it was on opening: a live update does not
-// overwrite what the Captain is typing.
-function EditTeamForm({ team }: { team: Team }) {
   const update = useMutation(api.teams.update);
   const router = useRouter();
-  const { message, pending, run } = useInlineRefusal();
-  const [name, setName] = useState(team.name);
-  const [joinPolicy, setJoinPolicy] = useState<JoinPolicy>(team.joinPolicy);
-  const [invalidName, setInvalidName] = useState(false);
 
-  const save = async () => {
-    const trimmed = name.trim();
-    const invalid = !teamNameValid(trimmed);
-    setInvalidName(invalid);
-    if (invalid) return;
-    if (await run(() => update({ teamId: team.teamId, name: trimmed, joinPolicy }))) {
-      router.dismissTo("/team");
-    }
-  };
-
+  if (team === undefined) return <Loading />;
   return (
-    <ScrollView
-      className="flex-1 bg-background"
-      contentContainerClassName="gap-6 p-6"
-      keyboardShouldPersistTaps="handled"
-    >
-      <TeamFields
-        name={name}
-        onChangeName={setName}
-        joinPolicy={joinPolicy}
-        onChangeJoinPolicy={setJoinPolicy}
-      />
-      <View className="gap-2">
-        <Button label={m["teams.save"]()} pending={pending} onPress={() => void save()} />
-        <InlineAlert message={invalidName ? m["error.invalidName"]() : message} />
-      </View>
-    </ScrollView>
+    <TeamFormSheet
+      title={m["teams.edit"]()}
+      submitLabel={m["teams.save"]()}
+      initial={{ name: team.name, joinPolicy: team.joinPolicy }}
+      write={(fields) => update({ teamId: team.teamId, ...fields })}
+      onDone={() => router.dismissTo("/team")}
+    />
   );
 }

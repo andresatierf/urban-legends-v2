@@ -2,7 +2,7 @@ import { m } from "@urban-legends/i18n";
 import { useState } from "react";
 import { announce } from "../a11y/announce";
 import { FieldButton } from "./Field";
-import { RadioGroup } from "./RadioGroup";
+import { RadioGroup } from "./Choice";
 import { Sheet } from "./Sheet";
 
 /**
@@ -17,7 +17,7 @@ export function ListFilter<Value extends string>({
   onChange,
 }: {
   label: string;
-  options: readonly { value: Value; label: string }[];
+  options: { value: Value; label: string }[];
   value: Value;
   onChange: (value: Value) => void;
 }) {

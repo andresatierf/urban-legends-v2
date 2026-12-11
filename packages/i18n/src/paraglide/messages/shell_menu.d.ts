@@ -4,7 +4,7 @@ export type Shell_MenuInputs = {};
 /**
 * | output |
 * | --- |
-* | "Open menu" |
+* | "Menu" |
 *
 * @param {Shell_MenuInputs} inputs
 * @param {{ locale?: "en" | "pt" }} options

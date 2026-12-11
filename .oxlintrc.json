@@ -94,12 +94,15 @@
     // covers apps/web/** and moves into the web override above.
     {
       "files": [
+        "apps/web/src/components/LanguageToggle.tsx",
         "apps/web/src/components/ListRow.tsx",
         "apps/web/src/components/PageHeader.tsx",
         "apps/web/src/components/ShowMore.tsx",
         "apps/web/src/components/StatusLine.tsx",
         "apps/web/src/components/UserIdentity.tsx",
         "apps/web/src/components/ledger/Ledger.tsx",
+        "apps/web/src/components/shell/**",
+        "apps/web/src/components/ui/drawer.tsx",
         "apps/web/src/components/standings/**",
         "apps/web/src/routes/c.$competitionId.index.tsx",
         "apps/web/src/routes/c.$competitionId.standings.tsx",
@@ -124,12 +127,6 @@
       }
     },
     {
-      "files": ["apps/mobile/src/app/(app)/(tabs)/standings.tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off"
-      }
-    },
-    {
       "files": ["apps/mobile/src/app/(app)/(tabs)/team.tsx"],
       "rules": {
         "react/refs": "off"
@@ -142,28 +139,10 @@
       }
     },
     {
-      "files": ["apps/mobile/src/app/(app)/claims/\\[claimId\\]/edit.tsx"],
-      "rules": {
-        "react/refs": "off"
-      }
-    },
-    {
       "files": ["apps/mobile/src/app/(app)/entries/\\[entryId\\].tsx"],
       "rules": {
         "contracts-mobile/no-accessibility-props": "off",
         "react/refs": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/src/app/(app)/entries/\\[entryId\\]/edit.tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/src/app/(app)/entries/\\[entryId\\]/fulfil.tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off"
       }
     },
     {
@@ -174,30 +153,6 @@
     },
     {
       "files": ["apps/mobile/src/app/(app)/missions/\\[missionId\\].tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/src/app/(app)/missions/\\[missionId\\]/claim.tsx"],
-      "rules": {
-        "react/refs": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/src/app/(app)/profile.tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/src/app/(app)/settings.tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/src/app/(app)/teams/new.tsx"],
       "rules": {
         "contracts-mobile/no-accessibility-props": "off"
       }
@@ -216,12 +171,6 @@
     },
     {
       "files": ["apps/mobile/src/components/EmptyState.tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/src/components/Sheet.tsx"],
       "rules": {
         "contracts-mobile/no-accessibility-props": "off"
       }
@@ -251,26 +200,7 @@
       }
     },
     {
-      "files": ["apps/mobile/src/entries/EntryFields.tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off",
-        "react/purity": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/src/entries/EvidencePicker.tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off"
-      }
-    },
-    {
       "files": ["apps/mobile/src/entries/EvidenceThumbnail.tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/src/missions/ClaimForm.tsx"],
       "rules": {
         "contracts-mobile/no-accessibility-props": "off"
       }
@@ -300,25 +230,6 @@
       }
     },
     {
-      "files": ["apps/mobile/src/teams/TeamFields.tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/src/teams/TeamLedger.tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/test/claimForm.test.tsx"],
-      "rules": {
-        "contracts-mobile/no-testid-queries": "off",
-        "eslint/no-unused-vars": "off"
-      }
-    },
-    {
       "files": ["apps/mobile/test/entries.test.tsx"],
       "rules": {
         "contracts-mobile/no-testid-queries": "off"
@@ -337,43 +248,13 @@
       }
     },
     {
-      "files": ["apps/mobile/test/ledger.test.tsx"],
-      "rules": {
-        "contracts-mobile/no-testid-queries": "off"
-      }
-    },
-    {
       "files": ["apps/mobile/test/missions.test.tsx"],
       "rules": {
         "contracts-mobile/no-testid-queries": "off"
       }
     },
     {
-      "files": ["apps/mobile/test/profile.test.tsx"],
-      "rules": {
-        "contracts-mobile/no-testid-queries": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/test/push.test.tsx"],
-      "rules": {
-        "contracts-mobile/no-testid-queries": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/test/recordEntry.test.tsx"],
-      "rules": {
-        "contracts-mobile/no-testid-queries": "off"
-      }
-    },
-    {
       "files": ["apps/mobile/test/roster.test.tsx"],
-      "rules": {
-        "contracts-mobile/no-testid-queries": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/test/standings.test.tsx"],
       "rules": {
         "contracts-mobile/no-testid-queries": "off"
       }
@@ -395,13 +276,6 @@
       "rules": {
         "eslint/no-empty-pattern": "off"
       }
-    },
-    {
-      "files": ["apps/web/src/components/LanguageToggle.tsx"],
-      "rules": {
-        "jsx-a11y/prefer-tag-over-role": "off"
-      },
-      "plugins": ["eslint", "typescript", "unicorn", "oxc", "react", "jsx-a11y"]
     },
     {
       "files": ["apps/web/src/components/configuration/ConfigurationForm.tsx"],

@@ -198,7 +198,7 @@ test("axe: every route and overlay, light and dark, against the baseline", async
   const phone = await rolePage(browser, PLAYER_STATE, PHONE);
   await scan(phone, "/c/:id · captain (phone)", C);
   await scanOpen(phone, "/c/:id · captain (phone) · Drawer", async () => {
-    await phone.getByRole("button", { name: "Open menu" }).click();
+    await phone.getByRole("button", { name: "Menu" }).click();
     return phone.getByRole("dialog");
   });
 

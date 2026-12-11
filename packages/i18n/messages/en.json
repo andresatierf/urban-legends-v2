@@ -104,7 +104,8 @@
   "shell.sidebar": "Sidebar",
   "shell.sections": "Sections",
   "shell.tabs": "Tabs",
-  "shell.menu": "Open menu",
+  "shell.menu": "Menu",
+  "shell.skipToContent": "Skip to content",
   "shell.more": "More",
   "shell.inbox": "Inbox",
   "shell.inboxUnread": "Inbox, {count} unread",
@@ -118,6 +119,7 @@
   "shell.signIn": "Sign in",
   "shell.profile": "Profile",
   "shell.switchCompetition": "Switch competition",
+  "shell.switcherCurrent": "Switch competition, current: {name}",
   "shell.allCompetitions": "All competitions",
   "shell.open": "Open",
   "shell.past": "Past",
@@ -179,7 +181,6 @@
   "common.close": "Close",
   "shell.notifications": "Notifications",
   "shell.settings": "Settings",
-  "shell.menuButton": "Menu",
   "shell.tabPosition": "{label}, tab, {position} of {count}",
   "profile.email": "Email",
   "profile.timezone": "Display timezone",
@@ -994,5 +995,45 @@
   "page.title": "{page} · {competition} · Urban Legends",
   "page.titleNoCompetition": "{page} · Urban Legends",
   "ledger.reverseRow": "Reverse {source}, {amount} for {subject}",
-  "ledger.showMore": "Show more"
+  "ledger.showMore": "Show more",
+  "ledger.today": "Today",
+  "ledger.yesterday": "Yesterday",
+  "ledger.dayNet": "Net {amount}",
+  "standings.lead": "Your team is #{rank}{tie}{behind}.",
+  "standings.leadTiedWith": " (tied with {name})",
+  "standings.leadTiedWithMany": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": " (tied with {count} other team)",
+        "countPlural=other": " (tied with {count} other teams)"
+      }
+    }
+  ],
+  "standings.leadBehind": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": ", {count} point behind {name}",
+        "countPlural=other": ", {count} points behind {name}"
+      }
+    }
+  ],
+  "standings.showInStandings": "Show in standings",
+  "form.what": "What",
+  "form.when": "When",
+  "form.who": "Who",
+  "form.proof": "Proof",
+  "entry.whatReason": "The Tier it counts for, and anything a Reviewer should know.",
+  "entry.whenReason": "The day and time it happened.",
+  "entry.whoReason": "Everyone who took part adds their own evidence.",
+  "entry.whoEditReason": "Removing a member deletes their evidence at once.",
+  "entry.proofReason": "Photos that show your part.",
+  "entry.youAlwaysTakePart": "You recorded it, so you take part.",
+  "missionClaim.whatReason": "Anything the Reviewer should know about the claim.",
+  "missionClaim.entriesReason": "Your Team's entries that count towards this Mission.",
+  "missionClaim.proofReason": "Photos that show the Mission done.",
+  "profile.signOutBody": "You'll need to sign in again to use Urban Legends on this device."
 }

@@ -10,6 +10,7 @@ import { getLocale, m } from "@urban-legends/i18n";
 import { RouteError } from "~/components/states";
 import { StatusLine } from "~/components/StatusLine";
 import { Toaster } from "~/components/ui/sonner";
+import { useRouteFocus } from "~/lib/routeFocus";
 import { useThemeSync } from "~/lib/theme";
 import { THEME_INIT_SCRIPT } from "~/lib/themeInitScript";
 import appCss from "~/styles.css?url";
@@ -34,6 +35,7 @@ export const Route = createRootRouteWithContext<RouterContext>()({
 
 function RootComponent() {
   const { Providers } = Route.useRouteContext();
+  useRouteFocus();
   return (
     <Providers>
       <StatusLine>

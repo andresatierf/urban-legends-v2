@@ -1,7 +1,8 @@
 import { expect, jest, test } from "@jest/globals";
 import type { Id } from "@urban-legends/backend/dataModel";
 import type { TestBackend } from "@urban-legends/backend/testing";
-import { fireEvent, waitFor, within } from "expo-router/testing-library";
+import { act, fireEvent, waitFor, within } from "expo-router/testing-library";
+import { expectTarget } from "./a11y";
 import { storeUploadsIn } from "./fakeUploadImage";
 import { renderAt } from "./renderAt";
 import { nameUser, remember, seedEntry, seedSeason, seedUser, userIdOf } from "./seed";
@@ -79,6 +80,22 @@ function atOpenEntry(suffix = "") {
 async function onEntry(screen: Screen) {
   expect(await screen.findByRole("header", { name: "Regular" })).toBeTruthy();
 }
+
+// What Edit Entry wrote, read back from the backend.
+const storedEntry = (t: TestBackend, entryId: Id<"entries">) =>
+  act(() => t.run((ctx) => ctx.db.get(entryId)));
+
+const rosterOf = (t: TestBackend, entryId: Id<"entries">) =>
+  act(() =>
+    t.run(async (ctx) =>
+      (
+        await ctx.db
+          .query("participations")
+          .withIndex("by_entry", (q) => q.eq("entryId", entryId))
+          .collect()
+      ).map((row) => ({ userId: row.userId, fulfilled: row.fulfilledAt !== undefined })),
+    ),
+  );
 
 function confirmIn(screen: Screen, label: string) {
   // The sheet's confirm is the last button so labelled: the one that opened it sits underneath.
@@ -162,9 +179,42 @@ test("Edit Entry on an Entry the viewer may not edit says there is nothing to ed
 
 // --- Edit Entry ---
 
+test("Edit Entry is a modal form of What, When and Who, with Cancel at the top and the end", async () => {
+  const { screen } = await renderAt(atOpenEntry("/edit"), {
+    as: "user_2026_member",
+    seed: seedOpenEntry,
+  });
+
+  for (const section of ["What", "When", "Who"]) {
+    expect(await screen.findByRole("heading", { name: section })).toBeTruthy();
+  }
+  expect(screen.queryByRole("heading", { name: "Proof" })).toBeNull();
+  const cancels = screen.getAllByRole("button", { name: "Cancel" });
+  expect(cancels).toHaveLength(2);
+  cancels.forEach(expectTarget);
+  expectTarget(screen.getByRole("button", { name: "Save changes" }));
+});
+
+test("a description over the limit is the Description Field's error, and nothing is saved", async () => {
+  let seeded: Season | undefined;
+  const { screen, t } = await renderAt(atOpenEntry("/edit"), {
+    as: "user_2026_member",
+    seed: async (t) => (seeded = await seedOpenEntry(t)),
+  });
+
+  fireEvent.changeText(await screen.findByLabelText("Description (optional)"), "x".repeat(281));
+  fireEvent.press(screen.getByRole("button", { name: "Save changes" }));
+
+  const error = "Keep the description to 280 characters.";
+  expect(await screen.findByText(error)).toBeTruthy();
+  expect(screen.getByLabelText("Description (optional)").props.accessibilityHint).toContain(error);
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect((await storedEntry(t, seeded!.openId))?.description).toBe("Night run.");
+});
+
 test("the creator changes the Tier and description and is back on the Entry", async () => {
   let seeded: Season | undefined;
-  const { screen } = await renderAt(atOpenEntry(), {
+  const { screen, t } = await renderAt(atOpenEntry(), {
     as: "user_2026_member",
     seed: async (t) => (seeded = await seedOpenEntry(t)),
   });
@@ -182,13 +232,15 @@ test("the creator changes the Tier and description and is back on the Entry", as
   fireEvent.press(screen.getByRole("button", { name: "Save changes" }));
 
   await waitFor(() => expect(screen.getPathname()).toBe(`/entries/${seeded!.openId}`));
-  expect(await screen.findByRole("header", { name: "Urban Sports" })).toBeTruthy();
-  expect(screen.getByText("Night run over the bridge.")).toBeTruthy();
+  expect(await storedEntry(t, seeded!.openId)).toMatchObject({
+    tier: "urbanSports",
+    description: "Night run over the bridge.",
+  });
 });
 
 test("the Captain adds a Teammate, who is asked to fulfil", async () => {
   let seeded: Season | undefined;
-  const { screen } = await renderAt(atOpenEntry("/edit"), {
+  const { screen, t } = await renderAt(atOpenEntry("/edit"), {
     as: "user_2026_captain",
     seed: async (t) => (seeded = await seedOpenEntry(t)),
   });
@@ -201,13 +253,15 @@ test("the Captain adds a Teammate, who is asked to fulfil", async () => {
   fireEvent.press(screen.getByRole("button", { name: "Save changes" }));
 
   await waitFor(() => expect(screen.getPathname()).toBe(`/entries/${seeded!.openId}`));
-  const casey = within(await screen.findByTestId(`fulfilment-${seeded!.caseyId}`));
-  expect(casey.getByText("Waiting")).toBeTruthy();
+  expect(await rosterOf(t, seeded!.openId)).toContainEqual({
+    userId: seeded!.caseyId,
+    fulfilled: false,
+  });
 });
 
 test("the creator removes a member, and with everyone left fulfilled the Entry goes to review", async () => {
   let seeded: Season | undefined;
-  const { screen } = await renderAt(atOpenEntry("/edit"), {
+  const { screen, t } = await renderAt(atOpenEntry("/edit"), {
     as: "user_2026_member",
     seed: async (t) => (seeded = await seedOpenEntry(t)),
   });
@@ -224,8 +278,10 @@ test("the creator removes a member, and with everyone left fulfilled the Entry g
 
   fireEvent.press(screen.getByRole("button", { name: "Save changes" }));
   await waitFor(() => expect(screen.getPathname()).toBe(`/entries/${seeded!.openId}`));
-  expect(await screen.findByText("Pending review")).toBeTruthy();
-  expect(screen.queryByTestId(`fulfilment-${seeded!.rileyId}`)).toBeNull();
+  expect((await storedEntry(t, seeded!.openId))?.status).toBe("pending");
+  expect(await rosterOf(t, seeded!.openId)).toEqual([
+    { userId: seeded!.morganId, fulfilled: true },
+  ]);
 });
 
 test("moving the Entry onto a day its creator already has an Entry is refused inline as a Cap sentence", async () => {
@@ -245,7 +301,8 @@ test("moving the Entry onto a day its creator already has an Entry is refused in
 
   fireEvent.press(await screen.findByRole("button", { name: /^Date/ }));
   fireEvent(
-    await screen.findByTestId("date-picker-date"),
+    // The picker's native view, the innermost element carrying its `mode`.
+    await waitFor(() => screen.UNSAFE_getAllByProps({ mode: "date" }).at(-1)!),
     "valueChange",
     { nativeEvent: { timestamp: OCT_2_10AM_LISBON } },
     new Date(OCT_2_10AM_LISBON),
@@ -253,7 +310,9 @@ test("moving the Entry onto a day its creator already has an Entry is refused in
   fireEvent.press(screen.getByRole("button", { name: "Save changes" }));
 
   expect(
-    await screen.findByText("Morgan already has 1 entry on Oct 2 (limit: 1 per person per day)."),
+    within(await screen.findByRole("alert")).getByText(
+      "Morgan already has 1 entry on Oct 2 (limit: 1 per person per day).",
+    ),
   ).toBeTruthy();
   expect(screen.getPathname()).toMatch(/\/edit$/);
 });
