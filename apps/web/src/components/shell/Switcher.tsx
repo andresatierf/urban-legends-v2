@@ -9,6 +9,7 @@ import type { ScopedCompetition } from "~/lib/competitionScope";
 import { rowGrants, switchTarget } from "~/lib/sections";
 import { MenuGroupLabel, MenuItem, MenuPopup, MenuSeparator } from "~/components/ui/menu";
 import { cn } from "~/lib/utils";
+import { focusRing } from "./focusRing";
 import { Badge } from "~/components/ui/badge";
 import { statusBadge } from "~/lib/statusBadge";
 
@@ -28,16 +29,21 @@ export function Switcher({ competition, compact = false }: Props) {
   const pathname = useLocation({ select: (location) => location.pathname });
   const navigate = useNavigate();
   const groups = list === undefined ? [] : competitionGroups(list.competitions);
+  const current = competition?.name ?? m["shell.allCompetitions"]();
 
   return (
     <Menu.Root>
+      {/* The status Badge is visual only, so the name is set here (docs/design/components.md#shell). */}
       <Menu.Trigger
+        aria-label={m["shell.switcherCurrent"]({ name: current })}
         className={cn(
-          "flex min-w-0 items-center gap-2 rounded-sm px-2 py-1.5 text-left text-body font-semibold hover:bg-accent aria-expanded:bg-accent",
-          !compact && "w-full",
+          "flex min-h-(--row-height) min-w-0 items-center gap-2 rounded-sm px-3 text-left text-body font-semibold hover:bg-accent hover:text-accent-foreground aria-expanded:bg-accent",
+          focusRing,
+          compact ? "min-w-24 flex-1" : "w-full",
         )}
       >
-        <span className="truncate">{competition?.name ?? m["shell.allCompetitions"]()}</span>
+        {/* The phone header truncates the name; the rail wraps it in full. */}
+        <span className={compact ? "truncate" : "min-w-0 break-words"}>{current}</span>
         {competition !== undefined && !compact && (
           <Badge {...statusBadge("competition", competition.status)} />
         )}
