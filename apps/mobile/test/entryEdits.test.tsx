@@ -244,7 +244,7 @@ test("moving the Entry onto a day its creator already has an Entry is refused in
 
   fireEvent.press(await screen.findByRole("button", { name: /^Date/ }));
   fireEvent(
-    await screen.findByTestId("date-picker-date"),
+    await waitFor(() => screen.UNSAFE_getAllByProps({ mode: "date" }).at(-1)!),
     "valueChange",
     { nativeEvent: { timestamp: OCT_2_10AM_LISBON } },
     new Date(OCT_2_10AM_LISBON),
@@ -275,10 +275,9 @@ test("a plain member withdraws, and the Entry, now all fulfilled, goes to review
 });
 
 test("the Captain deletes the Entry and is back on the Entries tab without it", async () => {
-  let seeded: Season | undefined;
   const { screen } = await renderAt(atOpenEntry(), {
     as: "user_2026_captain",
-    seed: async (t) => (seeded = await seedOpenEntry(t)),
+    seed: seedOpenEntry,
   });
 
   fireEvent.press(await screen.findByRole("button", { name: "Delete entry" }));
@@ -287,7 +286,7 @@ test("the Captain deletes the Entry and is back on the Entries tab without it", 
 
   await waitFor(() => expect(screen.getPathname()).toBe("/entries"));
   expect(await screen.findByRole("switch", { name: "Needs me" })).toBeTruthy();
-  await waitFor(() => expect(screen.queryByTestId(`entry-${seeded!.openId}`)).toBeNull());
+  await waitFor(() => expect(screen.queryByText("Incomplete")).toBeNull());
 });
 
 test("a delete refused because the Entry was approved meanwhile stays in the sheet", async () => {

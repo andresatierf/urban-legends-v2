@@ -292,12 +292,6 @@
       }
     },
     {
-      "files": ["apps/mobile/test/entryEdits.test.tsx"],
-      "rules": {
-        "contracts-mobile/no-testid-queries": "off"
-      }
-    },
-    {
       "files": ["apps/mobile/test/joining.test.tsx"],
       "rules": {
         "contracts-mobile/no-testid-queries": "off"
