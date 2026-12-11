@@ -31,7 +31,9 @@ async function openEditor(extra?: (t: TestBackend, ids: Ids) => Promise<unknown>
   // The editor waits on the version list, then the latest snapshot, after the
   // shell's own queries: a cold first render under a loaded workspace run can
   // outlast findBy's default second.
-  await screen.findByRole("heading", { level: 1, name: "Configuration" }, { timeout: 5000 });
+  // The h1 renders at once; the Versions section only once the data is in.
+  await screen.findByRole("heading", { level: 1, name: "Configuration" });
+  await screen.findByRole("region", { name: "Versions" }, { timeout: 5000 });
   return rendered;
 }
 
@@ -60,17 +62,25 @@ async function saveElsewhere(t: TestBackend, competitionId: Id<"competitions">) 
 }
 
 // Labels repeat across sections, so every field is found inside its named group.
-const group = (name: string) => screen.getByRole("group", { name });
+// Sections are headed regions; Tier and Cap rows are groups.
+const group = (name: string) =>
+  screen.queryByRole("group", { name }) ?? screen.getByRole("region", { name });
 const field = (groupName: string, label: string) =>
   within(group(groupName)).getByLabelText(label) as HTMLInputElement;
 const setField = (groupName: string, label: string, value: string) =>
   fireEvent.change(field(groupName, label), { target: { value } });
 
-const versions = () => screen.getByRole("complementary", { name: "Versions" });
+const versions = () => screen.getByRole("region", { name: "Versions" });
 const versionNames = () =>
   within(versions())
     .getAllByRole("listitem")
     .map((item) => within(item).getByText(/^Version \d+$/).textContent);
+const trigger = (name: string) => screen.getByRole("button", { name });
+// Opens a row's "Actions for …" menu and picks `item`.
+async function pick(actions: string, item: string) {
+  fireEvent.click(trigger(actions));
+  fireEvent.click(await screen.findByRole("menuitem", { name: item }));
+}
 const saveButton = () => screen.getByRole("button", { name: "Save" }) as HTMLButtonElement;
 
 describe("editing the Configuration", () => {
@@ -114,11 +124,11 @@ describe("editing the Configuration", () => {
     fireEvent.click(saveButton());
 
     const banner = await screen.findByRole("alert");
+    await waitFor(() => expect(document.activeElement).toBe(banner));
     expect(banner.textContent).toContain(
       "Someone else saved a new version while you were editing.",
     );
     expect(field("Tier 1", "Individual points").value).toBe("7");
-    expect(saveButton().disabled).toBe(true);
     const competition = await stored(t, seeded.c2026);
     expect(competition.configVersion).toBe(2);
     expect(competition.config.teamSize.max).toBe(6);
@@ -192,7 +202,7 @@ describe("editing the Configuration", () => {
   test("removing a Tier an Entry holds is refused, puts it back and names it", async () => {
     const { t, seeded } = await openEditor();
 
-    fireEvent.click(screen.getByRole("button", { name: "Remove Regular" }));
+    await pick("Actions for Regular", "Remove");
     expect(field("Tier 1", "Label").value).toBe("Urban Sports");
     fireEvent.click(saveButton());
 
@@ -208,7 +218,6 @@ describe("editing the Configuration", () => {
     const { t, seeded } = await openEditor();
 
     const add = () => screen.getByRole("button", { name: "Add tier" }) as HTMLButtonElement;
-    expect(add().disabled).toBe(true);
     fireEvent.change(screen.getByLabelText("New tier label"), { target: { value: "Night Run" } });
     fireEvent.click(add());
 
@@ -221,5 +230,61 @@ describe("editing the Configuration", () => {
       key: "nightRun",
       label: "Night Run",
     });
+  });
+});
+
+// docs/design/components.md#patterns (Configuration rows) and
+// docs/design/accessibility-web.md#controls-that-remove-themselves.
+describe("Tier and Cap rows", () => {
+  test("each row has an Actions menu with Move up, Move down and Remove, and no icon-only buttons", async () => {
+    await openEditor();
+
+    expect(screen.queryByRole("button", { name: /^(Remove|Move) / })).toBeNull();
+    fireEvent.click(trigger("Actions for Regular"));
+    const items = await screen.findAllByRole("menuitem");
+    expect(items.map((item) => item.textContent)).toEqual(["Move up", "Move down", "Remove"]);
+  });
+
+  test("moving a Tier keeps focus on its Actions trigger", async () => {
+    await openEditor();
+
+    await pick("Actions for Regular", "Move down");
+
+    expect(field("Tier 2", "Label").value).toBe("Regular");
+    await waitFor(() => expect(document.activeElement).toBe(trigger("Actions for Regular")));
+  });
+
+  test("removing a Tier hands focus to the next row's trigger, then to Add tier", async () => {
+    await openEditor();
+
+    await pick("Actions for Regular", "Remove");
+    await waitFor(() => expect(document.activeElement).toBe(trigger("Actions for Urban Sports")));
+
+    await pick("Actions for Urban Sports", "Remove");
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Add tier" })),
+    );
+  });
+
+  test("removing the last Cap hands focus to Add cap", async () => {
+    await openEditor();
+
+    const caps = screen.getAllByRole("button", { name: /^Actions for Cap / });
+    await pick(caps.at(-1)!.getAttribute("aria-label")!, "Remove");
+
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole("button", { name: "Add cap" })),
+    );
+  });
+
+  test("Add tier with no label is refused on the label, which takes focus", async () => {
+    await openEditor();
+
+    fireEvent.click(screen.getByRole("button", { name: "Add tier" }));
+
+    await waitFor(() =>
+      expectInvalidFocus(screen.getByLabelText("New tier label"), "Give the tier a label."),
+    );
+    expect(screen.queryByRole("group", { name: "Tier 3" })).toBeNull();
   });
 });

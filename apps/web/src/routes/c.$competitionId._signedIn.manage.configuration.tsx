@@ -5,9 +5,12 @@ import { type Configuration, configurationIssues } from "@urban-legends/domain";
 import { getLocale, m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { useEffect, useId, useState } from "react";
+import { type FormEvent, type ReactNode, useState } from "react";
 import { toast } from "sonner";
 import { ConfigurationForm } from "~/components/configuration/ConfigurationForm";
+import { FormActions } from "~/components/FormSection";
+import { ListRow, RowList } from "~/components/ListRow";
+import { PageHeader } from "~/components/PageHeader";
 import { LoadingView } from "~/components/states";
 import { Button } from "~/components/ui/button";
 import { UserIdentity } from "~/components/UserIdentity";
@@ -23,8 +26,6 @@ export const Route = createFileRoute("/c/$competitionId/_signedIn/manage/configu
 });
 
 type Base = { version: number; config: Configuration };
-
-const heading = "text-heading font-semibold tracking-tight";
 
 // The draft is seeded once from the latest snapshot, which always equals the
 // stored Configuration, and no live query touches it after: another client's
@@ -43,7 +44,13 @@ function ConfigurationPage() {
   const [viewing, setViewing] = useState<number | null>(null);
   const { refused, say, clear } = useRefusal();
 
-  if (base === null || draft === null || versions === undefined) return <LoadingView />;
+  if (base === null || draft === null || versions === undefined) {
+    return (
+      <Page>
+        <LoadingView />
+      </Page>
+    );
+  }
 
   const save = () => {
     const sent = draft;
@@ -78,34 +85,39 @@ function ConfigurationPage() {
 
   const timezoneLocked = competition.status !== "draft";
   return (
-    <div className="flex flex-col gap-6 p-6">
-      <h1 className={heading}>{m["section.configuration"]()}</h1>
-      <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
-        <div className="flex min-w-0 flex-1 flex-col gap-6">
-          {viewing === null ? (
-            <Editor
-              draft={draft}
-              onChange={setDraft}
-              ended={ended}
-              conflict={conflict}
-              pending={pending}
-              refused={refused}
-              timezoneLocked={timezoneLocked}
-              onSave={save}
-              onReload={reload}
-            />
-          ) : (
-            <Snapshot
-              competitionId={competitionId}
-              version={viewing}
-              timezoneLocked={timezoneLocked}
-              onBack={() => setViewing(null)}
-              onRestore={ended ? undefined : restore}
-            />
-          )}
-        </div>
-        <Versions versions={versions} timezone={competition.timezone} onView={setViewing} />
-      </div>
+    <Page>
+      {viewing === null ? (
+        <Editor
+          draft={draft}
+          onChange={setDraft}
+          ended={ended}
+          conflict={conflict}
+          pending={pending}
+          refused={refused}
+          timezoneLocked={timezoneLocked}
+          onSave={save}
+          onReload={reload}
+        />
+      ) : (
+        <Snapshot
+          competitionId={competitionId}
+          version={viewing}
+          timezoneLocked={timezoneLocked}
+          onBack={() => setViewing(null)}
+          onRestore={ended ? undefined : restore}
+        />
+      )}
+      <Versions versions={versions} timezone={competition.timezone} onView={setViewing} />
+    </Page>
+  );
+}
+
+// The PageHeader renders before the data loads (docs/design/screens.md#every-family).
+function Page({ children }: { children: ReactNode }) {
+  return (
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 p-6">
+      <PageHeader title={m["section.configuration"]()} />
+      {children}
     </div>
   );
 }
@@ -120,11 +132,11 @@ function useDraft(competitionId: Id<"competitions">, latest: number | undefined)
     base === null && latest !== undefined ? { competitionId, version: latest } : "skip",
   );
 
-  useEffect(() => {
-    if (base !== null || current === undefined) return;
+  // Seeded while rendering, as soon as the snapshot arrives (no effect, no extra frame).
+  if (base === null && current !== undefined) {
     setBase({ version: current.version, config: current.config });
     setDraft(current.config);
-  }, [base, current]);
+  }
 
   return { base, setBase, draft, setDraft };
 }
@@ -186,23 +198,26 @@ function Editor({
   onReload: () => void;
 }) {
   const issues = configurationIssues(draft);
-  const [formRef, focusFirstInvalid] = useInvalidFocus<HTMLDivElement>();
+  const [formRef, focusFirstInvalid] = useInvalidFocus();
   // Save stays enabled with issues: it focuses the first (docs/design/accessibility-web.md#forms).
-  const save = () => (issues.length > 0 ? focusFirstInvalid() : onSave());
+  const save = (event: FormEvent) => {
+    event.preventDefault();
+    if (issues.length > 0) focusFirstInvalid();
+    else onSave();
+  };
   return (
-    <div ref={formRef} className="contents">
+    <form ref={formRef} noValidate onSubmit={save} className="flex flex-col gap-6">
       {ended && <p className="text-body text-muted-foreground">{m["configuration.ended"]()}</p>}
-      {conflict && (
-        <div
-          role="alert"
-          className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-destructive/10 p-4 text-body text-destructive"
-        >
-          <p>{m["configuration.conflict"]()}</p>
-          <Button variant="outline" onClick={onReload}>
-            {m["configuration.reload"]()}
-          </Button>
-        </div>
-      )}
+      <InlineAlert focus={conflict}>
+        {conflict && (
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p>{m["configuration.conflict"]()}</p>
+            <Button variant="secondary" onClick={onReload}>
+              {m["configuration.reload"]()}
+            </Button>
+          </div>
+        )}
+      </InlineAlert>
       <ConfigurationForm
         value={draft}
         onChange={onChange}
@@ -210,15 +225,14 @@ function Editor({
         timezoneLocked={timezoneLocked}
         readOnly={ended}
       />
-      <InlineAlert focus={refused}>{refused?.text}</InlineAlert>
       {!ended && (
-        <div>
-          <Button disabled={pending || conflict} onClick={save}>
-            {m["configuration.save"]()}
-          </Button>
-        </div>
+        <FormActions
+          submit={m["configuration.save"]()}
+          pending={pending}
+          alert={<InlineAlert focus={refused}>{refused?.text}</InlineAlert>}
+        />
       )}
-    </div>
+    </form>
   );
 }
 
@@ -242,9 +256,11 @@ function Snapshot({
   if (snapshot === undefined) return <LoadingView />;
 
   return (
-    <>
+    <section aria-labelledby="configuration-snapshot" className="flex flex-col gap-6">
       <div className="flex flex-col gap-1">
-        <h2 className="text-title font-semibold">{m["configuration.version"]({ version })}</h2>
+        <h2 id="configuration-snapshot" className="text-title font-semibold">
+          {m["configuration.version"]({ version })}
+        </h2>
         <p className="text-body text-muted-foreground">{m["configuration.snapshot"]()}</p>
       </div>
       <ConfigurationForm
@@ -253,15 +269,15 @@ function Snapshot({
         timezoneLocked={timezoneLocked}
         readOnly
       />
-      <div className="flex gap-2">
-        <Button variant="outline" onClick={onBack}>
-          {m["configuration.back"]()}
-        </Button>
+      <div className="flex flex-wrap gap-3">
         {onRestore !== undefined && (
           <Button onClick={() => onRestore(snapshot.config)}>{m["configuration.restore"]()}</Button>
         )}
+        <Button variant="secondary" onClick={onBack}>
+          {m["configuration.back"]()}
+        </Button>
       </div>
-    </>
+    </section>
   );
 }
 
@@ -276,34 +292,38 @@ function Versions({
   timezone: string;
   onView: (version: number) => void;
 }) {
-  const headingId = useId();
   return (
-    <aside aria-labelledby={headingId} className="flex flex-col gap-3 lg:w-80">
-      <h2 id={headingId} className="text-title font-semibold">
-        {m["configuration.versions"]()}
-      </h2>
-      <p className="text-body text-muted-foreground">{m["competition.timesIn"]({ timezone })}</p>
-      <ul className="flex flex-col gap-2">
+    <section aria-labelledby="configuration-versions" className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1">
+        <h2 id="configuration-versions" className="text-title font-semibold">
+          {m["configuration.versions"]()}
+        </h2>
+        <p className="text-body text-muted-foreground">{m["competition.timesIn"]({ timezone })}</p>
+      </div>
+      <RowList>
         {versions.map(({ version, author, createdAt }) => (
-          <li
+          <ListRow
             key={version}
-            className="flex items-center justify-between gap-3 rounded-lg px-3 py-2 ring-1 ring-foreground/10"
-          >
-            <div className="flex min-w-0 flex-col gap-1 text-body">
-              <span className="font-semibold">{m["configuration.version"]({ version })}</span>
-              <UserIdentity user={author} />
-              <span className="text-muted-foreground">{formatInstant(createdAt, timezone)}</span>
-            </div>
-            <Button
-              variant="outline"
-              aria-label={m["configuration.viewVersion"]({ version })}
-              onClick={() => onView(version)}
-            >
-              {m["configuration.view"]()}
-            </Button>
-          </li>
+            title={<span className="font-semibold">{m["configuration.version"]({ version })}</span>}
+            meta={
+              <>
+                <UserIdentity user={author} />
+                <span>{formatInstant(createdAt, timezone)}</span>
+              </>
+            }
+            actions={
+              <Button
+                variant="outline"
+                size="sm"
+                aria-label={m["configuration.viewVersion"]({ version })}
+                onClick={() => onView(version)}
+              >
+                {m["configuration.view"]()}
+              </Button>
+            }
+          />
         ))}
-      </ul>
-    </aside>
+      </RowList>
+    </section>
   );
 }
