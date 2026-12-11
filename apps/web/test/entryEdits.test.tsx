@@ -173,6 +173,21 @@ function rosterOf(t: TestBackend, entryId: Id<"entries">) {
 }
 
 describe("inline edit", () => {
+  test("Edit moves focus to the form's first field, and Cancel hands it back to Edit", async () => {
+    await openEntry("withSam", CAPTAIN);
+    const edit = main().getByRole("button", { name: "Edit" });
+    fireEvent.click(edit);
+    const form = within(await main().findByRole("form", { name: "Edit entry" }));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(form.getByRole("combobox", { name: "Tier" })),
+    );
+    expect(edit.getAttribute("aria-expanded")).toBe("true");
+
+    fireEvent.click(form.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(main().queryByRole("form", { name: "Edit entry" })).toBeNull());
+    expect(document.activeElement).toBe(edit);
+  });
+
   test("the creator changes the Tier, description and when it happened", async () => {
     const { t, seeded } = await openEntry("withSam", CAPTAIN);
     fireEvent.click(main().getByRole("button", { name: "Edit" }));

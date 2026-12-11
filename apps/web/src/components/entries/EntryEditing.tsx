@@ -23,6 +23,7 @@ import { InlineAlert } from "~/components/ui/inline-alert";
 import { userName } from "~/components/UserIdentity";
 import { wallTime, zonedInstant } from "~/lib/datetime";
 import { useInvalidFocus } from "~/lib/invalidFocus";
+import { useFirstFieldFocus, useInlineEdit } from "~/components/DetailParts";
 
 // Correcting an open Entry in place on its detail page. The creator or Captain
 // (`canEdit`) edits the Tier, description and `occurredAt`, adds and removes
@@ -48,7 +49,7 @@ function refusalText(thrown: unknown, entry: Entry, team?: Team): string {
 /** Edit, Add members and Delete for the creator or Captain, with the inline edit form below them. */
 export function EntryManagement({ entry }: { entry: Entry }) {
   const team = useQuery(api.teams.get, entry.canEdit ? { teamId: entry.teamId } : "skip");
-  const [editing, setEditing] = useState(false);
+  const edit = useInlineEdit();
   const [adding, setAdding] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const remove = useMutation(api.entries.remove);
@@ -70,11 +71,16 @@ export function EntryManagement({ entry }: { entry: Entry }) {
   return (
     <section aria-label={m["entry.editTitle"]()} className="flex flex-col gap-4">
       <div className="flex flex-wrap gap-2">
-        <Button variant="outline" onClick={() => setEditing(true)} disabled={editing}>
+        <Button
+          ref={edit.editRef}
+          variant="secondary"
+          aria-expanded={edit.editing}
+          onClick={edit.open}
+        >
           {m["entry.edit"]()}
         </Button>
         {candidates.length > 0 && (
-          <Button variant="outline" onClick={() => setAdding(true)}>
+          <Button variant="secondary" onClick={() => setAdding(true)}>
             {m["entry.addMembers"]()}
           </Button>
         )}
@@ -83,7 +89,7 @@ export function EntryManagement({ entry }: { entry: Entry }) {
         </Button>
       </div>
 
-      {editing && <EditEntryForm entry={entry} team={team} onDone={() => setEditing(false)} />}
+      {edit.editing && <EditEntryForm entry={entry} team={team} onDone={edit.close} />}
 
       <AddMembersDialog
         open={adding}
@@ -132,6 +138,7 @@ function EditEntryForm({
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState<EntryChanges | null>(null);
   const [formRef, focusFirstInvalid] = useInvalidFocus();
+  useFirstFieldFocus(formRef);
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -166,7 +173,7 @@ function EditEntryForm({
       aria-label={m["entry.editTitle"]()}
       noValidate
       onSubmit={(event) => void submit(event)}
-      className="flex flex-col gap-4 rounded-sm border border-border p-4"
+      className="flex flex-col gap-4 border-y border-border py-4"
     >
       <TierSelect
         value={tier}
@@ -184,11 +191,11 @@ function EditEntryForm({
       <DescriptionField value={description} onChange={setDescription} error={issues.description} />
 
       {error !== null && <InlineAlert focus>{error}</InlineAlert>}
-      <div className="flex justify-end gap-2">
-        <Button type="button" variant="outline" onClick={onDone}>
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit">{m["entry.saveChanges"]()}</Button>
+        <Button type="button" variant="secondary" onClick={onDone}>
           {m["common.cancel"]()}
         </Button>
-        <Button type="submit">{m["entry.saveChanges"]()}</Button>
       </div>
       <ConfirmDialog
         open={confirming !== null}
@@ -297,7 +304,7 @@ export function RosterMemberAction({
   if (own && entry.canWithdraw) {
     return (
       <>
-        <Button variant="outline" onClick={() => setConfirming(true)}>
+        <Button variant="destructive-outline" size="sm" onClick={() => setConfirming(true)}>
           {m["entry.withdraw"]()}
         </Button>
         <ConfirmDialog
@@ -317,7 +324,8 @@ export function RosterMemberAction({
     return (
       <>
         <Button
-          variant="ghost"
+          variant="destructive-outline"
+          size="sm"
           aria-label={m["entry.removeMember"]({ name })}
           onClick={() => setConfirming(true)}
         >
