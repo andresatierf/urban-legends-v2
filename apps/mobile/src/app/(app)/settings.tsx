@@ -3,8 +3,10 @@ import { PUSH_PREFERENCE_CATEGORIES } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
 import { getPermissionsAsync, PermissionStatus } from "expo-notifications";
-import { type ReactNode, useEffect, useState } from "react";
-import { AppState, Linking, Pressable, ScrollView, Text, View } from "react-native";
+import { useEffect, useState } from "react";
+import { AppState, Linking, ScrollView, Text, View } from "react-native";
+import { Button } from "../../components/Button";
+import { RadioGroup } from "../../components/Choice";
 import { Switch } from "../../components/Switch";
 import { InlineAlert, useInlineRefusal } from "../../components/InlineAlert";
 import { type Locale, useLocale } from "../../i18n/I18nProvider";
@@ -35,32 +37,30 @@ export default function Settings() {
   };
 
   return (
-    <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-6 p-6">
-      <Group title={m["settings.theme"]()}>
-        {THEMES.map(({ value, label }) => (
-          <Choice
-            key={value}
-            label={label()}
-            selected={preference === value}
-            onPress={() => setTheme(value)}
-          />
-        ))}
-      </Group>
-      <Group title={m["settings.language"]()}>
-        {LANGUAGES.map(({ value, label }) => (
-          <Choice
-            key={value}
-            label={label()}
-            selected={locale === value}
-            disabled={pending}
-            onPress={() => void chooseLanguage(value)}
-          />
-        ))}
+    <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-8 p-6">
+      <RadioGroup
+        heading
+        label={m["settings.theme"]()}
+        options={THEMES.map(({ value, label }) => ({ value, label: label() }))}
+        value={preference}
+        onChange={setTheme}
+      />
+      <RadioGroup
+        heading
+        label={m["settings.language"]()}
+        options={LANGUAGES.map(({ value, label }) => ({ value, label: label() }))}
+        value={locale}
+        pending={pending}
+        onChange={(next) => void chooseLanguage(next)}
+      >
         <InlineAlert message={message} />
-      </Group>
-      <Group title={m["pushPreferences.heading"]()}>
+      </RadioGroup>
+      <View className="gap-3">
+        <Text role="heading" className="font-sans text-title font-semibold text-foreground">
+          {m["pushPreferences.heading"]()}
+        </Text>
         <PushPreferences />
-      </Group>
+      </View>
     </ScrollView>
   );
 }
@@ -99,18 +99,14 @@ function PushPreferences() {
       ))}
       {permission === PermissionStatus.DENIED && (
         <>
-          <Text className="font-sans font-regular text-muted-foreground">
+          <Text className="font-sans text-body font-regular text-muted-foreground">
             {m["pushPreferences.systemDenied"]()}
           </Text>
-          <Pressable
-            accessibilityRole="button"
+          <Button
+            variant="secondary"
+            label={m["pushPreferences.openSettings"]()}
             onPress={() => void Linking.openSettings()}
-            className="rounded-lg border border-border bg-card px-4 py-3"
-          >
-            <Text className="font-sans font-regular text-card-foreground">
-              {m["pushPreferences.openSettings"]()}
-            </Text>
-          </Pressable>
+          />
         </>
       )}
     </>
@@ -154,10 +150,13 @@ function PreferenceSwitch({
 
   return (
     <View className="gap-1">
-      <View className="flex-row items-center justify-between rounded-lg border border-border bg-card px-4 py-3">
-        <Text className="font-sans font-regular text-card-foreground">{label}</Text>
+      <View className="min-h-12 flex-row items-center gap-3">
+        <Text aria-hidden className="flex-1 font-sans text-body font-regular text-foreground">
+          {label}
+        </Text>
         <Switch
-          accessibilityLabel={label}
+          aria-label={label}
+          aria-busy={pending}
           value={value}
           disabled={pending}
           onValueChange={(next) => void run(() => write(next))}
@@ -165,43 +164,5 @@ function PreferenceSwitch({
       </View>
       <InlineAlert message={message} />
     </View>
-  );
-}
-
-function Group({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <View className="gap-3">
-      <Text
-        accessibilityRole="header"
-        className="font-sans text-title font-semibold text-foreground"
-      >
-        {title}
-      </Text>
-      {children}
-    </View>
-  );
-}
-
-function Choice({
-  label,
-  selected,
-  disabled = false,
-  onPress,
-}: {
-  label: string;
-  selected: boolean;
-  disabled?: boolean;
-  onPress: () => void;
-}) {
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ selected, disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      className={`rounded-lg border bg-card px-4 py-3 ${selected ? "border-primary" : "border-border"}`}
-    >
-      <Text className="font-sans font-regular text-card-foreground">{label}</Text>
-    </Pressable>
   );
 }
