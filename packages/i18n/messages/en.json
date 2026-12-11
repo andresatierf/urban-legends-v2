@@ -973,5 +973,8 @@
   "page.titleNoCompetition": "{page} · Urban Legends",
   "ledger.reverseRow": "Reverse {source}, {amount} for {subject}",
   "entry.showMore": "Show more",
-  "ledger.showMore": "Show more"
+  "ledger.showMore": "Show more",
+  "ledger.today": "Today",
+  "ledger.yesterday": "Yesterday",
+  "ledger.dayNet": "Net {amount}"
 }
