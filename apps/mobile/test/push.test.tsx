@@ -7,7 +7,6 @@ import { getFunctionName } from "convex/server";
 import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
 import { act, fireEvent, waitFor } from "expo-router/testing-library";
-import { Alert, type AlertButton } from "react-native";
 import "../src/notifications/push";
 import { renderAt } from "./renderAt";
 import { seedNotifications, seedSeason, seedUser, userIdOf } from "./seed";
@@ -204,11 +203,13 @@ test("a token that cannot be fetched warns once and Home still renders", async (
 
 // ——— Sign-out ———
 
+// Profile asks first in a sheet; its confirm is the last "Sign out".
 async function confirmSignOut(screen: Awaited<ReturnType<typeof renderAt>>["screen"]) {
-  const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
   fireEvent.press(await screen.findByRole("button", { name: "Sign out" }));
-  const buttons = alert.mock.calls[0]![2] as AlertButton[];
-  await act(async () => buttons.find((button) => button.style === "destructive")!.onPress!());
+  await screen.findByRole("heading", { name: "Sign out?" });
+  await act(async () =>
+    fireEvent.press(screen.getAllByRole("button", { name: "Sign out" }).at(-1)!),
+  );
 }
 
 test("signing out removes the device's token first", async () => {

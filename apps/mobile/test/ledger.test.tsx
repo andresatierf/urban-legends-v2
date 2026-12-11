@@ -79,12 +79,13 @@ const labelsOf = (rows: Awaited<ReturnType<typeof ledgerRows>>) =>
   rows.map((row) => (row.props.accessibilityLabel ?? row.props["aria-label"]) as string);
 // A count, not the rows: a failing poll would otherwise pretty-print the whole tree, for seconds.
 const rowCount = (screen: Screen) => screen.queryAllByLabelText(ROW).length;
-const WHEN = "[^,]+, 2026, [^,]+";
+// Rows show the time only; their day is the heading above them.
+const WHEN = "\\d{1,2}:\\d{2}\\s[AP]M";
 
 test("My Team lists its Ledger newest first: a Reversal, a User's penalty, and the reversed original", async () => {
   const { screen } = await renderAt("/team", { as: "user_sam", seed: seedPostedAndReversed });
 
-  expect(await screen.findByRole("header", { name: "Points history" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Points history" })).toBeTruthy();
   const rows = await ledgerRows(screen);
   const when = (label: string) =>
     new RegExp(`^${label.replace("+", "\\+").replace("WHEN", WHEN)}$`);
@@ -105,6 +106,39 @@ test("My Team lists its Ledger newest first: a Reversal, a User's penalty, and t
   expect(fine!.queryByText("Team")).toBeNull();
   // "Reversed" is a muted marker, not a badge or the accent colour.
   expect(original!.getByText("Reversed").props.className).toContain("text-muted-foreground");
+});
+
+test("rows sit under day headings, newest first, each with a muted net for the day", async () => {
+  const { screen } = await renderAt("/team", {
+    as: "user_sam",
+    seed: async (t) => {
+      const { alpha } = await seedAlpha(t);
+      // An older day first (rows list in the order they were written), then two today.
+      // Noon UTC is the same calendar day in the Competition's zone, whichever it is.
+      const old = await seedAdjustment(t, alpha, -3);
+      await t.run((ctx) => ctx.db.patch(old._id, { occurredAt: Date.UTC(2025, 0, 6, 12) }));
+      await seedAdjustment(t, alpha, 20);
+      await seedAdjustment(t, alpha, -5);
+    },
+  });
+
+  await ledgerRows(screen);
+  // The day headings follow the section's own, "Points history", which is My Team's last.
+  const headings = screen
+    .getAllByRole("heading")
+    .map((heading) => heading.props.children as string);
+  expect(headings.slice(headings.indexOf("Points history"))).toEqual([
+    "Points history",
+    "Today",
+    "Mon, Jan 6, 2025",
+  ]);
+  const net = screen.getByText("Net +15");
+  expect(net.props.className).toContain("text-muted-foreground");
+  expect(net.props.className).toContain("tabular-nums");
+  expect(screen.getByText("Net -3")).toBeTruthy();
+  // The older row reads its time alone, not its date.
+  const [, , older] = labelsOf(screen.getAllByLabelText(ROW));
+  expect(older).toMatch(new RegExp(`^-3, Team, Adjustment, ${WHEN}, Seeded adjustment\\.$`));
 });
 
 test("the signed points use tabular figures", async () => {
@@ -143,7 +177,7 @@ test("a Mission row opens its MissionClaim", async () => {
 test("a Team with no ledger rows says so", async () => {
   const { screen } = await renderAt("/team", { as: "user_sam", seed: seedAlpha });
 
-  expect(await screen.findByRole("header", { name: "Points history" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Points history" })).toBeTruthy();
   expect(await screen.findByText("No points yet")).toBeTruthy();
   expect(rowCount(screen)).toBe(0);
 });
@@ -211,7 +245,8 @@ test("?focus=ledger scrolls My Team to the Ledger once it is laid out", async ()
     seed: seedPostedAndReversed,
   });
 
-  const ledger = await screen.findByTestId("team-ledger");
+  // A layout event on the heading reaches the section that holds it, as onLayout bubbles in RNTL.
+  const ledger = await screen.findByRole("heading", { name: "Points history" });
   fireEvent(ledger, "layout", {
     nativeEvent: { layout: { x: 0, y: 640, width: 320, height: 400 } },
   });
@@ -225,7 +260,8 @@ test("?focus=ledger scrolls once: a later layout (Show more, a new row) leaves t
     seed: seedPostedAndReversed,
   });
 
-  const ledger = await screen.findByTestId("team-ledger");
+  // A layout event on the heading reaches the section that holds it, as onLayout bubbles in RNTL.
+  const ledger = await screen.findByRole("heading", { name: "Points history" });
   fireEvent(ledger, "layout", {
     nativeEvent: { layout: { x: 0, y: 640, width: 320, height: 400 } },
   });
@@ -240,7 +276,8 @@ test("?focus=ledger scrolls once: a later layout (Show more, a new row) leaves t
 test("without ?focus=ledger, My Team stays at the top", async () => {
   const { screen } = await renderAt("/team", { as: "user_sam", seed: seedPostedAndReversed });
 
-  const ledger = await screen.findByTestId("team-ledger");
+  // A layout event on the heading reaches the section that holds it, as onLayout bubbles in RNTL.
+  const ledger = await screen.findByRole("heading", { name: "Points history" });
   fireEvent(ledger, "layout", {
     nativeEvent: { layout: { x: 0, y: 640, width: 320, height: 400 } },
   });
@@ -267,8 +304,9 @@ test("tapping an adjustmentPosted inbox item lands on My Team, scrolled to the L
 
   await waitFor(() => expect(screen.getPathname()).toBe("/team"));
   expect(screen.getSearchParams()).toEqual({ focus: "ledger" });
-  const ledger = await screen.findByTestId("team-ledger");
-  expect(await within(ledger).findByText("Helped a rival")).toBeTruthy();
+  // A layout event on the heading reaches the section that holds it, as onLayout bubbles in RNTL.
+  const ledger = await screen.findByRole("heading", { name: "Points history" });
+  expect(await screen.findByText("Helped a rival")).toBeTruthy();
   fireEvent(ledger, "layout", {
     nativeEvent: { layout: { x: 0, y: 720, width: 320, height: 400 } },
   });
