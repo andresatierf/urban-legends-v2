@@ -8,6 +8,7 @@ import type { ReactNode } from "react";
  * rank above it reads "tied" instead of a gap; the leader shows neither.
  */
 export function StandingsRow({
+  id,
   rank,
   name,
   points,
@@ -15,6 +16,8 @@ export function StandingsRow({
   tied,
   mine,
 }: {
+  /** The row's id, so a link can jump to it. */
+  id?: string;
   rank: number;
   /** The Team name, as a link to its page. */
   name: ReactNode;
@@ -25,7 +28,10 @@ export function StandingsRow({
   mine: boolean;
 }) {
   return (
-    <li className="flex min-h-(--row-height) flex-wrap items-center gap-x-4 gap-y-1 border-b border-border py-2">
+    <li
+      id={id}
+      className="flex min-h-(--row-height) flex-wrap items-center gap-x-4 gap-y-1 border-b border-border py-2"
+    >
       <span className="w-12 shrink-0 font-semibold tabular-nums">
         {m["standings.rank"]({ rank })}
       </span>

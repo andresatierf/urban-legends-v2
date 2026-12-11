@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { createCompetition, PHONE, rolePage, setTheme, settle } from "./journey";
+import { createCompetition, createTeam, PHONE, rolePage, setTheme, settle, step } from "./journey";
 import {
   expectFirstInvalidFocused,
   expectFocusNotOnBody,
@@ -123,5 +123,41 @@ test.describe("forms", () => {
     await page.getByRole("button", { name: "Save details" }).click();
     await expect(page.getByText("Details saved.")).toBeVisible();
     await expectNoShortcut(page, "Alt+T");
+  });
+});
+
+test.describe("standings", () => {
+  test("Standings: route change, the lead's jump to the Team's row, and the row ring", async ({
+    browser,
+  }) => {
+    const admin = await rolePage(browser, ADMIN_STATE);
+    const competitionId = await createCompetition(admin, "Keyboard Standings Cup");
+    await step(admin, competitionId, "Open registration", "Registration");
+    await admin.context().close();
+
+    const page = await rolePage(browser, PLAYER_STATE);
+    await createTeam(page, competitionId, "Keyboard Owls");
+    await page.goto(`/c/${competitionId}`);
+    await settle(page);
+    const rail = page.getByRole("complementary", { name: "Sidebar" });
+    await expectRouteChange(
+      page,
+      rail.getByRole("link", { name: "Standings" }),
+      "Standings · Keyboard Standings Cup · Urban Legends",
+    );
+
+    const main = page.locator("main");
+    await expect(main.getByText(/^Your team is #1\./)).toBeVisible();
+    await main.getByRole("link", { name: "Show in standings" }).focus();
+    await page.keyboard.press("Enter");
+    const row = main.getByRole("listitem").getByRole("link", { name: "Keyboard Owls" });
+    await expect(row).toBeFocused();
+    await expectFocusNotOnBody(page);
+
+    for (const theme of ["light", "dark"] as const) {
+      await setTheme(page, theme);
+      await expectFocusRing(page, row);
+    }
+    await page.context().close();
   });
 });
