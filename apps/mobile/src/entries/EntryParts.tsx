@@ -2,6 +2,7 @@ import type { EntryRosterMember, EntryStatus } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import type { ReactNode } from "react";
 import { Text, View } from "react-native";
+import type { BadgeTone } from "../components/Badge";
 import { UserIdentity } from "../components/UserIdentity";
 
 /** Each Entry status's translated label. The reads never return a deleted Entry. */
@@ -11,6 +12,18 @@ export const ENTRY_STATUS_LABEL: Record<EntryStatus, () => string> = {
   approved: m["entry.status.approved"],
   rejected: m["entry.status.rejected"],
   deleted: m["entry.status.deleted"],
+};
+
+/**
+ * Each Entry status's Badge tone (docs/design/components.md#badge): incomplete
+ * needs a part from the team, pending waits on a Reviewer.
+ */
+export const ENTRY_STATUS_TONE: Record<EntryStatus, BadgeTone> = {
+  incomplete: "warning",
+  pending: "info",
+  approved: "success",
+  rejected: "danger",
+  deleted: "neutral",
 };
 
 /**

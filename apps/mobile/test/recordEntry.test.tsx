@@ -2,7 +2,7 @@ import { expect, jest, test } from "@jest/globals";
 import type { Id } from "@urban-legends/backend/dataModel";
 import type { TestBackend } from "@urban-legends/backend/testing";
 import * as ImagePicker from "expo-image-picker";
-import { fireEvent, waitFor, within } from "expo-router/testing-library";
+import { fireEvent, waitFor } from "expo-router/testing-library";
 import { expectAnnounced } from "./a11y";
 import { storeUploadsIn } from "./fakeUploadImage";
 import { renderAt } from "./renderAt";
@@ -97,17 +97,16 @@ test("a Player records a solo Entry with a picked day and a library photo, and l
 
   await waitFor(() => expect(screen.getPathname()).toMatch(entryPath));
   expectAnnounced("Entry recorded.");
-  expect(await screen.findByRole("header", { name: "Urban Sports" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Urban Sports" })).toBeTruthy();
   expect(screen.getByText("Pending review")).toBeTruthy();
   expect(screen.getByText("Wall ride at the docks.")).toBeTruthy();
   expect(screen.getByText(/Oct 1, 2026, 10:00/)).toBeTruthy();
 });
 
 test("a Player records a multi-member Entry, which waits on the teammate's evidence", async () => {
-  let seeded: Season | undefined;
   const { screen } = await renderAt("/entries/new", {
     as: "user_2026_captain",
-    seed: async (t) => (seeded = await seedNightOwls(t)),
+    seed: seedNightOwls,
   });
 
   const you = await screen.findByRole("checkbox", { name: "Casey (you)" });
@@ -120,14 +119,11 @@ test("a Player records a multi-member Entry, which waits on the teammate's evide
 
   await waitFor(() => expect(screen.getPathname()).toMatch(entryPath));
   expect(await screen.findByText("Incomplete")).toBeTruthy();
-  const casey = within(screen.getByTestId(`fulfilment-${seeded!.caseyId}`));
-  expect(casey.getByText("Fulfilled")).toBeTruthy();
+  expect(screen.getByLabelText("Casey (you), Fulfilled")).toBeTruthy();
   await waitFor(() =>
-    expect(casey.getAllByRole("link", { name: /^Open evidence/ })).toHaveLength(2),
+    expect(screen.getAllByRole("link", { name: /^Evidence \d from Casey$/ })).toHaveLength(2),
   );
-  expect(
-    within(screen.getByTestId(`fulfilment-${seeded!.morganId}`)).getByText("Waiting"),
-  ).toBeTruthy();
+  expect(screen.getByLabelText("Morgan, Waiting for their part")).toBeTruthy();
 });
 
 test("a Cap the Entry would break is refused inline as a sentence naming the member, the day and the limit", async () => {
@@ -234,10 +230,9 @@ test("a roster member fulfils their part, and the Entry goes to review", async (
 
   await waitFor(() => expect(screen.getPathname()).toBe(`/entries/${seeded!.openId}`));
   expect(await screen.findByText("Pending review")).toBeTruthy();
-  const morgan = within(screen.getByTestId(`fulfilment-${seeded!.morganId}`));
-  expect(morgan.getByText("Fulfilled")).toBeTruthy();
+  expect(screen.getByLabelText(/^Morgan( \(you\))?, Fulfilled$/)).toBeTruthy();
   await waitFor(() =>
-    expect(morgan.getAllByRole("link", { name: /^Open evidence/ })).toHaveLength(1),
+    expect(screen.getAllByRole("link", { name: /^Evidence \d from Morgan$/ })).toHaveLength(1),
   );
 });
 
@@ -253,9 +248,8 @@ test("a fulfilled member replaces their evidence with a new set", async () => {
   fireEvent.press(screen.getByRole("button", { name: "Submit evidence" }));
 
   await waitFor(() => expect(screen.getPathname()).toBe(`/entries/${seeded!.openId}`));
-  const casey = within(await screen.findByTestId(`fulfilment-${seeded!.caseyId}`));
   await waitFor(() =>
-    expect(casey.getAllByRole("link", { name: /^Open evidence/ })).toHaveLength(1),
+    expect(screen.getAllByRole("link", { name: /^Evidence \d from Casey$/ })).toHaveLength(1),
   );
   expect(screen.getByText("Incomplete")).toBeTruthy();
 });

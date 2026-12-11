@@ -96,7 +96,7 @@ function LeaveSheet({
 
 type Confirming = "transfer" | "remove" | null;
 
-/** In each other member's roster row, for the Captain: Transfer captaincy and Remove. */
+/** Under each other member's row, for the Captain: Transfer and Remove, named by them. */
 export function MemberActions({
   member,
   team,
@@ -121,17 +121,17 @@ function CaptainMemberActions({ member, team }: { member: RosterMember; team: Te
   const close = () => setConfirming(null);
 
   return (
-    <View className="flex-row gap-2 pt-2">
-      <View className="flex-1">
+    <View className="flex-row flex-wrap gap-2">
+      <View className="grow">
         <Button
-          label={m["teams.transfer"]()}
+          label={m["teams.transferTo"]({ name })}
           variant="outline"
           onPress={() => setConfirming("transfer")}
         />
       </View>
-      <View className="flex-1">
+      <View className="grow">
         <Button
-          label={m["teams.remove"]()}
+          label={m["teams.removeMember"]({ name })}
           variant="destructive-outline"
           onPress={() => setConfirming("remove")}
         />

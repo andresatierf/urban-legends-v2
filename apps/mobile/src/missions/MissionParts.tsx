@@ -1,5 +1,6 @@
 import { m } from "@urban-legends/i18n";
 import { formatInstant } from "../competition/format";
+import type { BadgeTone } from "../components/Badge";
 
 type MissionStatus = "draft" | "open" | "closed";
 type ClaimStatus = "pending" | "approved" | "rejected" | "withdrawn";
@@ -17,6 +18,14 @@ export const CLAIM_STATUS_LABEL: Record<ClaimStatus, () => string> = {
   approved: m["missionClaim.status.approved"],
   rejected: m["missionClaim.status.rejected"],
   withdrawn: m["missionClaim.status.withdrawn"],
+};
+
+/** Each MissionClaim status's Badge tone (docs/design/components.md#badge). */
+export const CLAIM_STATUS_TONE: Record<ClaimStatus, BadgeTone> = {
+  pending: "info",
+  approved: "success",
+  rejected: "danger",
+  withdrawn: "neutral",
 };
 
 /** A Mission's window as wall times in the Competition's zone. */

@@ -1,7 +1,7 @@
 import { expect, jest, test } from "@jest/globals";
 import type { Id } from "@urban-legends/backend/dataModel";
 import type { TestBackend } from "@urban-legends/backend/testing";
-import { fireEvent, waitFor, within } from "expo-router/testing-library";
+import { fireEvent, waitFor } from "expo-router/testing-library";
 import { storeUploadsIn } from "./fakeUploadImage";
 import { renderAt } from "./renderAt";
 import { nameUser, remember, seedEntry, seedSeason, seedUser, userIdOf } from "./seed";
@@ -77,7 +77,7 @@ function atOpenEntry(suffix = "") {
 }
 
 async function onEntry(screen: Screen) {
-  expect(await screen.findByRole("header", { name: "Regular" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Regular" })).toBeTruthy();
 }
 
 function confirmIn(screen: Screen, label: string) {
@@ -182,7 +182,7 @@ test("the creator changes the Tier and description and is back on the Entry", as
   fireEvent.press(screen.getByRole("button", { name: "Save changes" }));
 
   await waitFor(() => expect(screen.getPathname()).toBe(`/entries/${seeded!.openId}`));
-  expect(await screen.findByRole("header", { name: "Urban Sports" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Urban Sports" })).toBeTruthy();
   expect(screen.getByText("Night run over the bridge.")).toBeTruthy();
 });
 
@@ -201,8 +201,7 @@ test("the Captain adds a Teammate, who is asked to fulfil", async () => {
   fireEvent.press(screen.getByRole("button", { name: "Save changes" }));
 
   await waitFor(() => expect(screen.getPathname()).toBe(`/entries/${seeded!.openId}`));
-  const casey = within(await screen.findByTestId(`fulfilment-${seeded!.caseyId}`));
-  expect(casey.getByText("Waiting")).toBeTruthy();
+  expect(await screen.findByLabelText("Casey (you), Waiting for their part")).toBeTruthy();
 });
 
 test("the creator removes a member, and with everyone left fulfilled the Entry goes to review", async () => {
@@ -225,7 +224,7 @@ test("the creator removes a member, and with everyone left fulfilled the Entry g
   fireEvent.press(screen.getByRole("button", { name: "Save changes" }));
   await waitFor(() => expect(screen.getPathname()).toBe(`/entries/${seeded!.openId}`));
   expect(await screen.findByText("Pending review")).toBeTruthy();
-  expect(screen.queryByTestId(`fulfilment-${seeded!.rileyId}`)).toBeNull();
+  expect(screen.queryByLabelText(/^Riley, /)).toBeNull();
 });
 
 test("moving the Entry onto a day its creator already has an Entry is refused inline as a Cap sentence", async () => {
@@ -261,10 +260,9 @@ test("moving the Entry onto a day its creator already has an Entry is refused in
 // --- Withdraw and Delete ---
 
 test("a plain member withdraws, and the Entry, now all fulfilled, goes to review", async () => {
-  let seeded: Season | undefined;
   const { screen } = await renderAt(atOpenEntry(), {
     as: "user_riley",
-    seed: async (t) => (seeded = await seedOpenEntry(t)),
+    seed: seedOpenEntry,
   });
 
   fireEvent.press(await screen.findByRole("button", { name: "Withdraw" }));
@@ -272,7 +270,7 @@ test("a plain member withdraws, and the Entry, now all fulfilled, goes to review
   confirmIn(screen, "Withdraw");
 
   expect(await screen.findByText("Pending review")).toBeTruthy();
-  await waitFor(() => expect(screen.queryByTestId(`fulfilment-${seeded!.rileyId}`)).toBeNull());
+  await waitFor(() => expect(screen.queryByLabelText(/^Riley \(you\), /)).toBeNull());
   expect(screen.queryByRole("button", { name: "Withdraw" })).toBeNull();
 });
 

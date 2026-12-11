@@ -13,7 +13,7 @@ import { Sheet } from "../components/Sheet";
 // row gets its own refusal, shown under the row that caused it.
 
 /** Accept beside its refusing counterpart (Decline, Reject), sharing one pending state. */
-export function DecisionButtons({
+function DecisionButtons({
   rejectLabel,
   pending,
   onAccept,

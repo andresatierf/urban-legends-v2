@@ -3,8 +3,8 @@ import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
 import type { TestBackend } from "@urban-legends/backend/testing";
 import { getFunctionName } from "convex/server";
-import { act, fireEvent, waitFor, within } from "expo-router/testing-library";
-import { expectDisabledWithReason } from "./a11y";
+import { act, fireEvent, waitFor } from "expo-router/testing-library";
+import { expectDisabledWithReason, expectTarget } from "./a11y";
 import { renderAt } from "./renderAt";
 import { nameUser, remember, seedSeason, seedTeam, seedUser, userIdOf } from "./seed";
 import { queryTab } from "./shell";
@@ -75,11 +75,6 @@ function liveCaptains(t: TestBackend, teamId: Id<"teams">) {
 
 function sent(mutation: Mutation) {
   return mutation.mock.calls.map(([reference]) => getFunctionName(reference));
-}
-
-async function rosterRow(screen: Screen, t: TestBackend, clerkUserId: string) {
-  const userId = await act(() => userIdOf(t, clerkUserId));
-  return within(await screen.findByTestId(`roster-${userId}`));
 }
 
 // The sheet's confirm button shares its label with the control that opened it:
@@ -168,13 +163,13 @@ test("the Captain transfers captaincy to a member, and the actions leave with it
     seed: (t) => seedNamedSeason(t),
   });
 
-  const morgan = await rosterRow(screen, t, "user_2026_member");
-  const casey = await rosterRow(screen, t, "user_2026_captain");
-  expect(morgan.getByRole("button", { name: "Remove" })).toBeTruthy();
-  expect(casey.queryByRole("button", { name: "Transfer captaincy" })).toBeNull();
-  expect(casey.queryByRole("button", { name: "Remove" })).toBeNull();
+  // A row's actions are named by its subject, each a 48pt target.
+  const remove = await screen.findByRole("button", { name: "Remove Morgan" });
+  expectTarget(remove);
+  expect(screen.queryByRole("button", { name: "Make Casey Captain" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Remove Casey" })).toBeNull();
 
-  fireEvent.press(morgan.getByRole("button", { name: "Transfer captaincy" }));
+  fireEvent.press(screen.getByRole("button", { name: "Make Morgan Captain" }));
   await confirmSheet(
     screen,
     "Make Morgan the Captain?",
@@ -182,16 +177,16 @@ test("the Captain transfers captaincy to a member, and the actions leave with it
     "Transfer captaincy",
   );
 
-  await waitFor(() => expect(morgan.queryByText("Captain")).not.toBeNull());
-  expect(casey.queryByText("Captain")).toBeNull();
+  expect(await screen.findByLabelText(/^Morgan, Captain, /)).toBeTruthy();
+  expect(screen.queryByLabelText(/^Casey, Captain, /)).toBeNull();
   const team = await nightOwls(t);
   expect(await liveCaptains(t, team._id)).toEqual([
     await act(() => userIdOf(t, "user_2026_member")),
   ]);
   await waitFor(() =>
-    expect(screen.queryByRole("button", { name: "Transfer captaincy" })).toBeNull(),
+    expect(screen.queryByRole("button", { name: /^Make .* Captain$/ })).toBeNull(),
   );
-  expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Remove / })).toBeNull();
   expect(screen.queryByRole("link", { name: "Edit team" })).toBeNull();
 });
 
@@ -201,8 +196,7 @@ test("the Captain removes a member, who leaves the roster", async () => {
     seed: (t) => seedNamedSeason(t),
   });
 
-  const morgan = await rosterRow(screen, t, "user_2026_member");
-  fireEvent.press(morgan.getByRole("button", { name: "Remove" }));
+  fireEvent.press(await screen.findByRole("button", { name: "Remove Morgan" }));
   await confirmSheet(
     screen,
     "Remove Morgan from the Team?",
@@ -211,8 +205,9 @@ test("the Captain removes a member, who leaves the roster", async () => {
   );
 
   const memberId = await act(() => userIdOf(t, "user_2026_member"));
-  await waitFor(() => expect(screen.queryByTestId(`roster-${memberId}`)).toBeNull());
-  expect(screen.getByText("1 / 5")).toBeTruthy();
+  // Off the roster; any points they earned stay on the Team, under Former members.
+  await waitFor(() => expect(screen.queryByLabelText(/^Morgan, .*Joined /)).toBeNull());
+  expect(screen.getByLabelText("Members, 1 / 5")).toBeTruthy();
   const team = await nightOwls(t);
   expect((await stintOf(t, team._id, memberId))?.leftAt).toBeDefined();
 });
@@ -224,8 +219,8 @@ test("a member sees no Captain's actions on My Team", async () => {
   });
 
   expect(await screen.findByRole("button", { name: "Leave team" })).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "Transfer captaincy" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Make .* Captain$/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: /^Remove / })).toBeNull();
   expect(screen.queryByRole("link", { name: "Edit team" })).toBeNull();
 });
 
@@ -235,7 +230,7 @@ test("a member removed from another client is taken to Home", async () => {
     seed: (t) => seedNamedSeason(t),
   });
 
-  expect(await screen.findByRole("header", { name: "Night Owls" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Night Owls" })).toBeTruthy();
   const team = await nightOwls(t);
   const memberId = await act(() => userIdOf(t, "user_2026_member"));
   await act(() =>
@@ -269,8 +264,8 @@ test("the Captain edits the Team's name and join policy", async () => {
   fireEvent.press(screen.getByRole("button", { name: "Save" }));
 
   await waitFor(() => expect(screen.getPathname()).toBe("/team"));
-  expect(await screen.findByRole("header", { name: "Night Hawks" })).toBeTruthy();
-  expect(screen.getByText("Invite only")).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Night Hawks" })).toBeTruthy();
+  expect(screen.getByLabelText("Who can join, Invite only")).toBeTruthy();
   const team = await act(() =>
     t.run(async (ctx) =>
       (await ctx.db.query("teams").collect()).find((row) => row.name === "Night Hawks"),
@@ -324,15 +319,15 @@ test.each(["registration", "active"] as const)(
 );
 
 test("once the Competition has ended, My Team shows the roster and no actions", async () => {
-  const { screen, t } = await renderAt("/team", {
+  const { screen } = await renderAt("/team", {
     as: "user_2026_captain",
     seed: (t) => seedNamedSeason(t, "ended"),
   });
 
-  expect(await screen.findByRole("header", { name: "Night Owls" })).toBeTruthy();
-  expect(await rosterRow(screen, t, "user_2026_member")).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Night Owls" })).toBeTruthy();
+  expect(await screen.findByLabelText(/^Morgan, /)).toBeTruthy();
   expect(screen.queryByText("Below the minimum of 3: 1 more needed")).toBeNull();
-  for (const name of ["Leave team", "Leave and disband", "Transfer captaincy", "Remove"]) {
+  for (const name of ["Leave team", "Leave and disband", /^Make .* Captain$/, /^Remove /]) {
     expect(screen.queryByRole("button", { name })).toBeNull();
   }
   expect(screen.queryByRole("link", { name: "Edit team" })).toBeNull();

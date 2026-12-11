@@ -156,7 +156,7 @@ test("tapping a row marks it read and opens its target", async () => {
   fireEvent.press(await screen.findByText("Entry approved"));
 
   await waitFor(() => expect(screen.getPathname()).toBe(`/entries/${entryId}`));
-  expect(await screen.findByRole("header", { name: "Regular" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Regular" })).toBeTruthy();
   expect(screen.getByText("Approved")).toBeTruthy();
   expect((await t.run((ctx) => ctx.db.get(row._id)))?.readAt).toBeDefined();
 });
@@ -209,7 +209,7 @@ test("a new Mission opens its Mission card", async () => {
 
   await waitFor(() => expect(screen.getPathname()).toBe(`/missions/${missionId}`));
   expect(
-    await screen.findByRole("header", { name: "Climb every stair in the old town" }),
+    await screen.findByRole("heading", { name: "Climb every stair in the old town" }),
   ).toBeTruthy();
 });
 

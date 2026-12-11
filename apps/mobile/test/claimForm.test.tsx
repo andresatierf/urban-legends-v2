@@ -145,13 +145,13 @@ test("a Player claims a Mission with a note, linked Entries and Evidence, and la
 
   await waitFor(() => expect(screen.getPathname()).toMatch(/^\/claims\/[^/]+$/));
   // The claim and the linked Urban Sports Entry both read "Pending review".
-  expect(await screen.findByRole("header", { name: "Harbour swim" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Harbour swim" })).toBeTruthy();
   expect(screen.getAllByText("Pending review")).toHaveLength(2);
   expect(screen.getByText("Swam the length of it.")).toBeTruthy();
-  expect(screen.getByTestId(`linked-${seeded!.urban}`)).toBeTruthy();
-  expect(screen.getByTestId(`linked-${seeded!.regular}`)).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Urban Sports, Pending review" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: /^Regular, / })).toBeTruthy();
   await waitFor(() =>
-    expect(screen.getAllByRole("link", { name: /^Open evidence/ })).toHaveLength(2),
+    expect(screen.getAllByRole("link", { name: /^Evidence \d$/ })).toHaveLength(2),
   );
 
   const claimId = screen.getPathname().split("/")[2] as Id<"missionClaims">;
@@ -251,13 +251,13 @@ test("editing a claim replaces its Evidence, changes the note and links, and is 
 
   await waitFor(() => expect(screen.getPathname()).toBe(`/claims/${seeded!.bridgePending}`));
   expect(await screen.findByText("Every bridge, at dusk.")).toBeTruthy();
-  expect(screen.getByTestId(`linked-${seeded!.urban}`)).toBeTruthy();
-  expect(screen.queryByTestId(`linked-${seeded!.regular}`)).toBeNull();
+  expect(screen.getByRole("link", { name: /^Urban Sports, / })).toBeTruthy();
+  expect(screen.queryByRole("link", { name: /^Regular, / })).toBeNull();
   const after = await evidenceOf(t, seeded!.bridgePending);
   expect(after).toHaveLength(1);
   expect(before.map((row) => row._id)).not.toContain(after[0]!._id);
   await waitFor(() =>
-    expect(screen.getAllByRole("link", { name: /^Open evidence/ })).toHaveLength(1),
+    expect(screen.getAllByRole("link", { name: /^Evidence \d$/ })).toHaveLength(1),
   );
 });
 
