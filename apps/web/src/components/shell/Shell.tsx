@@ -1,14 +1,17 @@
 import { Link, useLocation } from "@tanstack/react-router";
 import { type Grants, type SectionKey, sectionVisible } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
-import { Ellipsis, Menu } from "lucide-react";
+import { Menu } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { LanguageToggle } from "~/components/LanguageToggle";
 import { FullPageStatus, Provisioning, SignOutDeleted } from "~/components/session";
+import { Button } from "~/components/ui/button";
 import { Drawer } from "~/components/ui/drawer";
 import { UserIdentity } from "~/components/UserIdentity";
 import { sectionHref } from "~/lib/sections";
 import { useSession } from "~/lib/session";
+import { cn } from "~/lib/utils";
+import { focusRing } from "./focusRing";
 import {
   InboxBell,
   RailContent,
@@ -55,27 +58,29 @@ export function Shell({ competition, grants, children }: Props) {
 
   return (
     <div className="flex h-svh overflow-hidden bg-background text-foreground">
+      <SkipLink />
       <aside
         aria-label={m["shell.sidebar"]()}
-        className="hidden w-60 shrink-0 flex-col border-r border-border bg-background text-foreground lg:flex"
+        className="hidden w-60 shrink-0 flex-col border-r border-border bg-background lg:flex"
       >
         <RailContent {...rail} />
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center gap-1 border-b border-border bg-background px-2 py-1.5 text-foreground lg:hidden">
-          <button
-            type="button"
-            aria-label={m["shell.menu"]()}
+        {/* Wraps rather than scrolls sideways at 320px and with PT copy; the switcher takes the slack. */}
+        <header className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-border bg-background px-2 py-1 lg:hidden">
+          <Button
+            variant="ghost"
+            size="sm"
             aria-haspopup="dialog"
             aria-expanded={drawerOpen}
             onClick={openDrawer}
-            className="rounded-sm p-1.5 hover:bg-accent"
           >
-            <Menu aria-hidden="true" className="size-5" />
-          </button>
+            <Menu aria-hidden="true" />
+            {m["shell.menu"]()}
+          </Button>
           <Switcher competition={competition} compact />
-          <div className="ml-auto flex items-center gap-1">
+          <div className="ml-auto flex shrink-0 items-center gap-1">
             {user === undefined ? (
               <>
                 <LanguageToggle />
@@ -84,7 +89,7 @@ export function Shell({ competition, grants, children }: Props) {
             ) : (
               <>
                 <InboxBell />
-                <Link to="/profile" className="rounded-sm p-1 hover:bg-accent">
+                <Link to="/profile" className={cn("rounded-full", focusRing)}>
                   <UserIdentity user={user} showName={false} size="large" />
                 </Link>
               </>
@@ -92,7 +97,9 @@ export function Shell({ competition, grants, children }: Props) {
           </div>
         </header>
 
-        <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">{children}</main>
+        <main id={MAIN_ID} tabIndex={-1} className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+          {children}
+        </main>
 
         {competition !== undefined && grants !== undefined && (
           <BottomTabs
@@ -108,10 +115,35 @@ export function Shell({ competition, grants, children }: Props) {
         open={drawerOpen}
         onOpenChange={(open) => setDrawerAt(open ? pathname : null)}
         title={m["shell.sidebar"]()}
+        // Left by following one of its links: the route change focuses the new h1.
+        returnFocus={drawerAt === null || drawerAt === pathname}
       >
         <RailContent {...rail} />
       </Drawer>
     </div>
+  );
+}
+
+const MAIN_ID = "main";
+
+// docs/design/accessibility-web.md#skip-link-and-shell-order: the first Tab stop, shown only
+// while focused. It focuses `main` itself rather than following the fragment, so the URL
+// (and the router) never see `#main`.
+function SkipLink() {
+  return (
+    <a
+      href={`#${MAIN_ID}`}
+      onClick={(event) => {
+        event.preventDefault();
+        document.getElementById(MAIN_ID)?.focus();
+      }}
+      className={cn(
+        "sr-only rounded-sm bg-secondary text-body font-semibold text-secondary-foreground shadow-elevation focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2",
+        focusRing,
+      )}
+    >
+      {m["shell.skipToContent"]()}
+    </a>
   );
 }
 
@@ -155,8 +187,12 @@ function BottomTabs({
           tab("missions", m["section.missions"]()),
         ];
 
-  const cell =
-    "flex flex-col items-center justify-center px-1 py-2 text-caption text-muted-foreground data-[status=active]:font-semibold data-[status=active]:text-foreground";
+  // docs/design/components.md#shell: labels only, equal widths, at least 48px; PT labels wrap.
+  // The active tab is semibold with a top indicator as well as its tint.
+  const cell = cn(
+    "flex min-h-12 min-w-0 items-center justify-center border-t-2 border-transparent px-1 py-1 text-center text-caption break-words text-muted-foreground hover:text-foreground aria-expanded:font-semibold aria-expanded:text-foreground data-[status=active]:border-primary data-[status=active]:font-semibold data-[status=active]:text-foreground",
+    focusRing,
+  );
 
   return (
     <nav
@@ -175,7 +211,6 @@ function BottomTabs({
         onClick={onMore}
         className={cell}
       >
-        <Ellipsis aria-hidden="true" className="size-4" />
         {m["shell.more"]()}
       </button>
     </nav>

@@ -94,12 +94,15 @@
     // covers apps/web/** and moves into the web override above.
     {
       "files": [
+        "apps/web/src/components/LanguageToggle.tsx",
         "apps/web/src/components/ListRow.tsx",
         "apps/web/src/components/PageHeader.tsx",
         "apps/web/src/components/ShowMore.tsx",
         "apps/web/src/components/StatusLine.tsx",
         "apps/web/src/components/UserIdentity.tsx",
         "apps/web/src/components/ledger/Ledger.tsx",
+        "apps/web/src/components/shell/**",
+        "apps/web/src/components/ui/drawer.tsx",
         "apps/web/src/components/standings/**",
         "apps/web/src/routes/c.$competitionId.index.tsx",
         "apps/web/src/routes/c.$competitionId.standings.tsx",
@@ -131,12 +134,6 @@
     },
     {
       "files": ["apps/mobile/src/app/(app)/(tabs)/missions.tsx"],
-      "rules": {
-        "contracts-mobile/no-accessibility-props": "off"
-      }
-    },
-    {
-      "files": ["apps/mobile/src/app/(app)/(tabs)/standings.tsx"],
       "rules": {
         "contracts-mobile/no-accessibility-props": "off"
       }
@@ -344,12 +341,6 @@
       }
     },
     {
-      "files": ["apps/mobile/test/standings.test.tsx"],
-      "rules": {
-        "contracts-mobile/no-testid-queries": "off"
-      }
-    },
-    {
       "files": ["apps/mobile/test/userIdentity.test.tsx"],
       "rules": {
         "contracts-mobile/no-testid-queries": "off"
@@ -360,13 +351,6 @@
       "rules": {
         "eslint/no-empty-pattern": "off"
       }
-    },
-    {
-      "files": ["apps/web/src/components/LanguageToggle.tsx"],
-      "rules": {
-        "jsx-a11y/prefer-tag-over-role": "off"
-      },
-      "plugins": ["eslint", "typescript", "unicorn", "oxc", "react", "jsx-a11y"]
     },
     {
       "files": ["apps/web/src/components/configuration/ConfigurationForm.tsx"],

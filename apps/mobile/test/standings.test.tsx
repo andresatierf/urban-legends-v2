@@ -3,7 +3,9 @@ import type { Id } from "@urban-legends/backend/dataModel";
 import type { TestBackend } from "@urban-legends/backend/testing";
 import type { CompetitionStatus } from "@urban-legends/domain";
 import { router } from "expo-router";
+import { AccessibilityInfo } from "react-native";
 import { act, fireEvent, waitFor, within } from "expo-router/testing-library";
+import { expectTarget } from "./a11y";
 import { renderAt } from "./renderAt";
 import {
   ledgerTotal,
@@ -143,6 +145,45 @@ test("a Player's own Team is the only row marked as theirs", async () => {
   );
 });
 
+test("a Player's Standings lead with a sentence on where their Team is and how far behind the Team above", async () => {
+  const { screen } = await renderAt("/standings", { as: "user_2026_member", seed: seeding() });
+
+  await rows(screen);
+  expect(screen.getByText("Your team is #3, 10 points behind bravo.")).toBeTruthy();
+});
+
+test("a tied Team's lead sentence names who it is tied with", async () => {
+  const { screen } = await renderAt("/standings", { as: "user_alpha_member", seed: seeding() });
+
+  await rows(screen);
+  expect(screen.getByText("Your team is #1 (tied with bravo).")).toBeTruthy();
+});
+
+test("the lead sentence follows the live Standings", async () => {
+  let seeded: Seeded | undefined;
+  const { screen, t } = await renderAt("/standings", {
+    as: "user_2026_member",
+    seed: async (t) => (seeded = await seeding()(t)),
+  });
+  expect(await screen.findByText("Your team is #3, 10 points behind bravo.")).toBeTruthy();
+
+  await act(() => seedAdjustment(t, seeded!.nightOwls, 25));
+
+  expect(await screen.findByText("Your team is #1.")).toBeTruthy();
+});
+
+test("the lead sentence's link moves screen-reader focus to the Team's row", async () => {
+  const focus = jest.spyOn(AccessibilityInfo, "sendAccessibilityEvent");
+  const { screen } = await renderAt("/standings", { as: "user_2026_member", seed: seeding() });
+
+  const link = await screen.findByRole("link", { name: "Show in standings" });
+  expectTarget(link);
+  fireEvent.press(link);
+
+  expect(focus).toHaveBeenCalledWith(expect.anything(), "focus");
+  focus.mockRestore();
+});
+
 test("the Standings wait for the viewer, so the own Team is marked from the first rows", async () => {
   const { screen, releaseQueries } = await renderAt("/standings", {
     as: "user_2026_member",
@@ -162,19 +203,21 @@ test("the Standings wait for the viewer, so the own Team is marked from the firs
   expect(labelsOf(marked)).toEqual([expect.stringContaining("Night Owls, Your team")]);
 });
 
-test("a Spectator sees no row marked as theirs, and no Final standings heading while active", async () => {
+test("a Spectator sees no row marked as theirs, no lead sentence, and no Final standings heading while active", async () => {
   const { screen } = await renderAt("/standings", { as: "user_fresh", seed: seeding() });
 
   expect(await rows(screen)).toHaveLength(3);
   expect(screen.queryByText("Your team")).toBeNull();
-  expect(screen.queryByRole("header", { name: "Final standings" })).toBeNull();
+  expect(screen.queryByText(/^Your team is /)).toBeNull();
+  expect(screen.queryByRole("link", { name: "Show in standings" })).toBeNull();
+  expect(screen.queryByRole("heading", { name: "Final standings" })).toBeNull();
 });
 
 test("once the Competition has ended, the Standings are headed Final standings", async () => {
   const { screen } = await renderAt("/standings", { as: "user_fresh", seed: seeding("ended") });
 
   await rows(screen);
-  expect(screen.getByRole("header", { name: "Final standings" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Final standings" })).toBeTruthy();
 });
 
 test("with only soft-deleted Teams, the Standings show the empty state", async () => {
@@ -274,7 +317,9 @@ async function expectBreakdown(screen: Screen, t: TestBackend, seeded: Breakdown
   // Points line up as tabular figures.
   expect(screen.getAllByText("20 points").at(-1)!.props.className).toMatch(/tabular-nums/);
 
-  expect([al, sam, rui, awards].map(pointsIn).reduce((sum, points) => sum + points, 0)).toBe(total);
+  expect([al!, sam!, rui!, awards].map(pointsIn).reduce((sum, points) => sum + points, 0)).toBe(
+    total,
+  );
 }
 
 test("the Team screen shows its rank and total, broken down into lines that sum to it", async () => {
@@ -325,11 +370,9 @@ test("Home shows a Player their Team's rank and points", async () => {
     seed: async (t) => (seeded = await seeding()(t)),
   });
 
-  const card = await screen.findByTestId("team-card");
-  await waitFor(() => expect(within(card).getByText("Night Owls")).toBeTruthy());
+  expect(await screen.findByText("Night Owls")).toBeTruthy();
   const total = await act(() => ledgerTotal(t, seeded!.nightOwls));
-  expect(await within(card).findByText("#3")).toBeTruthy();
-  expect(within(card).getByText(`${total} points`)).toBeTruthy();
+  expect(await screen.findByLabelText(`#3, ${total} points`)).toBeTruthy();
 });
 
 test("Home shows a Spectator no rank or points", async () => {
@@ -338,7 +381,6 @@ test("Home shows a Spectator no rank or points", async () => {
   expect(
     await screen.findByText("Registration is closed: you are following this competition."),
   ).toBeTruthy();
-  expect(screen.queryByTestId("team-card")).toBeNull();
   expect(screen.queryByText(/^#\d+$/)).toBeNull();
   expect(screen.queryByText(/^-?\d+ points?$/)).toBeNull();
 });

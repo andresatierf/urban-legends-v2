@@ -111,7 +111,9 @@ test("signed in, no language toggle shows: the profile holds the choice", async 
   await renderAt("/profile", { as: "user_pt", seed: seedRita("en") });
 
   await screen.findByRole("heading", { name: "Profile" });
-  expect(within(screen.getByRole("banner")).queryByRole("group", { name: "Language" })).toBeNull();
+  // The phone header; the PageHeader's <header> inside main is a banner to jsdom too.
+  const header = screen.getAllByRole("banner")[0]!;
+  expect(within(header).queryByRole("group", { name: "Language" })).toBeNull();
   const sidebar = screen.getByRole("complementary", { name: "Sidebar" });
   expect(within(sidebar).queryByRole("group", { name: "Language" })).toBeNull();
 
