@@ -398,7 +398,7 @@ describe("the Entry detail", () => {
     );
 
     const heading = await mainHeading("Regular");
-    expect(document.title).toMatch(/^Regular · .+ · Urban Legends$/);
+    await waitFor(() => expect(document.title).toMatch(/^Regular · .+ · Urban Legends$/));
     expect(main().getByRole("link", { name: "Entries" })).toBeTruthy();
     const header = heading.closest("header")!;
     expect(within(header).getByText("Incomplete")).toBeTruthy();

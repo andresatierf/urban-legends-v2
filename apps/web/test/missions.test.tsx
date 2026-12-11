@@ -231,7 +231,9 @@ describe("the Mission detail", () => {
     expect(details.getByText("Time zone")).toBeTruthy();
     expect(details.getByText("Europe/Lisbon")).toBeTruthy();
     expect(main().getByRole("link", { name: "Missions" })).toBeTruthy();
-    expect(document.title).toMatch(/^Climb every stair in the old town · .+ · Urban Legends$/);
+    await waitFor(() =>
+      expect(document.title).toMatch(/^Climb every stair in the old town · .+ · Urban Legends$/),
+    );
     expect(main().queryByRole("link", { name: "Claim mission" })).toBeNull();
     expect(main().queryByRole("button", { name: "Claim mission" })).toBeNull();
   });
