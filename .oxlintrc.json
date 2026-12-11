@@ -94,6 +94,12 @@
     // covers apps/web/** and moves into the web override above.
     {
       "files": [
+        "apps/web/src/components/CompetitionDetailsFields.tsx",
+        "apps/web/src/components/FormSection.tsx",
+        "apps/web/src/components/TeamFields.tsx",
+        "apps/web/src/components/configuration/**",
+        "apps/web/src/components/entries/EntryFields.tsx",
+        "apps/web/src/components/missions/MissionForm.tsx",
         "apps/web/src/components/DetailParts.tsx",
         "apps/web/src/components/entries/EntryEditing.tsx",
         "apps/web/src/components/entries/EvidenceViewer.tsx",
@@ -108,6 +114,15 @@
         "apps/web/src/components/ui/drawer.tsx",
         "apps/web/src/components/review/**",
         "apps/web/src/components/standings/**",
+        "apps/web/src/routes/_signedIn/competitions.new.tsx",
+        "apps/web/src/routes/_signedIn/profile.tsx",
+        "apps/web/src/routes/c.$competitionId._signedIn.entries.new.tsx",
+        "apps/web/src/routes/c.$competitionId._signedIn.manage.configuration.tsx",
+        "apps/web/src/routes/c.$competitionId._signedIn.manage.index.tsx",
+        "apps/web/src/routes/c.$competitionId._signedIn.manage.missions.$missionId.tsx",
+        "apps/web/src/routes/c.$competitionId._signedIn.manage.missions.new.tsx",
+        "apps/web/src/routes/c.$competitionId._signedIn.missions.$missionId.claims.new.tsx",
+        "apps/web/src/routes/c.$competitionId._signedIn.teams.new.tsx",
         "apps/web/src/routes/c.$competitionId._signedIn.entries.$entryId.tsx",
         "apps/web/src/routes/c.$competitionId._signedIn.missions.$missionId.claims.$claimId.tsx",
         "apps/web/src/routes/c.$competitionId._signedIn.review*.tsx",
@@ -209,13 +224,6 @@
       }
     },
     {
-      "files": ["apps/web/src/components/configuration/ConfigurationForm.tsx"],
-      "rules": {
-        "jsx-a11y/prefer-tag-over-role": "off"
-      },
-      "plugins": ["eslint", "typescript", "unicorn", "oxc", "react", "jsx-a11y"]
-    },
-    {
       "files": ["apps/web/src/components/entries/EvidencePicker.tsx"],
       "rules": {
         "react/set-state-in-effect": "off"
@@ -280,12 +288,6 @@
         "jsx-a11y/prefer-tag-over-role": "off"
       },
       "plugins": ["eslint", "typescript", "unicorn", "oxc", "react", "jsx-a11y"]
-    },
-    {
-      "files": ["apps/web/src/routes/c.$competitionId._signedIn.manage.configuration.tsx"],
-      "rules": {
-        "react/set-state-in-effect": "off"
-      }
     },
     {
       "files": ["apps/web/src/routes/c.$competitionId._signedIn.manage.roles.tsx"],

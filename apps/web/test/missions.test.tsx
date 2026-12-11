@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { checkedOf } from "./controls";
 import { renderAt } from "./renderAt";
+import { expectPageForm } from "./forms";
 import { seedFixtures, seedTeam, seedUser } from "./seed";
 
 // The real upload posts the file to a Convex upload URL, which convex-test does
@@ -411,6 +412,17 @@ describe("Claim Mission", () => {
     await (await mainSoon()).findByLabelText("Note (optional)");
     return rendered;
   }
+
+  test("is a page form: What, Entries and Proof, then Claim mission and Cancel", async () => {
+    const { seeded } = await openForm();
+
+    expectPageForm({
+      title: "Claim mission · Urban Legends 2026 · Urban Legends",
+      sections: ["What", "Entries", "Proof"],
+      submit: "Claim mission",
+      cancel: `/c/${seeded.c2026}/missions/${seeded.missionId}`,
+    });
+  });
 
   test("claims with a note, a linked Entry and Evidence, then opens the claim", async () => {
     const { router, seeded, t } = await openForm();

@@ -1,4 +1,6 @@
 import { m } from "@urban-legends/i18n";
+import type { ReactNode } from "react";
+import { FormSection } from "~/components/FormSection";
 import { Field } from "~/components/ui/field";
 import { Input, Textarea } from "~/components/ui/input";
 import { zonedInstant } from "~/lib/datetime";
@@ -67,6 +69,7 @@ export function CompetitionDetailsFields({
   timezone,
   issues = {},
   disabled = false,
+  before,
 }: {
   value: Details;
   /** Takes an update, as a `useState` setter does. */
@@ -74,27 +77,38 @@ export function CompetitionDetailsFields({
   timezone: string;
   issues?: DetailsIssues;
   disabled?: boolean;
+  /** What the Details section shows above the name. */
+  before?: ReactNode;
 }) {
   return (
     <>
-      <Field label={m["newCompetition.name"]()} error={issues.name}>
-        <Input
-          value={value.name}
-          disabled={disabled}
-          onChange={(e) => onChange((current) => ({ ...current, name: e.target.value }))}
-          className="max-w-sm"
-        />
-      </Field>
-      <Field label={m["newCompetition.description"]()}>
-        <Textarea
-          value={value.description}
-          disabled={disabled}
-          onChange={(e) => onChange((current) => ({ ...current, description: e.target.value }))}
-          className="max-w-sm"
-        />
-      </Field>
+      <FormSection
+        title={m["competitionDetails.section.details"]()}
+        reason={m["competitionDetails.section.detailsReason"]()}
+      >
+        {before}
+        <Field label={m["newCompetition.name"]()} error={issues.name}>
+          <Input
+            value={value.name}
+            disabled={disabled}
+            onChange={(e) => onChange((current) => ({ ...current, name: e.target.value }))}
+            className="max-w-sm"
+          />
+        </Field>
+        <Field label={m["newCompetition.description"]()}>
+          <Textarea
+            value={value.description}
+            disabled={disabled}
+            onChange={(e) => onChange((current) => ({ ...current, description: e.target.value }))}
+            className="max-w-sm"
+          />
+        </Field>
+      </FormSection>
 
-      <div className="flex flex-col gap-3">
+      <FormSection
+        title={m["competitionDetails.section.dates"]()}
+        reason={m["competitionDetails.section.datesReason"]()}
+      >
         <p className="text-body text-muted-foreground">{m["competition.timesIn"]({ timezone })}</p>
         <div className="grid gap-4 sm:grid-cols-2">
           {DATE_FIELDS.map(({ key, label }) => (
@@ -114,7 +128,7 @@ export function CompetitionDetailsFields({
             </Field>
           ))}
         </div>
-      </div>
+      </FormSection>
     </>
   );
 }

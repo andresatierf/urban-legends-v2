@@ -8,6 +8,8 @@ import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "~/components/ConfirmDialog";
+import { FormSection } from "~/components/FormSection";
+import { PageHeader } from "~/components/PageHeader";
 import { MissionForm, missionValues } from "~/components/missions/MissionForm";
 import { MissionReadOnlyNote, pendingText } from "~/components/missions/MissionParts";
 import { LoadingView, NotFound } from "~/components/states";
@@ -51,6 +53,7 @@ function ManageMission() {
   const groups = useQuery(api.missions.listForManage, { competitionId: competition._id });
   const update = useMutation(api.missions.update);
 
+  // The page is titled by the Mission, so it shows once the list is in.
   if (groups === undefined) return <LoadingView />;
   // Ids never cross Competitions: another one's Mission is not found here.
   const row = [...groups.draft, ...groups.open, ...groups.closed].find(
@@ -65,14 +68,12 @@ function ManageMission() {
     );
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
-      <header className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-heading font-semibold tracking-tight">{row.title}</h1>
-          {row.status !== "open" && <Badge {...statusBadge("mission", row.status)} />}
-        </div>
-        <p className="text-body text-muted-foreground">{pendingText(row.pendingClaims)}</p>
-      </header>
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 p-6">
+      <PageHeader
+        title={row.title}
+        badge={row.status !== "open" && <Badge {...statusBadge("mission", row.status)} />}
+        meta={pendingText(row.pendingClaims)}
+      />
       {ended && <MissionReadOnlyNote />}
 
       {!ended && <StatusSteps row={row} />}
@@ -86,6 +87,10 @@ function ManageMission() {
         onSubmit={save}
         refusalText={missionRefusalText}
         readOnly={ended}
+        cancel={{
+          to: "/c/$competitionId/manage/missions",
+          params: { competitionId: competition._id },
+        }}
       />
     </div>
   );
@@ -117,15 +122,12 @@ function StatusSteps({ row }: { row: Row }) {
   };
 
   return (
-    <section aria-labelledby="mission-status" className="flex flex-col gap-3">
-      <h2 id="mission-status" className="text-title font-semibold">
-        {m["mission.manage.status"]()}
-      </h2>
+    <FormSection title={m["mission.manage.status"]()} reason={m["mission.manage.statusReason"]()}>
       <div className="flex flex-wrap gap-2">
         {ACTIONS[row.status].map((action) => (
           <Button
             key={action}
-            variant={action === "remove" ? "destructive" : "default"}
+            variant={action === "remove" ? "destructive-outline" : "secondary"}
             onClick={() =>
               setConfirming({ action, from: row.status, pendingClaims: row.pendingClaims })
             }
@@ -146,7 +148,7 @@ function StatusSteps({ row }: { row: Row }) {
           onClose={() => setConfirming(null)}
         />
       )}
-    </section>
+    </FormSection>
   );
 }
 

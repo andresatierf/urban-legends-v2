@@ -5,6 +5,7 @@ import { afterEach, describe, expect, test } from "vitest";
 import { zonedInstant } from "~/lib/datetime";
 import { expectInvalidFocus } from "./controls";
 import { renderAt } from "./renderAt";
+import { expectPageForm } from "./forms";
 import { seedAdmin, seedFixtures, seedOrganizer, seedUser } from "./seed";
 
 // A refusal is shown inline as an alert, never as a toast.
@@ -75,6 +76,19 @@ async function openForm(extra?: (t: TestBackend) => Promise<unknown>) {
   await screen.findByRole("heading", { level: 1, name: "New competition" });
   return rendered;
 }
+
+describe("the form", () => {
+  test("is a page form: Start, Details and Dates, then Create competition and Cancel", async () => {
+    await openForm();
+
+    expectPageForm({
+      title: "New competition · Urban Legends",
+      sections: ["Start", "Details", "Dates"],
+      submit: "Create competition",
+      cancel: "/",
+    });
+  });
+});
 
 function fill(name: string, dates: Record<string, string> = DATES) {
   fireEvent.change(screen.getByLabelText("Name"), { target: { value: name } });

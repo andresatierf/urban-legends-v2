@@ -88,6 +88,18 @@ test("shows the User's name and email, and no Clerk account button", async () =>
   expect(document.querySelector(".cl-userButtonTrigger")).toBeNull();
 });
 
+test("is side-labelled sections: Display, then Push notifications", async () => {
+  await openProfile();
+
+  const main = within(screen.getByRole("main"));
+  expect(main.getAllByRole("heading", { level: 2 }).map((h) => h.textContent)).toEqual([
+    "Display",
+    "Push notifications",
+  ]);
+  expect(document.title).toBe("Profile · Urban Legends");
+  expect(await main.findByRole("group", { name: "Push notifications" })).toBeTruthy();
+});
+
 test("picking a zone saves it as the display timezone", async () => {
   const { t, seeded } = await openProfile();
 
@@ -146,9 +158,11 @@ test("sign out signs out of Clerk", async () => {
 test("push preferences default to every Category on", async () => {
   await openProfile();
 
-  const group = await screen.findByRole("group", { name: "Push notifications" });
+  // The hint is the section's reason, beside the group.
+  await screen.findByRole("group", { name: "Push notifications" });
+  const section = screen.getByRole("region", { name: "Push notifications" });
   expect(
-    within(group).getByText("Sent to the mobile app. Your inbox keeps everything."),
+    within(section).getByText("Sent to the mobile app. Your inbox keeps everything."),
   ).toBeTruthy();
   for (const label of CATEGORY_LABELS) expect(checkedOf(checkbox(label))).toBe(true);
   expect(checkedOf(checkbox("All categories"))).toBe(true);
