@@ -5,7 +5,11 @@ import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
-import { EvidenceViewer, type Viewing } from "~/components/entries/EvidenceViewer";
+import {
+  EvidenceViewer,
+  entryEvidenceItems,
+  type Viewing,
+} from "~/components/entries/EvidenceViewer";
 import { ReviewActions } from "~/components/entries/ReviewActions";
 import { ListRow } from "~/components/ListRow";
 import {
@@ -124,17 +128,7 @@ function EntryItem({ row, decided }: { row: Row; decided: Decided }) {
         <LoadingView />
       ) : (
         <>
-          <EvidenceList
-            items={entry.participations.flatMap((p) => {
-              const name = userName(p.user);
-              return (p.evidenceIds ?? []).map((evidenceId, i) => ({
-                evidenceId,
-                label: m["entry.evidenceItem"]({ index: i + 1, name }),
-                title: m["entry.evidenceFrom"]({ name }),
-              }));
-            })}
-            onOpen={setViewing}
-          />
+          <EvidenceList items={entryEvidenceItems(entry.participations)} onOpen={setViewing} />
           <Facts
             items={[
               [m["review.factTeam"](), row.team.name],

@@ -11,10 +11,23 @@ import { toast } from "sonner";
 import { ConfirmDialog } from "~/components/ConfirmDialog";
 import { EvidencePicker } from "~/components/entries/EvidencePicker";
 import {
+  EvidenceGrid,
   EvidenceThumbnail,
   EvidenceViewer,
   type Viewing,
 } from "~/components/entries/EvidenceViewer";
+import {
+  BackArrow,
+  DetailPage,
+  Facts,
+  History,
+  type HistoryRow,
+  Section,
+  useFirstFieldFocus,
+  useInlineEdit,
+} from "~/components/DetailParts";
+import { ListRow, RowList, rowTitleLink } from "~/components/ListRow";
+import { IconButton } from "~/components/ui/icon-button";
 import { ClaimReviewActions } from "~/components/missions/ClaimReviewActions";
 import { ClaimNoteField, claimRefusals, useClaimDraft } from "~/components/missions/ClaimNote";
 import { LinkedEntriesPicker } from "~/components/missions/LinkedEntriesPicker";
@@ -41,126 +54,145 @@ export const Route = createFileRoute(
 
 type Claim = FunctionReturnType<typeof api.missionClaims.get>;
 
-const sectionHeading = "text-title font-semibold";
-
+// docs/design/screens.md#detail-pages-one-column: the back link to the
+// Mission, the PageHeader, the creator's and the Reviewer's controls, then
+// Details, Linked entries, Evidence and History.
 function ClaimPage() {
-  const { claimId, missionId } = Route.useParams();
+  const { claimId, missionId, competitionId } = Route.useParams();
   const { competition } = useCompetitionScope();
   const claim = useQuery(api.missionClaims.get, { claimId: claimId as Id<"missionClaims"> });
   const [viewing, setViewing] = useState<Viewing | null>(null);
 
-  if (claim === undefined) return <LoadingView />;
+  if (claim === undefined) {
+    return (
+      <DetailPage back={null} header={{ title: m["missionClaim.heading"]() }}>
+        <LoadingView />
+      </DetailPage>
+    );
+  }
   // Ids never cross Competitions or Missions.
   if (claim.competitionId !== competition._id || claim.missionId !== missionId) return <NotFound />;
   const timeZone = competition.timezone;
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
-      <ClaimHeader claim={claim} />
-      <ClaimReviewActions claim={claim} />
-      <ClaimManagement claim={claim} timeZone={timeZone} onView={setViewing} />
+    <DetailPage
+      back={
+        <TextLink
+          to="/c/$competitionId/missions/$missionId"
+          params={{ competitionId, missionId }}
+          className="self-start"
+        >
+          <BackArrow />
+          {claim.missionTitle}
+        </TextLink>
+      }
+      header={{
+        title: m["missionClaim.heading"](),
+        badge: <Badge {...statusBadge("claim", claim.status)} />,
+        meta: `${claim.teamName} · ${m["missionClaim.claimedAt"]({ date: formatRelative(claim.createdAt, Date.now()) })}`,
+      }}
+      controls={
+        <>
+          <ClaimReviewActions claim={claim} />
+          <ClaimManagement claim={claim} timeZone={timeZone} onView={setViewing} />
+        </>
+      }
+    >
+      <ClaimDetails claim={claim} />
       <LinkedEntries claim={claim} timeZone={timeZone} />
-      <ClaimEvidence evidence={claim.evidence ?? []} onView={setViewing} />
+      <ClaimEvidence claim={claim} onView={setViewing} />
+      <Section title={m["detail.history"]()}>
+        <History rows={historyOf(claim)} timeZone={timeZone} />
+      </Section>
       <EvidenceViewer viewing={viewing} onClose={() => setViewing(null)} />
-    </div>
+    </DetailPage>
   );
 }
 
-function ClaimHeader({ claim }: { claim: Claim }) {
+// The note and the rejection reason, when the claim has either.
+function ClaimDetails({ claim }: { claim: Claim }) {
+  if (claim.note === undefined && claim.rejectionReason === undefined) return null;
   return (
-    <header className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="text-heading font-semibold tracking-tight">{m["missionClaim.heading"]()}</h1>
-        <Badge {...statusBadge("claim", claim.status)} />
-      </div>
-      <TextLink
-        to="/c/$competitionId/missions/$missionId"
-        params={{ competitionId: claim.competitionId, missionId: claim.missionId }}
-        className="w-fit"
-      >
-        {claim.missionTitle}
-      </TextLink>
-      <p className="flex flex-wrap gap-x-3 text-body text-muted-foreground">
-        <span>
-          {m["missionClaim.claimedAt"]({ date: formatRelative(claim.createdAt, Date.now()) })}
-        </span>
-        {claim.initiator === "reviewer" && <span>{m["missionClaim.recordedByReviewer"]()}</span>}
-      </p>
-      {claim.rejectionReason !== undefined && (
-        <p className="text-body text-destructive">
-          {m["entry.rejectionReason"]({ reason: claim.rejectionReason })}
-        </p>
-      )}
-      {claim.note !== undefined && <p className="whitespace-pre-line">{claim.note}</p>}
-    </header>
+    <Section title={m["detail.details"]()}>
+      <Facts
+        facts={[
+          claim.note !== undefined && [m["detail.note"](), claim.note],
+          claim.rejectionReason !== undefined && [
+            m["detail.rejectionReason"](),
+            claim.rejectionReason,
+          ],
+        ]}
+      />
+    </Section>
   );
+}
+
+/** Claimed (or recorded by a Reviewer), then the review, as History rows. */
+function historyOf(claim: Claim): HistoryRow[] {
+  const rows: HistoryRow[] = [
+    {
+      at: claim.createdAt,
+      text:
+        claim.initiator === "reviewer"
+          ? m["detail.historyRecordedByReviewer"]()
+          : m["detail.historyClaimed"](),
+    },
+  ];
+  // A Reviewer's own record is approved as it is made.
+  if (claim.reviewedAt !== undefined && claim.initiator !== "reviewer") {
+    if (claim.status === "approved")
+      rows.push({ at: claim.reviewedAt, text: m["detail.historyApproved"]() });
+    if (claim.status === "rejected")
+      rows.push({ at: claim.reviewedAt, text: m["detail.historyRejected"]() });
+  }
+  return rows;
 }
 
 function LinkedEntries({ claim, timeZone }: { claim: Claim; timeZone: string }) {
   return (
-    <section aria-labelledby="claim-linked" className="flex flex-col gap-2">
-      <h2 id="claim-linked" className={sectionHeading}>
-        {m["missionClaim.linkedEntries"]()}
-      </h2>
+    <Section title={m["missionClaim.linkedEntries"]()}>
       {claim.linkedEntries.length === 0 ? (
         <p className="text-body text-muted-foreground">{m["missionClaim.noLinked"]()}</p>
       ) : (
-        <ul
-          aria-label={m["missionClaim.linkedEntries"]()}
-          className="flex flex-col divide-y rounded-lg ring-1 ring-foreground/10"
-        >
+        <RowList label={m["missionClaim.linkedEntries"]()}>
           {claim.linkedEntries.map((entry) => (
-            <li key={entry.entryId} className="flex flex-wrap items-center gap-3 px-4 py-3">
-              <Link
-                to="/c/$competitionId/entries/$entryId"
-                params={{ competitionId: claim.competitionId, entryId: entry.entryId }}
-                className="font-semibold text-primary underline-offset-4 hover:underline"
-              >
-                {entry.tierLabel}
-              </Link>
-              <span className="text-body text-muted-foreground">
-                {formatInstant(entry.occurredAt, timeZone)}
-              </span>
-              <Badge {...statusBadge("entry", entry.status)} />
-            </li>
+            <ListRow
+              key={entry.entryId}
+              title={
+                <Link
+                  to="/c/$competitionId/entries/$entryId"
+                  params={{ competitionId: claim.competitionId, entryId: entry.entryId }}
+                  className={rowTitleLink}
+                >
+                  {entry.tierLabel}
+                </Link>
+              }
+              status={<Badge {...statusBadge("entry", entry.status)} />}
+              meta={formatInstant(entry.occurredAt, timeZone)}
+            />
           ))}
-        </ul>
+        </RowList>
       )}
-    </section>
+    </Section>
   );
 }
 
-// Absent for a viewer who may not see the Evidence, and empty when there is none.
-function ClaimEvidence({
-  evidence,
-  onView,
-}: {
-  evidence: NonNullable<Claim["evidence"]>;
-  onView: (viewing: Viewing) => void;
-}) {
+// Absent for a viewer who may not see the Evidence, and when there is none.
+function ClaimEvidence({ claim, onView }: { claim: Claim; onView: (viewing: Viewing) => void }) {
+  const evidence = claim.evidence ?? [];
   if (evidence.length === 0) return null;
   return (
-    <section aria-labelledby="claim-evidence" className="flex flex-col gap-2">
-      <h2 id="claim-evidence" className={sectionHeading}>
-        {m["missionClaim.evidence"]()}
-      </h2>
-      <ul className="flex flex-wrap gap-2">
-        {evidence.map(({ evidenceId }, i) => {
-          const label = m["missionClaim.evidenceItem"]({ index: i + 1 });
-          return (
-            <li key={evidenceId}>
-              <EvidenceThumbnail
-                evidenceId={evidenceId}
-                label={label}
-                onOpen={() =>
-                  onView({ evidenceId, title: m["missionClaim.evidence"](), alt: label })
-                }
-              />
-            </li>
-          );
-        })}
-      </ul>
-    </section>
+    <Section title={m["missionClaim.evidence"]()}>
+      <EvidenceGrid
+        items={evidence.map(({ evidenceId }, i) => ({
+          evidenceId,
+          label: m["missionClaim.evidenceItem"]({ index: i + 1 }),
+          title: m["missionClaim.evidence"](),
+          owner: claim.teamName,
+        }))}
+        onView={onView}
+      />
+    </Section>
   );
 }
 
@@ -175,7 +207,7 @@ function ClaimManagement({
   timeZone: string;
   onView: (viewing: Viewing) => void;
 }) {
-  const [editing, setEditing] = useState(false);
+  const edit = useInlineEdit();
   const [withdrawing, setWithdrawing] = useState(false);
   const withdraw = useMutation(api.missionClaims.withdraw);
 
@@ -183,7 +215,6 @@ function ClaimManagement({
 
   const confirmWithdraw = async () => {
     await withdraw({ claimId: claim.claimId });
-    setEditing(false);
     toast.success(m["missionClaim.withdrawn"]());
   };
 
@@ -191,7 +222,12 @@ function ClaimManagement({
     <section aria-label={m["missionClaim.edit"]()} className="flex flex-col gap-4">
       <div className="flex flex-wrap gap-2">
         {claim.canEdit && (
-          <Button variant="outline" onClick={() => setEditing(true)} disabled={editing}>
+          <Button
+            ref={edit.editRef}
+            variant="secondary"
+            aria-expanded={edit.editing}
+            onClick={edit.open}
+          >
             {m["missionClaim.edit"]()}
           </Button>
         )}
@@ -201,13 +237,8 @@ function ClaimManagement({
           </Button>
         )}
       </div>
-      {editing && claim.canEdit && (
-        <EditClaimForm
-          claim={claim}
-          timeZone={timeZone}
-          onView={onView}
-          onDone={() => setEditing(false)}
-        />
+      {edit.editing && claim.canEdit && (
+        <EditClaimForm claim={claim} timeZone={timeZone} onView={onView} onDone={edit.close} />
       )}
       <ConfirmDialog
         open={withdrawing}
@@ -243,6 +274,7 @@ function EditClaimForm({
   const draft = useClaimDraft({ note: claim.note ?? "", linked: initialLinks });
   const { note, setNote, linked, setLinked, images, setImages } = draft;
   const { error, setError, pending, setPending, formRef, noteError, refuse } = draft;
+  useFirstFieldFocus(formRef);
 
   // The kept images, then the new ones uploaded.
   const evidenceSet = async () => {
@@ -286,7 +318,7 @@ function EditClaimForm({
       noValidate
       aria-label={m["missionClaim.edit"]()}
       onSubmit={(event) => void submit(event)}
-      className="flex flex-col gap-6 rounded-lg p-4 ring-1 ring-foreground/10"
+      className="flex flex-col gap-6 border-y border-border py-4"
     >
       <ClaimNoteField value={note} onChange={setNote} error={noteError} />
       <LinkedEntriesPicker
@@ -302,7 +334,7 @@ function EditClaimForm({
             <ul className="flex flex-wrap gap-2">
               {current.map((item, i) =>
                 kept.includes(item) ? (
-                  <li key={item.evidenceId} className="relative">
+                  <li key={item.evidenceId} className="flex items-start gap-1">
                     <EvidenceThumbnail
                       evidenceId={item.evidenceId}
                       label={m["missionClaim.evidenceItem"]({ index: i + 1 })}
@@ -314,14 +346,12 @@ function EditClaimForm({
                         })
                       }
                     />
-                    <button
-                      type="button"
-                      aria-label={m["entry.removeImageAt"]({ index: i + 1 })}
+                    <IconButton
+                      size="icon-sm"
+                      label={m["entry.removeImageAt"]({ index: i + 1 })}
+                      icon={<X aria-hidden="true" />}
                       onClick={() => setKept((now) => now.filter((other) => other !== item))}
-                      className="absolute -top-1.5 -right-1.5 inline-flex size-5 items-center justify-center rounded-full bg-foreground text-background"
-                    >
-                      <X className="size-3" aria-hidden="true" />
-                    </button>
+                    />
                   </li>
                 ) : null,
               )}
@@ -331,11 +361,11 @@ function EditClaimForm({
         <EvidencePicker value={images} onChange={setImages} />
       </div>
       {error !== null && <InlineAlert focus>{error}</InlineAlert>}
-      <div className="flex gap-2">
-        <Button type="submit" disabled={pending}>
+      <div className="flex flex-wrap gap-2">
+        <Button type="submit" pending={pending}>
           {m["missionClaim.saveChanges"]()}
         </Button>
-        <Button type="button" variant="outline" onClick={onDone}>
+        <Button type="button" variant="secondary" onClick={onDone}>
           {m["common.cancel"]()}
         </Button>
       </div>

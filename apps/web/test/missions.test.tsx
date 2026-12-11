@@ -132,6 +132,12 @@ async function mainHeading(name: string) {
   return main().getByRole("heading", { level: 1, name });
 }
 
+/** The claim page's h1, once the claim has loaded: the h1 renders before it does. */
+async function claimHeading() {
+  await screen.findByRole("heading", { level: 2, name: "History" });
+  return mainHeading("Mission claim");
+}
+
 /** The list's rows by title, in order. */
 async function missionRows() {
   const list = await (await mainSoon()).findByRole("list", { name: "Missions" });
@@ -222,7 +228,13 @@ describe("the Mission detail", () => {
     expect(main().getByText("One photo per staircase, whole Team in frame.")).toBeTruthy();
     expect(main().getByText("50 points")).toBeTruthy();
     expect(main().getByText("1 team completed it")).toBeTruthy();
-    expect(main().getByText("Times in Europe/Lisbon")).toBeTruthy();
+    const details = within(main().getByRole("region", { name: "Details" }));
+    expect(details.getByText("Time zone")).toBeTruthy();
+    expect(details.getByText("Europe/Lisbon")).toBeTruthy();
+    expect(main().getByRole("link", { name: "Missions" })).toBeTruthy();
+    await waitFor(() =>
+      expect(document.title).toMatch(/^Climb every stair in the old town · .+ · Urban Legends$/),
+    );
     expect(main().queryByRole("link", { name: "Claim mission" })).toBeNull();
     expect(main().queryByRole("button", { name: "Claim mission" })).toBeNull();
   });
@@ -329,11 +341,12 @@ describe("the Mission detail", () => {
     });
 
     const claims = await (await mainSoon()).findByRole("list", { name: "Your team's claims" });
-    const links = within(claims).getAllByRole("link");
-    expect(links.map((link) => link.textContent)).toEqual([
+    const rows = within(claims).getAllByRole("listitem");
+    expect(rows.map((row) => row.textContent)).toEqual([
       expect.stringContaining("Rejected"),
       expect.stringContaining("Pending review"),
     ]);
+    const links = within(claims).getAllByRole("link");
     expect(links[1]!.getAttribute("href")).toBe(
       `/c/${seeded.c2026}/missions/${seeded.missionId}/claims/${seeded.pendingId}`,
     );
@@ -534,7 +547,7 @@ describe("the MissionClaim detail", () => {
   test("shows the status, note, linked Entries with their status, and Evidence in the viewer", async () => {
     const { seeded } = await renderAt(claimPath, { as: CAPTAIN, seed: seedPending });
 
-    const heading = await mainHeading("Mission claim");
+    const heading = await claimHeading();
     expect(heading.parentElement!.textContent).toContain("Pending review");
     expect(main().getByRole("link", { name: "Stairs" })).toBeTruthy();
     expect(main().getByText("Every staircase.")).toBeTruthy();
@@ -671,7 +684,7 @@ describe("the MissionClaim detail", () => {
   test("a teammate who didn't create it reads it with no Edit or Withdraw", async () => {
     await renderAt(claimPath, { as: MEMBER, seed: seedPending });
 
-    expect(await mainHeading("Mission claim")).toBeTruthy();
+    expect(await claimHeading()).toBeTruthy();
     expect(await main().findByRole("button", { name: "Evidence 1" })).toBeTruthy();
     expect(main().queryByRole("button", { name: "Edit claim" })).toBeNull();
     expect(main().queryByRole("button", { name: "Withdraw claim" })).toBeNull();
@@ -689,7 +702,7 @@ describe("the MissionClaim detail", () => {
       },
     });
 
-    expect(await (await mainSoon()).findByText("Reason: Too few")).toBeTruthy();
+    expect(await (await mainSoon()).findByText("Too few")).toBeTruthy();
     expect(main().getByText("Rejected")).toBeTruthy();
   });
 
@@ -711,7 +724,7 @@ describe("the MissionClaim detail", () => {
       },
     });
 
-    const heading = await mainHeading("Mission claim");
+    const heading = await claimHeading();
     expect(heading.parentElement!.textContent).toContain("Approved");
     expect(main().getByText("Eight staircases, photos attached.")).toBeTruthy();
     expect(

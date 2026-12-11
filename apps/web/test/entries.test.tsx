@@ -162,7 +162,7 @@ function evidenceBy(t: TestBackend, userId: Id<"users">) {
   );
 }
 
-/** The roster's rows, without the Evidence lists nested in them. */
+/** The roster's rows. */
 function rosterRows() {
   return [...main().getByRole("list", { name: "Roster" }).children] as HTMLElement[];
 }
@@ -400,7 +400,7 @@ describe("Record Entry", () => {
 });
 
 describe("the Entry detail", () => {
-  test("a member sees the roster, statuses and Evidence, and opens an image in the viewer", async () => {
+  test("a member reads the header, Details, Roster, Evidence and History in one column", async () => {
     await renderAt(
       ({ c2026, withSam }: World & { withSam: Id<"entries"> }) => `/c/${c2026}/entries/${withSam}`,
       {
@@ -409,18 +409,36 @@ describe("the Entry detail", () => {
       },
     );
 
-    expect(await mainHeading("Regular")).toBeTruthy();
-    expect(main().getByText("Incomplete")).toBeTruthy();
-    expect(main().getByText("Mar 12, 2026, 10:00 AM")).toBeTruthy();
+    const heading = await mainHeading("Regular");
+    await waitFor(() => expect(document.title).toMatch(/^Regular · .+ · Urban Legends$/));
+    expect(main().getByRole("link", { name: "Entries" })).toBeTruthy();
+    const header = heading.closest("header")!;
+    expect(within(header).getByText("Incomplete")).toBeTruthy();
+    expect(header.textContent).toContain("Alpha · Mar 12, 2026, 10:00 AM");
+    // The one primary action: the viewer's own part.
+    expect(within(header).getByRole("button", { name: "Fulfil" })).toBeTruthy();
+
+    const sections = main()
+      .getAllByRole("heading", { level: 2 })
+      .map((h) => h.textContent);
+    expect(sections).toEqual(["Details", "Roster", "Evidence", "History"]);
+    const details = within(main().getByRole("region", { name: "Details" }));
+    expect(details.getByText("Recorded by")).toBeTruthy();
+    expect(details.getByText("Alpha Lead")).toBeTruthy();
+
     const [lead, sam] = rosterRows();
     expect(within(lead!).getByText("Alpha Lead")).toBeTruthy();
-    expect(within(lead!).getByText("Fulfilled")).toBeTruthy();
+    expect(within(lead!).getByText(/^Fulfilled /)).toBeTruthy();
     expect(within(sam!).getByText("Sam")).toBeTruthy();
-    expect(within(sam!).getByText("Waiting")).toBeTruthy();
+    expect(within(sam!).getByText("Waiting for their part")).toBeTruthy();
 
-    fireEvent.click(
-      await within(lead!).findByRole("button", { name: "Evidence 1 from Alpha Lead" }),
-    );
+    // Evidence sits in its own section, each item captioned with its owner.
+    const evidence = within(main().getByRole("region", { name: "Evidence" }));
+    expect(evidence.getByText("Alpha Lead")).toBeTruthy();
+    const history = within(main().getByRole("region", { name: "History" }));
+    expect(history.getByText("Alpha Lead recorded this Entry")).toBeTruthy();
+
+    fireEvent.click(await evidence.findByRole("button", { name: "Evidence 1 from Alpha Lead" }));
     const viewer = await screen.findByRole("dialog", { name: "Evidence from Alpha Lead" });
     expect(within(viewer).getByRole("img", { name: "Evidence 1 from Alpha Lead" })).toBeTruthy();
   });
@@ -461,13 +479,13 @@ describe("the Entry detail", () => {
     fireEvent.click(dialog.getByRole("button", { name: "Submit evidence" }));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    const lead = within(rosterRows()[0]!);
+    const evidence = within(main().getByRole("region", { name: "Evidence" }));
     await waitFor(() =>
-      expect(lead.getAllByRole("button", { name: /^Evidence \d from Alpha Lead$/ })).toHaveLength(
-        2,
-      ),
+      expect(
+        evidence.getAllByRole("button", { name: /^Evidence \d from Alpha Lead$/ }),
+      ).toHaveLength(2),
     );
-    expect(lead.getByText("Fulfilled")).toBeTruthy();
+    expect(within(rosterRows()[0]!).getByText(/^Fulfilled /)).toBeTruthy();
     // Alpha Lead recorded two Entries with one image each; the solo one's image is replaced by two.
     expect(await evidenceBy(t, seeded.captainId)).toHaveLength(3);
     const entry = await t.run((ctx) => ctx.db.get("entries", seeded.solo));
@@ -503,8 +521,8 @@ describe("the Entry detail", () => {
       },
     );
 
-    expect(await mainHeading("Regular")).toBeTruthy();
-    expect(main().getByText("Approved")).toBeTruthy();
+    const heading = await mainHeading("Regular");
+    expect(within(heading.closest("header")!).getByText("Approved")).toBeTruthy();
     expect(main().getByText("Sunrise 5k along the river.")).toBeTruthy();
     expect(rosterRows().length).toBeGreaterThan(0);
     expect(main().queryByRole("button", { name: /^Evidence / })).toBeNull();

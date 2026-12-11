@@ -490,6 +490,7 @@ export const get = query({
     const user = await requireUser(ctx);
     const { claim, competition, grants } = await readableClaim(ctx, claimId, user._id);
     const mission = (await ctx.db.get("missions", claim.missionId))!;
+    const team = (await ctx.db.get("teams", claim.teamId))!;
     const target = { teamId: claim.teamId };
     const viewEvidence = can(grants, "viewEvidence", target);
     const review = can(grants, "review", target);
@@ -501,6 +502,7 @@ export const get = query({
       missionId: claim.missionId,
       missionTitle: mission.title,
       teamId: claim.teamId,
+      teamName: team.name,
       competitionId: claim.competitionId,
       timezone: competition.config.timezone,
       initiator: claim.initiator,

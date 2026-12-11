@@ -159,15 +159,28 @@ export async function pendingEntry(
   pages: { admin: Page; player: Page; teammate: Page },
   name: string,
 ) {
+  const { competitionId, entryId } = await activeEntry(pages, name);
+  await fulfil(pages.teammate, competitionId, entryId);
+  return { competitionId, entryId };
+}
+
+/**
+ * A started Competition `name` whose Team `team` (the Player, with the Teammate)
+ * has just recorded an Entry the Teammate still has to fulfil.
+ */
+export async function activeEntry(
+  pages: { admin: Page; player: Page; teammate: Page },
+  name: string,
+  team = "Night Owls",
+) {
   const { admin, player, teammate } = pages;
   const competitionId = await createCompetition(admin, name);
   await step(admin, competitionId, "Open registration", "Registration");
-  const teamId = await createTeam(player, competitionId, "Night Owls");
-  await requestToJoin(teammate, competitionId, "Night Owls");
+  const teamId = await createTeam(player, competitionId, team);
+  await requestToJoin(teammate, competitionId, team);
   await acceptRequest(player, competitionId, teamId);
   await step(admin, competitionId, "Start", "Active");
   const entryId = await recordEntry(player, competitionId);
-  await fulfil(teammate, competitionId, entryId);
   return { competitionId, entryId };
 }
 

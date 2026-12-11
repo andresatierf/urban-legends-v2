@@ -29,7 +29,7 @@ export function RecordCompletion({ mission }: { mission: Mission }) {
   return (
     <>
       <div>
-        <Button variant="outline" onClick={() => setOpen(true)}>
+        <Button variant="secondary" onClick={() => setOpen(true)}>
           {m["mission.recordCompletion.action"]()}
         </Button>
       </div>
