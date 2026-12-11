@@ -975,6 +975,9 @@
   "ledger.reverseRow": "Reverse {source}, {amount} for {subject}",
   "entry.showMore": "Show more",
   "ledger.showMore": "Show more",
+  "ledger.today": "Today",
+  "ledger.yesterday": "Yesterday",
+  "ledger.dayNet": "Net {amount}",
   "standings.lead": "Your team is #{rank}{tie}{behind}.",
   "standings.leadTiedWith": " (tied with {name})",
   "standings.leadTiedWithMany": [
