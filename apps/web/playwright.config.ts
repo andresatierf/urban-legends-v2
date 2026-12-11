@@ -34,10 +34,11 @@ export default defineConfig({
     },
     {
       name: "web",
-      command: "bunx vite dev --port 3100 --strictPort",
+      // --force: the pre-bundled message catalogue (vite.config.ts) is rebuilt every run.
+      command: "bunx vite dev --port 3100 --strictPort --force",
       url: "http://localhost:3100",
       // Process env beats .env.local in Vite, so the app never sees the cloud URL.
-      env: { VITE_CONVEX_URL: LOCAL_CONVEX_URL },
+      env: { VITE_CONVEX_URL: LOCAL_CONVEX_URL, E2E_PREBUNDLE_I18N: "1" },
       reuseExistingServer: false,
     },
   ],
