@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { Id } from "@urban-legends/backend/dataModel";
 import { type TestBackend, writeAdjustment } from "@urban-legends/backend/testing";
 import type { CompetitionStatus } from "@urban-legends/domain";
@@ -178,5 +178,54 @@ describe("the Standings page", () => {
     expect(bravo!.getByText("#2")).toBeTruthy();
     expect(bravo!.getByText("tied")).toBeTruthy();
     expect(router.state.location.pathname).toBe(path);
+  });
+});
+
+describe("the pinned lead sentence", () => {
+  test("tells a Player where their Team stands and how far behind the Team above it is", async () => {
+    await renderAt(({ c2026 }: Seeded) => `/c/${c2026}/standings`, {
+      as: "user_2026_member",
+      seed: seeding(),
+    });
+
+    await rows();
+    expect(main().getByText(/^Your team is/).textContent).toBe(
+      "Your team is #3, 10 points behind bravo. Show in standings",
+    );
+  });
+
+  test("a tied leader is tied with the other Team at its rank and behind no one", async () => {
+    await renderAt(({ c2026 }: Seeded) => `/c/${c2026}/standings`, {
+      as: "user_alpha_member",
+      seed: seeding(),
+    });
+
+    await rows();
+    expect(main().getByText(/^Your team is/).textContent).toBe(
+      "Your team is #1 (tied with bravo). Show in standings",
+    );
+  });
+
+  test("a viewer with no Team gets no lead sentence", async () => {
+    await renderAt(({ c2026 }: Seeded) => `/c/${c2026}/standings`, {
+      as: "user_plain",
+      seed: seeding(),
+    });
+
+    await rows();
+    expect(main().queryByText(/^Your team is/)).toBeNull();
+    expect(main().queryByRole("link", { name: "Show in standings" })).toBeNull();
+  });
+
+  test("Show in standings moves focus to the Team's row", async () => {
+    await renderAt(({ c2026 }: Seeded) => `/c/${c2026}/standings`, {
+      as: "user_2026_member",
+      seed: seeding(),
+    });
+
+    const owls = within((await rows())[2]!).getByRole("link", { name: "Night Owls" });
+    Element.prototype.scrollIntoView = () => {};
+    fireEvent.click(main().getByRole("link", { name: "Show in standings" }));
+    expect(document.activeElement).toBe(owls);
   });
 });
