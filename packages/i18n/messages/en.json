@@ -973,5 +973,28 @@
   "page.titleNoCompetition": "{page} · Urban Legends",
   "ledger.reverseRow": "Reverse {source}, {amount} for {subject}",
   "entry.showMore": "Show more",
-  "ledger.showMore": "Show more"
+  "ledger.showMore": "Show more",
+  "standings.lead": "Your team is #{rank}{tie}{behind}.",
+  "standings.leadTiedWith": " (tied with {name})",
+  "standings.leadTiedWithMany": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": " (tied with {count} other team)",
+        "countPlural=other": " (tied with {count} other teams)"
+      }
+    }
+  ],
+  "standings.leadBehind": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": ", {count} point behind {name}",
+        "countPlural=other": ", {count} points behind {name}"
+      }
+    }
+  ],
+  "standings.showInStandings": "Show in standings"
 }
