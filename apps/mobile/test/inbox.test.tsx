@@ -5,6 +5,7 @@ import type { TestBackend } from "@urban-legends/backend/testing";
 import { notificationText } from "@urban-legends/domain";
 import { router } from "expo-router";
 import { act, fireEvent, waitFor, within } from "expo-router/testing-library";
+import { expectAnnounced, expectTarget } from "./a11y";
 import { renderAt } from "./renderAt";
 import { seedNotifications, seedSeason, seedUser, userIdOf } from "./seed";
 import { bellBadge, findTab } from "./shell";
@@ -116,8 +117,15 @@ test("the Inbox lists each row's text and Competition, with a dot on the unread 
     expect(await screen.findByText(title)).toBeTruthy();
     expect(screen.getByText(body)).toBeTruthy();
   }
-  expect(screen.getAllByText("Urban Legends 2026")).toHaveLength(2);
-  expect(screen.getAllByLabelText("Unread")).toHaveLength(1);
+  expect(screen.getAllByText(/^Urban Legends 2026 · /)).toHaveLength(2);
+  // Each row is one link stop whose summary ends with Unread when it is.
+  const unread = screen.getAllByRole("link", { name: /, Unread$/ });
+  expect(unread).toHaveLength(1);
+  expect(unread[0]!.props.accessibilityLabel).toMatch(/^Competition ended, /);
+  expectTarget(unread[0]!);
+  expect(
+    screen.getByRole("link", { name: /^Competition started, .*Urban Legends 2026/ }),
+  ).toBeTruthy();
 });
 
 test("with no notifications, the Inbox says so and offers nothing to mark", async () => {
@@ -126,7 +134,11 @@ test("with no notifications, the Inbox says so and offers nothing to mark", asyn
     seed: (t) => seedUser(t, "user_fresh"),
   });
 
-  expect(await screen.findByRole("header", { name: "No notifications yet" })).toBeTruthy();
+  expect(
+    await screen.findByText(
+      "No notifications yet. Updates about your teams, entries and competitions show up here.",
+    ),
+  ).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Mark all read" })).toBeNull();
 });
 
@@ -136,11 +148,12 @@ test("Show more loads the next page and goes once nothing is left", async () => 
     seed: (t) => seedMemberRows(t, 21),
   });
 
-  await waitFor(() => expect(screen.getAllByText("Competition started")).toHaveLength(20));
-  fireEvent.press(screen.getByRole("button", { name: "Show more" }));
-
-  await waitFor(() => expect(screen.getAllByText("Competition started")).toHaveLength(21));
-  expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+  // Waits poll one text, not every row: a poll that scans the whole list is slow under load.
+  fireEvent.press(await screen.findByText("Show more"));
+  expect(await screen.findByText("All 21 shown")).toBeTruthy();
+  expect(screen.getAllByText("Competition started")).toHaveLength(21);
+  expectAnnounced("1 more shown");
+  expect(screen.queryByText("Show more")).toBeNull();
 });
 
 test("tapping a row marks it read and opens its target", async () => {
@@ -264,9 +277,12 @@ test("Mark all read clears every dot and the bell's badge", async () => {
   });
 
   fireEvent.press(await screen.findByRole("link", { name: "Inbox, 2 unread" }));
-  fireEvent.press(await screen.findByRole("button", { name: "Mark all read" }));
+  const markAll = await screen.findByRole("button", { name: "Mark all read" });
+  expectTarget(markAll);
+  fireEvent.press(markAll);
 
-  await waitFor(() => expect(screen.queryByLabelText("Unread")).toBeNull());
+  await waitFor(() => expect(screen.queryAllByRole("link", { name: /, Unread$/ })).toHaveLength(0));
+  expectAnnounced("All marked read");
   await act(() => router.back());
   await waitFor(() => expect(screen.getPathname()).toBe("/"));
   await waitFor(() => expect(bellBadge(screen)).toBeNull());
