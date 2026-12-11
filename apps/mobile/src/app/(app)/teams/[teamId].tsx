@@ -1,15 +1,11 @@
 import type { Id } from "@urban-legends/backend/dataModel";
 import { useLocalSearchParams } from "expo-router";
-import { ScrollView } from "react-native";
 import { TeamDetails } from "../../../teams/TeamDetails";
 
-// Any Team of the selected Competition, pushed over the tabs.
+// Any Team of the selected Competition, pushed over the tabs: its public
+// roster and points breakdown, with no actions.
 export default function Team() {
   const { teamId } = useLocalSearchParams<{ teamId: string }>();
 
-  return (
-    <ScrollView className="flex-1 bg-background" contentContainerClassName="grow p-6">
-      <TeamDetails teamId={teamId as Id<"teams">} />
-    </ScrollView>
-  );
+  return <TeamDetails teamId={teamId as Id<"teams">} />;
 }

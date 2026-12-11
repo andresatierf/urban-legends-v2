@@ -22,16 +22,20 @@ const KEYBOARD_BEHAVIOR = Platform.OS === "ios" ? "padding" : undefined;
  * reader stays inside it; its title takes focus on open. It scrolls within a
  * max height and rises with the keyboard. It slides, or fades under Reduce
  * Motion. The parent mounts it only while open, and `onClose` runs on Cancel,
- * the scrim and Android's back button. Cancel comes last, after `children`.
+ * the scrim and Android's back button. Cancel comes after `children`, and
+ * before `actions`: a confirm sheet reads Cancel first, then its confirming
+ * action (docs/design/accessibility-mobile.md).
  */
 export function Sheet({
   title,
   onClose,
   children,
+  actions,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
+  actions?: ReactNode;
 }) {
   const titleRef = useRef<View>(null);
   const reduceMotion = useReduceMotion();
@@ -62,6 +66,7 @@ export function Sheet({
             </View>
             {children}
             <Button variant="secondary" label={m["common.cancel"]()} onPress={onClose} />
+            {actions}
           </ScrollView>
         </View>
       </KeyboardAvoidingView>

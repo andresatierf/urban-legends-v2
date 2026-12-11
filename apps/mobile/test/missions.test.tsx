@@ -252,31 +252,36 @@ test("a Mission row opens its Mission card", async () => {
   fireEvent.press(await screen.findByText("Bridge run"));
 
   await waitFor(() => expect(screen.getPathname()).toBe(`/missions/${seeded!.bridge}`));
-  expect(await screen.findByRole("header", { name: "Bridge run" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Bridge run" })).toBeTruthy();
 });
 
 // --- Mission card ---
 
-test("the Mission card shows the criterion, window, points, completions and the Team's claims, with Claim open to a Player", async () => {
-  let seeded: Seeded | undefined;
+test("the Mission card is one column: Details, then the Team's claims, with Claim pinned last for a Player", async () => {
   const { screen } = await renderAt((s: Seeded | undefined) => `/missions/${s!.bridge}`, {
     as: "user_2026_member",
-    seed: async (t) => (seeded = await seeding()(t)),
+    seed: seeding(),
   });
 
-  expect(await screen.findByRole("header", { name: "Bridge run" })).toBeTruthy();
-  expect(screen.getByText("Cross every bridge on foot, in one go.")).toBeTruthy();
-  expect(screen.getByText(/Oct 1, 2026.*Oct 15, 2026/)).toBeTruthy();
-  expect(screen.getByText("Times in Europe/Lisbon")).toBeTruthy();
-  expect(screen.getByText("30 points")).toBeTruthy();
-  expect(screen.getByText("1 team completed it")).toBeTruthy();
-  expect(screen.getByText("2 of 3 completions left")).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Bridge run" })).toBeTruthy();
+  expect(screen.getByText("30 points · 1 team completed it")).toBeTruthy();
+  const headings = screen.getAllByRole("heading").map((h) => h.props.children);
+  expect(headings.slice(-2)).toEqual(["Details", "Your team's claims"]);
+  expect(screen.getByLabelText("Criterion, Cross every bridge on foot, in one go.")).toBeTruthy();
+  expect(
+    screen.getByLabelText(/^When, Oct 1, 2026.*Oct 15, 2026.* · Times in Europe\/Lisbon$/),
+  ).toBeTruthy();
+  expect(screen.getByLabelText("Completions, 2 of 3 completions left")).toBeTruthy();
 
-  const { bridgeApproved, bridgeRejected } = seeded!;
-  expect(within(screen.getByTestId(`claim-${bridgeApproved}`)).getByText("Approved")).toBeTruthy();
-  expect(within(screen.getByTestId(`claim-${bridgeRejected}`)).getByText("Rejected")).toBeTruthy();
+  // Each claim is one link row, its status a Badge.
+  expect(screen.getByRole("link", { name: /^Claimed on .*, Approved$/ })).toBeTruthy();
+  expect(screen.getByRole("link", { name: /^Claimed on .*, Rejected$/ })).toBeTruthy();
+  expect(screen.getByText("Rejected").props.className).toMatch(/text-destructive/);
+
   const claim = screen.getByRole("button", { name: "Claim mission" });
   expect(claim.props.accessibilityState?.disabled).toBeFalsy();
+  expectTarget(claim);
+  expect(screen.getAllByRole(/button|link/).at(-1)).toBe(claim);
 });
 
 test.each<[string, "harbour" | "fixtureMission" | "museum" | "bridge", CompetitionStatus, string]>([
@@ -311,7 +316,7 @@ test("an unlimited Mission says so instead of counting completions left", async 
     seed: seeding(),
   });
 
-  expect(await screen.findByText("Unlimited completions")).toBeTruthy();
+  expect(await screen.findByLabelText("Completions, Unlimited completions")).toBeTruthy();
   expect(screen.getByText("Your team hasn't claimed this mission yet.")).toBeTruthy();
 });
 
@@ -321,11 +326,12 @@ test("a Spectator's Mission card has no Claim, no completions left and no claims
     seed: seeding(),
   });
 
-  expect(await screen.findByRole("header", { name: "Bridge run" })).toBeTruthy();
-  expect(screen.getByText("1 team completed it")).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Bridge run" })).toBeTruthy();
+  expect(screen.getByText("30 points · 1 team completed it")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Claim mission" })).toBeNull();
   expect(screen.queryByText(/completions left/)).toBeNull();
-  expect(screen.queryAllByTestId(/^claim-/)).toHaveLength(0);
+  expect(screen.queryByRole("heading", { name: "Your team's claims" })).toBeNull();
+  expect(screen.queryAllByRole("link", { name: /^Claimed on / })).toHaveLength(0);
 });
 
 test("a draft Mission is not found", async () => {
@@ -344,10 +350,10 @@ test("a claim on the Mission card opens the MissionClaim screen", async () => {
     seed: async (t) => (seeded = await seeding()(t)),
   });
 
-  fireEvent.press(await screen.findByTestId(`claim-${seeded!.bridgeRejected}`));
+  fireEvent.press(await screen.findByRole("link", { name: /^Claimed on .*, Rejected$/ }));
 
   await waitFor(() => expect(screen.getPathname()).toBe(`/claims/${seeded!.bridgeRejected}`));
-  expect(await screen.findByText("Reason: Only four bridges in the photos.")).toBeTruthy();
+  expect(await screen.findByLabelText("Reason, Only four bridges in the photos.")).toBeTruthy();
 });
 
 // --- MissionClaim screen ---
@@ -360,22 +366,25 @@ function evidenceOf(t: TestBackend, claimId: Id<"missionClaims">) {
   );
 }
 
-test("a Team member's MissionClaim screen shows the status, Mission, note, linked Entries and Evidence", async () => {
-  let seeded: Seeded | undefined;
+test("a Team member's MissionClaim screen is one column: Details, linked Entries, Evidence and History, with Edit pinned last", async () => {
   const { screen } = await renderAt((s: Seeded | undefined) => `/claims/${s!.harbourPending}`, {
     as: "user_2026_captain",
-    seed: async (t) => (seeded = await seeding()(t)),
+    seed: seeding(),
   });
 
-  expect(await screen.findByText("Pending review")).toBeTruthy();
-  expect(screen.getByRole("header", { name: "Harbour swim" })).toBeTruthy();
-  expect(screen.getByText("We swam at dawn.")).toBeTruthy();
-  const linked = within(screen.getByTestId(`linked-${seeded!.entryId}`));
-  expect(linked.getByText("Regular")).toBeTruthy();
-  expect(linked.getByText("Approved")).toBeTruthy();
-  expect(screen.getByRole("link", { name: "Open evidence 1" })).toBeTruthy();
-  expect(screen.getByRole("link", { name: "Open evidence 2" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Harbour swim" })).toBeTruthy();
+  expect(screen.getByText("Pending review").props.className).toMatch(/text-info/);
+  const headings = screen.getAllByRole("heading").map((h) => h.props.children);
+  expect(headings.slice(-4)).toEqual(["Details", "Linked entries", "Evidence", "History"]);
+  expect(screen.getByLabelText("Note, We swam at dawn.")).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Regular, Approved" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Evidence 1" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: "Evidence 2" })).toBeTruthy();
+  expect(screen.getByText(/^Claimed$/)).toBeTruthy();
   expect(screen.getByRole("button", { name: "Withdraw claim" })).toBeTruthy();
+  const edit = screen.getByRole("link", { name: "Edit claim" });
+  expectTarget(edit);
+  expect(screen.getAllByRole(/button|link/).at(-1)).toBe(edit);
   for (const review of ["Approve", "Reject", "Re-approve"])
     expect(screen.queryByRole("button", { name: review })).toBeNull();
 });
@@ -387,10 +396,10 @@ test("a linked Entry opens its Entry screen", async () => {
     seed: async (t) => (seeded = await seeding()(t)),
   });
 
-  fireEvent.press(await screen.findByTestId(`linked-${seeded!.entryId}`));
+  fireEvent.press(await screen.findByRole("link", { name: "Regular, Approved" }));
 
   await waitFor(() => expect(screen.getPathname()).toBe(`/entries/${seeded!.entryId}`));
-  expect(await screen.findByRole("header", { name: "Regular" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Regular" })).toBeTruthy();
 });
 
 test("a claim's image opens the Evidence viewer", async () => {
@@ -401,10 +410,10 @@ test("a claim's image opens the Evidence viewer", async () => {
   });
   const [first] = await evidenceOf(t, seeded!.harbourPending);
 
-  fireEvent.press(await screen.findByRole("link", { name: "Open evidence 1" }));
+  fireEvent.press(await screen.findByRole("link", { name: "Evidence 1" }));
 
   await waitFor(() => expect(screen.getPathname()).toBe(`/evidence/${first!._id}`));
-  expect(await screen.findByLabelText("Evidence")).toBeTruthy();
+  expect(await screen.findByRole("image", { name: "Evidence" })).toBeTruthy();
 });
 
 test("the Mission on the MissionClaim screen opens its Mission card", async () => {
@@ -425,8 +434,8 @@ test("a rejected claim shows its reason and offers no Withdraw", async () => {
     seed: seeding(),
   });
 
-  expect(await screen.findByText("Reason: Only four bridges in the photos.")).toBeTruthy();
-  expect(screen.getByText("Rejected")).toBeTruthy();
+  expect(await screen.findByLabelText("Reason, Only four bridges in the photos.")).toBeTruthy();
+  expect(screen.getByText("Rejected").props.className).toMatch(/text-destructive/);
   expect(screen.queryByRole("button", { name: "Withdraw claim" })).toBeNull();
 });
 
@@ -436,7 +445,7 @@ test("a Team member sees an approved claim's Evidence", async () => {
     seed: seeding(),
   });
 
-  expect(await screen.findByRole("link", { name: "Open evidence 1" })).toBeTruthy();
+  expect(await screen.findByRole("link", { name: "Evidence 1" })).toBeTruthy();
 });
 
 test("a signed-in Spectator reads an approved claim without its Evidence", async () => {
@@ -445,9 +454,10 @@ test("a signed-in Spectator reads an approved claim without its Evidence", async
     seed: seeding(),
   });
 
-  expect(await screen.findByRole("header", { name: "Bridge run" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Bridge run" })).toBeTruthy();
   expect(screen.getByText("Approved")).toBeTruthy();
-  expect(screen.queryByRole("link", { name: /Open evidence/ })).toBeNull();
+  expect(screen.queryByRole("heading", { name: "Evidence" })).toBeNull();
+  expect(screen.queryByRole("link", { name: /^Evidence/ })).toBeNull();
   expect(screen.queryByRole("button", { name: "Withdraw claim" })).toBeNull();
 });
 
