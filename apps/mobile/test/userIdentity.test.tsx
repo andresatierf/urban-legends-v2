@@ -8,7 +8,8 @@ test("a deleted User shows the translated label over a neutral glyph, with no pi
   render(<UserIdentity user={displayName({ deletedAt: 1 })} />);
 
   expect(screen.getByText("Deleted user")).toBeTruthy();
-  expect(screen.getByTestId("user-identity-deleted")).toBeTruthy();
+  // A neutral glyph: no initial, no picture.
+  expect(screen.queryByText("D")).toBeNull();
   expect(screen.UNSAFE_queryAllByType(Image)).toHaveLength(0);
 });
 

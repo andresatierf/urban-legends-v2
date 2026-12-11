@@ -2,18 +2,16 @@ import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
 import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
-import type { FunctionReturnType } from "convex/server";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { Button } from "~/components/ui/button";
 import { Checkbox, CheckboxGroup } from "~/components/ui/checkbox";
 import { Field } from "~/components/ui/field";
 import { formatInstant } from "~/lib/datetime";
+import { useHeldPage } from "~/lib/heldPage";
 import { Badge } from "~/components/ui/badge";
 import { statusBadge } from "~/lib/statusBadge";
 
 const PAGE = 20;
-
-type Page = FunctionReturnType<typeof api.missionClaims.linkableEntries>;
 
 /**
  * A Team's linkable Entries (the viewer's own, or `teamId`'s for a Reviewer
@@ -42,9 +40,7 @@ export function LinkedEntriesPicker({
     limit,
   });
   // New args make the query undefined until they load: the last page stays up meanwhile.
-  const last = useRef<Page | undefined>(undefined);
-  if (result !== undefined) last.current = result;
-  const page = result ?? last.current;
+  const page = useHeldPage(result, "linkableEntries");
 
   return (
     <Field label={m["missionClaim.linkedEntries"]()} group>

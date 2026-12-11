@@ -117,52 +117,6 @@
     {
       "files": ["apps/web/src/**/*.test.ts"],
       "rules": { "contracts-web/no-shadow-outside-floating-layers": "off" }
-    },
-    // ── Baseline (docs/design/enforcement.md#rollout-a-ratchet) ──────────────────────────────────
-    // Today's violations, by rule and file. oxlint applies an override's rules to all of its files,
-    // so the baseline is one entry per rule listing its files. A ticket removes its files (and an
-    // entry once it is empty) and never adds any: fix the code instead. jsx-a11y entries repeat the
-    // web plugin list, otherwise their "off" is ignored.
-    {
-      "files": [
-        "apps/mobile/test/entries.test.tsx",
-        "apps/mobile/test/joining.test.tsx",
-        "apps/mobile/test/userIdentity.test.tsx"
-      ],
-      "rules": { "contracts-mobile/no-testid-queries": "off" }
-    },
-    {
-      "files": [
-        "apps/mobile/src/components/heldPage.ts",
-        "apps/mobile/src/notifications/push.ts",
-        "apps/web/src/components/missions/LinkedEntriesPicker.tsx",
-        "apps/web/src/lib/heldPage.ts"
-      ],
-      "rules": { "react/refs": "off" }
-    },
-    {
-      "files": [
-        "apps/web/src/routes/c.$competitionId._signedIn.missions.$missionId.claims.$claimId.tsx",
-        "apps/web/src/routes/c.$competitionId.missions.$missionId.tsx"
-      ],
-      "rules": { "react/purity": "off" }
-    },
-    {
-      "files": ["apps/web/src/components/entries/EvidencePicker.tsx"],
-      "rules": { "react/set-state-in-effect": "off" }
-    },
-    {
-      "files": ["apps/web/e2e/lifecycle.e2e.ts"],
-      "rules": { "eslint/no-empty-pattern": "off" }
-    },
-    {
-      "files": [
-        "apps/web/src/components/entries/ReviewActions.tsx",
-        "apps/web/src/components/missions/ClaimReviewActions.tsx",
-        "apps/web/src/components/session.tsx"
-      ],
-      "plugins": ["eslint", "typescript", "unicorn", "oxc", "react", "jsx-a11y"],
-      "rules": { "jsx-a11y/prefer-tag-over-role": "off" }
     }
   ]
 }

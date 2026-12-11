@@ -5,7 +5,7 @@ import {
 } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { Field, useFieldControl } from "~/components/ui/field";
 import { InlineAlert } from "~/components/ui/inline-alert";
 
@@ -89,18 +89,22 @@ function FileInput({ onPick }: { onPick: (files: FileList | null) => void }) {
   );
 }
 
-// A local preview of a picked file, released when it leaves the list.
+// A local preview of a picked file, released when it leaves the list. The ref
+// callback sets the object URL on the image itself and revokes it on cleanup.
 function Thumbnail({ file }: { file: File }) {
-  const [src, setSrc] = useState<string>();
-  useEffect(() => {
-    const url = URL.createObjectURL(file);
-    setSrc(url);
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
+  const preview = useCallback(
+    (img: HTMLImageElement | null) => {
+      if (img === null) return;
+      const url = URL.createObjectURL(file);
+      img.src = url;
+      return () => URL.revokeObjectURL(url);
+    },
+    [file],
+  );
 
   return (
     <img
-      src={src}
+      ref={preview}
       alt={file.name}
       className="size-20 rounded-sm border border-border object-cover"
     />

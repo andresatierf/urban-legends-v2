@@ -50,7 +50,7 @@ export function ClaimReviewActions({
   const again = opened?.kind === "approve" && opened.from === "rejected";
 
   return (
-    <div role="group" aria-label={m["review.actions"]()} className="flex flex-wrap gap-2">
+    <fieldset aria-label={m["review.actions"]()} className="flex min-w-0 flex-wrap gap-2">
       {status !== "approved" && (
         <Button onClick={() => setOpened({ kind: "approve", from: status })}>
           {status === "rejected" ? m["review.approveAgain"]() : m["review.approve"]()}
@@ -101,7 +101,7 @@ export function ClaimReviewActions({
           />
         )}
       </Dialog>
-    </div>
+    </fieldset>
   );
 }
 

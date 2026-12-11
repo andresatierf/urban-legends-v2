@@ -319,21 +319,23 @@ test("Home's Needs you card lists up to three Entries waiting on the viewer, eac
     },
   });
 
-  const card = within(await screen.findByTestId("needs-you-entries"));
-  expect(card.getByRole("heading", { name: "Needs you" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Needs you" })).toBeTruthy();
   // Newest first: 4, 3 and 2 October.
-  await waitFor(() => expect(card.getAllByRole("link", { name: /^Regular/ })).toHaveLength(3));
-  expect(card.queryByTestId(`needs-you-${open[0]}`)).toBeNull();
+  await waitFor(() => expect(screen.getAllByRole("link", { name: /^Regular/ })).toHaveLength(3));
+  const link = (day: number) => `Regular, Oct ${day}, 2026, 10:00 AM`;
+  expect(screen.getAllByRole("link", { name: /^Regular/ })).toEqual(
+    [4, 3, 2].map((day) => screen.getByRole("link", { name: link(day) })),
+  );
+  expect(screen.queryByRole("link", { name: link(1) })).toBeNull();
 
-  fireEvent.press(card.getByTestId(`needs-you-${open[3]}`));
+  fireEvent.press(screen.getByRole("link", { name: link(4) }));
   await waitFor(() => expect(screen.getPathname()).toBe(`/entries/${open[3]}/fulfil`));
 });
 
 test("Home's See all opens the Entries tab, Needs your part first", async () => {
   const { screen } = await renderAt("/", { as: "user_2026_member", seed: seedOpenWork });
 
-  const card = within(await screen.findByTestId("needs-you-entries"));
-  fireEvent.press(card.getByRole("link", { name: "See all" }));
+  fireEvent.press(await screen.findByRole("link", { name: "See all" }));
 
   await waitFor(() => expect(screen.getPathname()).toBe("/entries"));
   expect(await screen.findByText("Needs your part")).toBeTruthy();
@@ -344,7 +346,6 @@ test("with nothing waiting on the viewer, Home shows no Needs you card", async (
   const { screen } = await renderAt("/", { as: "user_2026_captain", seed: seedOpenWork });
 
   expect(await screen.findByRole("link", { name: "Open team" })).toBeTruthy();
-  expect(screen.queryByTestId("needs-you-entries")).toBeNull();
   expect(screen.queryByRole("heading", { name: "Needs you" })).toBeNull();
 });
 

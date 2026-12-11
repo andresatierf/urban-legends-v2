@@ -1,4 +1,4 @@
-import { useRef } from "react";
+import { useState } from "react";
 
 type Held<Page> = { key: string | undefined; page: Page };
 
@@ -9,9 +9,12 @@ type Held<Page> = { key: string | undefined; page: Page };
  * another `key`, such as another Team's.
  */
 export function useHeldPage<Page>(result: Page | undefined, key?: string): Page | undefined {
-  const held = useRef<Held<Page> | undefined>(undefined);
-  if (result !== undefined) held.current = { key, page: result };
-  return result ?? heldFor(held.current, key);
+  // The last page, kept in state: React re-renders at once when it changes here.
+  const [held, setHeld] = useState<Held<Page> | undefined>(undefined);
+  if (result !== undefined && (held?.page !== result || held.key !== key)) {
+    setHeld({ key, page: result });
+  }
+  return result ?? heldFor(held, key);
 }
 
 /** The page held from an earlier read, when it was read for the same `key`. */
