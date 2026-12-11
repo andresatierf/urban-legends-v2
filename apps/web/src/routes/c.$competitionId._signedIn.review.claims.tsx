@@ -6,16 +6,10 @@ import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 import { EvidenceViewer, type Viewing } from "~/components/entries/EvidenceViewer";
-import { ListRow } from "~/components/ListRow";
+import { ListRow, rowTitleLink } from "~/components/ListRow";
 import { ClaimReviewActions } from "~/components/missions/ClaimReviewActions";
 import { EvidenceList } from "~/components/review/EvidenceList";
-import {
-  type Decided,
-  Facts,
-  itemHeading,
-  queueRowLink,
-  ReviewQueue,
-} from "~/components/review/ReviewQueue";
+import { type Decided, Facts, itemHeading, ReviewQueue } from "~/components/review/ReviewQueue";
 import { LoadingView } from "~/components/states";
 import { TextLink } from "~/components/ui/text-link";
 import { useCompetitionScope } from "~/lib/competitionScope";
@@ -81,7 +75,7 @@ function ClaimQueue() {
               params={{ competitionId }}
               search={{ claim: row.claimId }}
               aria-current={current ? "page" : undefined}
-              className={queueRowLink}
+              className={rowTitleLink}
             >
               {row.missionTitle}
             </Link>

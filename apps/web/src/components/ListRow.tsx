@@ -1,4 +1,5 @@
 import { type ReactNode, type RefObject, useEffect, useId, useRef } from "react";
+import { focusRing } from "~/lib/focusRing";
 
 /** The list ListRows sit in: hairline dividers, no card. Named by `label`, or by the heading `labelledBy` names. */
 export function RowList({
@@ -85,8 +86,7 @@ export function RowSection({ title, children }: { title: string; children: React
 }
 
 /** The class of a row's title link, the row's only primary link, with the contract focus ring. */
-export const rowTitleLink =
-  "rounded-sm font-semibold text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
+export const rowTitleLink = `rounded-sm font-semibold text-primary underline-offset-4 hover:underline ${focusRing}`;
 
 /**
  * docs/design/components.md#patterns: the one row pattern for every list. At

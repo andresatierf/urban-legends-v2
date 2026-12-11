@@ -1,12 +1,10 @@
 import { m } from "@urban-legends/i18n";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
-import { rowTitleLink } from "~/components/ListRow";
 import { PageHeader } from "~/components/PageHeader";
 import { ShowMore } from "~/components/ShowMore";
 import { useAnnounce } from "~/components/StatusLine";
 import { EmptyState, LoadingView } from "~/components/states";
 import { useWide } from "~/lib/useWide";
-import { cn } from "~/lib/utils";
 
 // docs/design/screens.md#review-queues-split-pane: Entries and MissionClaims
 // share the anatomy. From `lg` the queue sits on the left and the shown item
@@ -40,15 +38,6 @@ type ReviewQueueProps<Row> = {
   /** The shown item; its heading carries `itemHeading` props. */
   item: (row: Row, decided: Decided) => ReactNode;
 };
-
-/**
- * A queue row's title link: the row title link with the contract focus ring
- * (docs/design/accessibility-web.md#focus-indicator).
- */
-export const queueRowLink = cn(
-  rowTitleLink,
-  "rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-);
 
 /** The id the shown item's heading carries, for focus. */
 const ITEM_HEADING = "review-item-heading";

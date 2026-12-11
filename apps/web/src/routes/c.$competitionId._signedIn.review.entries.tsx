@@ -11,14 +11,8 @@ import {
   type Viewing,
 } from "~/components/entries/EvidenceViewer";
 import { ReviewActions } from "~/components/entries/ReviewActions";
-import { ListRow } from "~/components/ListRow";
-import {
-  type Decided,
-  Facts,
-  itemHeading,
-  queueRowLink,
-  ReviewQueue,
-} from "~/components/review/ReviewQueue";
+import { ListRow, rowTitleLink } from "~/components/ListRow";
+import { type Decided, Facts, itemHeading, ReviewQueue } from "~/components/review/ReviewQueue";
 import { EvidenceList } from "~/components/review/EvidenceList";
 import { LoadingView } from "~/components/states";
 import { TextLink } from "~/components/ui/text-link";
@@ -85,7 +79,7 @@ function EntryQueue() {
               params={{ competitionId }}
               search={{ entry: row.entryId }}
               aria-current={current ? "page" : undefined}
-              className={queueRowLink}
+              className={rowTitleLink}
             >
               {row.tierLabel}
             </Link>

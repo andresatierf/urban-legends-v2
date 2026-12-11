@@ -1,5 +1,6 @@
 import { m } from "@urban-legends/i18n";
 import { createContext, type ReactNode, useContext, useId } from "react";
+import { focusRing } from "~/lib/focusRing";
 import { cn } from "~/lib/utils";
 
 // Field (docs/design/components.md#patterns): a label, hint, error and counter
@@ -132,5 +133,4 @@ export function Field({
  * contract focus ring (docs/design/accessibility-web.md#focus-indicator), danger
  * when invalid.
  */
-export const fieldBox =
-  "min-h-9 w-full rounded-lg border border-input bg-background px-3 text-body text-foreground outline-offset-2 outline-ring placeholder:text-muted-foreground focus-visible:outline-2 disabled:cursor-not-allowed aria-invalid:border-destructive aria-invalid:outline-ring-danger";
+export const fieldBox = `min-h-9 w-full rounded-lg border border-input bg-background px-3 text-body text-foreground placeholder:text-muted-foreground disabled:cursor-not-allowed aria-invalid:border-destructive ${focusRing} aria-invalid:focus-visible:outline-ring-danger`;

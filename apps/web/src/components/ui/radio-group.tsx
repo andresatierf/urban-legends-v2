@@ -3,6 +3,7 @@ import { RadioGroup as RadioGroupPrimitive } from "@base-ui/react/radio-group";
 import { type ReactNode, useId } from "react";
 import { useFieldControl } from "~/components/ui/field";
 import { cn } from "~/lib/utils";
+import { focusRing } from "~/lib/focusRing";
 
 // RadioGroup and Radio (docs/design/components.md#radiogroup-and-radio-web-base-ui-new).
 // A `--primary` dot; the label is the click target. No box around each option:
@@ -49,7 +50,10 @@ export function Radio({
         <RadioPrimitive.Root
           value={value}
           aria-describedby={description === undefined ? undefined : descriptionId}
-          className="flex size-4 shrink-0 items-center justify-center rounded-full border border-input bg-background outline-offset-2 outline-ring focus-visible:outline-2 data-checked:border-primary"
+          className={cn(
+            "flex size-4 shrink-0 items-center justify-center rounded-full border border-input bg-background data-checked:border-primary",
+            focusRing,
+          )}
         >
           <RadioPrimitive.Indicator className="size-2 rounded-full bg-primary data-unchecked:hidden" />
         </RadioPrimitive.Root>

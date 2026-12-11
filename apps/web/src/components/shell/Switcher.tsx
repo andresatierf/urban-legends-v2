@@ -9,9 +9,9 @@ import type { ScopedCompetition } from "~/lib/competitionScope";
 import { rowGrants, switchTarget } from "~/lib/sections";
 import { MenuGroupLabel, MenuItem, MenuPopup, MenuSeparator } from "~/components/ui/menu";
 import { cn } from "~/lib/utils";
-import { focusRing } from "./focusRing";
 import { Badge } from "~/components/ui/badge";
 import { statusBadge } from "~/lib/statusBadge";
+import { focusRing } from "~/lib/focusRing";
 
 type Props = {
   /** The Competition the page is in; absent outside one. */
