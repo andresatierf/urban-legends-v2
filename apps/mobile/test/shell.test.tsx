@@ -25,8 +25,8 @@ async function seedBoth(t: TestBackend, status: "active" | "registration" = "act
   return { y2026, y2025 };
 }
 
-const homeHeader = (screen: Awaited<ReturnType<typeof renderAt>>["screen"], name: string) =>
-  screen.findByRole("header", { name });
+const homeHeading = (screen: Awaited<ReturnType<typeof renderAt>>["screen"], name: string) =>
+  screen.findByRole("heading", { name });
 
 test("Home opens on the remembered Competition while it is still visible", async () => {
   const { screen } = await renderAt("/", {
@@ -37,13 +37,13 @@ test("Home opens on the remembered Competition while it is still visible", async
     },
   });
 
-  expect(await homeHeader(screen, "Urban Legends 2025")).toBeTruthy();
+  expect(await homeHeading(screen, "Urban Legends 2025")).toBeTruthy();
 });
 
 test("with nothing remembered, Home opens on the Competition the User plays in, though another is listed first", async () => {
   const { screen } = await renderAt("/", { as: "user_2026_member", seed: (t) => seedBoth(t) });
 
-  expect(await homeHeader(screen, "Urban Legends 2026")).toBeTruthy();
+  expect(await homeHeading(screen, "Urban Legends 2026")).toBeTruthy();
 });
 
 test("a Spectator opens on the Registration that opened most recently", async () => {
@@ -55,7 +55,7 @@ test("a Spectator opens on the Registration that opened most recently", async ()
     },
   });
 
-  expect(await homeHeader(screen, "Urban Legends 2026")).toBeTruthy();
+  expect(await homeHeading(screen, "Urban Legends 2026")).toBeTruthy();
 });
 
 test.each([
@@ -74,7 +74,7 @@ test.each([
       },
     });
 
-    expect(await screen.findByRole("header", { name: "No competition open" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "No competition open" })).toBeTruthy();
     expect(queryTab(screen, "Home")).toBeNull();
 
     fireEvent.press(screen.getByRole("link", { name: "Switch competition" }));
@@ -165,7 +165,7 @@ test("switching Competition from Profile resets the shell to the new Competition
     },
   });
 
-  expect(await homeHeader(screen, "Urban Legends 2026")).toBeTruthy();
+  expect(await homeHeading(screen, "Urban Legends 2026")).toBeTruthy();
   fireEvent.press(await findTab(screen, "Standings"));
   await waitFor(() => expect(screen.getPathname()).toBe("/standings"));
 
@@ -175,7 +175,7 @@ test("switching Competition from Profile resets the shell to the new Competition
   await waitFor(() => expect(screen.getPathname()).toBe("/switch-competition"));
   fireEvent.press(await screen.findByRole("link", { name: /^Urban Legends 2025,/ }));
 
-  expect(await homeHeader(screen, "Urban Legends 2025")).toBeTruthy();
+  expect(await homeHeading(screen, "Urban Legends 2025")).toBeTruthy();
   expect(screen.getPathname()).toBe("/");
   expect(router.canGoBack()).toBe(false);
   expect(await AsyncStorage.getItem("selectedCompetition")).toBe(y2025);
@@ -205,7 +205,7 @@ test.each([
     fireEvent.press(await screen.findByRole("link", { name: "Switch competition" }));
     fireEvent.press(await screen.findByRole("link", { name: new RegExp(`^${name},`) }));
 
-    expect(await homeHeader(screen, name)).toBeTruthy();
+    expect(await homeHeading(screen, name)).toBeTruthy();
     expect(screen.getPathname()).toBe("/");
     expect(await findTab(screen, "Home")).toBeTruthy();
     // Back from Home leaves the app rather than returning to Profile or the list.
@@ -224,7 +224,7 @@ test("opened straight at Switch competition with nothing open, picking a Competi
 
   fireEvent.press(await screen.findByRole("link", { name: /^Urban Legends 2025,/ }));
 
-  expect(await homeHeader(screen, "Urban Legends 2025")).toBeTruthy();
+  expect(await homeHeading(screen, "Urban Legends 2025")).toBeTruthy();
   expect(screen.getPathname()).toBe("/");
   expect(router.canGoBack()).toBe(false);
 });
@@ -254,7 +254,7 @@ test("Switch competition lists open Competitions, then ended ones under Past, th
   });
 
   const current = await screen.findByRole("link", { name: /^Urban Legends 2026,/ });
-  expect(current.props.accessibilityLabel).toBe("Urban Legends 2026, In progress, Current");
+  expect(current.props.accessibilityLabel).toBe("Urban Legends 2026, Active, Current");
   expect(current.props.accessibilityState).toMatchObject({ selected: true });
   expect(within(current).getByText("Current")).toBeTruthy();
   expectTarget(current);
@@ -297,7 +297,7 @@ describe("the role-holder line", () => {
       seed: (t) => seedSeason(t, "2026"),
     });
 
-    expect(await homeHeader(screen, "Urban Legends 2026")).toBeTruthy();
+    expect(await homeHeading(screen, "Urban Legends 2026")).toBeTruthy();
     await findTab(screen, "Entries");
     expect(screen.queryByText("Open on the web")).toBeNull();
   });

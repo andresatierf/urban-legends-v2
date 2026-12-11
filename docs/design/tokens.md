@@ -53,6 +53,13 @@ Every pair below passes WCAG 2 AA in both themes (checked with culori, gamut-map
 
 The CI contrast check in [`enforcement.md`](enforcement.md#token-contrast-check) holds this table as code. A new foreground or surface token fails the check until it is added to the table.
 
+Two colour tokens take no pair, and are the only exemptions:
+
+- `--border`: hairlines are structure, not a control boundary (inputs use `--input`), so WCAG 1.4.11 does not apply.
+- `--scrim`: the veil behind dialogs, sheets and the drawer; their content sits on the layer's own `--popover`, never on the scrim.
+
+A new exemption is a change to this list, with its reason.
+
 ## Scales
 
 All shared, in `tokens.css`, under names outside Tailwind's theme namespaces so each app maps them in its own `@theme inline`.

@@ -1,3 +1,4 @@
+import type { StatusTone } from "@urban-legends/domain";
 import { cva } from "class-variance-authority";
 import type { ComponentProps } from "react";
 import { cn } from "~/lib/utils";
@@ -22,7 +23,8 @@ const badgeVariants = cva(
   },
 );
 
-type BadgeTone = "neutral" | "success" | "warning" | "danger" | "info";
+/** The domain's status tones (docs/design/components.md#badge). */
+type BadgeTone = StatusTone;
 
 function Badge({ tone, className, ...props }: ComponentProps<"span"> & { tone: BadgeTone }) {
   return <span className={cn(badgeVariants({ tone }), className)} {...props} />;

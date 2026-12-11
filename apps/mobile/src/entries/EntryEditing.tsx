@@ -4,7 +4,7 @@ import { m } from "@urban-legends/i18n";
 import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useRouter } from "expo-router";
-import { useState } from "react";
+import { type RefObject, useRef, useState } from "react";
 import { View } from "react-native";
 import { Button, ButtonLink } from "../components/Button";
 import { ConfirmSheet } from "../components/ConfirmSheet";
@@ -48,15 +48,22 @@ export function EntryActions({
   const withdraw = useMutation(api.entries.withdraw);
   const [confirming, setConfirming] = useState<"delete" | "withdraw" | null>(null);
   const close = () => setConfirming(null);
+  const deleteButton = useRef<View>(null);
+  const withdrawButton = useRef<View>(null);
   const describeRefusal = entryRefusal(entry);
 
   return (
     <View className="gap-3">
-      <EditActions entry={entry} onDelete={() => setConfirming("delete")} />
+      <EditActions
+        entry={entry}
+        deleteButton={deleteButton}
+        onDelete={() => setConfirming("delete")}
+      />
       {entry.canWithdraw && (
         <Button
           label={m["entry.withdraw"]()}
           variant="destructive-outline"
+          ref={withdrawButton}
           onPress={() => setConfirming("withdraw")}
         />
       )}
@@ -65,11 +72,13 @@ export function EntryActions({
           entry={entry}
           onLeaving={onLeaving}
           describeRefusal={describeRefusal}
+          trigger={deleteButton}
           onClose={close}
         />
       )}
       {confirming === "withdraw" && (
         <ConfirmSheet
+          trigger={withdrawButton}
           title={m["entry.withdrawTitle"]()}
           body={m["entry.withdrawBody"]()}
           confirmLabel={m["entry.withdraw"]()}
@@ -83,7 +92,15 @@ export function EntryActions({
 }
 
 // Edit and Delete, for the creator or Captain.
-function EditActions({ entry, onDelete }: { entry: Entry; onDelete: () => void }) {
+function EditActions({
+  entry,
+  deleteButton,
+  onDelete,
+}: {
+  entry: Entry;
+  deleteButton: RefObject<View | null>;
+  onDelete: () => void;
+}) {
   if (!entry.canEdit) return null;
 
   return (
@@ -92,7 +109,12 @@ function EditActions({ entry, onDelete }: { entry: Entry; onDelete: () => void }
         href={{ pathname: "/entries/[entryId]/edit", params: { entryId: entry.entryId } }}
         label={m["entry.edit"]()}
       />
-      <Button label={m["entry.delete"]()} variant="destructive-outline" onPress={onDelete} />
+      <Button
+        ref={deleteButton}
+        label={m["entry.delete"]()}
+        variant="destructive-outline"
+        onPress={onDelete}
+      />
     </>
   );
 }
@@ -101,11 +123,13 @@ function DeleteSheet({
   entry,
   onLeaving,
   describeRefusal,
+  trigger,
   onClose,
 }: {
   entry: Entry;
   onLeaving: (leaving: boolean) => void;
   describeRefusal: (error: unknown) => string;
+  trigger: RefObject<View | null>;
   onClose: () => void;
 }) {
   const router = useRouter();
@@ -113,6 +137,7 @@ function DeleteSheet({
 
   return (
     <ConfirmSheet
+      trigger={trigger}
       title={m["entry.deleteTitle"]()}
       body={m["entry.deleteBody"]()}
       confirmLabel={m["entry.delete"]()}

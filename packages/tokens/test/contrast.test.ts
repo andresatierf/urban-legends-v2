@@ -41,7 +41,7 @@ const PAIRS: [string, string, number][] = [
 
 /** Colour tokens that are neither text nor a surface text sits on, so they take no pair. */
 const UNPAIRED = [
-  // Hairlines: structure, not a control boundary, so WCAG 1.4.11 does not apply (tokens.md#colour).
+  // Hairlines: structure, not a control boundary, so WCAG 1.4.11 does not apply (tokens.md#contrast).
   "border",
   // The veil behind dialogs: their content sits on the dialog's own --popover.
   "scrim",

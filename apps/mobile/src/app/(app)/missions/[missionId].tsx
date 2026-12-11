@@ -1,6 +1,6 @@
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
-import { type ClaimBlock, claimBlockedText } from "@urban-legends/domain";
+import { type ClaimBlock, claimBlockedText, statusBadge } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -12,12 +12,7 @@ import { Button } from "../../../components/Button";
 import { DetailScreen, DetailsSection, Section } from "../../../components/DetailScreen";
 import { ListRow, RowList } from "../../../components/ListRow";
 import { Loading } from "../../../components/Loading";
-import {
-  CLAIM_STATUS_LABEL,
-  CLAIM_STATUS_TONE,
-  MISSION_STATUS_LABEL,
-  missionWindow,
-} from "../../../missions/MissionParts";
+import { missionWindow } from "../../../missions/MissionParts";
 
 type Mission = FunctionReturnType<typeof api.missions.get>;
 
@@ -59,7 +54,7 @@ export default function MissionCard() {
 // An open Mission shows no Badge; a closed or draft one is neutral.
 function missionBadge(status: Mission["status"]) {
   if (status === "open") return undefined;
-  return <Badge tone="neutral" label={MISSION_STATUS_LABEL[status]()} />;
+  return <Badge {...statusBadge("mission", status)} />;
 }
 
 // A Player's completions left; nothing for a viewer with no live Team.
@@ -112,14 +107,14 @@ function TeamClaims({ mission }: { mission: Mission }) {
             const title = m["missionClaim.claimedOn"]({
               date: formatInstant(claim.createdAt, mission.timezone),
             });
-            const status = CLAIM_STATUS_LABEL[claim.status]();
+            const status = statusBadge("claim", claim.status);
             return (
               <ListRow
                 key={claim.claimId}
                 href={{ pathname: "/claims/[claimId]", params: { claimId: claim.claimId } }}
-                label={m["detail.fact"]({ label: title, value: status })}
+                label={m["detail.fact"]({ label: title, value: status.label })}
                 title={title}
-                trailing={<Badge tone={CLAIM_STATUS_TONE[claim.status]} label={status} />}
+                trailing={<Badge {...status} />}
               />
             );
           })}

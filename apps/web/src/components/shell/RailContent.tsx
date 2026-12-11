@@ -13,8 +13,8 @@ import { UserIdentity } from "~/components/UserIdentity";
 import type { ScopedCompetition } from "~/lib/competitionScope";
 import { sectionFromPath, sectionHref } from "~/lib/sections";
 import { cn } from "~/lib/utils";
-import { focusRing } from "./focusRing";
 import { Switcher } from "./Switcher";
+import { focusRing } from "~/lib/focusRing";
 
 export type ShellCompetition = Pick<ScopedCompetition, "_id" | "name" | "status">;
 
@@ -177,14 +177,19 @@ function UnreadBadge({ badge, className }: { badge: string; className?: string }
   );
 }
 
-/** The rail footer's Inbox: the bell with its label, and the unread count. */
+/**
+ * The rail footer's Inbox: the bell with its label, and the unread count. Its name is its own
+ * text ("Inbox, 5 unread") rather than an `aria-label`, so the visible "Inbox" and count are not
+ * read twice and a name never drops the words on screen.
+ */
 function InboxLink() {
   const { badge, label } = useInbox();
   return (
-    <Link to="/inbox" aria-label={label} className={cn(railRow, activeRow)}>
+    <Link to="/inbox" className={cn(railRow, activeRow)}>
       <Bell aria-hidden="true" className="size-4 shrink-0" />
-      {m["shell.inbox"]()}
+      <span aria-hidden="true">{m["shell.inbox"]()}</span>
       {badge !== null && <UnreadBadge badge={badge} className="ml-auto" />}
+      <span className="sr-only">{label}</span>
     </Link>
   );
 }

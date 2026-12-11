@@ -11,6 +11,7 @@ testRule("spacing-scale", rule, {
     `const x = cn("space-y-3", open && "space-x-2");`,
     "const x = `gap-${n} p-4`;",
     `const label = "Top 10 picks";`,
+    `const x = <Toaster position={phone ? "bottom-center" : "bottom-right"} />;`,
   ],
   invalid: [
     {

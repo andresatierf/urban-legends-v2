@@ -7,6 +7,7 @@ import { FormSection } from "~/components/FormSection";
 import { Button, buttonVariants } from "~/components/ui/button";
 import { Combobox } from "~/components/ui/combobox";
 import { Field } from "~/components/ui/field";
+import { InlineAlert } from "~/components/ui/inline-alert";
 import { Input } from "~/components/ui/input";
 import { MenuItem, MenuPopup } from "~/components/ui/menu";
 import { Select } from "~/components/ui/select";
@@ -100,10 +101,9 @@ function NumberField({
   );
 }
 
-/** An issue of a whole section or row, which no one field holds. */
-function IssueText({ issue }: { issue: ConfigurationIssue | undefined }) {
-  if (issue === undefined) return null;
-  return <p className="text-body text-destructive">{issueMessage(issue)}</p>;
+/** An issue of a whole section or row, which no one field holds: an InlineAlert, or nothing. */
+function IssueAlert({ issue }: { issue: ConfigurationIssue | undefined }) {
+  return <InlineAlert>{issue === undefined ? null : issueMessage(issue)}</InlineAlert>;
 }
 
 /**
@@ -221,7 +221,7 @@ function TierRows({ value, change, issues, locked }: Editing) {
 
   return (
     <>
-      <IssueText issue={issueAt(issues, "scoring.tiers")} />
+      <IssueAlert issue={issueAt(issues, "scoring.tiers")} />
       {tiers.map((tier, index) => {
         const path = `scoring.tiers.${index}`;
         const points = (key: "individual" | "group") => (n: number) =>
@@ -245,7 +245,7 @@ function TierRows({ value, change, issues, locked }: Editing) {
             <p className="text-body text-muted-foreground">
               {m["configuration.tierKey"]({ key: tier.key })}
             </p>
-            <IssueText issue={issueAt(issues, `${path}.key`)} />
+            <IssueAlert issue={issueAt(issues, `${path}.key`)} />
             <Field
               label={m["configuration.tierLabel"]()}
               error={issueMessage(issueAt(issues, `${path}.label`))}

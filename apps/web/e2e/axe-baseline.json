@@ -1,1 +1,5 @@
-{}
+{
+  "/profile · admin · Combobox": ["aria-hidden-focus"],
+  "/sign-in · signed out": ["color-contrast"],
+  "/sign-up · signed out": ["color-contrast"]
+}

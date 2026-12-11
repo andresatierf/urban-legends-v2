@@ -1,5 +1,5 @@
 import { api } from "@urban-legends/backend/api";
-import { teamClaimStateText } from "@urban-legends/domain";
+import { statusBadge, teamClaimStateText } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -11,11 +11,7 @@ import { Button } from "../../../components/Button";
 import { ListFilter } from "../../../components/ListFilter";
 import { ListEmpty, ListRow, RowList, RowMeta } from "../../../components/ListRow";
 import { Loading } from "../../../components/Loading";
-import {
-  MISSION_STATUS_LABEL,
-  MISSION_STATUS_TONE,
-  missionWindow,
-} from "../../../missions/MissionParts";
+import { missionWindow } from "../../../missions/MissionParts";
 
 type Row = FunctionReturnType<typeof api.missions.list>[number];
 type Shown = "all" | "open" | "closed";
@@ -95,9 +91,9 @@ function MissionRows({
 function MissionRow({ row, timezone }: { row: Row; timezone: string }) {
   const points = m["mission.points"]({ count: row.points });
   const window = missionWindow(row, timezone);
-  const status = MISSION_STATUS_LABEL[row.status]();
+  const status = statusBadge("mission", row.status);
   const claimState = row.claimState === undefined ? undefined : teamClaimStateText(row.claimState);
-  const label = [row.title, points, window, status, claimState].filter(Boolean).join(", ");
+  const label = [row.title, points, window, status.label, claimState].filter(Boolean).join(", ");
 
   return (
     <ListRow
@@ -108,7 +104,7 @@ function MissionRow({ row, timezone }: { row: Row; timezone: string }) {
         <>
           <RowMeta>{window}</RowMeta>
           <View className="flex-row flex-wrap items-center gap-2">
-            <Badge tone={MISSION_STATUS_TONE[row.status]} label={status} />
+            <Badge {...status} />
             {claimState !== undefined && <RowMeta>{claimState}</RowMeta>}
           </View>
         </>

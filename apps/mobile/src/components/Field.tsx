@@ -74,11 +74,13 @@ export function Field({
  * what it opens is open.
  */
 export function FieldButton({
+  ref,
   label,
   value,
   expanded,
   onPress,
 }: {
+  ref?: Ref<View>;
   label: string;
   value: string;
   expanded: boolean;
@@ -86,6 +88,7 @@ export function FieldButton({
 }) {
   return (
     <Pressable
+      ref={ref}
       role="button"
       aria-label={`${label}, ${value}`}
       aria-expanded={expanded}

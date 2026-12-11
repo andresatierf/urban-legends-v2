@@ -1,4 +1,5 @@
 import { api } from "@urban-legends/backend/api";
+import { standingsLead } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
@@ -48,7 +49,7 @@ function StandingsList({ rows, ownTeamId }: { rows: Row[]; ownTeamId: string | u
   const scroll = useRef<ScrollView>(null);
   const content = useRef<View>(null);
   const ownRow = useRef<View>(null);
-  const lead = leadSentence(rows, ownTeamId);
+  const lead = standingsLead(rows, ownTeamId);
 
   // Scroll the own row into view and move screen-reader focus onto it.
   const showOwnRow = () => {
@@ -95,27 +96,4 @@ function standingOf(row: Row, above: Row | undefined, below: Row | undefined): S
   if ([above, below].some((other) => other?.rank === row.rank)) return { tied: true };
   if (above === undefined) return undefined;
   return { tied: false, gap: row.gapToNext ?? 0, rankAbove: above.rank };
-}
-
-// "Your team is #3 (tied with bravo), 10 points behind Alpha.": only for a viewer with a Team in the list.
-function leadSentence(rows: Row[], ownTeamId: string | undefined) {
-  const mine = rows.find((row) => row.teamId === ownTeamId);
-  if (mine === undefined) return undefined;
-  const tied = rows.filter((row) => row.rank === mine.rank && row !== mine);
-  const above = rows.filter((row) => row.rank < mine.rank);
-  const ahead = above[above.length - 1];
-  return m["standings.lead"]({
-    rank: mine.rank,
-    tie: tieText(tied),
-    behind:
-      ahead === undefined
-        ? ""
-        : m["standings.leadBehind"]({ count: ahead.total - mine.total, name: ahead.name }),
-  });
-}
-
-function tieText(tied: Row[]) {
-  if (tied.length === 0) return "";
-  if (tied.length === 1) return m["standings.leadTiedWith"]({ name: tied[0]!.name });
-  return m["standings.leadTiedWithMany"]({ count: tied.length });
 }

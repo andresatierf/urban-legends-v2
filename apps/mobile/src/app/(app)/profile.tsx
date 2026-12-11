@@ -3,7 +3,7 @@ import { TIMEZONES } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useMutation } from "convex/react";
 import { getCalendars } from "expo-localization";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { Button, ButtonLink } from "../../components/Button";
 import { RadioGroup } from "../../components/Choice";
@@ -113,6 +113,7 @@ function SignOutButton() {
   const { signOut } = useSessionAuth();
   const removePushToken = useMutation(api.notifications.removePushToken);
   const [confirming, setConfirming] = useState(false);
+  const opener = useRef<View>(null);
 
   const signOutHere = async () => {
     await removePushToken({}).catch(() => {});
@@ -124,10 +125,12 @@ function SignOutButton() {
       <Button
         variant="destructive-outline"
         label={m["profile.signOut"]()}
+        ref={opener}
         onPress={() => setConfirming(true)}
       />
       {confirming && (
         <ConfirmSheet
+          trigger={opener}
           title={m["profile.signOutConfirm"]()}
           body={m["profile.signOutBody"]()}
           confirmLabel={m["profile.signOut"]()}

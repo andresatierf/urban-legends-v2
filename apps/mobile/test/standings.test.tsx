@@ -234,7 +234,7 @@ test("with only soft-deleted Teams, the Standings show the empty state", async (
     },
   });
 
-  expect(await screen.findByRole("header", { name: "No standings yet" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "No standings yet" })).toBeTruthy();
   expect(rowCount(screen)).toBe(0);
 });
 

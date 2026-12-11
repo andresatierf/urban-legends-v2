@@ -4,6 +4,7 @@ import { Check, Minus } from "lucide-react";
 import { type ReactNode, useId } from "react";
 import { useFieldControl } from "~/components/ui/field";
 import { cn } from "~/lib/utils";
+import { focusRing } from "~/lib/focusRing";
 
 // Checkbox and CheckboxGroup (docs/design/components.md#checkbox-and-checkboxgroup-web-base-ui-new).
 // A 16px box; checked is a `--primary` fill with a `--primary-foreground` check.
@@ -44,7 +45,10 @@ export function Checkbox({
           onCheckedChange={(next) => !inert && onCheckedChange?.(next)}
           aria-disabled={inert || undefined}
           aria-describedby={inert ? reasonId : undefined}
-          className="flex size-4 shrink-0 items-center justify-center rounded-sm border border-input bg-background text-primary-foreground outline-offset-2 outline-ring focus-visible:outline-2 aria-disabled:cursor-not-allowed data-indeterminate:border-primary data-indeterminate:bg-primary data-checked:border-primary data-checked:bg-primary"
+          className={cn(
+            "flex size-4 shrink-0 items-center justify-center rounded-sm border border-input bg-background text-primary-foreground aria-disabled:cursor-not-allowed data-indeterminate:border-primary data-indeterminate:bg-primary data-checked:border-primary data-checked:bg-primary",
+            focusRing,
+          )}
         >
           <CheckboxPrimitive.Indicator
             keepMounted

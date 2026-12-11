@@ -320,7 +320,7 @@ test("Home's Needs you card lists up to three Entries waiting on the viewer, eac
   });
 
   const card = within(await screen.findByTestId("needs-you-entries"));
-  expect(card.getByRole("header", { name: "Needs you" })).toBeTruthy();
+  expect(card.getByRole("heading", { name: "Needs you" })).toBeTruthy();
   // Newest first: 4, 3 and 2 October.
   await waitFor(() => expect(card.getAllByRole("link", { name: /^Regular/ })).toHaveLength(3));
   expect(card.queryByTestId(`needs-you-${open[0]}`)).toBeNull();
@@ -345,7 +345,7 @@ test("with nothing waiting on the viewer, Home shows no Needs you card", async (
 
   expect(await screen.findByRole("link", { name: "Open team" })).toBeTruthy();
   expect(screen.queryByTestId("needs-you-entries")).toBeNull();
-  expect(screen.queryByRole("header", { name: "Needs you" })).toBeNull();
+  expect(screen.queryByRole("heading", { name: "Needs you" })).toBeNull();
 });
 
 // --- Evidence viewer ---

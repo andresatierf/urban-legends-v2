@@ -1,12 +1,10 @@
 import { m } from "@urban-legends/i18n";
 import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
-import { rowTitleLink } from "~/components/ListRow";
 import { PageHeader } from "~/components/PageHeader";
 import { ShowMore } from "~/components/ShowMore";
 import { useAnnounce } from "~/components/StatusLine";
 import { EmptyState, LoadingView } from "~/components/states";
 import { useWide } from "~/lib/useWide";
-import { cn } from "~/lib/utils";
 
 // docs/design/screens.md#review-queues-split-pane: Entries and MissionClaims
 // share the anatomy. From `lg` the queue sits on the left and the shown item
@@ -41,15 +39,6 @@ type ReviewQueueProps<Row> = {
   item: (row: Row, decided: Decided) => ReactNode;
 };
 
-/**
- * A queue row's title link: the row title link with the contract focus ring
- * (docs/design/accessibility-web.md#focus-indicator).
- */
-export const queueRowLink = cn(
-  rowTitleLink,
-  "rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
-);
-
 /** The id the shown item's heading carries, for focus. */
 const ITEM_HEADING = "review-item-heading";
 
@@ -73,7 +62,7 @@ export function ReviewQueue<Row>(props: ReviewQueueProps<Row>) {
       {page === undefined ? (
         <LoadingView />
       ) : page.rows.length === 0 ? (
-        <EmptyState title={props.empty.title} body={props.empty.body} />
+        <EmptyQueue {...props.empty} />
       ) : (
         <Queue {...props} page={page} />
       )}
@@ -170,6 +159,22 @@ function useKeptFocus(itemId: string | undefined, selected: string | undefined, 
     shown.current = itemId;
     if (changed && (!wide || focusLost())) focusTarget(left)?.focus();
   }, [itemId, selected, wide]);
+}
+
+/**
+ * The empty queue. The last decision unmounts the Queue (and its kept focus) along with the
+ * button and dialog that held focus, so focus goes to the page's h1 rather than `<body>`
+ * (docs/design/accessibility-web.md#controls-that-remove-themselves). A frame later, once the
+ * closing dialog has tried to hand focus back to its gone trigger.
+ */
+function EmptyQueue({ title, body }: { title: string; body: string }) {
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      if (focusLost()) document.querySelector<HTMLElement>("main h1")?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  return <EmptyState title={title} body={body} />;
 }
 
 function focusLost() {

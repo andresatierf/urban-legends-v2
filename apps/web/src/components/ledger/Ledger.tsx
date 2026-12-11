@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router";
 import type { api } from "@urban-legends/backend/api";
+import { type LedgerDay, ledgerDays } from "@urban-legends/domain";
 import { getLocale, m } from "@urban-legends/i18n";
 import type { FunctionReturnType } from "convex/server";
 import { type ReactNode, useId, useState } from "react";
@@ -11,7 +12,8 @@ import { UserIdentity, userName } from "~/components/UserIdentity";
 import { useCompetitionScope } from "~/lib/competitionScope";
 import { formatTime } from "~/lib/datetime";
 import { ledgerTarget } from "~/lib/ledgerTarget";
-import { type LedgerDay, ledgerDays } from "./ledgerDays";
+import { focusRing } from "~/lib/focusRing";
+import { cn } from "~/lib/utils";
 
 type LedgerRowView = FunctionReturnType<typeof api.ledger.listForTeam>["rows"][number];
 type LedgerPage<Row> = { rows: Row[]; hasMore: boolean };
@@ -77,7 +79,10 @@ export function LedgerRow({
           {row.reversedBy !== undefined && (
             <a
               href={`#${rowAnchor(row.reversedBy)}`}
-              className="rounded-sm text-caption text-muted-foreground underline underline-offset-4 outline-offset-2 outline-ring focus-visible:outline-2"
+              className={cn(
+                "rounded-sm text-caption text-muted-foreground underline underline-offset-4",
+                focusRing,
+              )}
             >
               {m["ledger.reversed"]()}
             </a>
@@ -177,7 +182,7 @@ function Day<Row>({
           {m["ledger.dayNet"]({ amount: signedAmount(day.net) })}
         </span>
       </div>
-      <RowList labelledBy={id}>{day.rows.map(renderRow)}</RowList>
+      <RowList labelledBy={id}>{day.rows.map(({ row }) => renderRow(row))}</RowList>
     </div>
   );
 }

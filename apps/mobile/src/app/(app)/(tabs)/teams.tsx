@@ -4,7 +4,7 @@ import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useRef, useState } from "react";
-import { ScrollView } from "react-native";
+import { ScrollView, type View } from "react-native";
 import { useCompetition } from "../../../competition/SelectedCompetitionProvider";
 import { canJoinTeams } from "../../../competition/standing";
 import { Button, ButtonLink } from "../../../components/Button";
@@ -146,18 +146,21 @@ function pendingAction(relation: Relation, team: string, onAccepted: () => void)
 
 function JoinOption({ row }: { row: Row }) {
   const [requesting, setRequesting] = useState(false);
+  const opener = useRef<View>(null);
   return (
     <>
       <Button
         label={m["teams.requestToJoin"]()}
         accessibleName={m["teams.requestToJoinNamed"]({ team: row.name })}
         variant="outline"
+        ref={opener}
         onPress={() => setRequesting(true)}
       />
       {requesting && (
         <RequestSheet
           teamId={row.teamId}
           teamName={row.name}
+          trigger={opener}
           onClose={() => setRequesting(false)}
         />
       )}

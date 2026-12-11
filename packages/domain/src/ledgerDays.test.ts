@@ -48,3 +48,16 @@ test("a day in another year names its year", () => {
 
   expect(ledgerDays(old, "Europe/Lisbon", NOW)[0]!.heading).toBe("Wed, Dec 31, 2025");
 });
+
+test("a day an Entry recorded late brings back gets its own key, so no two days share one", () => {
+  const rows = [
+    row("a", Date.UTC(2026, 7, 14, 9), 1),
+    row("b", Date.UTC(2026, 7, 13, 9), 1),
+    row("c", Date.UTC(2026, 7, 14, 8), 1),
+  ];
+
+  const days = ledgerDays(rows, "Europe/Lisbon", NOW);
+
+  expect(days.map((day) => day.heading)).toEqual(["Today", "Yesterday", "Today"]);
+  expect(new Set(days.map((day) => day.key)).size).toBe(3);
+});

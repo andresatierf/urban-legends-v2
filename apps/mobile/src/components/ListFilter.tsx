@@ -1,5 +1,6 @@
 import { m } from "@urban-legends/i18n";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import type { View } from "react-native";
 import { announce } from "../a11y/announce";
 import { FieldButton } from "./Field";
 import { RadioGroup } from "./Choice";
@@ -22,6 +23,7 @@ export function ListFilter<Value extends string>({
   onChange: (value: Value) => void;
 }) {
   const [open, setOpen] = useState(false);
+  const trigger = useRef<View>(null);
   const labelOf = (chosen: Value) =>
     options.find((option) => option.value === chosen)?.label ?? chosen;
 
@@ -34,14 +36,15 @@ export function ListFilter<Value extends string>({
   return (
     <>
       <FieldButton
+        ref={trigger}
         label={label}
         value={labelOf(value)}
         expanded={open}
         onPress={() => setOpen(true)}
       />
       {open && (
-        <Sheet title={label} onClose={() => setOpen(false)}>
-          <RadioGroup label={label} options={options} value={value} onChange={choose} />
+        <Sheet title={label} trigger={trigger} onClose={() => setOpen(false)}>
+          <RadioGroup label={label} hideLabel options={options} value={value} onChange={choose} />
         </Sheet>
       )}
     </>

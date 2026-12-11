@@ -33,20 +33,20 @@ function Overview() {
         badge={<Badge {...statusBadge("competition", competition.status)} />}
         meta={competition.description}
       />
-      <dl className="flex flex-col gap-1 text-body">
-        <dd>
+      <div className="flex flex-col gap-1 text-body">
+        <p>
           {m["overview.registrationDates"]({
             from: at(competition.registrationOpensAt),
             to: at(competition.registrationClosesAt),
           })}
-        </dd>
-        <dd>
+        </p>
+        <p>
           {m["overview.playDates"]({ from: at(competition.startsAt), to: at(competition.endsAt) })}
-        </dd>
-        <dd className="text-muted-foreground">
+        </p>
+        <p className="text-muted-foreground">
           {m["overview.timezone"]({ zone: competition.timezone })}
-        </dd>
-      </dl>
+        </p>
+      </div>
       <Membership scope={scope} />
       {next !== null && next !== "draft" && (
         <Section title={m["overview.nextStep"]()}>

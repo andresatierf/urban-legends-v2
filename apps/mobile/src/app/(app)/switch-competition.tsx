@@ -1,3 +1,4 @@
+import { statusBadge } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { ScrollView, View } from "react-native";
 import {
@@ -5,7 +6,6 @@ import {
   useSelectedCompetition,
   useSwitchCompetition,
 } from "../../competition/SelectedCompetitionProvider";
-import { STATUS_LABEL, STATUS_TONE } from "../../competition/status";
 import { Badge } from "../../components/Badge";
 import { ListEmpty, ListRow, RowList, RowMeta, RowSection } from "../../components/ListRow";
 
@@ -61,8 +61,8 @@ function CompetitionItem({
   current: boolean;
   onPress: () => void;
 }) {
-  const status = STATUS_LABEL[row.status]();
-  const label = [row.name, status, current ? m["competition.current"]() : undefined]
+  const status = statusBadge("competition", row.status);
+  const label = [row.name, status.label, current ? m["competition.current"]() : undefined]
     .filter((part) => part !== undefined)
     .join(", ");
   return (
@@ -73,7 +73,7 @@ function CompetitionItem({
       selected={current}
       meta={
         <View className="flex-row flex-wrap items-center gap-2">
-          <Badge tone={STATUS_TONE[row.status]} label={status} />
+          <Badge {...status} />
           {current && <RowMeta>{m["competition.current"]()}</RowMeta>}
         </View>
       }

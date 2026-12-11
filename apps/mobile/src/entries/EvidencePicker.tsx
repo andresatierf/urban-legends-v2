@@ -1,7 +1,7 @@
 import { m } from "@urban-legends/i18n";
 import * as ImagePicker from "expo-image-picker";
 import { X } from "lucide-react-native";
-import { type Ref, useState } from "react";
+import { type Ref, useRef, useState } from "react";
 import { Image, Pressable, Text, View } from "react-native";
 import { Button } from "../components/Button";
 import { InlineAlert } from "../components/InlineAlert";
@@ -109,6 +109,7 @@ export function EvidencePicker({
   ref?: Ref<View>;
 }) {
   const [open, setOpen] = useState(false);
+  const opener = useRef<View>(null);
   const [cameraDenied, setCameraDenied] = useState(false);
   const remaining = max - images.length;
 
@@ -143,12 +144,13 @@ export function EvidencePicker({
         <Button
           variant="secondary"
           label={m["entry.addEvidence"]()}
+          ref={opener}
           onPress={() => setOpen(true)}
         />
       )}
       <InlineAlert message={cameraDenied ? m["entry.cameraDenied"]() : undefined} />
       {open && (
-        <Sheet title={m["entry.addEvidence"]()} onClose={() => setOpen(false)}>
+        <Sheet title={m["entry.addEvidence"]()} trigger={opener} onClose={() => setOpen(false)}>
           <Button label={m["entry.takePhoto"]()} onPress={() => void takePhoto()} />
           <Button
             variant="secondary"

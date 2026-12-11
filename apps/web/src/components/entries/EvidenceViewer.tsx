@@ -5,6 +5,7 @@ import { useQuery } from "convex/react";
 import { Dialog, DialogClose } from "~/components/ui/dialog";
 import { userName } from "~/components/UserIdentity";
 import { cn } from "~/lib/utils";
+import { focusRing } from "~/lib/focusRing";
 
 // Stored Evidence as a thumbnail that opens it full size in a dialog, for an
 // Entry's Participations and a MissionClaim alike. Each image's URL comes from
@@ -32,7 +33,8 @@ export function EvidenceThumbnail({
       aria-label={label}
       onClick={onOpen}
       className={cn(
-        "block size-20 overflow-hidden rounded-sm border border-border bg-muted hover:bg-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+        "block size-20 overflow-hidden rounded-sm border border-border bg-muted hover:bg-accent",
+        focusRing,
         className,
       )}
     >

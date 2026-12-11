@@ -2,6 +2,7 @@ import { getLocale, type Locale, locales, m } from "@urban-legends/i18n";
 import { setLocale } from "~/lib/locale";
 import { useSession } from "~/lib/session";
 import { cn } from "~/lib/utils";
+import { focusRing } from "~/lib/focusRing";
 
 /**
  * docs/design/components.md#shell: a two-segment control. The pressed segment has a --secondary
@@ -26,7 +27,8 @@ export function LanguageToggle() {
           aria-pressed={locale === current}
           onClick={() => setLocale(locale)}
           className={cn(
-            "min-h-6 min-w-8 rounded-sm px-2 text-muted-foreground hover:bg-accent hover:text-accent-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+            "min-h-6 min-w-8 rounded-sm px-2 text-muted-foreground hover:bg-accent hover:text-accent-foreground",
+            focusRing,
             locale === current && "bg-secondary font-semibold text-secondary-foreground",
           )}
         >

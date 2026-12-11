@@ -55,6 +55,7 @@ One spec, grown from the audit's.
 | No `toast.error` / `toast.warning` (no error toasts)                |                                                                                 |
 | No icon-only `<button>` without `aria-label` (best effort)          |                                                                                 |
 
+- **Floating layers**: the shadow and `outline-none` rules are off for the floating-layer components themselves (`components/ui/{combobox,dialog,drawer,menu,select,sonner,tooltip}.tsx`), which own `shadow-elevation`; their popups take focus only as a container, while the items and controls inside carry the ring.
 - **Built-in rule sets**: web gets `jsx-a11y` (every rule an error), `react`, `react-hooks`, `typescript`; mobile gets `react`, `react-hooks`, `typescript` (`jsx-a11y` assumes the DOM).
 - **Not linted**: fixed heights around text (too fuzzy to check lexically; the large-font manual pass covers it). Type sizes and weights need no rule: Tailwind's defaults are reset, so off-scale classes don't exist.
 - **oxfmt** repo-wide, defaults plus Tailwind class sorting, landed as one reformat commit listed in `.git-blame-ignore-revs`.

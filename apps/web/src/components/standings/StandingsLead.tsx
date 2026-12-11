@@ -1,3 +1,4 @@
+import { standingsLead } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import type { MouseEvent } from "react";
 import { textLinkClass } from "~/components/ui/text-link";
@@ -6,30 +7,6 @@ type Row = { teamId: string; name: string; total: number; rank: number };
 
 /** The id of a Team's row in the Standings `ol`, the lead sentence's jump target. */
 export const standingsRowId = (teamId: string) => `team-${teamId}`;
-
-// " (tied with bravo)", or " (tied with 2 other teams)" when more share its rank.
-function tieText(rows: readonly Row[], mine: Row): string {
-  const tied = rows.filter((row) => row.rank === mine.rank && row.teamId !== mine.teamId);
-  if (tied.length === 0) return "";
-  if (tied.length === 1) return m["standings.leadTiedWith"]({ name: tied[0]!.name });
-  return m["standings.leadTiedWithMany"]({ count: tied.length });
-}
-
-// ", 10 points behind Alpha": the nearest Team above it; nothing for a leader.
-function behindText(rows: readonly Row[], mine: Row): string {
-  const ahead = rows.filter((row) => row.rank < mine.rank).at(-1);
-  if (ahead === undefined) return "";
-  return m["standings.leadBehind"]({ count: ahead.total - mine.total, name: ahead.name });
-}
-
-/** "Your team is #3 (tied with bravo), 10 points behind Alpha.", worded as on mobile. */
-function leadSentence(rows: readonly Row[], mine: Row): string {
-  return m["standings.lead"]({
-    rank: mine.rank,
-    tie: tieText(rows, mine),
-    behind: behindText(rows, mine),
-  });
-}
 
 // Moves focus to the Team's row link (and so its row into view, centred clear of the header and
 // the bottom tabs); without script the anchor still jumps there.
@@ -52,15 +29,15 @@ export function StandingsLead({
   rows: readonly Row[];
   teamId: string | undefined;
 }) {
-  const mine = rows.find((row) => row.teamId === teamId);
-  if (mine === undefined) return null;
+  const lead = standingsLead(rows, teamId);
+  if (lead === undefined || teamId === undefined) return null;
   return (
     <p className="text-lead">
-      {leadSentence(rows, mine)}{" "}
+      {lead}{" "}
       <a
-        href={`#${standingsRowId(mine.teamId)}`}
+        href={`#${standingsRowId(teamId)}`}
         className={textLinkClass}
-        onClick={(event) => jumpToRow(event, mine.teamId)}
+        onClick={(event) => jumpToRow(event, teamId)}
       >
         {m["standings.showInStandings"]()}
       </a>
