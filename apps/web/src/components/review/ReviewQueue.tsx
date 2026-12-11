@@ -62,7 +62,7 @@ export function ReviewQueue<Row>(props: ReviewQueueProps<Row>) {
       {page === undefined ? (
         <LoadingView />
       ) : page.rows.length === 0 ? (
-        <EmptyState title={props.empty.title} body={props.empty.body} />
+        <EmptyQueue {...props.empty} />
       ) : (
         <Queue {...props} page={page} />
       )}
@@ -159,6 +159,22 @@ function useKeptFocus(itemId: string | undefined, selected: string | undefined, 
     shown.current = itemId;
     if (changed && (!wide || focusLost())) focusTarget(left)?.focus();
   }, [itemId, selected, wide]);
+}
+
+/**
+ * The empty queue. The last decision unmounts the Queue (and its kept focus) along with the
+ * button and dialog that held focus, so focus goes to the page's h1 rather than `<body>`
+ * (docs/design/accessibility-web.md#controls-that-remove-themselves). A frame later, once the
+ * closing dialog has tried to hand focus back to its gone trigger.
+ */
+function EmptyQueue({ title, body }: { title: string; body: string }) {
+  useEffect(() => {
+    const frame = requestAnimationFrame(() => {
+      if (focusLost()) document.querySelector<HTMLElement>("main h1")?.focus();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, []);
+  return <EmptyState title={title} body={body} />;
 }
 
 function focusLost() {
