@@ -214,7 +214,7 @@ test("Request to join opens a sheet whose Send request writes the request and fl
 
   const row = await teamRow(screen, t, "Night Owls");
   fireEvent.press(row.getByRole("button", { name: "Request to join" }));
-  expect(await screen.findByRole("header", { name: "Request to join Night Owls" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Request to join Night Owls" })).toBeTruthy();
   fireEvent.changeText(screen.getByLabelText("Message (optional)"), "Hi");
   fireEvent.press(screen.getByRole("button", { name: "Send request" }));
 
