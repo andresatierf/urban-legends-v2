@@ -368,6 +368,12 @@ test("a thumbnail opens the Evidence viewer with that image", async () => {
   const url = await act(() => t.run((ctx) => ctx.storage.getUrl(evidence.storageId)));
   const image = await screen.findByRole("image", { name: "Evidence" });
   expect(image.props.source).toMatchObject({ uri: url });
+
+  // The viewer is a modal: Cancel at the top left takes the viewer back.
+  const cancel = screen.getByRole("button", { name: "Cancel" });
+  expectTarget(cancel);
+  fireEvent.press(cancel);
+  await waitFor(() => expect(screen.getPathname()).toBe(`/entries/${seeded!.approvedId}`));
 });
 
 test("the Evidence viewer says so when the image is gone", async () => {

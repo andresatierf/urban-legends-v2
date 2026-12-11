@@ -327,6 +327,11 @@ test("a plain member withdraws, and the Entry, now all fulfilled, goes to review
 
   fireEvent.press(await screen.findByRole("button", { name: "Withdraw" }));
   expect(await screen.findByText("Withdraw from this entry?")).toBeTruthy();
+  // The sheet's own buttons, in reading order: Cancel first, then the confirm.
+  const names = screen
+    .getAllByRole("button")
+    .map((button) => button.props["aria-label"] ?? button.props.accessibilityLabel);
+  expect(names.slice(-2)).toEqual(["Cancel", "Withdraw"]);
   confirmIn(screen, "Withdraw");
 
   expect(await screen.findByText("Pending review")).toBeTruthy();
