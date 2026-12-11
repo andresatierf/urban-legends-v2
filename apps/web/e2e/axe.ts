@@ -37,14 +37,18 @@ function atLeast(version: string, minimum: number[]): boolean {
 /**
  * Scans the page as it stands, in light then dark, and checks the rules it violates
  * against the baseline's entry for `key`. Soft: one scan's failure doesn't stop the rest.
+ * `exclude` leaves out third-party markup our code cannot change; each use is
+ * documented in docs/design/enforcement.md#axe-on-web.
  */
-export async function expectAxeBaseline(page: Page, key: string) {
+export async function expectAxeBaseline(page: Page, key: string, exclude: string[] = []) {
   expect(found[key], `two scans share the key "${key}"`).toBeUndefined();
   const rules = new Set<string>();
   const details: string[] = [];
   for (const theme of ["light", "dark"] as const) {
     await setTheme(page, theme);
-    const results = await new AxeBuilder({ page }).withTags(TAGS).analyze();
+    const builder = new AxeBuilder({ page }).withTags(TAGS);
+    for (const selector of exclude) builder.exclude(selector);
+    const results = await builder.analyze();
     expect(
       atLeast(results.testEngine.version, MIN_AXE),
       `axe-core ${results.testEngine.version} is older than ${MIN_AXE.join(".")}`,

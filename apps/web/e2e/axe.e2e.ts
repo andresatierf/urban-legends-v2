@@ -33,13 +33,20 @@ test.describe.configure({ timeout: 20 * 60_000 });
 const TEAM = "Night Owls";
 
 /** Loads `path` (when given), waits for its content and scans it under `key`. */
-async function scan(page: Page, key: string, path?: string) {
+async function scan(page: Page, key: string, path?: string, exclude?: string[]) {
   await test.step(key, async () => {
     if (path !== undefined) await page.goto(path);
     await settle(page);
-    await expectAxeBaseline(page, key);
+    await expectAxeBaseline(page, key, exclude);
   });
 }
+
+// Clerk's development instance draws a "Development mode" overlay (a dotted warning
+// pattern) behind the footer's "Secured by" and "Development mode" lines. axe reads
+// the overlay as their background and reports color-contrast; a production instance
+// renders no overlay, so this excludes nothing there. See
+// docs/design/enforcement.md#axe-on-web.
+const CLERK_DEV_OVERLAY = ["[data-clerk-dev-mode-overlay] ~ *"];
 
 /**
  * Opens an overlay with `open` and scans the page with it open. Then Esc closes it,
@@ -69,8 +76,8 @@ test("axe: every route and overlay, light and dark, against the baseline", async
 
   // Outside a Competition, before any exists.
   await scan(anon, "/ · signed out", "/");
-  await scan(anon, "/sign-in · signed out", "/sign-in");
-  await scan(anon, "/sign-up · signed out", "/sign-up");
+  await scan(anon, "/sign-in · signed out", "/sign-in", CLERK_DEV_OVERLAY);
+  await scan(anon, "/sign-up · signed out", "/sign-up", CLERK_DEV_OVERLAY);
   await scan(anon, "/account-deleted · signed out", "/account-deleted");
   await scan(anon, "unmatched path · signed out", "/no/such/route");
   await scan(admin, "/competitions/new · admin", "/competitions/new");

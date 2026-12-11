@@ -57,6 +57,13 @@ export async function setTheme(page: Page, theme: "light" | "dark") {
     localStorage.setItem("theme", dark ? "dark" : "light");
     document.documentElement.classList.toggle("dark", dark);
   }, theme === "dark");
+  // Colour transitions (Clerk's card fades its background) finish before anything reads
+  // the page, so axe never measures a surface halfway between the themes.
+  await page.waitForFunction(() =>
+    document
+      .getAnimations()
+      .every((a) => !(a instanceof CSSTransition) || a.playState !== "running"),
+  );
 }
 
 /**
