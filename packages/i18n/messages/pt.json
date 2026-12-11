@@ -955,5 +955,19 @@
   "page.titleNoCompetition": "{page} · Urban Legends",
   "ledger.reverseRow": "Reverter {source}, {amount} para {subject}",
   "entry.showMore": "Mostrar mais",
-  "ledger.showMore": "Mostrar mais"
+  "ledger.showMore": "Mostrar mais",
+  "form.what": "O quê",
+  "form.when": "Quando",
+  "form.who": "Quem",
+  "form.proof": "Prova",
+  "entry.whatReason": "O escalão a que conta, e o que um revisor deve saber.",
+  "entry.whenReason": "O dia e a hora em que aconteceu.",
+  "entry.whoReason": "Cada participante adiciona as suas próprias provas.",
+  "entry.whoEditReason": "Remover um membro apaga logo as suas provas.",
+  "entry.proofReason": "Fotografias que mostram a tua parte.",
+  "entry.youAlwaysTakePart": "Foste tu que a registaste, por isso participas.",
+  "missionClaim.whatReason": "O que o revisor deve saber sobre a reivindicação.",
+  "missionClaim.entriesReason": "Registos da tua equipa que contam para esta missão.",
+  "missionClaim.proofReason": "Fotografias que mostram a missão cumprida.",
+  "profile.signOutBody": "Vais ter de voltar a entrar para usar o Urban Legends neste dispositivo."
 }
