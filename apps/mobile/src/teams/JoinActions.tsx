@@ -16,7 +16,7 @@ import { Sheet } from "../components/Sheet";
  * Accept beside its refusing counterpart (Decline, Reject), sharing one pending
  * state. In a list row, `names` names both by the row's subject.
  */
-export function DecisionButtons({
+function DecisionButtons({
   rejectLabel,
   names,
   pending,

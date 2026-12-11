@@ -201,40 +201,51 @@ test("a row opens its Entry", async () => {
 
 // --- Entry screen ---
 
-test("a member sees an open Entry's roster, status and Evidence, and can fulfil their own part", async () => {
+test("a member sees an open Entry in one column: header, Details, Roster and Evidence, with Fulfil pinned last", async () => {
   let seeded: OpenWork | undefined;
   const { screen } = await renderAt<OpenWork>((s) => `/entries/${s!.openId}`, {
     as: "user_2026_member",
     seed: async (t) => (seeded = await seedOpenWork(t)),
   });
 
-  expect(await screen.findByRole("header", { name: "Urban Sports" })).toBeTruthy();
-  expect(screen.getByText("Incomplete")).toBeTruthy();
-  expect(screen.getByText("Stair sprints at the cathedral.")).toBeTruthy();
-  expect(screen.getByText(/Oct 1, 2026/)).toBeTruthy();
-  expect(screen.getByText("Times in Europe/Lisbon")).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Urban Sports" })).toBeTruthy();
+  // An Entry the viewer still owes a part on is incomplete: a warning Badge.
+  expect(screen.getByText("Incomplete").props.className).toMatch(/text-warning/);
+  expect(screen.getByText("Needs your part")).toBeTruthy();
 
-  const casey = within(screen.getByTestId(`fulfilment-${seeded!.caseyId}`));
-  expect(casey.getByText("Fulfilled")).toBeTruthy();
+  const headings = screen.getAllByRole("heading").map((h) => h.props.children);
+  expect(headings.slice(-3)).toEqual(["Details", "Roster", "Evidence"]);
+
+  expect(screen.getByLabelText("Recorded by, Casey")).toBeTruthy();
+  expect(screen.getByLabelText(/^When, Oct 1, 2026.*Times in Europe\/Lisbon$/)).toBeTruthy();
+  expect(screen.getByLabelText("Description, Stair sprints at the cathedral.")).toBeTruthy();
+
+  expect(screen.getByLabelText("Casey, Fulfilled")).toBeTruthy();
+  expect(screen.getByLabelText("Morgan (you), Waiting for their part")).toBeTruthy();
+
+  // All Evidence sits in one grid, each thumbnail captioned with its owner.
   await waitFor(() =>
-    expect(casey.getAllByRole("link", { name: /^Open evidence/ })).toHaveLength(2),
+    expect(screen.getAllByRole("link", { name: /^Evidence \d from / })).toHaveLength(2),
   );
-  const morgan = within(screen.getByTestId(`fulfilment-${seeded!.morganId}`));
-  expect(morgan.getByText("Waiting")).toBeTruthy();
-  expect(morgan.queryAllByRole("link", { name: /^Open evidence/ })).toHaveLength(0);
+  const thumbnail = screen.getByRole("link", { name: "Evidence 1 from Casey" });
+  expectTarget(thumbnail);
 
-  fireEvent.press(screen.getByRole("link", { name: "Fulfil" }));
+  // The one primary action is pinned after the content, so it comes last in focus order.
+  const fulfil = screen.getByRole("link", { name: "Fulfil" });
+  expectTarget(fulfil);
+  expect(screen.getAllByRole("link").at(-1)).toBe(fulfil);
+  fireEvent.press(fulfil);
   await waitFor(() => expect(screen.getPathname()).toBe(`/entries/${seeded!.openId}/fulfil`));
 });
 
-test("a rejected Entry shows its reason and offers nothing to fulfil or replace", async () => {
+test("a rejected Entry shows a danger Badge and its reason, and offers nothing to fulfil", async () => {
   const { screen } = await renderAt((s) => `/entries/${s!.rejectedId}`, {
     as: "user_2026_member",
     seed: seedOpenWork,
   });
 
-  expect(await screen.findByText("Reason: The photos are too blurry.")).toBeTruthy();
-  expect(screen.getByText("Rejected")).toBeTruthy();
+  expect(await screen.findByLabelText("Reason, The photos are too blurry.")).toBeTruthy();
+  expect(screen.getByText("Rejected").props.className).toMatch(/text-destructive/);
   expect(screen.queryByRole("link", { name: "Replace evidence" })).toBeNull();
   expect(screen.queryByRole("link", { name: "Fulfil" })).toBeNull();
 });
@@ -249,27 +260,26 @@ test("an open Entry's fulfilled member can replace their Evidence", async () => 
   expect(screen.queryByRole("link", { name: "Fulfil" })).toBeNull();
 });
 
-test("a stranger sees an approved Entry's roster and status, but no Evidence", async () => {
-  let seeded: Season | undefined;
+test("a stranger sees an approved Entry's roster and status, but no Evidence section", async () => {
   const { screen } = await renderAt<Season>((s) => `/entries/${s!.approvedId}`, {
     as: "user_stranger",
     seed: async (t) => {
-      seeded = await seedNightOwls(t);
+      const seeded = await seedNightOwls(t);
       await seedUser(t, "user_stranger", { firstName: "Sam" });
       return seeded;
     },
   });
 
-  expect(await screen.findByRole("header", { name: "Regular" })).toBeTruthy();
-  expect(screen.getByText("Approved")).toBeTruthy();
-  expect(screen.getByText("Sunrise 5k along the river.")).toBeTruthy();
-  expect(
-    within(screen.getByTestId(`fulfilment-${seeded!.caseyId}`)).getByText("Fulfilled"),
-  ).toBeTruthy();
-  expect(
-    within(screen.getByTestId(`fulfilment-${seeded!.morganId}`)).getByText("Fulfilled"),
-  ).toBeTruthy();
-  expect(screen.queryAllByRole("link", { name: /^Open evidence/ })).toHaveLength(0);
+  expect(await screen.findByRole("heading", { name: "Regular" })).toBeTruthy();
+  expect(screen.getByText("Approved").props.className).toMatch(/text-success/);
+  expect(screen.getByLabelText("Description, Sunrise 5k along the river.")).toBeTruthy();
+  // History: the review, as a plain time-and-text row.
+  expect(screen.getByRole("heading", { name: "History" })).toBeTruthy();
+  expect(screen.getByText("Reviewed: Approved")).toBeTruthy();
+  expect(screen.getByLabelText("Casey, Fulfilled")).toBeTruthy();
+  expect(screen.getByLabelText("Morgan, Fulfilled")).toBeTruthy();
+  expect(screen.queryByRole("heading", { name: "Evidence" })).toBeNull();
+  expect(screen.queryAllByRole("link", { name: /^Evidence / })).toHaveLength(0);
   expect(screen.queryByRole("link", { name: "Fulfil" })).toBeNull();
   expect(screen.queryByRole("link", { name: "Replace evidence" })).toBeNull();
 });
@@ -347,8 +357,7 @@ test("a thumbnail opens the Evidence viewer with that image", async () => {
     seed: async (t) => (seeded = await seedNightOwls(t)),
   });
 
-  const casey = within(await screen.findByTestId(`fulfilment-${seeded!.caseyId}`));
-  fireEvent.press(await casey.findByRole("link", { name: "Open evidence 1" }));
+  fireEvent.press(await screen.findByRole("link", { name: "Evidence 1 from Casey" }));
 
   const evidence = await act(() =>
     t.run(async (ctx) =>
@@ -357,8 +366,14 @@ test("a thumbnail opens the Evidence viewer with that image", async () => {
   );
   await waitFor(() => expect(screen.getPathname()).toBe(`/evidence/${evidence._id}`));
   const url = await act(() => t.run((ctx) => ctx.storage.getUrl(evidence.storageId)));
-  const image = await screen.findByLabelText("Evidence");
+  const image = await screen.findByRole("image", { name: "Evidence" });
   expect(image.props.source).toMatchObject({ uri: url });
+
+  // The viewer is a modal: Cancel at the top left takes the viewer back.
+  const cancel = screen.getByRole("button", { name: "Cancel" });
+  expectTarget(cancel);
+  fireEvent.press(cancel);
+  await waitFor(() => expect(screen.getPathname()).toBe(`/entries/${seeded!.approvedId}`));
 });
 
 test("the Evidence viewer says so when the image is gone", async () => {

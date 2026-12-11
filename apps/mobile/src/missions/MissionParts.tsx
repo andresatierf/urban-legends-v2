@@ -27,6 +27,14 @@ export const CLAIM_STATUS_LABEL: Record<ClaimStatus, () => string> = {
   withdrawn: m["missionClaim.status.withdrawn"],
 };
 
+/** Each MissionClaim status's Badge tone (docs/design/components.md#badge). */
+export const CLAIM_STATUS_TONE: Record<ClaimStatus, BadgeTone> = {
+  pending: "info",
+  approved: "success",
+  rejected: "danger",
+  withdrawn: "neutral",
+};
+
 /** A Mission's window as wall times in the Competition's zone. */
 export function missionWindow(
   mission: { startsAt: number; endsAt: number },

@@ -4,7 +4,7 @@ import { m } from "@urban-legends/i18n";
 import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useRouter } from "expo-router";
-import { type RefObject, useState } from "react";
+import { useState } from "react";
 import { View } from "react-native";
 import { Button, ButtonLink } from "../components/Button";
 import { ConfirmSheet } from "../components/ConfirmSheet";
@@ -34,11 +34,17 @@ export function entryRefusal(entry: Entry, teammates: Member[] = []) {
  * (`canEdit`), Withdraw for a non-creator's unfulfilled Participation
  * (`canWithdraw`). Both flags already need an open Entry in an `active`
  * Competition. An open sheet stays up when the Entry moves on underneath it,
- * so its write is refused inline rather than vanishing. `leaving` is set for
- * the length of a Delete, so the screen can tell its own Delete's notFound
- * from any other.
+ * so its write is refused inline rather than vanishing. `onLeaving` is told
+ * when a Delete starts (and when it is refused), so the screen can tell its
+ * own Delete's notFound from any other.
  */
-export function EntryActions({ entry, leaving }: { entry: Entry; leaving: RefObject<boolean> }) {
+export function EntryActions({
+  entry,
+  onLeaving,
+}: {
+  entry: Entry;
+  onLeaving: (leaving: boolean) => void;
+}) {
   const withdraw = useMutation(api.entries.withdraw);
   const [confirming, setConfirming] = useState<"delete" | "withdraw" | null>(null);
   const close = () => setConfirming(null);
@@ -57,7 +63,7 @@ export function EntryActions({ entry, leaving }: { entry: Entry; leaving: RefObj
       {confirming === "delete" && (
         <DeleteSheet
           entry={entry}
-          leaving={leaving}
+          onLeaving={onLeaving}
           describeRefusal={describeRefusal}
           onClose={close}
         />
@@ -93,12 +99,12 @@ function EditActions({ entry, onDelete }: { entry: Entry; onDelete: () => void }
 
 function DeleteSheet({
   entry,
-  leaving,
+  onLeaving,
   describeRefusal,
   onClose,
 }: {
   entry: Entry;
-  leaving: RefObject<boolean>;
+  onLeaving: (leaving: boolean) => void;
   describeRefusal: (error: unknown) => string;
   onClose: () => void;
 }) {
@@ -112,11 +118,11 @@ function DeleteSheet({
       confirmLabel={m["entry.delete"]()}
       describeRefusal={describeRefusal}
       onConfirm={async () => {
-        leaving.current = true;
+        onLeaving(true);
         try {
           await remove({ entryId: entry.entryId });
         } catch (error) {
-          leaving.current = false;
+          onLeaving(false);
           throw error;
         }
         router.dismissTo("/entries");

@@ -78,7 +78,7 @@ function atOpenEntry(suffix = "") {
 }
 
 async function onEntry(screen: Screen) {
-  expect(await screen.findByRole("header", { name: "Regular" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Regular" })).toBeTruthy();
 }
 
 // What Edit Entry wrote, read back from the backend.
@@ -320,18 +320,22 @@ test("moving the Entry onto a day its creator already has an Entry is refused in
 // --- Withdraw and Delete ---
 
 test("a plain member withdraws, and the Entry, now all fulfilled, goes to review", async () => {
-  let seeded: Season | undefined;
   const { screen } = await renderAt(atOpenEntry(), {
     as: "user_riley",
-    seed: async (t) => (seeded = await seedOpenEntry(t)),
+    seed: seedOpenEntry,
   });
 
   fireEvent.press(await screen.findByRole("button", { name: "Withdraw" }));
   expect(await screen.findByText("Withdraw from this entry?")).toBeTruthy();
+  // The sheet's own buttons, in reading order: Cancel first, then the confirm.
+  const names = screen
+    .getAllByRole("button")
+    .map((button) => button.props["aria-label"] ?? button.props.accessibilityLabel);
+  expect(names.slice(-2)).toEqual(["Cancel", "Withdraw"]);
   confirmIn(screen, "Withdraw");
 
   expect(await screen.findByText("Pending review")).toBeTruthy();
-  await waitFor(() => expect(screen.queryByTestId(`fulfilment-${seeded!.rileyId}`)).toBeNull());
+  await waitFor(() => expect(screen.queryByLabelText(/^Riley \(you\), /)).toBeNull());
   expect(screen.queryByRole("button", { name: "Withdraw" })).toBeNull();
 });
 
