@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useRef } from "react";
 import { EmptyState } from "~/components/states";
 import { Button } from "~/components/ui/button";
 import { Field } from "~/components/ui/field";
@@ -32,16 +32,24 @@ export function FilteredList<Value extends string>({
   shown: number;
   children: ReactNode;
 }) {
+  const filter = useRef<HTMLDivElement>(null);
+  // The way back unmounts with the sentence, so focus goes back to the filter it reset.
+  const clearFilter = () => {
+    onChange(everything);
+    filter.current?.querySelector<HTMLElement>("[role=combobox]")?.focus();
+  };
   return (
     <>
-      <Field label={label} className="w-48">
-        <Select value={value} onValueChange={onChange} options={options} />
-      </Field>
+      <div ref={filter} className="contents">
+        <Field label={label} className="w-48">
+          <Select value={value} onValueChange={onChange} options={options} />
+        </Field>
+      </div>
       {shown === 0 ? (
         <EmptyState
           sentence={empty}
           action={
-            <Button variant="outline" onClick={() => onChange(everything)}>
+            <Button variant="outline" onClick={clearFilter}>
               {clear}
             </Button>
           }

@@ -222,6 +222,8 @@ describe("the Missions list", () => {
 
     fireEvent.click(main().getByRole("button", { name: "Show all missions" }));
     await waitFor(async () => expect(await missionRows()).toHaveLength(2));
+    // The way back is gone with the sentence: focus is on the filter it reset, not <body>.
+    expect(document.activeElement).toBe(main().getByRole("combobox", { name: "Show" }));
   });
 });
 
