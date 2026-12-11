@@ -178,7 +178,6 @@
   "common.close": "Close",
   "shell.notifications": "Notifications",
   "shell.settings": "Settings",
-  "shell.menuButton": "Menu",
   "shell.tabPosition": "{label}, tab, {position} of {count}",
   "profile.email": "Email",
   "profile.timezone": "Display timezone",

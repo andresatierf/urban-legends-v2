@@ -29,7 +29,7 @@ export function MenuDrawer() {
       <Pressable
         ref={button}
         role="button"
-        aria-label={m["shell.menuButton"]()}
+        aria-label={m["shell.menu"]()}
         aria-expanded={open}
         onPress={() => setOpen(true)}
         hitSlop={6}
@@ -37,7 +37,7 @@ export function MenuDrawer() {
       >
         <Menu size={20} color={colors["--foreground"]} aria-hidden />
         <Text className="font-sans text-body font-semibold text-foreground">
-          {m["shell.menuButton"]()}
+          {m["shell.menu"]()}
         </Text>
       </Pressable>
       <Modal visible={open} transparent animationType="fade" onRequestClose={close}>
@@ -75,7 +75,7 @@ function Drawer({ onClose }: { onClose: () => void }) {
               role="heading"
               className="shrink font-sans text-title font-semibold text-foreground"
             >
-              {m["shell.menuButton"]()}
+              {m["shell.menu"]()}
             </Text>
             <Pressable
               role="button"
