@@ -283,7 +283,7 @@ test("Mark all read clears every dot and the bell's badge", async () => {
 
   await waitFor(() => expect(screen.queryAllByRole("link", { name: /, Unread$/ })).toHaveLength(0));
   expectAnnounced("All marked read");
-  await act(() => router.back());
+  act(() => router.back());
   await waitFor(() => expect(screen.getPathname()).toBe("/"));
   await waitFor(() => expect(bellBadge(screen)).toBeNull());
   for (const row of await notificationsOf(t, "user_2026_member")) expect(row.readAt).toBeDefined();

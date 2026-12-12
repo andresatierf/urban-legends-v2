@@ -121,7 +121,11 @@ test("seed loads both Presets' seasons once the variable is exactly true", async
     ledger: await ctx.db.query("ledger").collect(),
   }));
 
-  expect(tables.competitions.map((row) => row.presetKey).sort()).toEqual(["2025", "2026"]);
+  expect(
+    tables.competitions
+      .map((row) => row.presetKey)
+      .sort((a, b) => String(a).localeCompare(String(b))),
+  ).toEqual(["2025", "2026"]);
   const clerkUserIds = tables.users.map((row) => row.clerkUserId);
   expect(clerkUserIds).toContain("user_2025_creator");
   expect(clerkUserIds).toContain("user_2026_creator");

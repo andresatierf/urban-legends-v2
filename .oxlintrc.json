@@ -3,7 +3,18 @@
   // docs/design/enforcement.md#lint. Everywhere: correctness rules as errors, with react (and its hooks rules).
   "plugins": ["eslint", "typescript", "unicorn", "oxc", "react"],
   "categories": { "correctness": "error" },
-  "rules": { "react/rules-of-hooks": "error" },
+  "rules": {
+    "react/rules-of-hooks": "error",
+    // node:test's describe/it/test return promises the runner itself awaits.
+    "typescript/no-floating-promises": [
+      "error",
+      {
+        "allowForKnownSafeCalls": [
+          { "from": "package", "package": "node:test", "name": ["describe", "it", "test"] }
+        ]
+      }
+    ]
+  },
   // The contracts plugin's two rule sets; each is switched on only in its app's override below.
   "jsPlugins": [
     {

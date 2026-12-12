@@ -294,7 +294,7 @@ test.each(TABLE_NAMES)(
       t.run((ctx) => {
         // `table` and `row.payload` correlate at runtime but not in the type
         // system, so the generic insert is cast once, here.
-        const insert = ctx.db.insert as unknown as (
+        const insert = ctx.db.insert.bind(ctx.db) as unknown as (
           table: string,
           value: Record<string, unknown>,
         ) => Promise<unknown>;

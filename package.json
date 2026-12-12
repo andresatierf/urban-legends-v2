@@ -28,7 +28,7 @@
     "e2e": "bun run --filter @urban-legends/web e2e",
     "codegen": "bun run --filter @urban-legends/backend codegen",
     "fallow": "fallow --fail-on-issues",
-    "lint": "oxlint",
+    "lint": "oxlint --type-aware",
     "format": "oxfmt",
     "format:check": "oxfmt --check"
   },
@@ -36,6 +36,7 @@
     "fallow": "3.54.0",
     "oxfmt": "0.80.0",
     "oxlint": "1.95.0",
+    "oxlint-tsgolint": "7.0.2009",
     "turbo": "^2.10.0",
     "typescript": "catalog:"
   },

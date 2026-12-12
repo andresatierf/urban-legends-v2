@@ -29,6 +29,7 @@ import {
 
 type Screen = Awaited<ReturnType<typeof renderAt>>["screen"];
 
+// oxlint-disable-next-line typescript/unbound-method -- the preset's jest.fn, read only to assert calls
 const scrollTo = jest.mocked(ScrollView.prototype.scrollTo);
 
 async function seedNamedSeason(t: TestBackend, status: "registration" | "active") {
@@ -269,7 +270,7 @@ test("accepting an invite on the Teams tab puts the Spectator on the Team and op
 });
 
 test("?invite= selects the invited row and scrolls to it once laid out", async () => {
-  const { screen } = await renderAt((joinRequestId) => `/teams?invite=${joinRequestId}`, {
+  const { screen } = await renderAt((joinRequestId) => `/teams?invite=${String(joinRequestId)}`, {
     as: "user_fresh",
     seed: async (t) => {
       await seedSpectator(t);

@@ -18,13 +18,14 @@ afterAll(() => server.stop());
 
 describe("postUpload", () => {
   test("posts the body with its content type and returns the storage id", async () => {
-    const storageId = await postUpload(`${server.url}200`, new Blob(["proof"]), "image/jpeg");
+    const storageId = await postUpload(`${server.url.href}200`, new Blob(["proof"]), "image/jpeg");
     expect(storageId).toBe("POST image/jpeg proof");
   });
 
   test("refuses a failed upload with its status", async () => {
-    await expect(postUpload(`${server.url}413`, new Blob(["proof"]), "image/jpeg")).rejects.toThrow(
-      "Upload failed with status 413.",
-    );
+    // oxlint-disable-next-line typescript/await-thenable -- bun-types types `rejects` as sync; at runtime it must be awaited
+    await expect(
+      postUpload(`${server.url.href}413`, new Blob(["proof"]), "image/jpeg"),
+    ).rejects.toThrow("Upload failed with status 413.");
   });
 });

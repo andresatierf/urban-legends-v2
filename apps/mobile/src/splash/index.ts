@@ -10,4 +10,4 @@ const gate = createSplashGate(() => {
   SplashScreen.hideAsync().catch(() => {});
 });
 
-export const holdSplash = gate.hold;
+export const holdSplash = () => gate.hold();

@@ -23,6 +23,7 @@ import {
 
 type Screen = Awaited<ReturnType<typeof renderAt>>["screen"];
 
+// oxlint-disable-next-line typescript/unbound-method -- the preset's jest.fn, read only to assert calls
 const scrollTo = jest.mocked(ScrollView.prototype.scrollTo);
 const MANAGER = { subject: "user_2026_creator" };
 
