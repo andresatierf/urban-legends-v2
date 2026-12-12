@@ -13,9 +13,9 @@ const en_review_waiting = /** @type {(inputs: Review_WaitingInputs) => Localized
 };
 
 const pt_review_waiting = /** @type {(inputs: Review_WaitingInputs) => LocalizedString} */ (i) => {const countPlural = registry.plural("pt", i?.count, {});
-	if (countPlural === "one") return /** @type {LocalizedString} */ (`${i?.count} à espera, o mais antigo primeiro`);
-	if (countPlural === "other") return /** @type {LocalizedString} */ (`${i?.count} à espera, os mais antigos primeiro`);
-	return /** @type {LocalizedString} */ ("review.waiting");
+	if ((i?.count === 1 || i?.count === "1")) return /** @type {LocalizedString} */ (`${i?.count} à espera, o mais antigo primeiro`);
+	return /** @type {LocalizedString} */ (`${i?.count} à espera, os mais antigos primeiro`)
+	
 };
 
 /**

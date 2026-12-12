@@ -13,9 +13,9 @@ const en_mission_pendingclaims1 = /** @type {(inputs: Mission_Pendingclaims1Inpu
 };
 
 const pt_mission_pendingclaims1 = /** @type {(inputs: Mission_Pendingclaims1Inputs) => LocalizedString} */ (i) => {const countPlural = registry.plural("pt", i?.count, {});
-	if (countPlural === "one") return /** @type {LocalizedString} */ (`${i?.count} pedido pendente`);
-	if (countPlural === "other") return /** @type {LocalizedString} */ (`${i?.count} pedidos pendentes`);
-	return /** @type {LocalizedString} */ ("mission.pendingClaims");
+	if ((i?.count === 1 || i?.count === "1")) return /** @type {LocalizedString} */ (`${i?.count} pedido pendente`);
+	return /** @type {LocalizedString} */ (`${i?.count} pedidos pendentes`)
+	
 };
 
 /**

@@ -13,9 +13,9 @@ const en_lifecycle_pendingmissionclaims2 = /** @type {(inputs: Lifecycle_Pending
 };
 
 const pt_lifecycle_pendingmissionclaims2 = /** @type {(inputs: Lifecycle_Pendingmissionclaims2Inputs) => LocalizedString} */ (i) => {const countPlural = registry.plural("pt", i?.count, {});
-	if (countPlural === "one") return /** @type {LocalizedString} */ (`${i?.count} pedido de missão pendente`);
-	if (countPlural === "other") return /** @type {LocalizedString} */ (`${i?.count} pedidos de missão pendentes`);
-	return /** @type {LocalizedString} */ ("lifecycle.pendingMissionClaims");
+	if ((i?.count === 1 || i?.count === "1")) return /** @type {LocalizedString} */ (`${i?.count} pedido de missão pendente`);
+	return /** @type {LocalizedString} */ (`${i?.count} pedidos de missão pendentes`)
+	
 };
 
 /**

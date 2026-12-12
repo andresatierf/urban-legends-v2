@@ -13,9 +13,9 @@ const en_review_evidencecount1 = /** @type {(inputs: Review_Evidencecount1Inputs
 };
 
 const pt_review_evidencecount1 = /** @type {(inputs: Review_Evidencecount1Inputs) => LocalizedString} */ (i) => {const countPlural = registry.plural("pt", i?.count, {});
-	if (countPlural === "one") return /** @type {LocalizedString} */ (`${i?.count} imagem`);
-	if (countPlural === "other") return /** @type {LocalizedString} */ (`${i?.count} imagens`);
-	return /** @type {LocalizedString} */ ("review.evidenceCount");
+	if ((i?.count === 1 || i?.count === "1")) return /** @type {LocalizedString} */ (`${i?.count} imagem`);
+	return /** @type {LocalizedString} */ (`${i?.count} imagens`)
+	
 };
 
 /**

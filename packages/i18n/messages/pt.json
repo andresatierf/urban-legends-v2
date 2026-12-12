@@ -8,11 +8,11 @@
   "competition.listEmpty": "Ainda não há competições.",
   "competition.count": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": ["input count"],
+      "selectors": ["count"],
       "match": {
-        "countPlural=one": "{count} competição",
-        "countPlural=other": "{count} competições"
+        "count=1": "{count} competição",
+        "count=*": "{count} competições"
       }
     }
   ],
@@ -410,31 +410,31 @@
   "lifecycle.noTeamsBelowMinimum": "Todas as Equipas têm pelo menos o número mínimo de membros.",
   "lifecycle.teamMemberCount": [
     {
-      "declarations": ["input count", "input name", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": ["input count", "input name"],
+      "selectors": ["count"],
       "match": {
-        "countPlural=one": "{name} ({count} membro)",
-        "countPlural=other": "{name} ({count} membros)"
+        "count=1": "{name} ({count} membro)",
+        "count=*": "{name} ({count} membros)"
       }
     }
   ],
   "lifecycle.pendingEntries": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": ["input count"],
+      "selectors": ["count"],
       "match": {
-        "countPlural=one": "{count} registo pendente",
-        "countPlural=other": "{count} registos pendentes"
+        "count=1": "{count} registo pendente",
+        "count=*": "{count} registos pendentes"
       }
     }
   ],
   "lifecycle.pendingMissionClaims": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": ["input count"],
+      "selectors": ["count"],
       "match": {
-        "countPlural=one": "{count} pedido de missão pendente",
-        "countPlural=other": "{count} pedidos de missão pendentes"
+        "count=1": "{count} pedido de missão pendente",
+        "count=*": "{count} pedidos de missão pendentes"
       }
     }
   ],
@@ -452,31 +452,31 @@
   "inbox.justNow": "Agora mesmo",
   "inbox.minutesAgo": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": ["input count"],
+      "selectors": ["count"],
       "match": {
-        "countPlural=one": "há {count} minuto",
-        "countPlural=other": "há {count} minutos"
+        "count=1": "há {count} minuto",
+        "count=*": "há {count} minutos"
       }
     }
   ],
   "inbox.hoursAgo": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": ["input count"],
+      "selectors": ["count"],
       "match": {
-        "countPlural=one": "há {count} hora",
-        "countPlural=other": "há {count} horas"
+        "count=1": "há {count} hora",
+        "count=*": "há {count} horas"
       }
     }
   ],
   "inbox.daysAgo": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": ["input count"],
+      "selectors": ["count"],
       "match": {
-        "countPlural=one": "há {count} dia",
-        "countPlural=other": "há {count} dias"
+        "count=1": "há {count} dia",
+        "count=*": "há {count} dias"
       }
     }
   ],
@@ -529,11 +529,11 @@
   "teams.softDeleteBody": "Os membros saem, os pedidos e convites pendentes são cancelados e o nome fica livre. Os membros são avisados.",
   "teams.belowMinimum": [
     {
-      "declarations": ["input min", "input needed", "local neededPlural = needed: plural"],
-      "selectors": ["neededPlural"],
+      "declarations": ["input min", "input needed"],
+      "selectors": ["needed"],
       "match": {
-        "neededPlural=one": "Abaixo do mínimo de {min}: falta {needed}",
-        "neededPlural=other": "Abaixo do mínimo de {min}: faltam {needed}"
+        "needed=1": "Abaixo do mínimo de {min}: falta {needed}",
+        "needed=*": "Abaixo do mínimo de {min}: faltam {needed}"
       }
     }
   ],
@@ -612,11 +612,11 @@
   "home.needsYou": "Precisa de ti",
   "home.pendingRequests": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": ["input count"],
+      "selectors": ["count"],
       "match": {
-        "countPlural=one": "{count} pedido de entrada pendente",
-        "countPlural=other": "{count} pedidos de entrada pendentes"
+        "count=1": "{count} pedido de entrada pendente",
+        "count=*": "{count} pedidos de entrada pendentes"
       }
     }
   ],
@@ -626,11 +626,11 @@
   "standings.rank": "#{rank}",
   "standings.points": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": ["input count"],
+      "selectors": ["count"],
       "match": {
-        "countPlural=one": "{count} ponto",
-        "countPlural=other": "{count} pontos"
+        "count=1": "{count} ponto",
+        "count=*": "{count} pontos"
       }
     }
   ],
@@ -644,21 +644,21 @@
   "review.emptyBody": "Os registos pendentes das equipas que revês aparecem aqui, os mais antigos primeiro.",
   "review.rosterSize": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": ["input count"],
+      "selectors": ["count"],
       "match": {
-        "countPlural=one": "{count} pessoa",
-        "countPlural=other": "{count} pessoas"
+        "count=1": "{count} pessoa",
+        "count=*": "{count} pessoas"
       }
     }
   ],
   "review.evidenceCount": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": ["input count"],
+      "selectors": ["count"],
       "match": {
-        "countPlural=one": "{count} imagem",
-        "countPlural=other": "{count} imagens"
+        "count=1": "{count} imagem",
+        "count=*": "{count} imagens"
       }
     }
   ],
@@ -670,31 +670,21 @@
   "review.approveAgainTitle": "Aprovar este registo novamente?",
   "review.previewGroup": [
     {
-      "declarations": [
-        "input count",
-        "input fulfilled",
-        "input teamSize",
-        "local countPlural = count: plural"
-      ],
-      "selectors": ["countPlural"],
+      "declarations": ["input count", "input fulfilled", "input teamSize"],
+      "selectors": ["count"],
       "match": {
-        "countPlural=one": "Aprovar atribui {count} ponto (grupo: {fulfilled} de {teamSize}).",
-        "countPlural=other": "Aprovar atribui {count} pontos (grupo: {fulfilled} de {teamSize})."
+        "count=1": "Aprovar atribui {count} ponto (grupo: {fulfilled} de {teamSize}).",
+        "count=*": "Aprovar atribui {count} pontos (grupo: {fulfilled} de {teamSize})."
       }
     }
   ],
   "review.previewIndividual": [
     {
-      "declarations": [
-        "input count",
-        "input fulfilled",
-        "input teamSize",
-        "local countPlural = count: plural"
-      ],
-      "selectors": ["countPlural"],
+      "declarations": ["input count", "input fulfilled", "input teamSize"],
+      "selectors": ["count"],
       "match": {
-        "countPlural=one": "Aprovar atribui {count} ponto (individual: {fulfilled} de {teamSize}).",
-        "countPlural=other": "Aprovar atribui {count} pontos (individual: {fulfilled} de {teamSize})."
+        "count=1": "Aprovar atribui {count} ponto (individual: {fulfilled} de {teamSize}).",
+        "count=*": "Aprovar atribui {count} pontos (individual: {fulfilled} de {teamSize})."
       }
     }
   ],
@@ -708,21 +698,21 @@
   "review.claimsTitle": "Rever pedidos",
   "review.waiting": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": ["input count"],
+      "selectors": ["count"],
       "match": {
-        "countPlural=one": "{count} à espera, o mais antigo primeiro",
-        "countPlural=other": "{count} à espera, os mais antigos primeiro"
+        "count=1": "{count} à espera, o mais antigo primeiro",
+        "count=*": "{count} à espera, os mais antigos primeiro"
       }
     }
   ],
   "review.left": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": ["input count"],
+      "selectors": ["count"],
       "match": {
-        "countPlural=one": "{message} Falta {count} por rever.",
-        "countPlural=other": "{message} Faltam {count} por rever."
+        "count=1": "{message} Falta {count} por rever.",
+        "count=*": "{message} Faltam {count} por rever."
       }
     }
   ],
@@ -834,11 +824,11 @@
   "ledger.noMatchBody": "Nenhuma linha do registo de pontos corresponde a estes filtros.",
   "mission.points": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": ["input count"],
+      "selectors": ["count"],
       "match": {
-        "countPlural=one": "{count} ponto",
-        "countPlural=other": "{count} pontos"
+        "count=1": "{count} ponto",
+        "count=*": "{count} pontos"
       }
     }
   ],
@@ -848,11 +838,11 @@
   "mission.meta": "{points} · {completed}",
   "mission.limit": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": ["input count"],
+      "selectors": ["count"],
       "match": {
-        "countPlural=one": "{count} conclusão por equipa",
-        "countPlural=other": "{count} conclusões por equipa"
+        "count=1": "{count} conclusão por equipa",
+        "count=*": "{count} conclusões por equipa"
       }
     }
   ],
@@ -875,21 +865,21 @@
   "mission.none": "Ainda sem missões. Aparecem aqui quando a organização as abrir.",
   "mission.teamsCompleted": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": ["input count"],
+      "selectors": ["count"],
       "match": {
-        "countPlural=one": "{count} equipa concluiu-a",
-        "countPlural=other": "{count} equipas concluíram-na"
+        "count=1": "{count} equipa concluiu-a",
+        "count=*": "{count} equipas concluíram-na"
       }
     }
   ],
   "mission.completionsLeft": [
     {
-      "declarations": ["input left", "input limit", "local limitPlural = limit: plural"],
-      "selectors": ["limitPlural"],
+      "declarations": ["input left", "input limit"],
+      "selectors": ["limit"],
       "match": {
-        "limitPlural=one": "{left} de {limit} conclusão disponível",
-        "limitPlural=other": "{left} de {limit} conclusões disponíveis"
+        "limit=1": "{left} de {limit} conclusão disponível",
+        "limit=*": "{left} de {limit} conclusões disponíveis"
       }
     }
   ],
@@ -904,11 +894,11 @@
   "mission.claimBlocked.completionLimitReached": "A tua equipa já não tem conclusões disponíveis desta missão.",
   "mission.pendingClaims": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": ["input count"],
+      "selectors": ["count"],
       "match": {
-        "countPlural=one": "{count} pedido pendente",
-        "countPlural=other": "{count} pedidos pendentes"
+        "count=1": "{count} pedido pendente",
+        "count=*": "{count} pedidos pendentes"
       }
     }
   ],
@@ -937,11 +927,11 @@
   "mission.manage.confirmTitle.close": "Fechar esta missão?",
   "mission.manage.confirmBody.close": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": ["input count"],
+      "selectors": ["count"],
       "match": {
-        "countPlural=one": "As Equipas deixam de a poder reivindicar. {count} pedido ainda aguarda revisão.",
-        "countPlural=other": "As Equipas deixam de a poder reivindicar. {count} pedidos ainda aguardam revisão."
+        "count=1": "As Equipas deixam de a poder reivindicar. {count} pedido ainda aguarda revisão.",
+        "count=*": "As Equipas deixam de a poder reivindicar. {count} pedidos ainda aguardam revisão."
       }
     }
   ],
@@ -1002,11 +992,11 @@
   "missionClaim.reviewQueueEmpty": "Os pedidos pendentes das equipas que revês aparecem aqui, os mais antigos primeiro.",
   "missionClaim.linkedCount": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": ["input count"],
+      "selectors": ["count"],
       "match": {
-        "countPlural=one": "{count} registo associado",
-        "countPlural=other": "{count} registos associados"
+        "count=1": "{count} registo associado",
+        "count=*": "{count} registos associados"
       }
     }
   ],
@@ -1014,11 +1004,11 @@
   "missionClaim.approveAgainTitle": "Aprovar este pedido de novo?",
   "missionClaim.approvePreview": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": ["input count"],
+      "selectors": ["count"],
       "match": {
-        "countPlural=one": "Aprovar atribui {count} ponto.",
-        "countPlural=other": "Aprovar atribui {count} pontos."
+        "count=1": "Aprovar atribui {count} ponto.",
+        "count=*": "Aprovar atribui {count} pontos."
       }
     }
   ],
@@ -1094,21 +1084,21 @@
   "standings.leadTiedWith": " (empatada com {name})",
   "standings.leadTiedWithMany": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": ["input count"],
+      "selectors": ["count"],
       "match": {
-        "countPlural=one": " (empatada com {count} outra equipa)",
-        "countPlural=other": " (empatada com {count} outras equipas)"
+        "count=1": " (empatada com {count} outra equipa)",
+        "count=*": " (empatada com {count} outras equipas)"
       }
     }
   ],
   "standings.leadBehind": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
+      "declarations": ["input count"],
+      "selectors": ["count"],
       "match": {
-        "countPlural=one": ", a {count} ponto de {name}",
-        "countPlural=other": ", a {count} pontos de {name}"
+        "count=1": ", a {count} ponto de {name}",
+        "count=*": ", a {count} pontos de {name}"
       }
     }
   ],

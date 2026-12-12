@@ -13,9 +13,9 @@ const en_lifecycle_teammembercount2 = /** @type {(inputs: Lifecycle_Teammemberco
 };
 
 const pt_lifecycle_teammembercount2 = /** @type {(inputs: Lifecycle_Teammembercount2Inputs) => LocalizedString} */ (i) => {const countPlural = registry.plural("pt", i?.count, {});
-	if (countPlural === "one") return /** @type {LocalizedString} */ (`${i?.name} (${i?.count} membro)`);
-	if (countPlural === "other") return /** @type {LocalizedString} */ (`${i?.name} (${i?.count} membros)`);
-	return /** @type {LocalizedString} */ ("lifecycle.teamMemberCount");
+	if ((i?.count === 1 || i?.count === "1")) return /** @type {LocalizedString} */ (`${i?.name} (${i?.count} membro)`);
+	return /** @type {LocalizedString} */ (`${i?.name} (${i?.count} membros)`)
+	
 };
 
 /**

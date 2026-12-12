@@ -13,9 +13,9 @@ const en_review_previewgroup1 = /** @type {(inputs: Review_Previewgroup1Inputs) 
 };
 
 const pt_review_previewgroup1 = /** @type {(inputs: Review_Previewgroup1Inputs) => LocalizedString} */ (i) => {const countPlural = registry.plural("pt", i?.count, {});
-	if (countPlural === "one") return /** @type {LocalizedString} */ (`Aprovar atribui ${i?.count} ponto (grupo: ${i?.fulfilled} de ${i?.teamSize}).`);
-	if (countPlural === "other") return /** @type {LocalizedString} */ (`Aprovar atribui ${i?.count} pontos (grupo: ${i?.fulfilled} de ${i?.teamSize}).`);
-	return /** @type {LocalizedString} */ ("review.previewGroup");
+	if ((i?.count === 1 || i?.count === "1")) return /** @type {LocalizedString} */ (`Aprovar atribui ${i?.count} ponto (grupo: ${i?.fulfilled} de ${i?.teamSize}).`);
+	return /** @type {LocalizedString} */ (`Aprovar atribui ${i?.count} pontos (grupo: ${i?.fulfilled} de ${i?.teamSize}).`)
+	
 };
 
 /**

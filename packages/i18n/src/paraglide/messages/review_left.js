@@ -13,9 +13,9 @@ const en_review_left = /** @type {(inputs: Review_LeftInputs) => LocalizedString
 };
 
 const pt_review_left = /** @type {(inputs: Review_LeftInputs) => LocalizedString} */ (i) => {const countPlural = registry.plural("pt", i?.count, {});
-	if (countPlural === "one") return /** @type {LocalizedString} */ (`${i?.message} Falta ${i?.count} por rever.`);
-	if (countPlural === "other") return /** @type {LocalizedString} */ (`${i?.message} Faltam ${i?.count} por rever.`);
-	return /** @type {LocalizedString} */ ("review.left");
+	if ((i?.count === 1 || i?.count === "1")) return /** @type {LocalizedString} */ (`${i?.message} Falta ${i?.count} por rever.`);
+	return /** @type {LocalizedString} */ (`${i?.message} Faltam ${i?.count} por rever.`)
+	
 };
 
 /**

@@ -13,9 +13,9 @@ const en_inbox_hoursago1 = /** @type {(inputs: Inbox_Hoursago1Inputs) => Localiz
 };
 
 const pt_inbox_hoursago1 = /** @type {(inputs: Inbox_Hoursago1Inputs) => LocalizedString} */ (i) => {const countPlural = registry.plural("pt", i?.count, {});
-	if (countPlural === "one") return /** @type {LocalizedString} */ (`há ${i?.count} hora`);
-	if (countPlural === "other") return /** @type {LocalizedString} */ (`há ${i?.count} horas`);
-	return /** @type {LocalizedString} */ ("inbox.hoursAgo");
+	if ((i?.count === 1 || i?.count === "1")) return /** @type {LocalizedString} */ (`há ${i?.count} hora`);
+	return /** @type {LocalizedString} */ (`há ${i?.count} horas`)
+	
 };
 
 /**

@@ -13,9 +13,9 @@ const en_standings_leadtiedwithmany3 = /** @type {(inputs: Standings_Leadtiedwit
 };
 
 const pt_standings_leadtiedwithmany3 = /** @type {(inputs: Standings_Leadtiedwithmany3Inputs) => LocalizedString} */ (i) => {const countPlural = registry.plural("pt", i?.count, {});
-	if (countPlural === "one") return /** @type {LocalizedString} */ (` (empatada com ${i?.count} outra equipa)`);
-	if (countPlural === "other") return /** @type {LocalizedString} */ (` (empatada com ${i?.count} outras equipas)`);
-	return /** @type {LocalizedString} */ ("standings.leadTiedWithMany");
+	if ((i?.count === 1 || i?.count === "1")) return /** @type {LocalizedString} */ (` (empatada com ${i?.count} outra equipa)`);
+	return /** @type {LocalizedString} */ (` (empatada com ${i?.count} outras equipas)`)
+	
 };
 
 /**
