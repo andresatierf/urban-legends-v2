@@ -13,9 +13,9 @@ const en_mission_manage_confirmbody_close1 = /** @type {(inputs: Mission_Manage_
 };
 
 const pt_mission_manage_confirmbody_close1 = /** @type {(inputs: Mission_Manage_Confirmbody_Close1Inputs) => LocalizedString} */ (i) => {const countPlural = registry.plural("pt", i?.count, {});
-	if (countPlural === "one") return /** @type {LocalizedString} */ (`As Equipas deixam de a poder reivindicar. ${i?.count} pedido ainda aguarda revisão.`);
-	if (countPlural === "other") return /** @type {LocalizedString} */ (`As Equipas deixam de a poder reivindicar. ${i?.count} pedidos ainda aguardam revisão.`);
-	return /** @type {LocalizedString} */ ("mission.manage.confirmBody.close");
+	if ((i?.count === 1 || i?.count === "1")) return /** @type {LocalizedString} */ (`As Equipas deixam de a poder reivindicar. ${i?.count} pedido ainda aguarda revisão.`);
+	return /** @type {LocalizedString} */ (`As Equipas deixam de a poder reivindicar. ${i?.count} pedidos ainda aguardam revisão.`)
+	
 };
 
 /**

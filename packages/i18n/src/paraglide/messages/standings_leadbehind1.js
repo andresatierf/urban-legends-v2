@@ -13,9 +13,9 @@ const en_standings_leadbehind1 = /** @type {(inputs: Standings_Leadbehind1Inputs
 };
 
 const pt_standings_leadbehind1 = /** @type {(inputs: Standings_Leadbehind1Inputs) => LocalizedString} */ (i) => {const countPlural = registry.plural("pt", i?.count, {});
-	if (countPlural === "one") return /** @type {LocalizedString} */ (`, a ${i?.count} ponto de ${i?.name}`);
-	if (countPlural === "other") return /** @type {LocalizedString} */ (`, a ${i?.count} pontos de ${i?.name}`);
-	return /** @type {LocalizedString} */ ("standings.leadBehind");
+	if ((i?.count === 1 || i?.count === "1")) return /** @type {LocalizedString} */ (`, a ${i?.count} ponto de ${i?.name}`);
+	return /** @type {LocalizedString} */ (`, a ${i?.count} pontos de ${i?.name}`)
+	
 };
 
 /**

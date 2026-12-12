@@ -38,3 +38,22 @@ describe("the committed compiled output", () => {
     }
   });
 });
+
+describe("the pt catalogue", () => {
+  // `pt` is European Portuguese, but CLDR's `pt` plural rules are Brazilian: zero
+  // selects `one` ("0 competição"). Selecting on the raw count (`count=1` and
+  // `count=*`) gives pt-PT's rule, where only exactly 1 is singular (ADR-0009).
+  test("never selects on CLDR plural categories", () => {
+    const catalogue = readFileSync(join(packageDir, "messages/pt.json"), "utf8");
+    expect(catalogue).not.toMatch(/:\s*plural/);
+  });
+
+  test("renders zero as plural and one as singular", async () => {
+    const { m } = await import("./index.js");
+    const competitions = (count: number): string =>
+      m["competition.count"]({ count }, { locale: "pt" });
+    expect(competitions(0)).toBe("0 competições");
+    expect(competitions(1)).toBe("1 competição");
+    expect(competitions(2)).toBe("2 competições");
+  });
+});

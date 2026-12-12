@@ -13,9 +13,9 @@ const en_competition_count = /** @type {(inputs: Competition_CountInputs) => Loc
 };
 
 const pt_competition_count = /** @type {(inputs: Competition_CountInputs) => LocalizedString} */ (i) => {const countPlural = registry.plural("pt", i?.count, {});
-	if (countPlural === "one") return /** @type {LocalizedString} */ (`${i?.count} competição`);
-	if (countPlural === "other") return /** @type {LocalizedString} */ (`${i?.count} competições`);
-	return /** @type {LocalizedString} */ ("competition.count");
+	if ((i?.count === 1 || i?.count === "1")) return /** @type {LocalizedString} */ (`${i?.count} competição`);
+	return /** @type {LocalizedString} */ (`${i?.count} competições`)
+	
 };
 
 /**

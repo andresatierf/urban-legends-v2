@@ -13,9 +13,9 @@ const en_mission_points = /** @type {(inputs: Mission_PointsInputs) => Localized
 };
 
 const pt_mission_points = /** @type {(inputs: Mission_PointsInputs) => LocalizedString} */ (i) => {const countPlural = registry.plural("pt", i?.count, {});
-	if (countPlural === "one") return /** @type {LocalizedString} */ (`${i?.count} ponto`);
-	if (countPlural === "other") return /** @type {LocalizedString} */ (`${i?.count} pontos`);
-	return /** @type {LocalizedString} */ ("mission.points");
+	if ((i?.count === 1 || i?.count === "1")) return /** @type {LocalizedString} */ (`${i?.count} ponto`);
+	return /** @type {LocalizedString} */ (`${i?.count} pontos`)
+	
 };
 
 /**

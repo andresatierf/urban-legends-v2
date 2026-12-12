@@ -13,9 +13,9 @@ const en_mission_completionsleft1 = /** @type {(inputs: Mission_Completionsleft1
 };
 
 const pt_mission_completionsleft1 = /** @type {(inputs: Mission_Completionsleft1Inputs) => LocalizedString} */ (i) => {const limitPlural = registry.plural("pt", i?.limit, {});
-	if (limitPlural === "one") return /** @type {LocalizedString} */ (`${i?.left} de ${i?.limit} conclusão disponível`);
-	if (limitPlural === "other") return /** @type {LocalizedString} */ (`${i?.left} de ${i?.limit} conclusões disponíveis`);
-	return /** @type {LocalizedString} */ ("mission.completionsLeft");
+	if ((i?.limit === 1 || i?.limit === "1")) return /** @type {LocalizedString} */ (`${i?.left} de ${i?.limit} conclusão disponível`);
+	return /** @type {LocalizedString} */ (`${i?.left} de ${i?.limit} conclusões disponíveis`)
+	
 };
 
 /**

@@ -13,9 +13,9 @@ const en_teams_belowminimum1 = /** @type {(inputs: Teams_Belowminimum1Inputs) =>
 };
 
 const pt_teams_belowminimum1 = /** @type {(inputs: Teams_Belowminimum1Inputs) => LocalizedString} */ (i) => {const neededPlural = registry.plural("pt", i?.needed, {});
-	if (neededPlural === "one") return /** @type {LocalizedString} */ (`Abaixo do mínimo de ${i?.min}: falta ${i?.needed}`);
-	if (neededPlural === "other") return /** @type {LocalizedString} */ (`Abaixo do mínimo de ${i?.min}: faltam ${i?.needed}`);
-	return /** @type {LocalizedString} */ ("teams.belowMinimum");
+	if ((i?.needed === 1 || i?.needed === "1")) return /** @type {LocalizedString} */ (`Abaixo do mínimo de ${i?.min}: falta ${i?.needed}`);
+	return /** @type {LocalizedString} */ (`Abaixo do mínimo de ${i?.min}: faltam ${i?.needed}`)
+	
 };
 
 /**

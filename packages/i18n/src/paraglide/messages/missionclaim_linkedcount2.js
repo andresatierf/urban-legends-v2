@@ -13,9 +13,9 @@ const en_missionclaim_linkedcount2 = /** @type {(inputs: Missionclaim_Linkedcoun
 };
 
 const pt_missionclaim_linkedcount2 = /** @type {(inputs: Missionclaim_Linkedcount2Inputs) => LocalizedString} */ (i) => {const countPlural = registry.plural("pt", i?.count, {});
-	if (countPlural === "one") return /** @type {LocalizedString} */ (`${i?.count} registo associado`);
-	if (countPlural === "other") return /** @type {LocalizedString} */ (`${i?.count} registos associados`);
-	return /** @type {LocalizedString} */ ("missionClaim.linkedCount");
+	if ((i?.count === 1 || i?.count === "1")) return /** @type {LocalizedString} */ (`${i?.count} registo associado`);
+	return /** @type {LocalizedString} */ (`${i?.count} registos associados`)
+	
 };
 
 /**

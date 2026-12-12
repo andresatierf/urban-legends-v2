@@ -13,9 +13,9 @@ const en_mission_limit = /** @type {(inputs: Mission_LimitInputs) => LocalizedSt
 };
 
 const pt_mission_limit = /** @type {(inputs: Mission_LimitInputs) => LocalizedString} */ (i) => {const countPlural = registry.plural("pt", i?.count, {});
-	if (countPlural === "one") return /** @type {LocalizedString} */ (`${i?.count} conclusão por equipa`);
-	if (countPlural === "other") return /** @type {LocalizedString} */ (`${i?.count} conclusões por equipa`);
-	return /** @type {LocalizedString} */ ("mission.limit");
+	if ((i?.count === 1 || i?.count === "1")) return /** @type {LocalizedString} */ (`${i?.count} conclusão por equipa`);
+	return /** @type {LocalizedString} */ (`${i?.count} conclusões por equipa`)
+	
 };
 
 /**

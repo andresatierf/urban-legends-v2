@@ -13,9 +13,9 @@ const en_review_previewindividual1 = /** @type {(inputs: Review_Previewindividua
 };
 
 const pt_review_previewindividual1 = /** @type {(inputs: Review_Previewindividual1Inputs) => LocalizedString} */ (i) => {const countPlural = registry.plural("pt", i?.count, {});
-	if (countPlural === "one") return /** @type {LocalizedString} */ (`Aprovar atribui ${i?.count} ponto (individual: ${i?.fulfilled} de ${i?.teamSize}).`);
-	if (countPlural === "other") return /** @type {LocalizedString} */ (`Aprovar atribui ${i?.count} pontos (individual: ${i?.fulfilled} de ${i?.teamSize}).`);
-	return /** @type {LocalizedString} */ ("review.previewIndividual");
+	if ((i?.count === 1 || i?.count === "1")) return /** @type {LocalizedString} */ (`Aprovar atribui ${i?.count} ponto (individual: ${i?.fulfilled} de ${i?.teamSize}).`);
+	return /** @type {LocalizedString} */ (`Aprovar atribui ${i?.count} pontos (individual: ${i?.fulfilled} de ${i?.teamSize}).`)
+	
 };
 
 /**

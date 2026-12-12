@@ -13,9 +13,9 @@ const en_lifecycle_pendingentries1 = /** @type {(inputs: Lifecycle_Pendingentrie
 };
 
 const pt_lifecycle_pendingentries1 = /** @type {(inputs: Lifecycle_Pendingentries1Inputs) => LocalizedString} */ (i) => {const countPlural = registry.plural("pt", i?.count, {});
-	if (countPlural === "one") return /** @type {LocalizedString} */ (`${i?.count} registo pendente`);
-	if (countPlural === "other") return /** @type {LocalizedString} */ (`${i?.count} registos pendentes`);
-	return /** @type {LocalizedString} */ ("lifecycle.pendingEntries");
+	if ((i?.count === 1 || i?.count === "1")) return /** @type {LocalizedString} */ (`${i?.count} registo pendente`);
+	return /** @type {LocalizedString} */ (`${i?.count} registos pendentes`)
+	
 };
 
 /**

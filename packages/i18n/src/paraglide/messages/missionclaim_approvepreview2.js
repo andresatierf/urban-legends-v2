@@ -13,9 +13,9 @@ const en_missionclaim_approvepreview2 = /** @type {(inputs: Missionclaim_Approve
 };
 
 const pt_missionclaim_approvepreview2 = /** @type {(inputs: Missionclaim_Approvepreview2Inputs) => LocalizedString} */ (i) => {const countPlural = registry.plural("pt", i?.count, {});
-	if (countPlural === "one") return /** @type {LocalizedString} */ (`Aprovar atribui ${i?.count} ponto.`);
-	if (countPlural === "other") return /** @type {LocalizedString} */ (`Aprovar atribui ${i?.count} pontos.`);
-	return /** @type {LocalizedString} */ ("missionClaim.approvePreview");
+	if ((i?.count === 1 || i?.count === "1")) return /** @type {LocalizedString} */ (`Aprovar atribui ${i?.count} ponto.`);
+	return /** @type {LocalizedString} */ (`Aprovar atribui ${i?.count} pontos.`)
+	
 };
 
 /**

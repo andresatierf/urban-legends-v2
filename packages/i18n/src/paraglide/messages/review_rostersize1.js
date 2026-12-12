@@ -13,9 +13,9 @@ const en_review_rostersize1 = /** @type {(inputs: Review_Rostersize1Inputs) => L
 };
 
 const pt_review_rostersize1 = /** @type {(inputs: Review_Rostersize1Inputs) => LocalizedString} */ (i) => {const countPlural = registry.plural("pt", i?.count, {});
-	if (countPlural === "one") return /** @type {LocalizedString} */ (`${i?.count} pessoa`);
-	if (countPlural === "other") return /** @type {LocalizedString} */ (`${i?.count} pessoas`);
-	return /** @type {LocalizedString} */ ("review.rosterSize");
+	if ((i?.count === 1 || i?.count === "1")) return /** @type {LocalizedString} */ (`${i?.count} pessoa`);
+	return /** @type {LocalizedString} */ (`${i?.count} pessoas`)
+	
 };
 
 /**

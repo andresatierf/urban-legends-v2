@@ -13,9 +13,9 @@ const en_mission_teamscompleted1 = /** @type {(inputs: Mission_Teamscompleted1In
 };
 
 const pt_mission_teamscompleted1 = /** @type {(inputs: Mission_Teamscompleted1Inputs) => LocalizedString} */ (i) => {const countPlural = registry.plural("pt", i?.count, {});
-	if (countPlural === "one") return /** @type {LocalizedString} */ (`${i?.count} equipa concluiu-a`);
-	if (countPlural === "other") return /** @type {LocalizedString} */ (`${i?.count} equipas concluíram-na`);
-	return /** @type {LocalizedString} */ ("mission.teamsCompleted");
+	if ((i?.count === 1 || i?.count === "1")) return /** @type {LocalizedString} */ (`${i?.count} equipa concluiu-a`);
+	return /** @type {LocalizedString} */ (`${i?.count} equipas concluíram-na`)
+	
 };
 
 /**

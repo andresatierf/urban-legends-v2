@@ -13,9 +13,9 @@ const en_standings_points = /** @type {(inputs: Standings_PointsInputs) => Local
 };
 
 const pt_standings_points = /** @type {(inputs: Standings_PointsInputs) => LocalizedString} */ (i) => {const countPlural = registry.plural("pt", i?.count, {});
-	if (countPlural === "one") return /** @type {LocalizedString} */ (`${i?.count} ponto`);
-	if (countPlural === "other") return /** @type {LocalizedString} */ (`${i?.count} pontos`);
-	return /** @type {LocalizedString} */ ("standings.points");
+	if ((i?.count === 1 || i?.count === "1")) return /** @type {LocalizedString} */ (`${i?.count} ponto`);
+	return /** @type {LocalizedString} */ (`${i?.count} pontos`)
+	
 };
 
 /**

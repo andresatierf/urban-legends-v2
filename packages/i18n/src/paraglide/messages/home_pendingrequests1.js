@@ -13,9 +13,9 @@ const en_home_pendingrequests1 = /** @type {(inputs: Home_Pendingrequests1Inputs
 };
 
 const pt_home_pendingrequests1 = /** @type {(inputs: Home_Pendingrequests1Inputs) => LocalizedString} */ (i) => {const countPlural = registry.plural("pt", i?.count, {});
-	if (countPlural === "one") return /** @type {LocalizedString} */ (`${i?.count} pedido de entrada pendente`);
-	if (countPlural === "other") return /** @type {LocalizedString} */ (`${i?.count} pedidos de entrada pendentes`);
-	return /** @type {LocalizedString} */ ("home.pendingRequests");
+	if ((i?.count === 1 || i?.count === "1")) return /** @type {LocalizedString} */ (`${i?.count} pedido de entrada pendente`);
+	return /** @type {LocalizedString} */ (`${i?.count} pedidos de entrada pendentes`)
+	
 };
 
 /**
