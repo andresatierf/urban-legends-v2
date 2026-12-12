@@ -1,12 +1,16 @@
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
+import { statusBadge } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
 import { Link } from "expo-router";
 import type { ReactNode } from "react";
 import { Linking, Pressable, ScrollView, Text, View } from "react-native";
 import { formatInstant } from "../../../competition/format";
-import { type CompetitionRow, useCompetition } from "../../../competition/SelectedCompetitionProvider";
+import {
+  type CompetitionRow,
+  useCompetition,
+} from "../../../competition/SelectedCompetitionProvider";
 import {
   hasCompetitionRoleOrAdmin,
   homeCards,
@@ -14,8 +18,9 @@ import {
   teamIdIn,
   type Viewer,
 } from "../../../competition/standing";
-import { STATUS_LABEL } from "../../../competition/status";
-import { LinkButton } from "../../../components/LinkButton";
+import { Badge } from "../../../components/Badge";
+import { ButtonLink } from "../../../components/Button";
+import { TextLink } from "../../../components/TextLink";
 import { InviteActions, RequestedActions } from "../../../teams/JoinActions";
 import { pendingRelations } from "../../../teams/relations";
 import { TeamPoints } from "../../../teams/TeamPoints";
@@ -30,23 +35,28 @@ export default function Home() {
   return (
     <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-4 p-6">
       <View className="gap-1">
-        <Text accessibilityRole="header" className="font-heading text-2xl font-semibold text-foreground">
+        <Text role="heading" className="font-sans text-heading font-semibold text-foreground">
           {competition.name}
         </Text>
-        <Text className="font-sans text-muted-foreground">{STATUS_LABEL[competition.status]()}</Text>
+        <Badge {...statusBadge("competition", competition.status)} />
       </View>
 
       <View className="gap-1">
-        <Text className="font-sans text-foreground">
+        <Text className="font-sans font-regular text-foreground">
           {m["competition.registrationPeriod"]({
             start: at(competition.registrationOpensAt),
             end: at(competition.registrationClosesAt),
           })}
         </Text>
-        <Text className="font-sans text-foreground">
-          {m["competition.scoringWindow"]({ start: at(competition.startsAt), end: at(competition.endsAt) })}
+        <Text className="font-sans font-regular text-foreground">
+          {m["competition.scoringWindow"]({
+            start: at(competition.startsAt),
+            end: at(competition.endsAt),
+          })}
         </Text>
-        <Text className="font-sans text-muted-foreground">{m["competition.timesIn"]({ timezone })}</Text>
+        <Text className="font-sans font-regular text-muted-foreground">
+          {m["competition.timesIn"]({ timezone })}
+        </Text>
       </View>
 
       <MembershipCard competition={competition} viewer={viewer} />
@@ -63,27 +73,42 @@ export default function Home() {
 // Reviewing and managing live on the web; the phone only points there.
 function OpenOnWeb({ competitionId }: { competitionId: Id<"competitions"> }) {
   // Static `process.env.EXPO_PUBLIC_*` access: Expo inlines only that exact form.
-  const openOnWeb = () => void Linking.openURL(`${process.env.EXPO_PUBLIC_WEB_URL}/c/${competitionId}`);
+  const openOnWeb = () =>
+    void Linking.openURL(`${process.env.EXPO_PUBLIC_WEB_URL}/c/${competitionId}`);
 
   return (
     <View className="gap-2 rounded-lg border border-border bg-card p-4">
-      <Text className="font-sans text-card-foreground">{m["competition.roleHolder"]()}</Text>
-      <Pressable accessibilityRole="link" onPress={openOnWeb}>
-        <Text className="font-sans font-medium text-primary">{m["competition.openOnWeb"]()}</Text>
-      </Pressable>
+      <Text className="font-sans font-regular text-card-foreground">
+        {m["competition.roleHolder"]()}
+      </Text>
+      <TextLink
+        label={m["competition.openOnWeb"]()}
+        hint={m["common.opensInBrowser"]()}
+        onPress={openOnWeb}
+      />
     </View>
   );
 }
 
 // The viewer's own Team, or for a Spectator the way into one while registration
 // is open and a read-only line after it. Nothing until the Membership is known.
-function MembershipCard({ competition, viewer }: { competition: CompetitionRow; viewer: Viewer | undefined }) {
+function MembershipCard({
+  competition,
+  viewer,
+}: {
+  competition: CompetitionRow;
+  viewer: Viewer | undefined;
+}) {
   const membership = membershipIn(viewer);
   const teamId = teamIdIn(viewer);
   if (membership === undefined) return null;
   if (teamId !== undefined) return <TeamCard teamId={teamId} captain={membership === "captain"} />;
   if (competition.status !== "registration") {
-    return <Text className="font-sans text-muted-foreground">{m["overview.spectatorReadOnly"]()}</Text>;
+    return (
+      <Text className="font-sans font-regular text-muted-foreground">
+        {m["overview.spectatorReadOnly"]()}
+      </Text>
+    );
   }
   return <JoinCard competitionId={competition._id} />;
 }
@@ -97,25 +122,29 @@ function JoinCard({ competitionId }: { competitionId: Id<"competitions"> }) {
   return (
     <View className="gap-3 rounded-lg border border-border bg-card p-4">
       <View className="gap-1">
-        <Text className="font-sans font-medium text-card-foreground">{m["overview.joinTitle"]()}</Text>
-        <Text className="font-sans text-muted-foreground">{m["overview.joinBody"]()}</Text>
+        <Text className="font-sans font-semibold text-card-foreground">
+          {m["overview.joinTitle"]()}
+        </Text>
+        <Text className="font-sans font-regular text-muted-foreground">
+          {m["overview.joinBody"]()}
+        </Text>
       </View>
       <PendingList heading={m["overview.invitesHeading"]()}>
         {invites.map(({ teamId, name, relation }) => (
-          <PendingTeam key={teamId} testID={`invite-${relation.joinRequestId}`} name={name}>
+          <PendingTeam key={teamId} name={name}>
             <InviteActions joinRequestId={relation.joinRequestId} message={relation.message} />
           </PendingTeam>
         ))}
       </PendingList>
       <PendingList heading={m["overview.requestsHeading"]()}>
         {requests.map(({ teamId, name, relation }) => (
-          <PendingTeam key={teamId} testID={`request-${relation.joinRequestId}`} name={name}>
+          <PendingTeam key={teamId} name={name}>
             <RequestedActions joinRequestId={relation.joinRequestId} />
           </PendingTeam>
         ))}
       </PendingList>
-      <LinkButton href="/teams/new" label={m["teams.create"]()} />
-      <LinkButton href="/teams" label={m["teams.browse"]()} />
+      <ButtonLink href="/teams/new" label={m["teams.create"]()} />
+      <ButtonLink href="/teams" label={m["teams.browse"]()} />
     </View>
   );
 }
@@ -126,7 +155,7 @@ function PendingList({ heading, children }: { heading: string; children: ReactNo
 
   return (
     <View className="gap-2">
-      <Text accessibilityRole="header" className="font-sans font-medium text-card-foreground">
+      <Text role="heading" className="font-sans font-semibold text-card-foreground">
         {heading}
       </Text>
       {children}
@@ -134,10 +163,10 @@ function PendingList({ heading, children }: { heading: string; children: ReactNo
   );
 }
 
-function PendingTeam({ testID, name, children }: { testID: string; name: string; children: ReactNode }) {
+function PendingTeam({ name, children }: { name: string; children: ReactNode }) {
   return (
-    <View testID={testID} className="gap-2 rounded-md border border-border p-3">
-      <Text className="font-sans font-medium text-card-foreground">{name}</Text>
+    <View className="gap-2 rounded-lg border border-border p-3">
+      <Text className="font-sans font-semibold text-card-foreground">{name}</Text>
       {children}
     </View>
   );
@@ -152,10 +181,13 @@ function NeedsYou({ teamId }: { teamId: Id<"teams"> }) {
 
   return (
     <View className="gap-3 rounded-lg border border-border bg-card p-4">
-      <Text accessibilityRole="header" className="font-sans font-medium text-card-foreground">
+      <Text role="heading" className="font-sans font-semibold text-card-foreground">
         {m["home.needsYou"]()}
       </Text>
-      <LinkButton href="/team" label={m["home.pendingRequests"]({ count: pending.requests.length })} />
+      <ButtonLink
+        href="/team"
+        label={m["home.pendingRequests"]({ count: pending.requests.length })}
+      />
     </View>
   );
 }
@@ -164,12 +196,16 @@ function NeedsYou({ teamId }: { teamId: Id<"teams"> }) {
 // Entries still missing their Fulfilment, each opening Fulfil Participation.
 // Mounted only with a live Team, since listForTeam refuses anyone without one.
 function EntriesNeedingYou({ competition }: { competition: CompetitionRow }) {
-  const page = useQuery(api.entries.listForTeam, { competitionId: competition._id, filter: "needsMe", limit: 3 });
+  const page = useQuery(api.entries.listForTeam, {
+    competitionId: competition._id,
+    filter: "needsMe",
+    limit: 3,
+  });
   if (page === undefined || page.rows.length === 0) return null;
 
   return (
-    <View testID="needs-you-entries" className="gap-3 rounded-lg border border-border bg-card p-4">
-      <Text accessibilityRole="header" className="font-sans font-medium text-card-foreground">
+    <View className="gap-3 rounded-lg border border-border bg-card p-4">
+      <Text role="heading" className="font-sans font-semibold text-card-foreground">
         {m["home.needsYou"]()}
       </Text>
       {page.rows.map((row) => {
@@ -181,18 +217,17 @@ function EntriesNeedingYou({ competition }: { competition: CompetitionRow }) {
             asChild
           >
             <Pressable
-              testID={`needs-you-${row.entryId}`}
-              accessibilityRole="link"
-              accessibilityLabel={`${row.tierLabel}, ${when}`}
-              className="gap-1 rounded-md border border-border p-3"
+              role="link"
+              aria-label={`${row.tierLabel}, ${when}`}
+              className="gap-1 rounded-lg border border-border p-3"
             >
-              <Text className="font-sans font-medium text-card-foreground">{row.tierLabel}</Text>
-              <Text className="font-sans text-sm text-muted-foreground">{when}</Text>
+              <Text className="font-sans font-semibold text-card-foreground">{row.tierLabel}</Text>
+              <Text className="font-sans text-body font-regular text-muted-foreground">{when}</Text>
             </Pressable>
           </Link>
         );
       })}
-      <LinkButton href={{ pathname: "/entries", params: { needsMe: "1" } }} label={m["entry.seeAll"]()} />
+      <ButtonLink href="/entries" label={m["entry.seeAll"]()} />
     </View>
   );
 }
@@ -206,24 +241,24 @@ function TeamCard({ teamId, captain }: { teamId: Id<"teams">; captain: boolean }
   return (
     <View testID="team-card" className="gap-3 rounded-lg border border-border bg-card p-4">
       {team === undefined || points === undefined ? (
-        <Text accessibilityLiveRegion="polite" className="font-sans text-muted-foreground">
+        <Text aria-live="polite" className="font-sans font-regular text-muted-foreground">
           {m["common.loading"]()}
         </Text>
       ) : (
         <>
           <View className="gap-1">
-            <Text className="font-sans font-medium text-card-foreground">{team.name}</Text>
+            <Text className="font-sans font-semibold text-card-foreground">{team.name}</Text>
             <View className="flex-row gap-4">
-              <Text className="font-sans text-muted-foreground">
+              <Text className="font-sans font-regular text-muted-foreground">
                 {m["teams.memberCount"]({ count: team.memberCount, max: team.teamSize.max })}
               </Text>
-              <Text className="font-sans text-muted-foreground">
+              <Text className="font-sans font-regular text-muted-foreground">
                 {captain ? m["teams.role.captain"]() : m["teams.role.member"]()}
               </Text>
             </View>
             <TeamPoints rank={points.rank} total={points.total} onCard />
           </View>
-          <LinkButton href="/team" label={m["overview.teamCardLink"]()} />
+          <ButtonLink href="/team" label={m["overview.teamCardLink"]()} />
         </>
       )}
     </View>

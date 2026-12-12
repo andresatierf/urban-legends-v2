@@ -4,9 +4,11 @@ import type { Id } from "@urban-legends/backend/dataModel";
 import type { TestBackend } from "@urban-legends/backend/testing";
 import { notificationText } from "@urban-legends/domain";
 import { router } from "expo-router";
-import { act, fireEvent, waitFor } from "expo-router/testing-library";
+import { act, fireEvent, waitFor, within } from "expo-router/testing-library";
+import { expectAnnounced, expectTarget } from "./a11y";
 import { renderAt } from "./renderAt";
 import { seedNotifications, seedSeason, seedUser, userIdOf } from "./seed";
+import { bellBadge, findTab } from "./shell";
 
 // `user_2026_member` has no fixture notifications, so every row these tests count
 // is one they seeded. The fixture's captain has its own: entryApproved,
@@ -52,21 +54,42 @@ async function seedMemberRows(t: TestBackend, count: number, read = 0) {
 }
 
 test("the bell shows no badge and reads Inbox when nothing is unread", async () => {
-  const { screen } = await renderAt("/", { as: "user_2026_member", seed: (t) => seedMemberRows(t, 0, 1) });
+  const { screen } = await renderAt("/", {
+    as: "user_2026_member",
+    seed: (t) => seedMemberRows(t, 0, 1),
+  });
 
   expect(await screen.findByRole("link", { name: "Inbox" })).toBeTruthy();
-  await waitFor(() => expect(screen.queryByTestId("tab-entries")).not.toBeNull());
-  expect(screen.queryByTestId("inbox-badge")).toBeNull();
+  await findTab(screen, "Entries");
+  expect(bellBadge(screen)).toBeNull();
+});
+
+test("the bell is the lucide Bell icon, not an emoji, inside its named link", async () => {
+  const { screen } = await renderAt("/", {
+    as: "user_2026_member",
+    seed: (t) => seedMemberRows(t, 0, 1),
+  });
+
+  const bell = await screen.findByRole("link", { name: "Inbox" });
+  expect(within(bell).queryByText("🔔")).toBeNull();
+  // lucide-react-native draws on react-native-svg: the icon is its native Svg view.
+  const icon = bell.findAll(
+    (node) => typeof node.type === "string" && node.type.startsWith("RNSVGSvg"),
+  );
+  expect(icon.length).toBeGreaterThan(0);
 });
 
 test.each([
   [3, "3"],
   [100, "99+"],
 ])("with %d unread, the bell's badge reads %s", async (count, text) => {
-  const { screen } = await renderAt("/", { as: "user_2026_member", seed: (t) => seedMemberRows(t, count, 1) });
+  const { screen } = await renderAt("/", {
+    as: "user_2026_member",
+    seed: (t) => seedMemberRows(t, count, 1),
+  });
 
-  expect((await screen.findByTestId("inbox-badge")).props.children).toBe(text);
-  expect(screen.getByRole("link", { name: `Inbox, ${text} unread` })).toBeTruthy();
+  expect(await screen.findByRole("link", { name: `Inbox, ${text} unread` })).toBeTruthy();
+  expect(bellBadge(screen)).toBe(text);
 });
 
 test("the Inbox lists each row's text and Competition, with a dot on the unread one", async () => {
@@ -94,36 +117,59 @@ test("the Inbox lists each row's text and Competition, with a dot on the unread 
     expect(await screen.findByText(title)).toBeTruthy();
     expect(screen.getByText(body)).toBeTruthy();
   }
-  expect(screen.getAllByText("Urban Legends 2026")).toHaveLength(2);
-  expect(screen.getAllByLabelText("Unread")).toHaveLength(1);
+  expect(screen.getAllByText(/^Urban Legends 2026 · /)).toHaveLength(2);
+  // Each row is one link stop whose summary ends with Unread when it is.
+  const unread = screen.getAllByRole("link", { name: /, Unread$/ });
+  expect(unread).toHaveLength(1);
+  expect(unread[0]!.props.accessibilityLabel).toMatch(/^Competition ended, /);
+  expectTarget(unread[0]!);
+  expect(
+    screen.getByRole("link", { name: /^Competition started, .*Urban Legends 2026/ }),
+  ).toBeTruthy();
 });
 
 test("with no notifications, the Inbox says so and offers nothing to mark", async () => {
-  const { screen } = await renderAt("/inbox", { as: "user_fresh", seed: (t) => seedUser(t, "user_fresh") });
+  const { screen } = await renderAt("/inbox", {
+    as: "user_fresh",
+    seed: (t) => seedUser(t, "user_fresh"),
+  });
 
-  expect(await screen.findByRole("header", { name: "No notifications yet" })).toBeTruthy();
+  expect(
+    await screen.findByText(
+      "No notifications yet. Updates about your teams, entries and competitions show up here.",
+    ),
+  ).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Mark all read" })).toBeNull();
 });
 
 test("Show more loads the next page and goes once nothing is left", async () => {
-  const { screen } = await renderAt("/inbox", { as: "user_2026_member", seed: (t) => seedMemberRows(t, 21) });
+  const { screen } = await renderAt("/inbox", {
+    as: "user_2026_member",
+    seed: (t) => seedMemberRows(t, 21),
+  });
 
-  await waitFor(() => expect(screen.getAllByText("Competition started")).toHaveLength(20));
-  fireEvent.press(screen.getByRole("button", { name: "Show more" }));
-
-  await waitFor(() => expect(screen.getAllByText("Competition started")).toHaveLength(21));
-  expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+  // Waits poll one text, not every row: a poll that scans the whole list is slow under load.
+  fireEvent.press(await screen.findByText("Show more"));
+  expect(await screen.findByText("All 21 shown")).toBeTruthy();
+  expect(screen.getAllByText("Competition started")).toHaveLength(21);
+  expectAnnounced("1 more shown");
+  expect(screen.queryByText("Show more")).toBeNull();
 });
 
 test("tapping a row marks it read and opens its target", async () => {
-  const { screen, t } = await renderAt("/inbox", { as: "user_2026_captain", seed: (t) => seedSeason(t, "2026") });
-  const row = (await notificationsOf(t, "user_2026_captain")).find((row) => row.event.kind === "entryApproved")!;
+  const { screen, t } = await renderAt("/inbox", {
+    as: "user_2026_captain",
+    seed: (t) => seedSeason(t, "2026"),
+  });
+  const row = (await notificationsOf(t, "user_2026_captain")).find(
+    (row) => row.event.kind === "entryApproved",
+  )!;
   const entryId = row.event.kind === "entryApproved" ? row.event.entryId : undefined;
 
   fireEvent.press(await screen.findByText("Entry approved"));
 
   await waitFor(() => expect(screen.getPathname()).toBe(`/entries/${entryId}`));
-  expect(await screen.findByRole("header", { name: "Regular" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Regular" })).toBeTruthy();
   expect(screen.getByText("Approved")).toBeTruthy();
   expect((await t.run((ctx) => ctx.db.get(row._id)))?.readAt).toBeDefined();
 });
@@ -148,7 +194,10 @@ test("a participation request opens Fulfil participation for its Entry", async (
 });
 
 test("an adjustment opens My Team at the Ledger", async () => {
-  const { screen } = await renderAt("/inbox", { as: "user_2026_captain", seed: (t) => seedSeason(t, "2026") });
+  const { screen } = await renderAt("/inbox", {
+    as: "user_2026_captain",
+    seed: (t) => seedSeason(t, "2026"),
+  });
 
   fireEvent.press(await screen.findByText("Points adjusted"));
 
@@ -172,12 +221,19 @@ test("a new Mission opens its Mission card", async () => {
   fireEvent.press(await screen.findByText("New mission"));
 
   await waitFor(() => expect(screen.getPathname()).toBe(`/missions/${missionId}`));
-  expect(await screen.findByRole("header", { name: "Climb every stair in the old town" })).toBeTruthy();
+  expect(
+    await screen.findByRole("heading", { name: "Climb every stair in the old town" }),
+  ).toBeTruthy();
 });
 
 test("an approved Mission opens its MissionClaim screen", async () => {
-  const { screen, t } = await renderAt("/inbox", { as: "user_2026_captain", seed: (t) => seedSeason(t, "2026") });
-  const row = (await notificationsOf(t, "user_2026_captain")).find((row) => row.event.kind === "missionClaimApproved")!;
+  const { screen, t } = await renderAt("/inbox", {
+    as: "user_2026_captain",
+    seed: (t) => seedSeason(t, "2026"),
+  });
+  const row = (await notificationsOf(t, "user_2026_captain")).find(
+    (row) => row.event.kind === "missionClaimApproved",
+  )!;
   const claimId = row.event.kind === "missionClaimApproved" ? row.event.missionClaimId : undefined;
 
   fireEvent.press(await screen.findByText("Mission approved"));
@@ -195,32 +251,40 @@ test("a row from another Competition switches to it before opening its target", 
       y2025 = await seedSeason(t, "2025");
       const team = await teamOf(t, y2025);
       await seedNotifications(t, await userIdOf(t, "user_2026_member"), [
-        { competitionId: y2025, event: { kind: "competitionEnded", teamId: team._id, rank: 1, teamTotal: 50 } },
+        {
+          competitionId: y2025,
+          event: { kind: "competitionEnded", teamId: team._id, rank: 1, teamTotal: 50 },
+        },
       ]);
     },
   });
 
-  expect(await screen.findByRole("header", { name: "Urban Legends 2026" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Urban Legends 2026" })).toBeTruthy();
   fireEvent.press(screen.getByRole("link", { name: "Inbox, 1 unread" }));
   fireEvent.press(await screen.findByText("Competition ended"));
 
   await waitFor(() => expect(screen.getPathname()).toBe("/standings"));
   // A Spectator in 2025, so the tabs are 2025's.
-  await waitFor(() => expect(screen.queryByTestId("tab-teams")).not.toBeNull());
+  await findTab(screen, "Teams");
   expect(screen.getPathname()).toBe("/standings");
   expect(await AsyncStorage.getItem("selectedCompetition")).toBe(y2025);
 });
 
 test("Mark all read clears every dot and the bell's badge", async () => {
-  const { screen, t } = await renderAt("/", { as: "user_2026_member", seed: (t) => seedMemberRows(t, 2) });
+  const { screen, t } = await renderAt("/", {
+    as: "user_2026_member",
+    seed: (t) => seedMemberRows(t, 2),
+  });
 
-  expect((await screen.findByTestId("inbox-badge")).props.children).toBe("2");
-  fireEvent.press(screen.getByRole("link", { name: "Inbox, 2 unread" }));
-  fireEvent.press(await screen.findByRole("button", { name: "Mark all read" }));
+  fireEvent.press(await screen.findByRole("link", { name: "Inbox, 2 unread" }));
+  const markAll = await screen.findByRole("button", { name: "Mark all read" });
+  expectTarget(markAll);
+  fireEvent.press(markAll);
 
-  await waitFor(() => expect(screen.queryByLabelText("Unread")).toBeNull());
+  await waitFor(() => expect(screen.queryAllByRole("link", { name: /, Unread$/ })).toHaveLength(0));
+  expectAnnounced("All marked read");
   await act(() => router.back());
   await waitFor(() => expect(screen.getPathname()).toBe("/"));
-  expect(screen.queryByTestId("inbox-badge")).toBeNull();
+  await waitFor(() => expect(bellBadge(screen)).toBeNull());
   for (const row of await notificationsOf(t, "user_2026_member")) expect(row.readAt).toBeDefined();
 });

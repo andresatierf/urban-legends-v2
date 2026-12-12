@@ -1,16 +1,26 @@
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
+import { statusBadge } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useQueries } from "convex/react";
 import { useLocalSearchParams } from "expo-router";
-import { useMemo, useRef } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { useMemo, useState } from "react";
+import { Text } from "react-native";
 import { formatInstant } from "../../../competition/format";
-import { LinkButton } from "../../../components/LinkButton";
-import { LoadingView } from "../../../components/LoadingView";
+import { Badge } from "../../../components/Badge";
+import { ButtonLink } from "../../../components/Button";
+import {
+  DetailScreen,
+  DetailsSection,
+  type Fact,
+  History,
+  Section,
+} from "../../../components/DetailScreen";
+import { Loading } from "../../../components/Loading";
 import { type Entry as EntryView, EntryActions } from "../../../entries/EntryEditing";
-import { ENTRY_STATUS_LABEL, RosterMark } from "../../../entries/EntryParts";
-import { EvidenceStrip } from "../../../entries/EvidenceThumbnail";
+import { displayName } from "../../../entries/EntryFields";
+import { EntryRoster } from "../../../entries/EntryRoster";
+import { EvidenceGrid } from "../../../entries/EvidenceThumbnail";
 import { unlessLeaving } from "../../../entries/leaving";
 import { useSession } from "../../../session/session";
 
@@ -19,7 +29,7 @@ type Participation = EntryView["participations"][number];
 // One Entry, gated by entries.get rather than by Membership: the Team's members
 // and its reviewers read it at any status, any signed-in User once approved.
 // Anyone else gets notFound, which useQuery throws to the (app) ErrorBoundary.
-// Evidence ids come only with viewEvidence, so a stranger sees no thumbnails.
+// Evidence ids come only with viewEvidence, so a stranger sees no Evidence.
 // Times are the Competition's, read from the Entry, not the selected one.
 // The viewer's own Delete makes the Entry notFound before the screen has left,
 // so while `leaving` is set that refusal waits here instead of reaching the
@@ -31,79 +41,98 @@ export default function Entry() {
     [entryId],
   );
   const result: EntryView | Error | undefined = useQueries(queries).entry;
-  const leaving = useRef(false);
+  const [leaving, setLeaving] = useState(false);
   const session = useSession();
 
-  const entry = unlessLeaving(result, leaving.current);
-  if (entry === undefined || session.state !== "signedIn") return <LoadingView />;
-  const own = entry.participations.find((p) => p.userId === session.viewer.user._id);
+  const entry = unlessLeaving(result, leaving);
+  if (entry === undefined || session.state !== "signedIn") return <Loading />;
+  return <EntryPage entry={entry} viewerId={session.viewer.user._id} onLeaving={setLeaving} />;
+}
+
+function EntryPage({
+  entry,
+  viewerId,
+  onLeaving,
+}: {
+  entry: EntryView;
+  viewerId: string;
+  onLeaving: (leaving: boolean) => void;
+}) {
+  const own = entry.participations.find((p) => p.userId === viewerId);
+  const owesPart = own !== undefined && !own.fulfilled;
 
   return (
-    <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-6 p-6">
-      <EntryHeader entry={entry} />
-      <EntryNotes entry={entry} />
-      <FulfilLink entry={entry} own={own} />
-      <EntryActions entry={entry} leaving={leaving} />
-
-      <View className="gap-3">
-        <Text accessibilityRole="header" className="font-heading text-lg font-semibold text-foreground">
-          {m["entry.roster"]()}
-        </Text>
-        {entry.participations.map((participation) => (
-          <View key={participation.participationId} className="rounded-lg border border-border bg-card p-4">
-            <RosterMark member={participation}>
-              <EvidenceStrip evidenceIds={participation.evidenceIds} />
-            </RosterMark>
-          </View>
-        ))}
-      </View>
-    </ScrollView>
+    <DetailScreen
+      title={entry.tierLabel}
+      badge={<Badge {...statusBadge("entry", entry.status)} />}
+      meta={owesPart ? m["entry.needsYourPart"]() : undefined}
+      footer={fulfilAction(entry, own)}
+    >
+      <DetailsSection facts={entryFacts(entry)} />
+      <Section title={m["entry.roster"]()}>
+        <EntryRoster participations={entry.participations} viewerId={viewerId} />
+      </Section>
+      <EntryEvidence participations={entry.participations} />
+      <History rows={entryHistory(entry)} />
+      <EntryActions entry={entry} onLeaving={onLeaving} />
+    </DetailScreen>
   );
 }
 
-function EntryHeader({ entry }: { entry: EntryView }) {
+function entryFacts(entry: EntryView): Fact[] {
+  const creator = entry.participations.find((p) => p.userId === entry.createdBy);
+  const when = `${formatInstant(entry.occurredAt, entry.timezone)} · ${m["competition.timesIn"]({ timezone: entry.timezone })}`;
+  return [
+    [m["entry.recordedBy"](), creator && displayName(creator.user)],
+    [m["entry.when"](), when],
+    [m["entry.descriptionFact"](), entry.description],
+    [m["entry.reason"](), entry.rejectionReason],
+  ];
+}
+
+/**
+ * All of the Entry's Evidence in one grid, each captioned with its owner.
+ * Absent for a viewer without viewEvidence, whose roster carries no ids.
+ */
+function EntryEvidence({ participations }: { participations: Participation[] }) {
+  if (participations.every((p) => p.evidenceIds === undefined)) return null;
+  const items = participations.flatMap((p) => {
+    const name = displayName(p.user);
+    return (p.evidenceIds ?? []).map((evidenceId, index) => ({
+      evidenceId,
+      label: m["entry.evidenceItem"]({ index: index + 1, name }),
+      caption: name,
+    }));
+  });
+
   return (
-    <View className="gap-1">
-      <View className="flex-row items-start justify-between gap-3">
-        <Text accessibilityRole="header" className="flex-1 font-heading text-2xl font-semibold text-foreground">
-          {entry.tierLabel}
+    <Section title={m["entry.evidence"]()}>
+      {items.length === 0 ? (
+        <Text className="font-sans text-body font-regular text-muted-foreground">
+          {m["entry.noEvidence"]()}
         </Text>
-        <Text className="font-sans font-medium text-foreground">{ENTRY_STATUS_LABEL[entry.status]()}</Text>
-      </View>
-      <Text className="font-sans text-foreground">{formatInstant(entry.occurredAt, entry.timezone)}</Text>
-      <Text className="font-sans text-sm text-muted-foreground">
-        {m["competition.timesIn"]({ timezone: entry.timezone })}
-      </Text>
-      {entry.reviewedAt !== undefined && (
-        <Text className="font-sans text-sm text-muted-foreground">
-          {m["entry.reviewedOn"]({ date: formatInstant(entry.reviewedAt, entry.timezone) })}
-        </Text>
+      ) : (
+        <EvidenceGrid items={items} />
       )}
-    </View>
+    </Section>
   );
 }
 
-// The Entry's description and, once rejected, why.
-function EntryNotes({ entry }: { entry: EntryView }) {
-  return (
-    <>
-      {entry.description !== undefined && <Text className="font-sans text-foreground">{entry.description}</Text>}
-      {entry.rejectionReason !== undefined && (
-        <Text className="font-sans text-destructive">
-          {m["entry.rejectionReason"]({ reason: entry.rejectionReason })}
-        </Text>
-      )}
-    </>
-  );
+function entryHistory(entry: EntryView) {
+  if (entry.reviewedAt === undefined) return [];
+  const at = formatInstant(entry.reviewedAt, entry.timezone);
+  return [{ at, text: m["detail.reviewed"]({ status: statusBadge("entry", entry.status).label }) }];
 }
 
-function FulfilLink({ entry, own }: { entry: EntryView; own: Participation | undefined }) {
-  if (!entry.canFulfil) return null;
+// The one primary action, pinned: Fulfil, or Replace evidence once fulfilled.
+function fulfilAction(entry: EntryView, own: Participation | undefined) {
+  if (!entry.canFulfil) return undefined;
 
   return (
-    <LinkButton
+    <ButtonLink
       href={{ pathname: "/entries/[entryId]/fulfil", params: { entryId: entry.entryId } }}
       label={own?.fulfilled === true ? m["entry.replaceEvidence"]() : m["entry.fulfil"]()}
+      variant="default"
     />
   );
 }

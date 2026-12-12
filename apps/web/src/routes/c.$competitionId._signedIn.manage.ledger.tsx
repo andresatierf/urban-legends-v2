@@ -3,20 +3,17 @@ import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
 import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
-import type { FunctionReturnType } from "convex/server";
-import { type ComponentProps, useId, useState } from "react";
-import { SelectField } from "~/components/FormFields";
+import { Plus } from "lucide-react";
+import type { FunctionArgs, FunctionReturnType } from "convex/server";
+import { type ComponentProps, useState } from "react";
 import { PostForm, ReverseForm } from "~/components/ledger/AdjustmentForms";
-import {
-  LEDGER_PAGE,
-  LEDGER_SOURCES,
-  LedgerList,
-  LedgerRow,
-  type SourceKind,
-} from "~/components/ledger/Ledger";
+import { LEDGER_PAGE, LedgerList, LedgerRow } from "~/components/ledger/Ledger";
+import { PageHeader } from "~/components/PageHeader";
 import { LoadingView } from "~/components/states";
 import { Button } from "~/components/ui/button";
-import { FormDialog } from "~/components/ui/dialog";
+import { Dialog } from "~/components/ui/dialog";
+import { Field } from "~/components/ui/field";
+import { Select } from "~/components/ui/select";
 import { useCompetitionScope } from "~/lib/competitionScope";
 import { useHeldPage } from "~/lib/heldPage";
 
@@ -25,8 +22,18 @@ export const Route = createFileRoute("/c/$competitionId/_signedIn/manage/ledger"
 });
 
 type Row = FunctionReturnType<typeof api.ledger.listForCompetition>["rows"][number];
+type SourceFilter = NonNullable<FunctionArgs<typeof api.ledger.listForCompetition>["sourceKind"]>;
 
-// The whole Ledger of the Competition, newest first, with Team and source
+/** The Source filter's choices after All, each with its name. */
+const SOURCES: readonly (readonly [SourceFilter, () => string])[] = [
+  ["entry", m["ledger.sourceEntries"]],
+  ["missionClaim", m["ledger.sourceMissions"]],
+  ["adjustment", m["ledger.sourceAdjustments"]],
+  ["reversal", m["ledger.sourceReversals"]],
+];
+
+// docs/design/screens.md#ledger-grouped-by-day-with-filters: the whole Ledger
+// of the Competition, newest first under day headings, with Team and Source
 // filters and Show more raising the limit of one reactive query. A new filter
 // shows Loading under the filters until its own rows land, never the last
 // filter's. Until the Competition ends, a manager posts Adjustments and
@@ -40,55 +47,102 @@ function ManageLedger() {
   const [filters, setFilters] = useState<Filters>({});
   const [limit, setLimit] = useState(LEDGER_PAGE);
   const [posting, setPosting] = useState(false);
-  const [reversing, setReversing] = useState<Row | null>(null);
   const teams = useQuery(api.teams.listForViewer, { competitionId });
-  const page = useFilteredLedger(competitionId, filters, limit);
-
-  if (teams === undefined) return <LoadingView />;
+  const canPost = !ended && teams !== undefined && teams.teams.length > 0;
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <h1 className="font-heading text-3xl font-semibold tracking-tight">{m["section.ledger"]()}</h1>
-        {!ended && teams.teams.length > 0 && <Button onClick={() => setPosting(true)}>{m["ledger.post"]()}</Button>}
-      </div>
-      {ended && <p className="rounded-lg bg-muted px-4 py-3 text-sm">{m["ledger.ended"]()}</p>}
-      <LedgerFilters
-        teams={[...teams.teams, ...(teams.deleted ?? [])]}
-        filters={filters}
-        onChange={(next) => {
-          setFilters(next);
-          setLimit(LEDGER_PAGE);
-        }}
+    <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 p-6">
+      <PageHeader
+        title={m["section.ledger"]()}
+        meta={ended ? m["ledger.ended"]() : undefined}
+        action={
+          canPost && (
+            <Button onClick={() => setPosting(true)}>
+              <Plus aria-hidden />
+              {m["ledger.post"]()}
+            </Button>
+          )
+        }
       />
-      {page === undefined ? (
+      {teams === undefined ? (
         <LoadingView />
       ) : (
-        <LedgerList
-          page={page}
-          onShowMore={() => setLimit((current) => current + LEDGER_PAGE)}
-          renderRow={(row) => (
-            <LedgerRow key={row.ledgerId} row={row} team={row.team.name} timeZone={competition.timezone}>
-              {!ended && reversible(row) && (
-                <Button variant="outline" size="sm" onClick={() => setReversing(row)}>
-                  {m["ledger.reverse"]()}
-                </Button>
-              )}
-            </LedgerRow>
-          )}
-        />
+        <>
+          <LedgerFilters
+            teams={[...teams.teams, ...(teams.deleted ?? [])]}
+            filters={filters}
+            onChange={(next) => {
+              setFilters(next);
+              setLimit(LEDGER_PAGE);
+            }}
+          />
+          <FilteredLedger
+            filters={filters}
+            limit={limit}
+            onShowMore={() => setLimit((current) => current + LEDGER_PAGE)}
+          />
+        </>
       )}
-      <PostDialog open={posting} teams={teams.teams} filteredTeamId={filters.teamId} onClose={() => setPosting(false)} />
-      <ReverseDialog row={reversing} onClose={() => setReversing(null)} />
+      <PostDialog
+        open={posting}
+        teams={teams?.teams ?? []}
+        filteredTeamId={filters.teamId}
+        onClose={() => setPosting(false)}
+      />
     </div>
   );
 }
 
-type Filters = { teamId?: Id<"teams"> | undefined; sourceKind?: SourceKind | undefined };
+// The rows under the filters, grouped by day, each live, unreversed
+// Adjustment with Reverse until the Competition ends.
+function FilteredLedger({
+  filters,
+  limit,
+  onShowMore,
+}: {
+  filters: Filters;
+  limit: number;
+  onShowMore: () => void;
+}) {
+  const { competition } = useCompetitionScope();
+  const ended = competition.status === "ended";
+  const [reversing, setReversing] = useState<Row | null>(null);
+  const page = useFilteredLedger(competition._id, filters, limit);
+  if (page === undefined) return <LoadingView />;
+  const filtered = filters.teamId !== undefined || filters.sourceKind !== undefined;
+  return (
+    <>
+      <LedgerList
+        page={page}
+        headingLevel={2}
+        {...(filtered && {
+          empty: { title: m["ledger.noMatchTitle"](), body: m["ledger.noMatchBody"]() },
+        })}
+        onShowMore={onShowMore}
+        renderRow={(row) => (
+          <LedgerRow
+            key={row.ledgerId}
+            row={row}
+            team={row.team.name}
+            timeZone={competition.timezone}
+            onReverse={!ended && reversible(row) ? () => setReversing(row) : undefined}
+          />
+        )}
+      />
+      <ReverseDialog row={reversing} onClose={() => setReversing(null)} />
+    </>
+  );
+}
+
+type Filters = { teamId?: Id<"teams"> | undefined; sourceKind?: SourceFilter | undefined };
 
 // The rows under the filters, keeping the last filter's page off screen until
 // the new one's lands.
-function useFilteredLedger(competitionId: Id<"competitions">, { teamId, sourceKind }: Filters, limit: number) {
+function useFilteredLedger(
+  competitionId: Id<"competitions">,
+  { teamId, sourceKind }: Filters,
+  limit: number,
+) {
   return useHeldPage(
     useQuery(api.ledger.listForCompetition, {
       competitionId,
@@ -113,33 +167,39 @@ function PostDialog({
   onClose: () => void;
 }) {
   return (
-    <FormDialog open={open} onOpenChange={(next) => !next && onClose()} title={m["ledger.post"]()}>
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()} title={m["ledger.post"]()}>
       <PostForm
         teams={teams}
-        initialTeamId={teams.find((team) => team.teamId === filteredTeamId)?.teamId ?? teams[0]?.teamId}
+        initialTeamId={
+          teams.find((team) => team.teamId === filteredTeamId)?.teamId ?? teams[0]?.teamId
+        }
         onDone={onClose}
       />
-    </FormDialog>
+    </Dialog>
   );
 }
 
 function ReverseDialog({ row, onClose }: { row: Row | null; onClose: () => void }) {
   return (
-    <FormDialog
+    <Dialog
       open={row !== null}
       onOpenChange={(next) => !next && onClose()}
       title={m["ledger.reverseTitle"]()}
       description={m["ledger.reverseBody"]()}
     >
       {row !== null && <ReverseForm ledgerId={row.ledgerId} onDone={onClose} />}
-    </FormDialog>
+    </Dialog>
   );
 }
 
-// Only a live Adjustment is reversed here: not a reversal, nor one already reversed.
+// Only a live Adjustment is reversed here, a negative one included: not a
+// Reversal, nor one already reversed.
 function reversible(row: Row) {
   return row.sourceKind === "adjustment" && !row.reversal && !row.reversed;
 }
+
+/** A filter's value for no filter. */
+const ALL = "all";
 
 // The Team and source filters, deleted Teams included, and the filtered Team's total.
 function LedgerFilters({
@@ -151,36 +211,36 @@ function LedgerFilters({
   filters: Filters;
   onChange: (filters: Filters) => void;
 }) {
-  const filterId = useId();
   const { teamId, sourceKind } = filters;
   return (
     <div className="flex flex-wrap items-end gap-3">
-      <SelectField
-        id={`${filterId}-team`}
-        label={m["ledger.filterTeam"]()}
-        value={teamId ?? ""}
-        onChange={(value) => onChange({ ...filters, teamId: teams.find((team) => team.teamId === value)?.teamId })}
-      >
-        <option value="">{m["ledger.allTeams"]()}</option>
-        {teams.map((team) => (
-          <option key={team.teamId} value={team.teamId}>
-            {team.name}
-          </option>
-        ))}
-      </SelectField>
-      <SelectField
-        id={`${filterId}-source`}
-        label={m["ledger.filterSource"]()}
-        value={sourceKind ?? ""}
-        onChange={(value) => onChange({ ...filters, sourceKind: LEDGER_SOURCES.find(([kind]) => kind === value)?.[0] })}
-      >
-        <option value="">{m["ledger.allSources"]()}</option>
-        {LEDGER_SOURCES.map(([kind, name]) => (
-          <option key={kind} value={kind}>
-            {name()}
-          </option>
-        ))}
-      </SelectField>
+      <Field label={m["ledger.filterTeam"]()} className="w-56">
+        <Select
+          value={teamId ?? ALL}
+          onValueChange={(value) =>
+            onChange({ ...filters, teamId: teams.find((team) => team.teamId === value)?.teamId })
+          }
+          options={[
+            { value: ALL, label: m["ledger.allTeams"]() },
+            ...teams.map((team) => ({ value: team.teamId, label: team.name })),
+          ]}
+        />
+      </Field>
+      <Field label={m["ledger.filterSource"]()} className="w-56">
+        <Select
+          value={sourceKind ?? ALL}
+          onValueChange={(value) =>
+            onChange({
+              ...filters,
+              sourceKind: SOURCES.find(([kind]) => kind === value)?.[0],
+            })
+          }
+          options={[
+            { value: ALL, label: m["ledger.allSources"]() },
+            ...SOURCES.map(([kind, name]) => ({ value: kind, label: name() })),
+          ]}
+        />
+      </Field>
       {teamId !== undefined && <TeamTotal teamId={teamId} />}
     </div>
   );
@@ -190,5 +250,9 @@ function LedgerFilters({
 function TeamTotal({ teamId }: { teamId: Id<"teams"> }) {
   const points = useQuery(api.standings.forTeam, { teamId });
   if (points === undefined) return null;
-  return <p className="pb-2 text-sm font-medium tabular-nums">{m["standings.points"]({ count: points.total })}</p>;
+  return (
+    <p className="pb-2 text-body font-semibold tabular-nums">
+      {m["standings.points"]({ count: points.total })}
+    </p>
+  );
 }

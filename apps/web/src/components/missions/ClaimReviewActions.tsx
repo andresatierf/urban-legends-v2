@@ -1,33 +1,46 @@
-import { Dialog } from "@base-ui/react/dialog";
 import { api } from "@urban-legends/backend/api";
-import { ADJUSTMENT_REASON_MAX, refusalCode, refusalMessage } from "@urban-legends/domain";
+import { refusalCode, refusalMessage } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "~/components/ConfirmDialog";
-import { ReasonField } from "~/components/ReasonField";
-import { Button, buttonVariants } from "~/components/ui/button";
-import { FormDialog } from "~/components/ui/dialog";
+import { ReasonField, reasonIssue } from "~/components/ReasonField";
+import { Button } from "~/components/ui/button";
+import { Dialog, DialogActions } from "~/components/ui/dialog";
+import { InlineAlert } from "~/components/ui/inline-alert";
+import { useFieldRefusal } from "~/lib/invalidFocus";
+import { useWrite } from "~/lib/refusal";
 
 type Claim = FunctionReturnType<typeof api.missionClaims.get>;
 
 // Each action carries the status the page showed when it was opened, so a
 // review of a claim that changed meanwhile is refused rather than misapplied.
-type Opened = { kind: "approve"; from: "pending" | "rejected" } | { kind: "reject"; from: "pending" | "approved" };
+type Opened =
+  | { kind: "approve"; from: "pending" | "rejected" }
+  | { kind: "reject"; from: "pending" | "approved" };
 
 /** A refused review as a sentence; a stale `from` reads as the claim having changed. */
 function claimReviewRefusalText(error: unknown): string {
-  return refusalCode(error) === "invalidTransition" ? m["missionClaim.changedMeanwhile"]() : refusalMessage(error);
+  return refusalCode(error) === "invalidTransition"
+    ? m["missionClaim.changedMeanwhile"]()
+    : refusalMessage(error);
 }
 
 /**
  * Approve and Reject for a viewer `missionClaims.get` lets review
  * (`canReview`): both on a pending claim, Reject on an approved one (which
- * reverses its points) and Approve again on a rejected one.
+ * reverses its points) and Approve again on a rejected one. The outcome is a
+ * toast, or goes to `onDecided` (a review queue moving to the next item).
  */
-export function ClaimReviewActions({ claim }: { claim: Claim }) {
+export function ClaimReviewActions({
+  claim,
+  onDecided = toast.success,
+}: {
+  claim: Claim;
+  onDecided?: (message: string) => void;
+}) {
   const [opened, setOpened] = useState<Opened | null>(null);
   const approve = useMutation(api.missionClaims.approve);
 
@@ -37,14 +50,17 @@ export function ClaimReviewActions({ claim }: { claim: Claim }) {
   const again = opened?.kind === "approve" && opened.from === "rejected";
 
   return (
-    <div role="group" aria-label={m["review.actions"]()} className="flex flex-wrap gap-2">
+    <fieldset aria-label={m["review.actions"]()} className="flex min-w-0 flex-wrap gap-2">
       {status !== "approved" && (
         <Button onClick={() => setOpened({ kind: "approve", from: status })}>
           {status === "rejected" ? m["review.approveAgain"]() : m["review.approve"]()}
         </Button>
       )}
       {status !== "rejected" && (
-        <Button variant="destructive" onClick={() => setOpened({ kind: "reject", from: status })}>
+        <Button
+          variant="destructive-outline"
+          onClick={() => setOpened({ kind: "reject", from: status })}
+        >
           {m["review.reject"]()}
         </Button>
       )}
@@ -52,76 +68,82 @@ export function ClaimReviewActions({ claim }: { claim: Claim }) {
       <ConfirmDialog
         open={opened?.kind === "approve"}
         title={again ? m["missionClaim.approveAgainTitle"]() : m["missionClaim.approveTitle"]()}
-        body={claim.points === undefined ? "" : m["missionClaim.approvePreview"]({ count: claim.points })}
+        body={
+          claim.points === undefined
+            ? ""
+            : m["missionClaim.approvePreview"]({ count: claim.points })
+        }
         confirmLabel={again ? m["review.approveAgain"]() : m["review.approve"]()}
         onConfirm={async () => {
           if (opened?.kind !== "approve") return;
-          try {
-            await approve({ claimId: claim.claimId, from: opened.from });
-            toast.success(m["missionClaim.approved"]());
-          } catch (error) {
-            toast.error(claimReviewRefusalText(error));
-          }
+          await approve({ claimId: claim.claimId, from: opened.from });
+          onDecided(m["missionClaim.approved"]());
         }}
+        refusalText={claimReviewRefusalText}
         onClose={close}
       />
-      <FormDialog
+      <Dialog
         open={opened?.kind === "reject"}
         onOpenChange={(next) => !next && close()}
         title={m["missionClaim.rejectTitle"]()}
-        description={opened?.from === "approved" ? m["review.rejectApprovedBody"]() : m["review.rejectBody"]()}
+        description={
+          opened?.from === "approved" ? m["review.rejectApprovedBody"]() : m["review.rejectBody"]()
+        }
       >
-        {opened?.kind === "reject" && <RejectForm claim={claim} from={opened.from} onDone={close} />}
-      </FormDialog>
-    </div>
+        {opened?.kind === "reject" && (
+          <RejectForm
+            claim={claim}
+            from={opened.from}
+            onDone={() => {
+              close();
+              onDecided(m["missionClaim.rejected"]());
+            }}
+          />
+        )}
+      </Dialog>
+    </fieldset>
   );
 }
 
 // The reason is checked here against the Ledger's limits before any write, and
-// an invalid one stays inline. Any other refusal is a toast, and the dialog
-// closes for the live page to show what is true.
-function RejectForm({ claim, from, onDone }: { claim: Claim; from: "pending" | "approved"; onDone: () => void }) {
-  const id = useId();
+// an invalid one stays inline. Any other refusal is an alert above the
+// actions, and the dialog stays open.
+function RejectForm({
+  claim,
+  from,
+  onDone,
+}: {
+  claim: Claim;
+  from: "pending" | "approved";
+  onDone: () => void;
+}) {
+  const { formRef, error, refuse } = useFieldRefusal();
   const reject = useMutation(api.missionClaims.reject);
   const [reason, setReason] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
+  const { pending, refused, run } = useWrite(claimReviewRefusalText);
 
-  const submit = async (event: FormEvent) => {
+  const submit = (event: FormEvent) => {
     event.preventDefault();
+    if (refuse(reasonIssue(reason))) return;
     const trimmed = reason.trim();
-    if (trimmed === "" || trimmed.length > ADJUSTMENT_REASON_MAX) {
-      setError(m["error.invalidReason"]());
-      return;
-    }
 
-    setPending(true);
-    try {
-      await reject({ claimId: claim.claimId, from, reason: trimmed });
-      toast.success(m["missionClaim.rejected"]());
-      onDone();
-    } catch (thrown) {
-      if (refusalCode(thrown) === "invalidReason") {
-        setError(m["error.invalidReason"]());
-        setPending(false);
-      } else {
-        toast.error(claimReviewRefusalText(thrown));
+    run(() => reject({ claimId: claim.claimId, from, reason: trimmed }), {
+      done: () => {
         onDone();
-      }
-    }
+      },
+      onField: (thrown) => {
+        const onField = refusalCode(thrown) === "invalidReason";
+        if (onField) refuse(reasonIssue(""));
+        return onField;
+      },
+    });
   };
 
   return (
-    <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
-      <ReasonField id={id} value={reason} onChange={setReason} error={error} invalid={error !== null} />
-      <div className="flex justify-end gap-2">
-        <Dialog.Close type="button" className={buttonVariants({ variant: "outline" })}>
-          {m["common.cancel"]()}
-        </Dialog.Close>
-        <Button type="submit" variant="destructive" disabled={pending}>
-          {m["review.reject"]()}
-        </Button>
-      </div>
+    <form ref={formRef} noValidate onSubmit={submit} className="flex flex-col gap-4">
+      <ReasonField value={reason} onChange={setReason} error={error} />
+      <InlineAlert focus={refused}>{refused?.text}</InlineAlert>
+      <DialogActions submit={m["review.reject"]()} pending={pending} />
     </form>
   );
 }

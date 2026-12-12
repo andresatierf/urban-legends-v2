@@ -2,81 +2,95 @@ import DateTimePicker from "@react-native-community/datetimepicker";
 import type { DeletedUser } from "@urban-legends/domain";
 import { ENTRY_DESCRIPTION_MAX } from "@urban-legends/domain";
 import { getLocale, m } from "@urban-legends/i18n";
-import { useState } from "react";
-import { Platform, Pressable, Text, TextInput, View } from "react-native";
+import { type RefObject, useState } from "react";
+import { Platform, Text, type TextInput, View } from "react-native";
+import { Button } from "../components/Button";
+import { Checkbox, RadioGroup } from "../components/Choice";
+import { Field, FieldButton } from "../components/Field";
 import { UserIdentity } from "../components/UserIdentity";
+import { FormSection } from "../forms/Form";
 
 /** What Record Entry and Edit Entry ask for besides the roster and Evidence. */
 export type EntryDraft = { tier: string; occurredAt: number; description: string };
 
 /** The client's check of a description; the server trims and checks it again. */
-export function entryDescriptionValid(description: string) {
+function entryDescriptionValid(description: string) {
   return description.trim().length <= ENTRY_DESCRIPTION_MAX;
 }
 
-const fieldLabel = "font-sans font-medium text-foreground";
+/** The client's refusal of a description, for its Field: too long, or nothing wrong. */
+export function descriptionError(description: string): string | undefined {
+  return entryDescriptionValid(description)
+    ? undefined
+    : m["entry.descriptionTooLong"]({ max: ENTRY_DESCRIPTION_MAX });
+}
 
 /**
- * An Entry's Tier, when it happened and its description, shared by Record Entry
- * and Edit Entry. The day and time are picked as wall time in the Competition's
- * zone: the picker runs in `timeZone` and hands back the instant, so the device's
- * own zone never enters into it. The zone is named under the fields.
+ * An Entry's **What** (Tier and description) and **When** sections, shared by
+ * Record Entry and Edit Entry. The day and time are picked as wall time in the
+ * Competition's zone: the picker runs in `timeZone` and hands back the instant,
+ * so the device's own zone never enters into it. The zone is named under the
+ * fields. A description the client refuses is its Field's `descriptionError`;
+ * the form focuses it through `descriptionRef`.
  */
 export function EntryFields({
   tiers,
   timeZone,
   value,
   onChange,
+  descriptionError: error,
+  descriptionRef,
 }: {
   tiers: { key: string; label: string }[];
   timeZone: string;
   value: EntryDraft;
   onChange: (draft: EntryDraft) => void;
+  descriptionError: string | undefined;
+  descriptionRef: RefObject<TextInput | null>;
 }) {
   const [picking, setPicking] = useState<"date" | "time" | null>(null);
   const set = (fields: Partial<EntryDraft>) => onChange({ ...value, ...fields });
   const shown = {
-    date: new Intl.DateTimeFormat(getLocale(), { dateStyle: "medium", timeZone }).format(value.occurredAt),
-    time: new Intl.DateTimeFormat(getLocale(), { timeStyle: "short", timeZone }).format(value.occurredAt),
+    date: new Intl.DateTimeFormat(getLocale(), { dateStyle: "medium", timeZone }).format(
+      value.occurredAt,
+    ),
+    time: new Intl.DateTimeFormat(getLocale(), { timeStyle: "short", timeZone }).format(
+      value.occurredAt,
+    ),
   };
-  const whenButton = (mode: "date" | "time") => {
-    const label = mode === "date" ? m["entry.date"]() : m["entry.time"]();
-    return (
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${label}, ${shown[mode]}`}
+  const whenButton = (mode: "date" | "time") => (
+    <View className="min-w-36 flex-1">
+      <FieldButton
+        label={mode === "date" ? m["entry.date"]() : m["entry.time"]()}
+        value={shown[mode]}
+        expanded={picking === mode}
         onPress={() => setPicking(picking === mode ? null : mode)}
-        className={`flex-1 gap-1 rounded-md border bg-card px-4 py-3 ${picking === mode ? "border-primary" : "border-border"}`}
-      >
-        <Text className="font-sans text-sm text-muted-foreground">{label}</Text>
-        <Text className="font-sans text-card-foreground">{shown[mode]}</Text>
-      </Pressable>
-    );
-  };
+      />
+    </View>
+  );
 
   return (
     <>
-      <View accessibilityRole="radiogroup" className="gap-2">
-        <Text className={fieldLabel}>{m["entry.tier"]()}</Text>
-        {tiers.map((tier) => {
-          const checked = value.tier === tier.key;
-          return (
-            <Pressable
-              key={tier.key}
-              accessibilityRole="radio"
-              accessibilityState={{ checked }}
-              onPress={() => set({ tier: tier.key })}
-              className={`rounded-md border bg-card px-4 py-3 ${checked ? "border-primary" : "border-border"}`}
-            >
-              <Text className="font-sans font-medium text-card-foreground">{tier.label}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      <FormSection title={m["form.what"]()} reason={m["entry.whatReason"]()}>
+        <RadioGroup
+          label={m["entry.tier"]()}
+          options={tiers.map((tier) => ({ value: tier.key, label: tier.label }))}
+          value={value.tier}
+          onChange={(tier) => set({ tier })}
+        />
+        <Field
+          ref={descriptionRef}
+          label={m["entry.description"]()}
+          limit={ENTRY_DESCRIPTION_MAX}
+          error={error}
+          value={value.description}
+          onChangeText={(description) => set({ description })}
+          multiline
+        />
+      </FormSection>
 
-      <View className="gap-2">
-        <Text className={fieldLabel}>{m["entry.occurredAt"]()}</Text>
-        <View className="flex-row gap-2">
+      <FormSection title={m["form.when"]()} reason={m["entry.whenReason"]()}>
+        <View className="flex-row flex-wrap gap-2">
           {whenButton("date")}
           {whenButton("time")}
         </View>
@@ -89,19 +103,10 @@ export function EntryFields({
             onClose={() => setPicking(null)}
           />
         )}
-        <Text className="font-sans text-sm text-muted-foreground">{m["competition.timesIn"]({ timezone: timeZone })}</Text>
-      </View>
-
-      <View className="gap-2">
-        <Text className={fieldLabel}>{m["entry.description"]()}</Text>
-        <TextInput
-          accessibilityLabel={m["entry.description"]()}
-          value={value.description}
-          onChangeText={(description) => set({ description })}
-          multiline
-          className="min-h-20 rounded-md border border-input bg-background px-3 py-2 font-sans text-foreground"
-        />
-      </View>
+        <Text className="font-sans text-body font-regular text-muted-foreground">
+          {m["competition.timesIn"]({ timezone: timeZone })}
+        </Text>
+      </FormSection>
     </>
   );
 }
@@ -122,6 +127,8 @@ function WhenPicker({
   onClose: () => void;
 }) {
   const closesOnChoice = Platform.OS === "android";
+  // Nothing can have happened later than the moment the picker opened.
+  const [latest] = useState(() => new Date());
 
   return (
     <View className="gap-2">
@@ -130,7 +137,7 @@ function WhenPicker({
         display={closesOnChoice ? "default" : mode === "date" ? "inline" : "spinner"}
         value={new Date(occurredAt)}
         timeZoneName={timeZone}
-        maximumDate={new Date()}
+        maximumDate={latest}
         onValueChange={(_event, date) => {
           onChange(date.getTime());
           if (closesOnChoice) onClose();
@@ -138,19 +145,16 @@ function WhenPicker({
         onDismiss={onClose}
       />
       {!closesOnChoice && (
-        <Pressable
-          accessibilityRole="button"
-          onPress={onClose}
-          className="items-center rounded-md border border-border bg-card px-4 py-3"
-        >
-          <Text className="font-sans font-medium text-card-foreground">{m["entry.done"]()}</Text>
-        </Pressable>
+        <Button variant="secondary" label={m["entry.done"]()} onPress={onClose} />
       )}
     </View>
   );
 }
 
-type Teammate = { userId: string; user: DeletedUser | { displayName: string; imageUrl?: string | undefined } };
+type Teammate = {
+  userId: string;
+  user: DeletedUser | { displayName: string; imageUrl?: string | undefined };
+};
 
 /**
  * Who took part, from the live Team: the viewer first and fixed, then a
@@ -174,29 +178,33 @@ export function RosterPicker({
   const viewer = team.find((member) => member.userId === viewerId);
   const teammates = team.filter((member) => member.userId !== viewerId);
 
-  const row = (member: Teammate, checked: boolean, disabled: boolean, name: string) => (
-    <Pressable
-      key={member.userId}
-      accessibilityRole="checkbox"
-      accessibilityLabel={name}
-      accessibilityState={{ checked, disabled }}
-      disabled={disabled}
-      onPress={() =>
-        onChange(checked ? value.filter((id) => id !== member.userId) : [...value, member.userId])
-      }
-      className={`flex-row items-center justify-between rounded-md border bg-card px-4 py-3 ${checked ? "border-primary" : "border-border"}`}
-    >
-      <UserIdentity user={member.user} variant="avatar" />
-      <Text className="flex-1 px-3 font-sans text-card-foreground">{name}</Text>
-      <Text className="font-sans text-primary">{checked ? "✓" : ""}</Text>
-    </Pressable>
-  );
+  const toggle = (userId: string, checked: boolean) =>
+    onChange(checked ? value.filter((id) => id !== userId) : [...value, userId]);
 
   return (
-    <View className="gap-2">
-      <Text className={fieldLabel}>{label}</Text>
-      {viewer !== undefined && row(viewer, true, true, m["entry.you"]({ name: displayName(viewer.user) }))}
-      {teammates.map((member) => row(member, value.includes(member.userId), false, displayName(member.user)))}
+    <View className="gap-1">
+      <Text className="font-sans text-body font-semibold text-foreground">{label}</Text>
+      {viewer !== undefined && (
+        <Checkbox
+          label={m["entry.you"]({ name: displayName(viewer.user) })}
+          checked
+          lead={<UserIdentity user={viewer.user} variant="avatar" />}
+          disabledReason={m["entry.youAlwaysTakePart"]()}
+          onPress={() => {}}
+        />
+      )}
+      {teammates.map((member) => {
+        const checked = value.includes(member.userId);
+        return (
+          <Checkbox
+            key={member.userId}
+            label={displayName(member.user)}
+            checked={checked}
+            lead={<UserIdentity user={member.user} variant="avatar" />}
+            onPress={() => toggle(member.userId, checked)}
+          />
+        );
+      })}
     </View>
   );
 }

@@ -88,7 +88,9 @@ export function refusalCode(error: unknown): RefusalCode | undefined {
 /** The message for a backend refusal, or a generic one for any other failure. */
 export function refusalMessage(error: unknown, locale: Locale = getLocale()): string {
   const code = refusalCode(error);
-  return code === undefined ? m["error.unknown"]({}, { locale }) : m[`error.${code}`]({}, { locale });
+  return code === undefined
+    ? m["error.unknown"]({}, { locale })
+    : m[`error.${code}`]({}, { locale });
 }
 
 function refusalData(error: unknown): Record<string, unknown> {
@@ -121,7 +123,8 @@ export function entryRefusalText(
   if (code === "capReached") {
     const breach = refusalData(error) as unknown as CapBreach;
     const member = breach.userId === undefined ? undefined : memberName(breach.userId);
-    if (breach.cap.scope === "user" && member === undefined) return m["error.capReached"]({}, { locale });
+    if (breach.cap.scope === "user" && member === undefined)
+      return m["error.capReached"]({}, { locale });
     return capReachedText(breach, { ...(member !== undefined && { member }), timeZone, locale });
   }
   if (code === "invalidEvidenceCount") {
@@ -140,7 +143,8 @@ export function claimIssue(
   imageCount: number,
   { locale = getLocale(), max = CLAIM_EVIDENCE_MAX }: { locale?: Locale; max?: number } = {},
 ): string | null {
-  if (note.trim().length > ENTRY_DESCRIPTION_MAX) return m["missionClaim.noteTooLong"]({ max: ENTRY_DESCRIPTION_MAX }, { locale });
+  if (note.trim().length > ENTRY_DESCRIPTION_MAX)
+    return m["missionClaim.noteTooLong"]({ max: ENTRY_DESCRIPTION_MAX }, { locale });
   if (imageCount > max) return m["missionClaim.tooManyImages"]({ max }, { locale });
   return null;
 }
@@ -157,11 +161,17 @@ export function claimBlockedText(block: ClaimBlock, locale: Locale = getLocale()
  * do. `invalidEvidenceCount` gives the allowance the refusal carries, and
  * `invalidDescription` speaks of the note. Anything else is `refusalMessage`'s.
  */
-export function claimRefusalText(error: unknown, write: "create" | "edit", locale: Locale = getLocale()): string {
+export function claimRefusalText(
+  error: unknown,
+  write: "create" | "edit",
+  locale: Locale = getLocale(),
+): string {
   const code = refusalCode(error);
   switch (code) {
     case "invalidTransition":
-      return write === "create" ? claimBlockedText(code, locale) : m["missionClaim.changedMeanwhile"]({}, { locale });
+      return write === "create"
+        ? claimBlockedText(code, locale)
+        : m["missionClaim.changedMeanwhile"]({}, { locale });
     case "notOnTeam":
     case "competitionEnded":
     case "competitionNotActive":

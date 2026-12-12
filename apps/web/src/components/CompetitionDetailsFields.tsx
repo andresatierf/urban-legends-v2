@@ -1,5 +1,8 @@
 import { m } from "@urban-legends/i18n";
-import { type ReactNode, useId } from "react";
+import type { ReactNode } from "react";
+import { FormSection } from "~/components/FormSection";
+import { Field } from "~/components/ui/field";
+import { Input, Textarea } from "~/components/ui/input";
 import { zonedInstant } from "~/lib/datetime";
 
 // A Competition's name, description and four published dates, as creating it and
@@ -24,7 +27,10 @@ export const NO_DETAILS: Details = {
 };
 
 /** The instants the wall-time `dates` name in `timeZone`; NaN for an empty one. */
-export function detailsInstants(dates: Details["dates"], timeZone: string): Record<DateKey, number> {
+export function detailsInstants(
+  dates: Details["dates"],
+  timeZone: string,
+): Record<DateKey, number> {
   return {
     registrationOpensAt: zonedInstant(dates.registrationOpensAt, timeZone),
     registrationClosesAt: zonedInstant(dates.registrationClosesAt, timeZone),
@@ -33,112 +39,96 @@ export function detailsInstants(dates: Details["dates"], timeZone: string): Reco
   };
 }
 
+/** What is wrong with each field of a details form; an empty object when nothing is. */
+export type DetailsIssues = Partial<Record<"name" | DateKey, string>>;
+
+/** The field each date pair's refusal sits on: the first empty one, else the one that ends it. */
+function pairIssue(from: DateKey, to: DateKey, at: Record<DateKey, number>): DetailsIssues {
+  const issue = m["error.invalidDates"]();
+  if (Number.isNaN(at[from])) return { [from]: issue };
+  // Negated, so an empty end (NaN) is refused too.
+  if (!(at[from] < at[to])) return { [to]: issue };
+  return {};
+}
+
 /**
- * Why the server would refuse these details, or null. The checks mirror its
+ * Why the server would refuse these details, by field. The checks mirror its
  * own, so a refused form never calls it; a taken name only the server can know.
  */
-export function detailsError(name: string, at: Record<DateKey, number>): string | null {
-  if (name.trim() === "") return m["newCompetition.nameRequired"]();
-  // Negated, so an empty date (NaN) is refused too.
-  if (!(at.registrationOpensAt < at.registrationClosesAt) || !(at.startsAt < at.endsAt)) {
-    return m["error.invalidDates"]();
-  }
-  return null;
-}
-
-export const input =
-  "w-full max-w-sm rounded-md border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30 disabled:cursor-not-allowed disabled:opacity-60";
-
-export function Field({ id, label, children }: { id: string; label: string; children: ReactNode }) {
-  return (
-    <div className="flex flex-col gap-2">
-      <label htmlFor={id} className="text-sm font-medium">
-        {label}
-      </label>
-      {children}
-    </div>
-  );
-}
-
-export function TextareaField({
-  id,
-  label,
-  value,
-  onChange,
-}: {
-  id: string;
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-}) {
-  return (
-    <Field id={id} label={label}>
-      <textarea
-        id={id}
-        value={value}
-        rows={3}
-        onChange={(event) => onChange(event.target.value)}
-        className={`${input} py-2`}
-      />
-    </Field>
-  );
+export function detailsIssues(name: string, at: Record<DateKey, number>): DetailsIssues {
+  return {
+    ...(name.trim() === "" ? { name: m["newCompetition.nameRequired"]() } : {}),
+    ...pairIssue("registrationOpensAt", "registrationClosesAt", at),
+    ...pairIssue("startsAt", "endsAt", at),
+  };
 }
 
 export function CompetitionDetailsFields({
   value,
   onChange,
   timezone,
+  issues = {},
   disabled = false,
+  before,
 }: {
   value: Details;
   /** Takes an update, as a `useState` setter does. */
   onChange: (update: (current: Details) => Details) => void;
   timezone: string;
+  issues?: DetailsIssues;
   disabled?: boolean;
+  /** What the Details section shows above the name. */
+  before?: ReactNode;
 }) {
-  const id = useId();
-
   return (
     <>
-      <Field id={`${id}-name`} label={m["newCompetition.name"]()}>
-        <input
-          id={`${id}-name`}
-          value={value.name}
-          disabled={disabled}
-          onChange={(e) => onChange((current) => ({ ...current, name: e.target.value }))}
-          className={`${input} h-9`}
-        />
-      </Field>
-      <Field id={`${id}-description`} label={m["newCompetition.description"]()}>
-        <textarea
-          id={`${id}-description`}
-          value={value.description}
-          disabled={disabled}
-          onChange={(e) => onChange((current) => ({ ...current, description: e.target.value }))}
-          rows={3}
-          className={`${input} py-2`}
-        />
-      </Field>
+      <FormSection
+        title={m["competitionDetails.section.details"]()}
+        reason={m["competitionDetails.section.detailsReason"]()}
+      >
+        {before}
+        <Field label={m["newCompetition.name"]()} error={issues.name}>
+          <Input
+            value={value.name}
+            disabled={disabled}
+            onChange={(e) => onChange((current) => ({ ...current, name: e.target.value }))}
+            className="max-w-sm"
+          />
+        </Field>
+        <Field label={m["newCompetition.description"]()}>
+          <Textarea
+            value={value.description}
+            disabled={disabled}
+            onChange={(e) => onChange((current) => ({ ...current, description: e.target.value }))}
+            className="max-w-sm"
+          />
+        </Field>
+      </FormSection>
 
-      <div className="flex flex-col gap-3">
-        <p className="text-sm text-muted-foreground">{m["competition.timesIn"]({ timezone })}</p>
+      <FormSection
+        title={m["competitionDetails.section.dates"]()}
+        reason={m["competitionDetails.section.datesReason"]()}
+      >
+        <p className="text-body text-muted-foreground">{m["competition.timesIn"]({ timezone })}</p>
         <div className="grid gap-4 sm:grid-cols-2">
           {DATE_FIELDS.map(({ key, label }) => (
-            <Field key={key} id={`${id}-${key}`} label={label()}>
-              <input
-                id={`${id}-${key}`}
+            <Field key={key} label={label()} error={issues[key]}>
+              <Input
                 type="datetime-local"
                 value={value.dates[key]}
                 disabled={disabled}
                 onChange={(e) =>
-                  onChange((current) => ({ ...current, dates: { ...current.dates, [key]: e.target.value } }))
+                  onChange((current) => ({
+                    ...current,
+                    dates: { ...current.dates, [key]: e.target.value },
+                  }))
                 }
-                className={`${input} h-9`}
+                className="max-w-sm"
               />
             </Field>
           ))}
         </div>
-      </div>
+      </FormSection>
     </>
   );
 }

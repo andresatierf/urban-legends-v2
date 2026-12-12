@@ -644,9 +644,7 @@ describe("joinRequests.accept", () => {
     });
     await t.run((ctx) => ctx.db.delete("joinRequests", joinRequestId));
 
-    expect(await refusalCode(respond(t, "user_captain", "accept", joinRequestId))).toBe(
-      "notFound",
-    );
+    expect(await refusalCode(respond(t, "user_captain", "accept", joinRequestId))).toBe("notFound");
   });
 
   test.each(["rejected", "cancelled", "accepted"] as const)(
@@ -710,9 +708,7 @@ describe("joinRequests.accept", () => {
     const joinRequestId = await request(t, "user_player", teamId);
     await fillRoster(t, teamId, TEAM_MAX);
 
-    expect(await refusalCode(respond(t, "user_captain", "accept", joinRequestId))).toBe(
-      "teamFull",
-    );
+    expect(await refusalCode(respond(t, "user_captain", "accept", joinRequestId))).toBe("teamFull");
     expect(await liveStints(t, playerId)).toHaveLength(0);
   });
 
@@ -964,9 +960,7 @@ describe("joinRequests.cancel", () => {
     await seedTeamMember(t, newCaptainId, teamId, "captain");
     const before = await notificationRows(t);
 
-    expect(await refusalCode(respond(t, "user_player", "cancel", joinRequestId))).toBe(
-      "forbidden",
-    );
+    expect(await refusalCode(respond(t, "user_player", "cancel", joinRequestId))).toBe("forbidden");
     expect(await refusalCode(respond(t, "user_captain", "cancel", joinRequestId))).toBe(
       "forbidden",
     );
@@ -1010,9 +1004,7 @@ describe("joinRequests.cancel", () => {
     });
 
     expect(await refusalCode(respond(t, "user_player", "cancel", gone))).toBe("notFound");
-    expect(await refusalCode(respond(t, "user_player", "cancel", expired))).toBe(
-      "requestResolved",
-    );
+    expect(await refusalCode(respond(t, "user_player", "cancel", expired))).toBe("requestResolved");
   });
 });
 

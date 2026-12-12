@@ -1,15 +1,17 @@
+import type { ComponentProps } from "react";
 import { Text } from "react-native";
-import { ActionButton } from "./ActionButton";
-import { InlineRefusal, useInlineRefusal } from "./InlineRefusal";
+import { Button } from "./Button";
+import { InlineAlert, useInlineRefusal } from "./InlineAlert";
 import { Sheet } from "./Sheet";
 
 /**
- * A Sheet that asks before a write. It closes only once the write lands; a
- * refusal stays under the confirm button, inside the sheet, worded by
- * `describeRefusal` when given.
+ * A Sheet that asks before a write: Cancel first, then the confirm. It closes
+ * only once the write lands; a refusal stays under the confirm button, inside
+ * the sheet, worded by `describeRefusal` when given.
  */
 export function ConfirmSheet({
   title,
+  trigger,
   body,
   confirmLabel,
   onConfirm,
@@ -17,6 +19,7 @@ export function ConfirmSheet({
   describeRefusal,
 }: {
   title: string;
+  trigger?: ComponentProps<typeof Sheet>["trigger"];
   body: string;
   confirmLabel: string;
   onConfirm: () => Promise<unknown>;
@@ -30,10 +33,18 @@ export function ConfirmSheet({
   };
 
   return (
-    <Sheet title={title} onClose={onClose}>
-      <Text className="font-sans text-foreground">{body}</Text>
-      <ActionButton label={confirmLabel} pending={pending} onPress={() => void confirm()} />
-      <InlineRefusal message={message} />
+    <Sheet
+      title={title}
+      trigger={trigger}
+      onClose={onClose}
+      actions={
+        <>
+          <Button label={confirmLabel} pending={pending} onPress={() => void confirm()} />
+          <InlineAlert message={message} />
+        </>
+      }
+    >
+      <Text className="font-sans font-regular text-foreground">{body}</Text>
     </Sheet>
   );
 }

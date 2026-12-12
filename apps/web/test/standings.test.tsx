@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { Id } from "@urban-legends/backend/dataModel";
 import { type TestBackend, writeAdjustment } from "@urban-legends/backend/testing";
 import type { CompetitionStatus } from "@urban-legends/domain";
@@ -38,11 +38,14 @@ async function rows() {
   await main().findAllByRole("listitem");
   return main().getAllByRole("listitem");
 }
-const names = (items: HTMLElement[]) => items.map((row) => within(row).getByRole("link").textContent);
+const names = (items: HTMLElement[]) =>
+  items.map((row) => within(row).getByRole("link").textContent);
 
 describe("the Standings page", () => {
-  test("ranks the live Teams by total, ties sharing a rank, with the gap to the row above", async () => {
-    const { seeded } = await renderAt(({ c2026 }: Seeded) => `/c/${c2026}/standings`, { seed: seeding() });
+  test("ranks the live Teams by total, ties sharing a rank and marked tied, with the gap to the row above", async () => {
+    const { seeded } = await renderAt(({ c2026 }: Seeded) => `/c/${c2026}/standings`, {
+      seed: seeding(),
+    });
 
     const items = await rows();
     expect(names(items)).toEqual(["Alpha", "bravo", "Night Owls"]);
@@ -52,16 +55,20 @@ describe("the Standings page", () => {
     expect(alpha!.getByText("#1")).toBeTruthy();
     expect(alpha!.getByText(top)).toBeTruthy();
     expect(alpha!.queryByText(/ to #/)).toBeNull();
+    expect(alpha!.queryByText("tied")).toBeNull();
     expect(bravo!.getByText("#1")).toBeTruthy();
     expect(bravo!.getByText(top)).toBeTruthy();
     expect(bravo!.queryByText(/ to #/)).toBeNull();
+    expect(bravo!.getByText("tied")).toBeTruthy();
     expect(owls!.getByText("#3")).toBeTruthy();
     expect(owls!.getByText(`${seeded.owls} points`)).toBeTruthy();
     expect(owls!.getByText("−10 to #1")).toBeTruthy();
   });
 
   test("each Team name links to its Team page", async () => {
-    const { seeded } = await renderAt(({ c2026 }: Seeded) => `/c/${c2026}/standings`, { seed: seeding() });
+    const { seeded } = await renderAt(({ c2026 }: Seeded) => `/c/${c2026}/standings`, {
+      seed: seeding(),
+    });
 
     const [alpha, bravo, owls] = (await rows()).map((row) => within(row).getByRole("link"));
     expect(href(alpha!)).toBe(`/c/${seeded.c2026}/teams/${seeded.alpha}`);
@@ -70,7 +77,10 @@ describe("the Standings page", () => {
   });
 
   test("marks only the viewer's own Team", async () => {
-    await renderAt(({ c2026 }: Seeded) => `/c/${c2026}/standings`, { as: "user_2026_member", seed: seeding() });
+    await renderAt(({ c2026 }: Seeded) => `/c/${c2026}/standings`, {
+      as: "user_2026_member",
+      seed: seeding(),
+    });
 
     const items = await rows();
     const marked = items.filter((row) => within(row).queryByText("Your team") !== null);
@@ -94,7 +104,10 @@ describe("the Standings page", () => {
   });
 
   test("a soft-deleted Team never appears", async () => {
-    await renderAt(({ c2026 }: Seeded) => `/c/${c2026}/standings`, { as: "user_2026_creator", seed: seeding() });
+    await renderAt(({ c2026 }: Seeded) => `/c/${c2026}/standings`, {
+      as: "user_2026_creator",
+      seed: seeding(),
+    });
 
     await rows();
     expect(main().queryByText("Ghosts")).toBeNull();
@@ -111,7 +124,9 @@ describe("the Standings page", () => {
 
     await screen.findByRole("main");
     expect(await main().findByRole("heading", { name: "No standings yet" })).toBeTruthy();
-    expect(main().getByText("Teams appear here, ranked by points, once they are created.")).toBeTruthy();
+    expect(
+      main().getByText("Teams appear here, ranked by points, once they are created."),
+    ).toBeTruthy();
     expect(main().queryAllByRole("listitem")).toHaveLength(0);
   });
 
@@ -120,7 +135,8 @@ describe("the Standings page", () => {
       seed: async (t) => {
         const ids = await seedFixtures(t);
         await t.run(async (ctx) => {
-          for (const member of await ctx.db.query("teamMembers").collect()) await ctx.db.delete(member._id);
+          for (const member of await ctx.db.query("teamMembers").collect())
+            await ctx.db.delete(member._id);
           await ctx.db.delete(ids.team2026);
         });
         return ids;
@@ -149,7 +165,9 @@ describe("the Standings page", () => {
       });
     });
 
-    await waitFor(() => expect(names(main().getAllByRole("listitem"))).toEqual(["Night Owls", "Alpha", "bravo"]));
+    await waitFor(() =>
+      expect(names(main().getAllByRole("listitem"))).toEqual(["Night Owls", "Alpha", "bravo"]),
+    );
     const [owls, alpha, bravo] = main()
       .getAllByRole("listitem")
       .map((row) => within(row));
@@ -158,7 +176,56 @@ describe("the Standings page", () => {
     expect(alpha!.getByText("#2")).toBeTruthy();
     expect(alpha!.getByText("−15 to #1")).toBeTruthy();
     expect(bravo!.getByText("#2")).toBeTruthy();
-    expect(bravo!.getByText("−0 to #2")).toBeTruthy();
+    expect(bravo!.getByText("tied")).toBeTruthy();
     expect(router.state.location.pathname).toBe(path);
+  });
+});
+
+describe("the pinned lead sentence", () => {
+  test("tells a Player where their Team stands and how far behind the Team above it is", async () => {
+    await renderAt(({ c2026 }: Seeded) => `/c/${c2026}/standings`, {
+      as: "user_2026_member",
+      seed: seeding(),
+    });
+
+    await rows();
+    expect(main().getByText(/^Your team is/).textContent).toBe(
+      "Your team is #3, 10 points behind bravo. Show in standings",
+    );
+  });
+
+  test("a tied leader is tied with the other Team at its rank and behind no one", async () => {
+    await renderAt(({ c2026 }: Seeded) => `/c/${c2026}/standings`, {
+      as: "user_alpha_member",
+      seed: seeding(),
+    });
+
+    await rows();
+    expect(main().getByText(/^Your team is/).textContent).toBe(
+      "Your team is #1 (tied with bravo). Show in standings",
+    );
+  });
+
+  test("a viewer with no Team gets no lead sentence", async () => {
+    await renderAt(({ c2026 }: Seeded) => `/c/${c2026}/standings`, {
+      as: "user_plain",
+      seed: seeding(),
+    });
+
+    await rows();
+    expect(main().queryByText(/^Your team is/)).toBeNull();
+    expect(main().queryByRole("link", { name: "Show in standings" })).toBeNull();
+  });
+
+  test("Show in standings moves focus to the Team's row", async () => {
+    await renderAt(({ c2026 }: Seeded) => `/c/${c2026}/standings`, {
+      as: "user_2026_member",
+      seed: seeding(),
+    });
+
+    const owls = within((await rows())[2]!).getByRole("link", { name: "Night Owls" });
+    Element.prototype.scrollIntoView = () => {};
+    fireEvent.click(main().getByRole("link", { name: "Show in standings" }));
+    expect(document.activeElement).toBe(owls);
   });
 });

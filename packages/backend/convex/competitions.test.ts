@@ -1,4 +1,8 @@
-import { BLANK_CONFIGURATION, type Configuration, configurationIssues } from "@urban-legends/domain";
+import {
+  BLANK_CONFIGURATION,
+  type Configuration,
+  configurationIssues,
+} from "@urban-legends/domain";
 import type { TestConvex } from "convex-test";
 import type { FunctionArgs } from "convex/server";
 import { ConvexError } from "convex/values";
@@ -491,7 +495,9 @@ describe("get", () => {
 
     expect((await get(t, c2026))!.presetKey).toBe("2026");
     const detail = await get(t, blank, "user_admin");
-    expect(Object.keys(detail!).sort()).toEqual(DETAIL_KEYS.filter((k) => k !== "presetKey").sort());
+    expect(Object.keys(detail!).sort()).toEqual(
+      DETAIL_KEYS.filter((k) => k !== "presetKey").sort(),
+    );
   });
 });
 
@@ -657,7 +663,10 @@ describe("create", () => {
   });
 
   test.each([
-    ["registration closes before it opens", { registrationClosesAt: DATES.registrationOpensAt - 1 }],
+    [
+      "registration closes before it opens",
+      { registrationClosesAt: DATES.registrationOpensAt - 1 },
+    ],
     ["registration closes as it opens", { registrationClosesAt: DATES.registrationOpensAt }],
     ["it ends before it starts", { endsAt: DATES.startsAt - 1 }],
     ["it ends as it starts", { endsAt: DATES.startsAt }],
@@ -959,9 +968,9 @@ describe("managing a Competition", () => {
       expect(await refusalCode(updateDetails(t, CREATOR_2026, competitionId))).toBe(
         "competitionEnded",
       );
-      expect(
-        await refusalCode(updateConfiguration(t, CREATOR_2026, competitionId, config)),
-      ).toBe("competitionEnded");
+      expect(await refusalCode(updateConfiguration(t, CREATOR_2026, competitionId, config))).toBe(
+        "competitionEnded",
+      );
       expect(await competition(t, competitionId)).toEqual(before);
       expect(await configVersionRows(t, competitionId)).toEqual(versions);
       expect(await notificationsSince(t, notifications)).toEqual([]);
@@ -1435,9 +1444,9 @@ describe("managing a Competition", () => {
       const issues = configurationIssues(config);
       expect(issues).not.toEqual([]);
 
-      expect(await refusalData(updateConfiguration(t, CREATOR_2026, competitionId, config))).toEqual(
-        { code: "invalidConfiguration", issues },
-      );
+      expect(
+        await refusalData(updateConfiguration(t, CREATOR_2026, competitionId, config)),
+      ).toEqual({ code: "invalidConfiguration", issues });
       expect(await configState(t, competitionId)).toEqual(before);
     });
 
@@ -1534,8 +1543,7 @@ describe("managing a Competition", () => {
       config.teamSize.max = 6;
 
       const calls = {
-        updateConfiguration: () =>
-          updateConfiguration(t, "user_reviewer", competitionId, config),
+        updateConfiguration: () => updateConfiguration(t, "user_reviewer", competitionId, config),
         list: () => listVersions(t, "user_reviewer", competitionId),
         get: () => getVersion(t, "user_reviewer", competitionId, 1),
       };
@@ -1551,7 +1559,10 @@ describe("managing a Competition", () => {
       const t = testConvex(modules);
       const { competitionId } = await seed2026(t);
       const original = await currentConfig(t, competitionId);
-      for (const [max, expectedVersion] of [[6, 1], [7, 2]] as const) {
+      for (const [max, expectedVersion] of [
+        [6, 1],
+        [7, 2],
+      ] as const) {
         const config = await currentConfig(t, competitionId);
         config.teamSize.max = max;
         await updateConfiguration(t, CREATOR_2026, competitionId, config, expectedVersion);
@@ -1600,9 +1611,9 @@ describe("managing a Competition", () => {
         const { competitionId } = await seed2026(t);
         await setStatus(t, competitionId, status);
 
-        expect((await listVersions(t, CREATOR_2026, competitionId)).map((r) => r.version)).toEqual(
-          [1],
-        );
+        expect((await listVersions(t, CREATOR_2026, competitionId)).map((r) => r.version)).toEqual([
+          1,
+        ]);
         expect((await getVersion(t, CREATOR_2026, competitionId, 1)).version).toBe(1);
       },
     );

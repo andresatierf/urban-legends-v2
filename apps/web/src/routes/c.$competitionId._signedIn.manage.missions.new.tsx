@@ -6,8 +6,8 @@ import { useMutation } from "convex/react";
 import { toast } from "sonner";
 import { MissionForm, NEW_MISSION } from "~/components/missions/MissionForm";
 import { MissionReadOnlyNote } from "~/components/missions/MissionParts";
+import { PageHeader } from "~/components/PageHeader";
 import { useCompetitionScope } from "~/lib/competitionScope";
-import { toastRefusal } from "~/lib/refusal";
 
 export const Route = createFileRoute("/c/$competitionId/_signedIn/manage/missions/new")({
   component: NewMission,
@@ -21,19 +21,17 @@ function NewMission() {
   const navigate = useNavigate();
 
   const submit = (draft: MissionDraft) =>
-    create({ competitionId: competition._id, ...draft })
-      .then((missionId) => {
-        toast.success(m["mission.manage.created"]());
-        return navigate({
-          to: "/c/$competitionId/manage/missions/$missionId",
-          params: { competitionId: competition._id, missionId },
-        });
-      })
-      .catch(toastRefusal);
+    create({ competitionId: competition._id, ...draft }).then((missionId) => {
+      toast.success(m["mission.manage.created"]());
+      return navigate({
+        to: "/c/$competitionId/manage/missions/$missionId",
+        params: { competitionId: competition._id, missionId },
+      });
+    });
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
-      <h1 className="font-heading text-3xl font-semibold tracking-tight">{m["mission.manage.new"]()}</h1>
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 p-6">
+      <PageHeader title={m["mission.manage.new"]()} />
       {competition.status === "ended" ? (
         <MissionReadOnlyNote />
       ) : (
@@ -42,6 +40,10 @@ function NewMission() {
           timeZone={competition.timezone}
           submitLabel={m["mission.manage.create"]()}
           onSubmit={submit}
+          cancel={{
+            to: "/c/$competitionId/manage/missions",
+            params: { competitionId: competition._id },
+          }}
         />
       )}
     </div>

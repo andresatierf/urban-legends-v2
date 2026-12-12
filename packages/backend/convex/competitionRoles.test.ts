@@ -81,7 +81,10 @@ function seedRole(
 
 // A Competition with "user_manager" as its sole manager.
 async function seed(t: T, status: Doc<"competitions">["status"] = "active") {
-  const managerId = await seedUser(t, "user_manager", { firstName: "Mia", email: "mia@example.com" });
+  const managerId = await seedUser(t, "user_manager", {
+    firstName: "Mia",
+    email: "mia@example.com",
+  });
   const competitionId = await t.run((ctx) =>
     ctx.db.insert("competitions", {
       name: "Season",

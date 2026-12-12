@@ -5,8 +5,13 @@ import type { CompetitionStatus } from "@urban-legends/domain";
 import { toast } from "sonner";
 import { afterEach, describe, expect, test } from "vitest";
 import { wallTime } from "~/lib/datetime";
+import { expectInvalidFocus } from "./controls";
 import { renderAt } from "./renderAt";
+import { expectPageForm } from "./forms";
 import { seedAdmin, seedFixtures, seedPendingReviews, setStatus } from "./seed";
+
+// A refusal is shown inline as an alert, never as a toast.
+const ALERT = '[role="alert"]';
 
 afterEach(() => {
   toast.dismiss();
@@ -31,7 +36,10 @@ function row(t: TestBackend, competitionId: Id<"competitions">) {
 // The status badge also sits in the rail's switcher, so everything is read from the main column.
 const main = () => within(screen.getByRole("main"));
 
-async function openLifecycle(status: CompetitionStatus = "active", extra?: (t: TestBackend, ids: Ids) => Promise<unknown>) {
+async function openLifecycle(
+  status: CompetitionStatus = "active",
+  extra?: (t: TestBackend, ids: Ids) => Promise<unknown>,
+) {
   const rendered = await renderAt(({ c2026 }: Ids) => `/c/${c2026}/manage`, {
     as: CREATOR,
     seed: seeding(async (t, ids) => {
@@ -52,6 +60,16 @@ const DATE_LABELS = [
 ] as const;
 
 const valueOf = (element: HTMLElement) => (element as HTMLInputElement).value;
+
+test("is a page form: Details and Dates, then Save details; then the Status section", async () => {
+  await openLifecycle();
+
+  expectPageForm({
+    title: "Lifecycle · Urban Legends 2026 · Urban Legends",
+    sections: ["Details", "Dates", "Status"],
+    submit: "Save details",
+  });
+});
 
 describe("the Details form", () => {
   test("is prefilled with the stored name, the dates as Lisbon wall times and the starting Preset", async () => {
@@ -79,13 +97,15 @@ describe("the Details form", () => {
     for (const [, key] of DATE_LABELS) expect(after[key]).toBe(before[key]);
   });
 
-  test("a name another Competition has, in another case and with spaces, is a toast and writes nothing", async () => {
+  test("a name another Competition has, in another case and with spaces, is an alert and writes nothing", async () => {
     const { t, seeded, details } = await openLifecycle();
 
     fireEvent.change(details.getByLabelText("Name"), { target: { value: " urban legends 2025 " } });
     fireEvent.click(details.getByRole("button", { name: "Save details" }));
 
-    expect(await screen.findByText("That name is already taken.")).toBeTruthy();
+    expect(
+      await screen.findByText("That name is already taken.", { selector: ALERT }),
+    ).toBeTruthy();
     expect((await row(t, seeded.c2026)).name).toBe("Urban Legends 2026");
   });
 
@@ -97,14 +117,14 @@ describe("the Details form", () => {
       "Check the dates: each phase has to end after it starts.",
     ],
   ] as const) {
-    test(`${what} is refused inline and leaves the row unchanged`, async () => {
+    test(`${what} is refused on its field, which takes focus, and leaves the row unchanged`, async () => {
       const { t, seeded, details } = await openLifecycle();
       const before = await row(t, seeded.c2026);
 
       fireEvent.change(details.getByLabelText(change[0]), { target: { value: change[1] } });
       fireEvent.click(details.getByRole("button", { name: "Save details" }));
 
-      expect((await details.findByRole("alert")).textContent).toBe(message);
+      await waitFor(() => expectInvalidFocus(details.getByLabelText(change[0]), message));
       expect(await row(t, seeded.c2026)).toEqual(before);
     });
   }
@@ -115,7 +135,11 @@ const dialogClosed = () => waitFor(() => expect(screen.queryByRole("alertdialog"
 const actionNames = ["Open registration", "Start", "End"];
 const actions = () => actionNames.filter((name) => main().queryByRole("button", { name }) !== null);
 
-async function statusBecomes(t: TestBackend, competitionId: Id<"competitions">, status: CompetitionStatus) {
+async function statusBecomes(
+  t: TestBackend,
+  competitionId: Id<"competitions">,
+  status: CompetitionStatus,
+) {
   await waitFor(async () => expect((await row(t, competitionId)).status).toBe(status));
 }
 
@@ -151,7 +175,9 @@ describe("the lifecycle step", () => {
   });
 
   test("End counts the pending Entries and MissionClaims, and Confirm ends it anyway", async () => {
-    const { t, seeded } = await openLifecycle("active", (t, ids) => seedPendingReviews(t, ids.c2026, ids.team2026));
+    const { t, seeded } = await openLifecycle("active", (t, ids) =>
+      seedPendingReviews(t, ids.c2026, ids.team2026),
+    );
 
     fireEvent.click(main().getByRole("button", { name: "End" }));
     const confirm = within(await dialog());
@@ -163,7 +189,7 @@ describe("the lifecycle step", () => {
     await dialogClosed();
   });
 
-  test("a step that went stale while its dialog was open is a toast, and the page follows the stored status", async () => {
+  test("a step that went stale while its dialog was open is refused inside it, and the page follows the stored status", async () => {
     const { t, seeded } = await openLifecycle("registration");
 
     fireEvent.click(main().getByRole("button", { name: "Start" }));
@@ -171,7 +197,10 @@ describe("the lifecycle step", () => {
     await setStatus(t, seeded.c2026, "active");
     fireEvent.click(confirm.getByRole("button", { name: "Confirm" }));
 
-    expect(await screen.findByText("The competition can't move to that phase from where it is.")).toBeTruthy();
+    expect((await confirm.findByRole("alert")).textContent).toBe(
+      "The competition can't move to that phase from where it is.",
+    );
+    fireEvent.click(confirm.getByRole("button", { name: "Cancel" }));
     await dialogClosed();
     expect((await row(t, seeded.c2026)).status).toBe("active");
     expect(main().getByText("Active")).toBeTruthy();
@@ -182,7 +211,9 @@ describe("the lifecycle step", () => {
 test("an ended Competition is read-only: every field disabled, no Save and no step", async () => {
   const { details } = await openLifecycle("ended");
 
-  expect(main().getByText("This competition has ended, so its details can no longer change.")).toBeTruthy();
+  expect(
+    main().getByText("This competition has ended, so its details can no longer change."),
+  ).toBeTruthy();
   for (const label of ["Name", "Description", ...DATE_LABELS.map(([l]) => l)]) {
     expect((details.getByLabelText(label) as HTMLInputElement).disabled).toBe(true);
   }
@@ -191,8 +222,14 @@ test("an ended Competition is read-only: every field disabled, no Save and no st
 });
 
 describe("the Next step card on the Overview", () => {
-  async function overview(as: string | null, extra?: (t: TestBackend, ids: Ids) => Promise<unknown>) {
-    const rendered = await renderAt(({ c2026 }: Ids) => `/c/${c2026}`, { as, seed: seeding(extra) });
+  async function overview(
+    as: string | null,
+    extra?: (t: TestBackend, ids: Ids) => Promise<unknown>,
+  ) {
+    const rendered = await renderAt(({ c2026 }: Ids) => `/c/${c2026}`, {
+      as,
+      seed: seeding(extra),
+    });
     await screen.findByRole("heading", { level: 1, name: "Urban Legends 2026" });
     return rendered;
   }
@@ -205,9 +242,11 @@ describe("the Next step card on the Overview", () => {
     test(`shows to ${as}, linking to the Lifecycle page`, async () => {
       const { seeded } = await overview(as, extra);
 
-      expect(main().getByText("Next step")).toBeTruthy();
+      expect(main().getByRole("heading", { level: 2, name: "Next step" })).toBeTruthy();
       expect(main().getByText("Active: end the competition when scoring is over.")).toBeTruthy();
-      await waitFor(() => expect(nextStepLink()?.getAttribute("href")).toBe(`/c/${seeded.c2026}/manage`));
+      await waitFor(() =>
+        expect(nextStepLink()?.getAttribute("href")).toBe(`/c/${seeded.c2026}/manage`),
+      );
     });
   }
 

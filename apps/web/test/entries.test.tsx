@@ -4,6 +4,8 @@ import type { Id } from "@urban-legends/backend/dataModel";
 import type { TestBackend } from "@urban-legends/backend/testing";
 import { toast } from "sonner";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { checkedOf, chooseOption, descriptionOf } from "./controls";
+import { expectPageForm } from "./forms";
 import { renderAt } from "./renderAt";
 import { seedFixtures, seedReviewer, seedTeam, seedUser } from "./seed";
 
@@ -19,7 +21,9 @@ vi.mock("~/lib/uploadImage", async () => {
       const register = useAction(api.evidence.registerUpload);
       return async (file: File) => {
         const bytes = new Uint8Array(await file.arrayBuffer());
-        const storageId = await backend.t!.run((ctx) => ctx.storage.store(new Blob([bytes], { type: file.type })));
+        const storageId = await backend.t!.run((ctx) =>
+          ctx.storage.store(new Blob([bytes], { type: file.type })),
+        );
         await register({ storageId });
         return storageId;
       };
@@ -53,7 +57,11 @@ async function seedWorld(t: TestBackend): Promise<World> {
   backend.t = t;
   const ids = await seedFixtures(t);
   await t.run((ctx) =>
-    ctx.db.patch(ids.c2026, { startsAt: Date.UTC(2026, 0, 1), endsAt: Date.UTC(2099, 0, 1), status: "active" }),
+    ctx.db.patch(ids.c2026, {
+      startsAt: Date.UTC(2026, 0, 1),
+      endsAt: Date.UTC(2099, 0, 1),
+      status: "active",
+    }),
   );
   await seedUser(t, STRANGER);
   const alpha = await seedTeam(t, ids.c2026, "Alpha", { memberClerkIds: [MEMBER] });
@@ -70,8 +78,12 @@ async function seedWorld(t: TestBackend): Promise<World> {
 async function upload(t: TestBackend, clerkUserId: string, count = 1) {
   const ids: Id<"_storage">[] = [];
   for (let i = 0; i < count; i++) {
-    const storageId = await t.run((ctx) => ctx.storage.store(new Blob([new Uint8Array(16)], { type: "image/jpeg" })));
-    await t.withIdentity({ subject: clerkUserId }).action(api.evidence.registerUpload, { storageId });
+    const storageId = await t.run((ctx) =>
+      ctx.storage.store(new Blob([new Uint8Array(16)], { type: "image/jpeg" })),
+    );
+    await t
+      .withIdentity({ subject: clerkUserId })
+      .action(api.evidence.registerUpload, { storageId });
     ids.push(storageId);
   }
   return ids;
@@ -97,8 +109,14 @@ async function recordEntry(
 /** A pending solo Entry by Alpha Lead on 10 March, and one on 12 March waiting on Sam. */
 async function seedEntries(t: TestBackend) {
   const world = await seedWorld(t);
-  const solo = await recordEntry(t, CAPTAIN, world.c2026, { occurredAt: MARCH_10, tier: "urbanSports" });
-  const withSam = await recordEntry(t, CAPTAIN, world.c2026, { occurredAt: MARCH_12, roster: [world.memberId] });
+  const solo = await recordEntry(t, CAPTAIN, world.c2026, {
+    occurredAt: MARCH_10,
+    tier: "urbanSports",
+  });
+  const withSam = await recordEntry(t, CAPTAIN, world.c2026, {
+    occurredAt: MARCH_12,
+    roster: [world.memberId],
+  });
   return { ...world, solo, withSam };
 }
 
@@ -132,97 +150,142 @@ function pick(input: HTMLElement, files: File[]) {
 
 /** Alpha's Entries; the fixture's own Entries are on Night Owls. */
 function entriesOf(t: TestBackend, alpha: Id<"teams">) {
-  return t.run(async (ctx) => (await ctx.db.query("entries").collect()).filter((row) => row.teamId === alpha));
+  return t.run(async (ctx) =>
+    (await ctx.db.query("entries").collect()).filter((row) => row.teamId === alpha),
+  );
 }
 
 /** The Evidence `userId` added; the fixture's own is by other Users. */
 function evidenceBy(t: TestBackend, userId: Id<"users">) {
-  return t.run(async (ctx) => (await ctx.db.query("evidence").collect()).filter((row) => row.createdBy === userId));
+  return t.run(async (ctx) =>
+    (await ctx.db.query("evidence").collect()).filter((row) => row.createdBy === userId),
+  );
 }
 
-/** The roster's rows, without the Evidence lists nested in them. */
+/** The roster's rows. */
 function rosterRows() {
   return [...main().getByRole("list", { name: "Roster" }).children] as HTMLElement[];
 }
 
+/** A status section of the Entries list, found by its heading. */
+const section = (name: string) => within(main().getByRole("region", { name }));
+const rowLinks = (name: string) =>
+  section(name)
+    .getAllByRole("listitem")
+    .map((row) => within(row).getAllByRole("link")[0]!.textContent);
+
 describe("the Entries list", () => {
-  test("lists the Team's Entries newest first, with Tier, time in the Competition's zone, status and roster", async () => {
+  test("groups the Team's Entries by what the viewer owes: Needs your part, then Waiting for review", async () => {
     await renderAt(({ c2026 }: World) => `/c/${c2026}/entries`, { as: MEMBER, seed: seedEntries });
 
     expect(await mainHeading("Entries")).toBeTruthy();
-    const list = await (await mainSoon()).findByRole("list", { name: "Entries" });
-    const rows = within(list).getAllByRole("listitem", { name: /Regular|Urban Sports/ });
-    expect(rows.map((row) => row.getAttribute("aria-label"))).toEqual(["Regular", "Urban Sports"]);
+    await screen.findByRole("region", { name: "Needs your part" });
+    expect(
+      main()
+        .getAllByRole("heading", { level: 2 })
+        .map((h) => h.textContent),
+    ).toEqual(["Needs your part", "Waiting for review"]);
+    expect(rowLinks("Needs your part")).toEqual(["Regular"]);
+    expect(rowLinks("Waiting for review")).toEqual(["Urban Sports"]);
 
-    const [withSam, solo] = rows.map((row) => within(row));
-    expect(withSam!.getByText("Mar 12, 2026, 10:00 AM")).toBeTruthy();
-    expect(withSam!.getByText("Incomplete")).toBeTruthy();
-    expect(withSam!.getByText("Alpha Lead").closest("li")?.textContent).toContain("Fulfilled");
-    expect(withSam!.getByText("Sam").closest("li")?.textContent).toContain("Waiting");
-    expect(solo!.getByText("Mar 10, 2026, 9:30 AM")).toBeTruthy();
-    expect(solo!.getByText("Pending review")).toBeTruthy();
+    const needs = section("Needs your part");
+    expect(needs.getByText("Mar 12, 2026, 10:00 AM")).toBeTruthy();
+    expect(needs.getByText("1 of 2 confirmed")).toBeTruthy();
+    // Only Done carries status Badges; the headings already say the status.
+    expect(main().queryByText("Incomplete")).toBeNull();
+    expect(main().queryByText("Pending review")).toBeNull();
     expect(main().getByText("Times in Europe/Lisbon")).toBeTruthy();
   });
 
-  test("filters by Needs me and by status, with an empty state", async () => {
-    await renderAt(({ c2026 }: World) => `/c/${c2026}/entries`, { as: MEMBER, seed: seedEntries });
-    const list = await (await mainSoon()).findByRole("list", { name: "Entries" });
-    expect(within(list).getAllByRole("listitem", { name: /Regular|Urban Sports/ })).toHaveLength(2);
-
-    fireEvent.click(main().getByRole("button", { name: "Needs me" }));
-    await waitFor(() =>
-      expect(
-        within(main().getByRole("list", { name: "Entries" }))
-          .getAllByRole("listitem", { name: /Regular|Urban Sports/ })
-          .map((row) => row.getAttribute("aria-label")),
-      ).toEqual(["Regular"]),
-    );
-    expect(main().getByRole("button", { name: "Needs me" }).getAttribute("aria-pressed")).toBe("true");
-
-    fireEvent.click(main().getByRole("button", { name: "Pending" }));
-    await waitFor(() =>
-      expect(
-        within(main().getByRole("list", { name: "Entries" }))
-          .getAllByRole("listitem", { name: /Regular|Urban Sports/ })
-          .map((row) => row.getAttribute("aria-label")),
-      ).toEqual(["Urban Sports"]),
-    );
-
-    fireEvent.click(main().getByRole("button", { name: "Approved" }));
-    expect(await main().findByText("No entries match this filter.")).toBeTruthy();
+  test("an Entry waiting on a Teammate, not the viewer, is Waiting for review", async () => {
+    await renderAt(({ c2026 }: World) => `/c/${c2026}/entries`, {
+      as: CAPTAIN,
+      seed: seedEntries,
+    });
+    await screen.findByRole("region", { name: "Waiting for review" });
+    expect(main().queryByRole("region", { name: "Needs your part" })).toBeNull();
+    expect(rowLinks("Waiting for review")).toEqual(["Regular", "Urban Sports"]);
   });
 
-  test("Show more raises the limit", async () => {
+  test("a Needs-your-part row offers Confirm my part, named by its subject", async () => {
+    const { seeded } = await renderAt(({ c2026 }: World) => `/c/${c2026}/entries`, {
+      as: MEMBER,
+      seed: seedEntries,
+    });
+    await screen.findByRole("region", { name: "Needs your part" });
+    const confirm = section("Needs your part").getByRole("link", {
+      name: "Confirm my part in Regular, Mar 12, 2026, 10:00 AM",
+    });
+    expect(confirm.textContent).toBe("Confirm my part");
+    expect(confirm.getAttribute("href")).toBe(`/c/${seeded.c2026}/entries/${seeded.withSam}`);
+    expect(
+      section("Waiting for review").queryByRole("link", { name: /Confirm my part/ }),
+    ).toBeNull();
+  });
+
+  test("Done shows status Badges and the rejection reason", async () => {
+    await renderAt(({ c2026 }: World) => `/c/${c2026}/entries`, {
+      as: MEMBER,
+      seed: async (t) => {
+        const world = await seedEntries(t);
+        await t.run((ctx) =>
+          ctx.db.patch(world.solo, { status: "rejected", rejectionReason: "Blurry" }),
+        );
+        return world;
+      },
+    });
+    await screen.findByRole("region", { name: "Done" });
+    expect(rowLinks("Done")).toEqual(["Urban Sports"]);
+    expect(section("Done").getByText("Rejected")).toBeTruthy();
+    expect(section("Done").getByText("Reason: Blurry")).toBeTruthy();
+    expect(main().queryByRole("region", { name: "Waiting for review" })).toBeNull();
+  });
+
+  test("with no Entries, one sentence", async () => {
+    await renderAt(({ c2026 }: World) => `/c/${c2026}/entries`, { as: MEMBER, seed: seedWorld });
+    expect(
+      await (await mainSoon()).findByText("No entries yet. Record your team's first one."),
+    ).toBeTruthy();
+    expect(main().queryByRole("heading", { level: 2 })).toBeNull();
+  });
+
+  test("Show more, under Done only, raises the limit", async () => {
     await renderAt(({ c2026 }: World) => `/c/${c2026}/entries`, {
       as: MEMBER,
       seed: async (t) => {
         const world = await seedWorld(t);
-        // One a day, under the daily Cap.
+        // One a day, under the daily Cap, all approved.
         for (let day = 1; day <= 21; day++) {
-          await recordEntry(t, CAPTAIN, world.c2026, { occurredAt: Date.UTC(2026, 1, day, 12) });
+          const entryId = await recordEntry(t, CAPTAIN, world.c2026, {
+            occurredAt: Date.UTC(2026, 1, day, 12),
+          });
+          await t.run((ctx) => ctx.db.patch(entryId, { status: "approved" }));
         }
         return world;
       },
     });
-    const list = await (await mainSoon()).findByRole("list", { name: "Entries" });
-    await waitFor(() => expect(within(list).getAllByRole("listitem", { name: "Regular" })).toHaveLength(20));
+    await screen.findByRole("region", { name: "Done" });
+    await waitFor(() => expect(section("Done").getAllByRole("listitem")).toHaveLength(20));
 
-    fireEvent.click(main().getByRole("button", { name: "Show more" }));
-    await waitFor(() =>
-      expect(within(main().getByRole("list", { name: "Entries" })).getAllByRole("listitem", { name: "Regular" })).toHaveLength(21),
-    );
+    fireEvent.click(section("Done").getByRole("button", { name: "Show more" }));
+    await waitFor(() => expect(section("Done").getAllByRole("listitem")).toHaveLength(21));
     expect(main().queryByRole("button", { name: "Show more" })).toBeNull();
   });
 
   test("links each row to its detail and offers Record entry", async () => {
-    const { seeded } = await renderAt(({ c2026 }: World) => `/c/${c2026}/entries`, { as: MEMBER, seed: seedEntries });
-    const list = await (await mainSoon()).findByRole("list", { name: "Entries" });
-
-    const [first] = within(list).getAllByRole("listitem", { name: /Regular|Urban Sports/ });
-    expect(within(first!).getByRole("link", { name: "Regular" }).getAttribute("href")).toBe(
-      `/c/${seeded.c2026}/entries/${seeded.withSam}`,
+    const { seeded } = await renderAt(({ c2026 }: World) => `/c/${c2026}/entries`, {
+      as: MEMBER,
+      seed: seedEntries,
+    });
+    await screen.findByRole("region", { name: "Waiting for review" });
+    expect(
+      section("Waiting for review")
+        .getByRole("link", { name: "Urban Sports" })
+        .getAttribute("href"),
+    ).toBe(`/c/${seeded.c2026}/entries/${seeded.solo}`);
+    expect(main().getByRole("link", { name: "Record entry" }).getAttribute("href")).toBe(
+      `/c/${seeded.c2026}/entries/new`,
     );
-    expect(main().getByRole("link", { name: "Record entry" }).getAttribute("href")).toBe(`/c/${seeded.c2026}/entries/new`);
   });
 });
 
@@ -239,17 +302,31 @@ describe("Record Entry", () => {
     fireEvent.change(main().getByLabelText("When it happened"), { target: { value: local } });
   }
 
+  test("is a page form: What, When, Who and Proof, then Record entry and Cancel", async () => {
+    const { seeded } = await openForm();
+
+    expectPageForm({
+      title: "Record entry · Urban Legends 2026 · Urban Legends",
+      sections: ["What", "When", "Who", "Proof"],
+      submit: "Record entry",
+      cancel: `/c/${seeded.c2026}/entries`,
+    });
+  });
+
   test("records a solo Entry and opens it", async () => {
     const { router, seeded, t } = await openForm();
     expect(main().getByText("Times in Europe/Lisbon")).toBeTruthy();
     // The viewer is always on the roster, first, and can't be taken off.
-    const you = main().getByRole("checkbox", { name: "Alpha Lead (you)" }) as HTMLInputElement;
-    expect(you.checked).toBe(true);
-    expect(you.disabled).toBe(true);
+    const you = main().getByRole("checkbox", { name: "Alpha Lead (you)" });
+    expect(checkedOf(you)).toBe(true);
+    expect(you.getAttribute("aria-disabled")).toBe("true");
+    expect(descriptionOf(you)).toBe("You record this Entry, so you take part in it.");
 
-    fireEvent.change(main().getByLabelText("Tier"), { target: { value: "urbanSports" } });
+    await chooseOption(main().getByRole("combobox", { name: "Tier" }), "Urban Sports");
     fillWhen("2026-03-12T10:00");
-    fireEvent.change(main().getByLabelText("Description (optional)"), { target: { value: "River loop" } });
+    fireEvent.change(main().getByLabelText("Description (optional)"), {
+      target: { value: "River loop" },
+    });
     pick(main().getByLabelText("Your evidence"), [image("run.jpg")]);
     expect(await main().findByRole("img", { name: "run.jpg" })).toBeTruthy();
     fireEvent.click(main().getByRole("button", { name: "Record entry" }));
@@ -266,7 +343,9 @@ describe("Record Entry", () => {
       status: "pending",
       createdBy: seeded.captainId,
     });
-    await waitFor(() => expect(router.state.location.pathname).toBe(`/c/${seeded.c2026}/entries/${entry!._id}`));
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(`/c/${seeded.c2026}/entries/${entry!._id}`),
+    );
     expect(await main().findByText("Pending review")).toBeTruthy();
   });
 
@@ -274,10 +353,17 @@ describe("Record Entry", () => {
     const { router, seeded, t } = await openForm();
     fillWhen("2026-03-12T10:00");
     fireEvent.click(main().getByRole("checkbox", { name: "Sam" }));
-    pick(main().getByLabelText("Your evidence"), [image("a.png", "image/png"), image("b.webp", "image/webp")]);
+    pick(main().getByLabelText("Your evidence"), [
+      image("a.png", "image/png"),
+      image("b.webp", "image/webp"),
+    ]);
     fireEvent.click(main().getByRole("button", { name: "Record entry" }));
 
-    await waitFor(() => expect(router.state.location.pathname).toMatch(new RegExp(`/c/${seeded.c2026}/entries/[^/]+$`)));
+    await waitFor(() =>
+      expect(router.state.location.pathname).toMatch(
+        new RegExp(`/c/${seeded.c2026}/entries/[^/]+$`),
+      ),
+    );
     expect(await main().findByText("Incomplete")).toBeTruthy();
     const [entry] = await entriesOf(t, seeded.alpha);
     expect(entry!.status).toBe("incomplete");
@@ -299,7 +385,9 @@ describe("Record Entry", () => {
     fireEvent.click(main().getByRole("button", { name: "Record entry" }));
 
     expect(
-      await main().findByText("Alpha Lead already has 1 entry on Mar 10 (limit: 1 per person per day)."),
+      await main().findByText(
+        "Alpha Lead already has 1 entry on Mar 10 (limit: 1 per person per day).",
+      ),
     ).toBeTruthy();
     expect(mutation).toHaveBeenCalled();
     expect(router.state.location.pathname).toBe(`/c/${seeded.c2026}/entries/new`);
@@ -308,7 +396,9 @@ describe("Record Entry", () => {
   test("checks the images on the client: a refused type, and too few", async () => {
     const { mutation } = await openForm();
     pick(main().getByLabelText("Your evidence"), [image("notes.gif", "image/gif")]);
-    expect(await main().findByText("notes.gif isn't a JPEG, PNG or WebP image of up to 10 MB.")).toBeTruthy();
+    expect((await main().findByRole("alert")).textContent).toBe(
+      "notes.gif isn't a JPEG, PNG or WebP image of up to 10 MB.",
+    );
     expect(main().queryByRole("img", { name: "notes.gif" })).toBeNull();
 
     fireEvent.click(main().getByRole("button", { name: "Record entry" }));
@@ -338,22 +428,45 @@ describe("Record Entry", () => {
 });
 
 describe("the Entry detail", () => {
-  test("a member sees the roster, statuses and Evidence, and opens an image in the viewer", async () => {
-    await renderAt(({ c2026, withSam }: World & { withSam: Id<"entries"> }) => `/c/${c2026}/entries/${withSam}`, {
-      as: MEMBER,
-      seed: seedEntries,
-    });
+  test("a member reads the header, Details, Roster, Evidence and History in one column", async () => {
+    await renderAt(
+      ({ c2026, withSam }: World & { withSam: Id<"entries"> }) => `/c/${c2026}/entries/${withSam}`,
+      {
+        as: MEMBER,
+        seed: seedEntries,
+      },
+    );
 
-    expect(await mainHeading("Regular")).toBeTruthy();
-    expect(main().getByText("Incomplete")).toBeTruthy();
-    expect(main().getByText("Mar 12, 2026, 10:00 AM")).toBeTruthy();
+    const heading = await mainHeading("Regular");
+    await waitFor(() => expect(document.title).toMatch(/^Regular · .+ · Urban Legends$/));
+    expect(main().getByRole("link", { name: "Entries" })).toBeTruthy();
+    const header = heading.closest("header")!;
+    expect(within(header).getByText("Incomplete")).toBeTruthy();
+    expect(header.textContent).toContain("Alpha · Mar 12, 2026, 10:00 AM");
+    // The one primary action: the viewer's own part.
+    expect(within(header).getByRole("button", { name: "Fulfil" })).toBeTruthy();
+
+    const sections = main()
+      .getAllByRole("heading", { level: 2 })
+      .map((h) => h.textContent);
+    expect(sections).toEqual(["Details", "Roster", "Evidence", "History"]);
+    const details = within(main().getByRole("region", { name: "Details" }));
+    expect(details.getByText("Recorded by")).toBeTruthy();
+    expect(details.getByText("Alpha Lead")).toBeTruthy();
+
     const [lead, sam] = rosterRows();
     expect(within(lead!).getByText("Alpha Lead")).toBeTruthy();
-    expect(within(lead!).getByText("Fulfilled")).toBeTruthy();
+    expect(within(lead!).getByText(/^Fulfilled /)).toBeTruthy();
     expect(within(sam!).getByText("Sam")).toBeTruthy();
-    expect(within(sam!).getByText("Waiting")).toBeTruthy();
+    expect(within(sam!).getByText("Waiting for their part")).toBeTruthy();
 
-    fireEvent.click(await within(lead!).findByRole("button", { name: "Evidence 1 from Alpha Lead" }));
+    // Evidence sits in its own section, each item captioned with its owner.
+    const evidence = within(main().getByRole("region", { name: "Evidence" }));
+    expect(evidence.getByText("Alpha Lead")).toBeTruthy();
+    const history = within(main().getByRole("region", { name: "History" }));
+    expect(history.getByText("Alpha Lead recorded this Entry")).toBeTruthy();
+
+    fireEvent.click(await evidence.findByRole("button", { name: "Evidence 1 from Alpha Lead" }));
     const viewer = await screen.findByRole("dialog", { name: "Evidence from Alpha Lead" });
     expect(within(viewer).getByRole("img", { name: "Evidence 1 from Alpha Lead" })).toBeTruthy();
   });
@@ -394,9 +507,13 @@ describe("the Entry detail", () => {
     fireEvent.click(dialog.getByRole("button", { name: "Submit evidence" }));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    const lead = within(rosterRows()[0]!);
-    await waitFor(() => expect(lead.getAllByRole("button", { name: /^Evidence \d from Alpha Lead$/ })).toHaveLength(2));
-    expect(lead.getByText("Fulfilled")).toBeTruthy();
+    const evidence = within(main().getByRole("region", { name: "Evidence" }));
+    await waitFor(() =>
+      expect(
+        evidence.getAllByRole("button", { name: /^Evidence \d from Alpha Lead$/ }),
+      ).toHaveLength(2),
+    );
+    expect(within(rosterRows()[0]!).getByText(/^Fulfilled /)).toBeTruthy();
     // Alpha Lead recorded two Entries with one image each; the solo one's image is replaced by two.
     expect(await evidenceBy(t, seeded.captainId)).toHaveLength(3);
     const entry = await t.run((ctx) => ctx.db.get("entries", seeded.solo));
@@ -404,14 +521,17 @@ describe("the Entry detail", () => {
   });
 
   test("a Reviewer with no Team reads it with its Evidence, and nothing to fulfil", async () => {
-    await renderAt(({ c2026, withSam }: World & { withSam: Id<"entries"> }) => `/c/${c2026}/entries/${withSam}`, {
-      as: "user_reviewer",
-      seed: async (t) => {
-        const seeded = await seedEntries(t);
-        await seedReviewer(t, seeded.c2026);
-        return seeded;
+    await renderAt(
+      ({ c2026, withSam }: World & { withSam: Id<"entries"> }) => `/c/${c2026}/entries/${withSam}`,
+      {
+        as: "user_reviewer",
+        seed: async (t) => {
+          const seeded = await seedEntries(t);
+          await seedReviewer(t, seeded.c2026);
+          return seeded;
+        },
       },
-    });
+    );
 
     expect(await mainHeading("Regular")).toBeTruthy();
     expect(await main().findByRole("button", { name: "Evidence 1 from Alpha Lead" })).toBeTruthy();
@@ -420,23 +540,30 @@ describe("the Entry detail", () => {
   });
 
   test("a signed-in stranger reads an approved Entry without its Evidence", async () => {
-    await renderAt(({ c2026, approved }: World & { approved: Id<"entries"> }) => `/c/${c2026}/entries/${approved}`, {
-      as: STRANGER,
-      seed: seedApproved,
-    });
+    await renderAt(
+      ({ c2026, approved }: World & { approved: Id<"entries"> }) =>
+        `/c/${c2026}/entries/${approved}`,
+      {
+        as: STRANGER,
+        seed: seedApproved,
+      },
+    );
 
-    expect(await mainHeading("Regular")).toBeTruthy();
-    expect(main().getByText("Approved")).toBeTruthy();
+    const heading = await mainHeading("Regular");
+    expect(within(heading.closest("header")!).getByText("Approved")).toBeTruthy();
     expect(main().getByText("Sunrise 5k along the river.")).toBeTruthy();
     expect(rosterRows().length).toBeGreaterThan(0);
     expect(main().queryByRole("button", { name: /^Evidence / })).toBeNull();
   });
 
   test("a stranger on an open Entry gets not-found", async () => {
-    await renderAt(({ c2026, solo }: World & { solo: Id<"entries"> }) => `/c/${c2026}/entries/${solo}`, {
-      as: STRANGER,
-      seed: seedEntries,
-    });
+    await renderAt(
+      ({ c2026, solo }: World & { solo: Id<"entries"> }) => `/c/${c2026}/entries/${solo}`,
+      {
+        as: STRANGER,
+        seed: seedEntries,
+      },
+    );
 
     expect(await screen.findByRole("heading", { name: "Page not found" })).toBeTruthy();
   });

@@ -1,19 +1,21 @@
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
-import { refusalCode, refusalMessage } from "@urban-legends/domain";
+import { refusalCode, refusalMessage, statusBadge } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { Link, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
-import { ActionButton } from "../../../components/ActionButton";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useRef, useState } from "react";
+import type { View } from "react-native";
+import { formatInstant } from "../../../competition/format";
+import { Badge } from "../../../components/Badge";
+import { Button, ButtonLink } from "../../../components/Button";
 import { ConfirmSheet } from "../../../components/ConfirmSheet";
-import { LinkButton } from "../../../components/LinkButton";
-import { LoadingView } from "../../../components/LoadingView";
-import { EvidenceStrip } from "../../../entries/EvidenceThumbnail";
-import { ENTRY_STATUS_LABEL } from "../../../entries/EntryParts";
-import { CLAIM_STATUS_LABEL } from "../../../missions/MissionParts";
+import { DetailScreen, DetailsSection, History, Section } from "../../../components/DetailScreen";
+import { ListRow, RowList } from "../../../components/ListRow";
+import { Loading } from "../../../components/Loading";
+import { TextLink } from "../../../components/TextLink";
+import { EvidenceGrid } from "../../../entries/EvidenceThumbnail";
 
 type Claim = FunctionReturnType<typeof api.missionClaims.get>;
 
@@ -21,58 +23,45 @@ type Claim = FunctionReturnType<typeof api.missionClaims.get>;
 // Team's members and its reviewers read it at any status, any signed-in User
 // once approved. Anyone else gets notFound, which useQuery throws to the (app)
 // ErrorBoundary. Evidence ids come only with viewEvidence, so a stranger sees
-// no thumbnails. No review actions on mobile.
+// no Evidence. No review actions on mobile.
 export default function MissionClaim() {
   const { claimId } = useLocalSearchParams<{ claimId: string }>();
   const claim = useQuery(api.missionClaims.get, { claimId: claimId as Id<"missionClaims"> });
 
-  if (claim === undefined) return <LoadingView />;
+  if (claim === undefined) return <Loading />;
   return (
-    <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-6 p-6">
-      <ClaimHeader claim={claim} />
-      <ClaimNotes claim={claim} />
-      <ClaimActions claim={claim} />
+    <DetailScreen
+      title={claim.missionTitle}
+      badge={<Badge {...statusBadge("claim", claim.status)} />}
+      meta={claim.initiator === "reviewer" ? m["missionClaim.recordedByReviewer"]() : undefined}
+      footer={editAction(claim)}
+    >
+      <MissionLink claim={claim} />
+      <DetailsSection
+        facts={[
+          [m["missionClaim.noteFact"](), claim.note],
+          [m["entry.reason"](), claim.rejectionReason],
+        ]}
+      />
       <LinkedEntries entries={claim.linkedEntries} />
       <ClaimEvidence evidence={claim.evidence} />
-    </ScrollView>
+      <History rows={claimHistory(claim)} />
+      <WithdrawAction claim={claim} />
+    </DetailScreen>
   );
 }
 
-function ClaimHeader({ claim }: { claim: Claim }) {
+// The title is the heading; the way to its Mission is a separate link, never
+// a heading inside a link (docs/design/accessibility-mobile.md#roles-and-labels).
+function MissionLink({ claim }: { claim: Claim }) {
+  const router = useRouter();
   return (
-    <View className="gap-1">
-      <View className="flex-row items-start justify-between gap-3">
-        <Link href={{ pathname: "/missions/[missionId]", params: { missionId: claim.missionId } }} asChild>
-          <Pressable
-            accessibilityRole="link"
-            accessibilityLabel={m["missionClaim.openMission"]({ title: claim.missionTitle })}
-            className="flex-1"
-          >
-            <Text accessibilityRole="header" className="font-heading text-2xl font-semibold text-foreground">
-              {claim.missionTitle}
-            </Text>
-          </Pressable>
-        </Link>
-        <Text className="font-sans font-medium text-foreground">{CLAIM_STATUS_LABEL[claim.status]()}</Text>
-      </View>
-      {claim.initiator === "reviewer" && (
-        <Text className="font-sans text-sm text-muted-foreground">{m["missionClaim.recordedByReviewer"]()}</Text>
-      )}
-    </View>
-  );
-}
-
-// Why the claim was rejected, if it was, and the Team's note.
-function ClaimNotes({ claim }: { claim: Claim }) {
-  return (
-    <>
-      {claim.rejectionReason !== undefined && (
-        <Text className="font-sans text-destructive">
-          {m["entry.rejectionReason"]({ reason: claim.rejectionReason })}
-        </Text>
-      )}
-      {claim.note !== undefined && <Text className="font-sans text-foreground">{claim.note}</Text>}
-    </>
+    <TextLink
+      label={m["missionClaim.openMission"]({ title: claim.missionTitle })}
+      onPress={() =>
+        router.push({ pathname: "/missions/[missionId]", params: { missionId: claim.missionId } })
+      }
+    />
   );
 }
 
@@ -80,23 +69,22 @@ function LinkedEntries({ entries }: { entries: Claim["linkedEntries"] }) {
   if (entries.length === 0) return null;
 
   return (
-    <View className="gap-3">
-      <Text accessibilityRole="header" className="font-heading text-lg font-semibold text-foreground">
-        {m["missionClaim.linkedEntries"]()}
-      </Text>
-      {entries.map((entry) => (
-        <Link key={entry.entryId} href={{ pathname: "/entries/[entryId]", params: { entryId: entry.entryId } }} asChild>
-          <Pressable
-            testID={`linked-${entry.entryId}`}
-            accessibilityRole="link"
-            className="flex-row items-center justify-between gap-3 rounded-lg border border-border bg-card p-4"
-          >
-            <Text className="flex-1 font-sans font-medium text-card-foreground">{entry.tierLabel}</Text>
-            <Text className="font-sans text-sm text-card-foreground">{ENTRY_STATUS_LABEL[entry.status]()}</Text>
-          </Pressable>
-        </Link>
-      ))}
-    </View>
+    <Section title={m["missionClaim.linkedEntries"]()}>
+      <RowList>
+        {entries.map((entry) => {
+          const status = statusBadge("entry", entry.status);
+          return (
+            <ListRow
+              key={entry.entryId}
+              href={{ pathname: "/entries/[entryId]", params: { entryId: entry.entryId } }}
+              label={m["detail.fact"]({ label: entry.tierLabel, value: status.label })}
+              title={entry.tierLabel}
+              trailing={<Badge {...status} />}
+            />
+          );
+        })}
+      </RowList>
+    </Section>
   );
 }
 
@@ -104,44 +92,73 @@ function ClaimEvidence({ evidence }: { evidence: Claim["evidence"] }) {
   if (evidence === undefined || evidence.length === 0) return null;
 
   return (
-    <View className="gap-3">
-      <Text accessibilityRole="header" className="font-heading text-lg font-semibold text-foreground">
-        {m["entry.evidence"]()}
-      </Text>
-      <EvidenceStrip evidenceIds={evidence.map(({ evidenceId }) => evidenceId)} />
-    </View>
+    <Section title={m["entry.evidence"]()}>
+      <EvidenceGrid
+        items={evidence.map(({ evidenceId }, index) => ({
+          evidenceId,
+          label: m["missionClaim.evidenceItem"]({ index: index + 1 }),
+        }))}
+      />
+    </Section>
+  );
+}
+
+function claimHistory(claim: Claim) {
+  const rows: Array<{ at: string; text: string }> = [
+    { at: formatInstant(claim.createdAt, claim.timezone), text: m["missionClaim.claimed"]() },
+  ];
+  if (claim.reviewedAt !== undefined)
+    rows.push({
+      at: formatInstant(claim.reviewedAt, claim.timezone),
+      text: m["detail.reviewed"]({ status: statusBadge("claim", claim.status).label }),
+    });
+  return rows;
+}
+
+// The one primary action, pinned: Edit claim for the creator or Captain on a
+// pending claim (`canEdit`, which already needs an `active` Competition).
+function editAction(claim: Claim) {
+  if (!claim.canEdit) return undefined;
+  return (
+    <ButtonLink
+      href={{ pathname: "/claims/[claimId]/edit", params: { claimId: claim.claimId } }}
+      label={m["missionClaim.edit"]()}
+      variant="default"
+    />
   );
 }
 
 // A claim reviewed or withdrawn since the screen loaded is `invalidTransition`.
 function withdrawRefusal(error: unknown): string {
-  return refusalCode(error) === "invalidTransition" ? m["missionClaim.changedMeanwhile"]() : refusalMessage(error);
+  return refusalCode(error) === "invalidTransition"
+    ? m["missionClaim.changedMeanwhile"]()
+    : refusalMessage(error);
 }
 
 /**
- * Edit (opening Edit claim) and Withdraw for the creator or Captain on a
- * pending claim (`canEdit`, `canWithdraw`, which already need an `active`
- * Competition). The open sheet stays up when the claim moves on underneath it,
- * so its write is refused inline. The claim stays
- * readable once withdrawn, so the screen stays and shows its new status.
+ * Withdraw for the creator or Captain on a pending claim. The open sheet stays
+ * up when the claim moves on underneath it, so its write is refused inline.
+ * The claim stays readable once withdrawn, so the screen stays and shows its
+ * new status.
  */
-function ClaimActions({ claim }: { claim: Claim }) {
+function WithdrawAction({ claim }: { claim: Claim }) {
   const withdraw = useMutation(api.missionClaims.withdraw);
   const [confirming, setConfirming] = useState(false);
+  const opener = useRef<View>(null);
 
   return (
     <>
-      {claim.canEdit && (
-        <LinkButton
-          href={{ pathname: "/claims/[claimId]/edit", params: { claimId: claim.claimId } }}
-          label={m["missionClaim.edit"]()}
-        />
-      )}
       {claim.canWithdraw && (
-        <ActionButton label={m["missionClaim.withdraw"]()} variant="outline" onPress={() => setConfirming(true)} />
+        <Button
+          label={m["missionClaim.withdraw"]()}
+          variant="destructive-outline"
+          ref={opener}
+          onPress={() => setConfirming(true)}
+        />
       )}
       {confirming && (
         <ConfirmSheet
+          trigger={opener}
           title={m["missionClaim.withdrawTitle"]()}
           body={m["missionClaim.withdrawBody"]()}
           confirmLabel={m["missionClaim.withdraw"]()}

@@ -3,10 +3,20 @@ import { describe, expect, jest, test } from "@jest/globals";
 import type { Id } from "@urban-legends/backend/dataModel";
 import type { TestBackend } from "@urban-legends/backend/testing";
 import { router } from "expo-router";
-import { act, fireEvent, waitFor } from "expo-router/testing-library";
-import { Linking } from "react-native";
+import { act, fireEvent, waitFor, within } from "expo-router/testing-library";
+import { Linking, Modal } from "react-native";
+import { expectTarget } from "./a11y";
 import { renderAt } from "./renderAt";
-import { grantAdmin, grantReviewer, remember, seedSeason, seedUser } from "./seed";
+import {
+  grantAdmin,
+  grantReviewer,
+  remember,
+  seedNotifications,
+  seedSeason,
+  seedUser,
+  userIdOf,
+} from "./seed";
+import { findTab, queryTab, tabLabels } from "./shell";
 
 // Seeds 2026 before 2025, so listForViewer (newest first) lists 2025 first.
 async function seedBoth(t: TestBackend, status: "active" | "registration" = "active") {
@@ -15,8 +25,8 @@ async function seedBoth(t: TestBackend, status: "active" | "registration" = "act
   return { y2026, y2025 };
 }
 
-const homeHeader = (screen: Awaited<ReturnType<typeof renderAt>>["screen"], name: string) =>
-  screen.findByRole("header", { name });
+const homeHeading = (screen: Awaited<ReturnType<typeof renderAt>>["screen"], name: string) =>
+  screen.findByRole("heading", { name });
 
 test("Home opens on the remembered Competition while it is still visible", async () => {
   const { screen } = await renderAt("/", {
@@ -27,13 +37,13 @@ test("Home opens on the remembered Competition while it is still visible", async
     },
   });
 
-  expect(await homeHeader(screen, "Urban Legends 2025")).toBeTruthy();
+  expect(await homeHeading(screen, "Urban Legends 2025")).toBeTruthy();
 });
 
 test("with nothing remembered, Home opens on the Competition the User plays in, though another is listed first", async () => {
   const { screen } = await renderAt("/", { as: "user_2026_member", seed: (t) => seedBoth(t) });
 
-  expect(await homeHeader(screen, "Urban Legends 2026")).toBeTruthy();
+  expect(await homeHeading(screen, "Urban Legends 2026")).toBeTruthy();
 });
 
 test("a Spectator opens on the Registration that opened most recently", async () => {
@@ -45,46 +55,45 @@ test("a Spectator opens on the Registration that opened most recently", async ()
     },
   });
 
-  expect(await homeHeader(screen, "Urban Legends 2026")).toBeTruthy();
+  expect(await homeHeading(screen, "Urban Legends 2026")).toBeTruthy();
 });
 
 test.each([
   ["every visible Competition has ended", (t: TestBackend) => seedSeason(t, "2026", "ended")],
   ["there are no Competitions", async () => {}],
-])("with no Competition open (%s), the User sees No competition open and no tabs", async (_, seedCompetitions) => {
-  const { screen } = await renderAt("/", {
-    as: "user_2026_member",
-    seed: async (t) => {
-      await seedCompetitions(t);
-      // The fixture's own member, or a plain User when nothing was seeded.
-      if ((await t.run((ctx) => ctx.db.query("users").collect())).length === 0) await seedUser(t, "user_2026_member");
-    },
-  });
+])(
+  "with no Competition open (%s), the User sees No competition open and no tabs",
+  async (_, seedCompetitions) => {
+    const { screen } = await renderAt("/", {
+      as: "user_2026_member",
+      seed: async (t) => {
+        await seedCompetitions(t);
+        // The fixture's own member, or a plain User when nothing was seeded.
+        if ((await t.run((ctx) => ctx.db.query("users").collect())).length === 0)
+          await seedUser(t, "user_2026_member");
+      },
+    });
 
-  expect(await screen.findByRole("header", { name: "No competition open" })).toBeTruthy();
-  expect(screen.queryByTestId("tab-home")).toBeNull();
+    expect(await screen.findByRole("heading", { name: "No competition open" })).toBeTruthy();
+    expect(queryTab(screen, "Home")).toBeNull();
 
-  fireEvent.press(screen.getByRole("link", { name: "Switch competition" }));
-  await waitFor(() => expect(screen.getPathname()).toBe("/switch-competition"));
-});
+    fireEvent.press(screen.getByRole("link", { name: "Switch competition" }));
+    await waitFor(() => expect(screen.getPathname()).toBe("/switch-competition"));
+  },
+);
 
 test("No competition open links to Profile", async () => {
-  const { screen } = await renderAt("/", { as: "user_fresh", seed: (t) => seedUser(t, "user_fresh") });
+  const { screen } = await renderAt("/", {
+    as: "user_fresh",
+    seed: (t) => seedUser(t, "user_fresh"),
+  });
 
   fireEvent.press(await screen.findByRole("link", { name: "Profile" }));
   await waitFor(() => expect(screen.getPathname()).toBe("/profile"));
 });
 
-const PLAYER_TABS = ["tab-home", "tab-entries", "tab-missions", "tab-team", "tab-standings"];
-const SPECTATOR_TABS = ["tab-home", "tab-missions", "tab-teams", "tab-standings"];
-const ALL_TABS = ["tab-home", "tab-entries", "tab-missions", "tab-team", "tab-teams", "tab-standings"];
-
-function expectTabs(screen: Awaited<ReturnType<typeof renderAt>>["screen"], shown: string[]) {
-  for (const testID of ALL_TABS) {
-    if (shown.includes(testID)) expect(screen.queryByTestId(testID)).not.toBeNull();
-    else expect(screen.queryByTestId(testID)).toBeNull();
-  }
-}
+const PLAYER_TABS = ["Home", "Entries", "Missions", "My Team", "Standings"];
+const SPECTATOR_TABS = ["Home", "Missions", "Teams", "Standings"];
 
 test("a Spectator gets Teams but not Entries or My Team", async () => {
   const { screen } = await renderAt("/", {
@@ -95,15 +104,18 @@ test("a Spectator gets Teams but not Entries or My Team", async () => {
     },
   });
 
-  await waitFor(() => expect(screen.queryByTestId("tab-teams")).not.toBeNull());
-  expectTabs(screen, SPECTATOR_TABS);
+  await findTab(screen, "Teams");
+  expect(tabLabels(screen)).toEqual(SPECTATOR_TABS);
 });
 
 test("a Player gets Entries and My Team but not Teams", async () => {
-  const { screen } = await renderAt("/", { as: "user_2026_member", seed: (t) => seedSeason(t, "2026") });
+  const { screen } = await renderAt("/", {
+    as: "user_2026_member",
+    seed: (t) => seedSeason(t, "2026"),
+  });
 
-  await waitFor(() => expect(screen.queryByTestId("tab-entries")).not.toBeNull());
-  expectTabs(screen, PLAYER_TABS);
+  await findTab(screen, "Entries");
+  expect(tabLabels(screen)).toEqual(PLAYER_TABS);
 });
 
 test("joining a Team reveals the player tabs without leaving the current tab", async () => {
@@ -117,9 +129,9 @@ test("joining a Team reveals the player tabs without leaving the current tab", a
     },
   });
 
-  fireEvent.press(await screen.findByTestId("tab-standings"));
+  fireEvent.press(await findTab(screen, "Standings"));
   await waitFor(() => expect(screen.getPathname()).toBe("/standings"));
-  expectTabs(screen, SPECTATOR_TABS);
+  expect(tabLabels(screen)).toEqual(SPECTATOR_TABS);
 
   await act(() =>
     t.run(async (ctx) => {
@@ -139,8 +151,8 @@ test("joining a Team reveals the player tabs without leaving the current tab", a
     }),
   );
 
-  await waitFor(() => expect(screen.queryByTestId("tab-entries")).not.toBeNull());
-  expectTabs(screen, PLAYER_TABS);
+  await findTab(screen, "Entries");
+  expect(tabLabels(screen)).toEqual(PLAYER_TABS);
   expect(screen.getPathname()).toBe("/standings");
 });
 
@@ -153,17 +165,17 @@ test("switching Competition from Profile resets the shell to the new Competition
     },
   });
 
-  expect(await homeHeader(screen, "Urban Legends 2026")).toBeTruthy();
-  fireEvent.press(screen.getByTestId("tab-standings"));
+  expect(await homeHeading(screen, "Urban Legends 2026")).toBeTruthy();
+  fireEvent.press(await findTab(screen, "Standings"));
   await waitFor(() => expect(screen.getPathname()).toBe("/standings"));
 
   fireEvent.press(screen.getByRole("link", { name: "Profile" }));
   await waitFor(() => expect(screen.getPathname()).toBe("/profile"));
   fireEvent.press(await screen.findByRole("link", { name: "Switch competition" }));
   await waitFor(() => expect(screen.getPathname()).toBe("/switch-competition"));
-  fireEvent.press(await screen.findByRole("button", { name: /^Urban Legends 2025/ }));
+  fireEvent.press(await screen.findByRole("link", { name: /^Urban Legends 2025,/ }));
 
-  expect(await homeHeader(screen, "Urban Legends 2025")).toBeTruthy();
+  expect(await homeHeading(screen, "Urban Legends 2025")).toBeTruthy();
   expect(screen.getPathname()).toBe("/");
   expect(router.canGoBack()).toBe(false);
   expect(await AsyncStorage.getItem("selectedCompetition")).toBe(y2025);
@@ -191,11 +203,11 @@ test.each([
       await waitFor(() => expect(screen.getPathname()).toBe("/profile"));
     }
     fireEvent.press(await screen.findByRole("link", { name: "Switch competition" }));
-    fireEvent.press(await screen.findByRole("button", { name: new RegExp(`^${name}`) }));
+    fireEvent.press(await screen.findByRole("link", { name: new RegExp(`^${name},`) }));
 
-    expect(await homeHeader(screen, name)).toBeTruthy();
+    expect(await homeHeading(screen, name)).toBeTruthy();
     expect(screen.getPathname()).toBe("/");
-    expect(screen.getByTestId("tab-home")).toBeTruthy();
+    expect(await findTab(screen, "Home")).toBeTruthy();
     // Back from Home leaves the app rather than returning to Profile or the list.
     expect(router.canGoBack()).toBe(false);
   },
@@ -210,9 +222,9 @@ test("opened straight at Switch competition with nothing open, picking a Competi
     },
   });
 
-  fireEvent.press(await screen.findByRole("button", { name: /^Urban Legends 2025/ }));
+  fireEvent.press(await screen.findByRole("link", { name: /^Urban Legends 2025,/ }));
 
-  expect(await homeHeader(screen, "Urban Legends 2025")).toBeTruthy();
+  expect(await homeHeading(screen, "Urban Legends 2025")).toBeTruthy();
   expect(screen.getPathname()).toBe("/");
   expect(router.canGoBack()).toBe(false);
 });
@@ -227,9 +239,30 @@ test("Switch competition never lists a draft, even to its manager", async () => 
   });
 
   fireEvent.press(await screen.findByRole("link", { name: "Switch competition" }));
-  expect(await screen.findByRole("header", { name: "Past" })).toBeTruthy();
-  expect(screen.getByRole("button", { name: /^Urban Legends 2025/ })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Past" })).toBeTruthy();
+  expect(screen.getByRole("link", { name: /^Urban Legends 2025,/ })).toBeTruthy();
   expect(screen.queryByText("Urban Legends 2026")).toBeNull();
+});
+
+test("Switch competition lists open Competitions, then ended ones under Past, the current one marked", async () => {
+  const { screen } = await renderAt("/switch-competition", {
+    as: "user_2026_member",
+    seed: async (t) => {
+      await seedSeason(t, "2026", "active");
+      await seedSeason(t, "2025", "ended");
+    },
+  });
+
+  const current = await screen.findByRole("link", { name: /^Urban Legends 2026,/ });
+  expect(current.props.accessibilityLabel).toBe("Urban Legends 2026, Active, Current");
+  expect(current.props.accessibilityState).toMatchObject({ selected: true });
+  expect(within(current).getByText("Current")).toBeTruthy();
+  expectTarget(current);
+
+  const past = screen.getByRole("link", { name: /^Urban Legends 2025,/ });
+  expect(past.props.accessibilityLabel).toBe("Urban Legends 2025, Ended");
+  expect(past.props.accessibilityState?.selected).toBeFalsy();
+  expect(screen.getByRole("heading", { name: "Past" })).toBeTruthy();
 });
 
 describe("the role-holder line", () => {
@@ -259,10 +292,13 @@ describe("the role-holder line", () => {
   });
 
   test("is absent for a Player", async () => {
-    const { screen } = await renderAt("/", { as: "user_2026_member", seed: (t) => seedSeason(t, "2026") });
+    const { screen } = await renderAt("/", {
+      as: "user_2026_member",
+      seed: (t) => seedSeason(t, "2026"),
+    });
 
-    expect(await homeHeader(screen, "Urban Legends 2026")).toBeTruthy();
-    await waitFor(() => expect(screen.queryByTestId("tab-entries")).not.toBeNull());
+    expect(await homeHeading(screen, "Urban Legends 2026")).toBeTruthy();
+    await findTab(screen, "Entries");
     expect(screen.queryByText("Open on the web")).toBeNull();
   });
 });
@@ -286,14 +322,160 @@ describe("every tab's header", () => {
   ];
 
   test.each(
-    TABS.flatMap(([url, as, seed]): [url: string, label: string, target: string, as: string, seed: Seed][] => [
-      [url, "Inbox", "/inbox", as, seed],
-      [url, "Profile", "/profile", as, seed],
-    ]),
+    TABS.flatMap(
+      ([url, as, seed]): [url: string, label: string, target: string, as: string, seed: Seed][] => [
+        [url, "Inbox", "/inbox", as, seed],
+        [url, "Profile", "/profile", as, seed],
+      ],
+    ),
   )("on %s has a %s link to %s", async (url, label, target, as, seed) => {
     const { screen } = await renderAt(url, { as, seed });
 
     fireEvent.press(await screen.findByRole("link", { name: label }));
     await waitFor(() => expect(screen.getPathname()).toBe(target));
+  });
+});
+
+describe("the tab bar", () => {
+  const player = { as: "user_2026_member", seed: (t: TestBackend) => seedSeason(t, "2026") };
+
+  test("names each tab with its position and marks the current one selected", async () => {
+    const { screen } = await renderAt("/standings", player);
+
+    const standings = await findTab(screen, "Standings");
+    expect(standings.props.accessibilityLabel).toBe("Standings, tab, 5 of 5");
+    expect(standings.props.accessibilityState).toMatchObject({ selected: true });
+    expect((await findTab(screen, "Home")).props.accessibilityState?.selected).toBeFalsy();
+  });
+
+  test("marks the active tab by weight and an indicator, not colour alone", async () => {
+    const { screen } = await renderAt("/", player);
+
+    const label = (tab: string) =>
+      within(screen.getByRole("button", { name: new RegExp(`^${tab}, tab`) })).getByText(tab);
+    await findTab(screen, "Home");
+    expect(label("Home").props.className).toMatch(/\bfont-semibold\b/);
+    expect(label("Home").props.className).toMatch(/\btext-primary\b/);
+    expect(label("Standings").props.className).toMatch(/\bfont-regular\b/);
+    expect(label("Standings").props.className).toMatch(/\btext-muted-foreground\b/);
+    expect(
+      screen
+        .getByLabelText("Home, tab, 1 of 5")
+        .findAll((node) => String(node.props.className ?? "").includes("bg-primary")).length,
+    ).toBeGreaterThan(0);
+  });
+
+  test("labels wrap rather than truncate, cap their scale and have a 48pt target with the Large Content Viewer", async () => {
+    const { screen } = await renderAt("/", player);
+
+    for (const name of PLAYER_TABS) {
+      const tab = await findTab(screen, name);
+      expectTarget(tab);
+      expect(tab.props.accessibilityShowsLargeContentViewer).toBe(true);
+      expect(tab.props.accessibilityLargeContentTitle).toBe(name);
+      const label = within(tab).getByText(name);
+      expect(label.props.numberOfLines).toBeUndefined();
+      expect(label.props.maxFontSizeMultiplier).toBeGreaterThan(1);
+    }
+  });
+
+  test("pressing a tab opens its section", async () => {
+    const { screen } = await renderAt("/", player);
+
+    fireEvent.press(await findTab(screen, "Missions"));
+    await waitFor(() => expect(screen.getPathname()).toBe("/missions"));
+    expect((await findTab(screen, "Missions")).props.accessibilityState).toMatchObject({
+      selected: true,
+    });
+  });
+});
+
+describe("the InboxBell", () => {
+  test("is one 48pt link named with the unread count, with a capped badge hidden from the screen reader", async () => {
+    const { screen } = await renderAt("/", {
+      as: "user_2026_member",
+      seed: async (t) => {
+        const competitionId = await seedSeason(t, "2026");
+        await seedNotifications(t, await userIdOf(t, "user_2026_member"), [
+          { competitionId, event: { kind: "competitionStarted" } },
+          { competitionId, event: { kind: "competitionStarted" } },
+        ]);
+      },
+    });
+
+    const bell = await screen.findByRole("link", { name: "Inbox, 2 unread" });
+    expectTarget(bell);
+    expect(bell.props.accessibilityShowsLargeContentViewer).toBe(true);
+    expect(bell.props.accessibilityLargeContentTitle).toBe("Inbox, 2 unread");
+    expect(within(bell).queryByText("2")).toBeNull();
+    const badge = within(bell).getByText("2", { includeHiddenElements: true });
+    expect(badge.props.maxFontSizeMultiplier).toBeGreaterThan(1);
+    expect(badge.props.className).toMatch(/\btext-caption\b/);
+  });
+});
+
+describe("the Menu button and drawer", () => {
+  const open = async () => {
+    const rendered = await renderAt("/", {
+      as: "user_2026_member",
+      seed: (t: TestBackend) => seedSeason(t, "2026"),
+    });
+    const menu = await rendered.screen.findByRole("button", { name: "Menu" });
+    return { ...rendered, menu };
+  };
+
+  test("the header's Menu button is labelled and says whether the drawer is open", async () => {
+    const { screen, menu } = await open();
+
+    expectTarget(menu);
+    expect(within(menu).getByText("Menu")).toBeTruthy();
+    expect(menu.props.accessibilityState?.expanded).toBe(false);
+    fireEvent.press(menu);
+
+    expect(await screen.findByRole("heading", { name: "Menu" })).toBeTruthy();
+    expect(
+      screen.getByRole("button", { name: "Menu", hidden: true }).props.accessibilityState,
+    ).toMatchObject({ expanded: true });
+  });
+
+  test("the drawer is a modal on the scrim with a visible Close", async () => {
+    const { screen, menu } = await open();
+    fireEvent.press(menu);
+
+    const drawer = screen.UNSAFE_getByType(Modal);
+    expect(drawer.props.visible).toBe(true);
+    expect(
+      drawer.findAll((node) => String(node.props.className ?? "").includes("bg-scrim")).length,
+    ).toBeGreaterThan(0);
+
+    const close = screen.getByRole("button", { name: "Close" });
+    expectTarget(close);
+    fireEvent.press(close);
+    await waitFor(() => expect(screen.queryByRole("heading", { name: "Menu" })).toBeNull());
+  });
+
+  test.each([
+    ["Switch competition", "/switch-competition"],
+    ["Inbox", "/inbox"],
+    ["Profile", "/profile"],
+    ["Settings", "/settings"],
+  ])("the drawer's %s link opens %s and closes the drawer", async (label, target) => {
+    const { screen, menu } = await open();
+    fireEvent.press(menu);
+
+    const drawer = screen.UNSAFE_getByType(Modal);
+    const link = within(drawer).getByRole("link", { name: label });
+    expectTarget(link);
+    fireEvent.press(link);
+
+    await waitFor(() => expect(screen.getPathname()).toBe(target));
+    expect(screen.queryByRole("heading", { name: "Menu" })).toBeNull();
+  });
+
+  test("the drawer names the selected Competition", async () => {
+    const { screen, menu } = await open();
+    fireEvent.press(menu);
+
+    expect(within(screen.UNSAFE_getByType(Modal)).getByText("Urban Legends 2026")).toBeTruthy();
   });
 });

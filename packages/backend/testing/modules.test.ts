@@ -28,7 +28,9 @@ test.each([
 // its extension, so a dist `.js` key and a src `.ts` key compare equal.
 const normalise = (modules: Record<string, unknown>) =>
   Object.keys(modules)
-    .map((key) => key.slice(key.indexOf("component/") + "component/".length).replace(/\.(ts|js)$/, ""))
+    .map((key) =>
+      key.slice(key.indexOf("component/") + "component/".length).replace(/\.(ts|js)$/, ""),
+    )
     .sort();
 
 // testing/pushNotifications.jest.ts spells out the component's files by hand;

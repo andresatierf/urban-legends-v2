@@ -77,12 +77,17 @@ export default function SignIn() {
 
   return (
     <View className="flex-1 justify-center gap-4 bg-background p-6">
-      <Text accessibilityRole="header" className="font-heading text-2xl font-semibold text-foreground">
+      <Text role="heading" className="font-sans text-heading font-semibold text-foreground">
         {m["session.signInTitle"]()}
       </Text>
 
       {step.kind === "email" ? (
-        <EmailStep emailAddress={emailAddress} onChange={setEmailAddress} onSubmit={sendCode} busy={busy} />
+        <EmailStep
+          emailAddress={emailAddress}
+          onChange={setEmailAddress}
+          onSubmit={sendCode}
+          busy={busy}
+        />
       ) : (
         <CodeStep
           emailAddress={step.emailAddress}
@@ -95,7 +100,7 @@ export default function SignIn() {
       )}
 
       {failed && (
-        <Text accessibilityLiveRegion="polite" className="font-sans text-destructive">
+        <Text aria-live="polite" className="font-sans font-regular text-destructive">
           {m["session.signInFailed"]()}
         </Text>
       )}
@@ -118,7 +123,7 @@ function EmailStep({
     <>
       <Field label={m["session.emailLabel"]()}>
         <TextInput
-          accessibilityLabel={m["session.emailLabel"]()}
+          aria-label={m["session.emailLabel"]()}
           value={emailAddress}
           onChangeText={onChange}
           onSubmitEditing={onSubmit}
@@ -128,10 +133,14 @@ function EmailStep({
           keyboardType="email-address"
           textContentType="emailAddress"
           editable={!busy}
-          className="rounded-md border border-input bg-background px-3 py-2 font-sans text-foreground"
+          className="rounded-lg border border-input bg-background px-3 py-2 font-sans font-regular text-foreground"
         />
       </Field>
-      <Button label={m["session.sendCode"]()} onPress={onSubmit} disabled={busy || emailAddress.trim() === ""} />
+      <Button
+        label={m["session.sendCode"]()}
+        onPress={onSubmit}
+        disabled={busy || emailAddress.trim() === ""}
+      />
     </>
   );
 }
@@ -153,10 +162,12 @@ function CodeStep({
 }) {
   return (
     <>
-      <Text className="font-sans text-muted-foreground">{m["session.codeSentTo"]({ email: emailAddress })}</Text>
+      <Text className="font-sans font-regular text-muted-foreground">
+        {m["session.codeSentTo"]({ email: emailAddress })}
+      </Text>
       <Field label={m["session.codeLabel"]()}>
         <TextInput
-          accessibilityLabel={m["session.codeLabel"]()}
+          aria-label={m["session.codeLabel"]()}
           value={code}
           onChangeText={onChange}
           onSubmitEditing={onSubmit}
@@ -166,12 +177,23 @@ function CodeStep({
           keyboardType="number-pad"
           textContentType="oneTimeCode"
           editable={!busy}
-          className="rounded-md border border-input bg-background px-3 py-2 font-sans text-foreground"
+          className="rounded-lg border border-input bg-background px-3 py-2 font-sans font-regular text-foreground"
         />
       </Field>
-      <Button label={m["session.verifyCode"]()} onPress={onSubmit} disabled={busy || code.trim() === ""} />
-      <Pressable accessibilityRole="button" onPress={onUseAnotherEmail} disabled={busy} className="items-center py-2">
-        <Text className="font-sans text-primary">{m["session.useAnotherEmail"]()}</Text>
+      <Button
+        label={m["session.verifyCode"]()}
+        onPress={onSubmit}
+        disabled={busy || code.trim() === ""}
+      />
+      <Pressable
+        role="button"
+        onPress={onUseAnotherEmail}
+        disabled={busy}
+        className="items-center py-2"
+      >
+        <Text className="font-sans font-regular text-primary">
+          {m["session.useAnotherEmail"]()}
+        </Text>
       </Pressable>
     </>
   );
@@ -180,22 +202,30 @@ function CodeStep({
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <View className="gap-1">
-      <Text className="font-sans font-medium text-foreground">{label}</Text>
+      <Text className="font-sans font-semibold text-foreground">{label}</Text>
       {children}
     </View>
   );
 }
 
-function Button({ label, onPress, disabled }: { label: string; onPress: () => void; disabled: boolean }) {
+function Button({
+  label,
+  onPress,
+  disabled,
+}: {
+  label: string;
+  onPress: () => void;
+  disabled: boolean;
+}) {
   return (
     <Pressable
-      accessibilityRole="button"
-      accessibilityState={{ disabled }}
+      role="button"
+      aria-disabled={disabled}
       onPress={onPress}
       disabled={disabled}
-      className={`items-center rounded-md bg-primary px-4 py-3 ${disabled ? "opacity-50" : ""}`}
+      className={`items-center rounded-lg bg-primary px-4 py-3 ${disabled ? "opacity-50" : ""}`}
     >
-      <Text className="font-sans font-medium text-primary-foreground">{label}</Text>
+      <Text className="font-sans font-semibold text-primary-foreground">{label}</Text>
     </Pressable>
   );
 }

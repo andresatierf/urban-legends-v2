@@ -3,16 +3,13 @@
   "common.appName": "Urban Legends",
   "common.loading": "Loading…",
   "common.retry": "Retry",
+  "common.counter": "{count} of {limit}",
+  "common.opensInBrowser": "Opens in your browser",
   "competition.listEmpty": "No competitions yet.",
   "competition.count": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} competition",
         "countPlural=other": "{count} competitions"
@@ -20,8 +17,6 @@
     }
   ],
   "competition.listTitle": "Competitions",
-  "competition.emptyTitle": "No competitions yet",
-  "competition.emptyDescription": "Competitions will show up here once they open.",
   "error.unauthenticated": "You need to sign in to do that.",
   "error.notProvisioned": "Your account is still being set up. Try again in a moment.",
   "error.userDeleted": "This account no longer exists.",
@@ -61,13 +56,8 @@
   "error.capReached": "That would go over one of this competition's limits on entries.",
   "error.capReached.entries": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "entry",
         "countPlural=other": "entries"
@@ -76,13 +66,8 @@
   ],
   "error.capReached.groupEntries": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "group entry",
         "countPlural=other": "group entries"
@@ -117,7 +102,8 @@
   "shell.sidebar": "Sidebar",
   "shell.sections": "Sections",
   "shell.tabs": "Tabs",
-  "shell.menu": "Open menu",
+  "shell.menu": "Menu",
+  "shell.skipToContent": "Skip to content",
   "shell.more": "More",
   "shell.inbox": "Inbox",
   "shell.inboxUnread": "Inbox, {count} unread",
@@ -126,9 +112,12 @@
   "inbox.unread": "Unread",
   "inbox.emptyTitle": "No notifications yet",
   "inbox.emptyBody": "Updates about your teams, entries and competitions will show up here.",
+  "inbox.allMarkedRead": "All marked read",
+  "inbox.none": "No notifications yet. Updates about your teams, entries and competitions show up here.",
   "shell.signIn": "Sign in",
   "shell.profile": "Profile",
   "shell.switchCompetition": "Switch competition",
+  "shell.switcherCurrent": "Switch competition, current:",
   "shell.allCompetitions": "All competitions",
   "shell.open": "Open",
   "shell.past": "Past",
@@ -150,10 +139,10 @@
   "section.roles": "Roles",
   "section.ledger": "Ledger",
   "section.placeholder": "This section is coming soon.",
-  "status.draft": "Draft",
-  "status.registration": "Registration",
-  "status.active": "Active",
-  "status.ended": "Ended",
+  "competition.status.draft": "Draft",
+  "competition.status.registration": "Registration",
+  "competition.status.active": "Active",
+  "competition.status.ended": "Ended",
   "overview.registrationDates": "Registration: {from} – {to}",
   "overview.playDates": "Scoring window: {from} – {to}",
   "overview.timezone": "Times in {zone}",
@@ -162,10 +151,6 @@
   "page.notFoundBody": "This page doesn't exist, or you can't see it.",
   "page.forbiddenTitle": "You can't open this page",
   "page.forbiddenBody": "Your roles don't include this page.",
-  "competition.statusDraft": "Draft",
-  "competition.statusRegistration": "Registration open",
-  "competition.statusActive": "In progress",
-  "competition.statusEnded": "Ended",
   "competition.registrationPeriod": "Registration: {start} – {end}",
   "competition.scoringWindow": "Scoring: {start} – {end}",
   "competition.timesIn": "Times in {timezone}",
@@ -173,6 +158,7 @@
   "competition.openOnWeb": "Open on the web",
   "competition.past": "Past",
   "competition.switchEmpty": "No competitions to show.",
+  "competition.current": "Current",
   "competition.noneOpenTitle": "No competition open",
   "competition.noneOpenBody": "There's no competition open to you right now. Switch to a past one, or check back when registration opens.",
   "shell.tabHome": "Home",
@@ -186,7 +172,10 @@
   "shell.notFoundBody": "That screen doesn't exist.",
   "shell.goHome": "Go to Home",
   "common.cancel": "Cancel",
+  "common.close": "Close",
+  "shell.notifications": "Notifications",
   "shell.settings": "Settings",
+  "shell.tabPosition": "{label}, tab, {position} of {count}",
   "profile.email": "Email",
   "profile.timezone": "Display timezone",
   "profile.deviceTimezone": "Device timezone (currently {zone})",
@@ -242,9 +231,7 @@
         "input team",
         "local countPlural = count: plural"
       ],
-      "selectors": [
-        "countPlural"
-      ],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "You earned {points} point for {team}.",
         "countPlural=other": "You earned {points} points for {team}."
@@ -263,9 +250,7 @@
         "input mission",
         "local countPlural = count: plural"
       ],
-      "selectors": [
-        "countPlural"
-      ],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{team} earned {points} point for {mission}.",
         "countPlural=other": "{team} earned {points} points for {mission}."
@@ -284,9 +269,7 @@
         "input reason",
         "local countPlural = count: plural"
       ],
-      "selectors": [
-        "countPlural"
-      ],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{points} point for {team}: {reason}",
         "countPlural=other": "{points} points for {team}: {reason}"
@@ -308,9 +291,7 @@
         "input competition",
         "local countPlural = count: plural"
       ],
-      "selectors": [
-        "countPlural"
-      ],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{team} finished #{rank} in {competition} with {points} point.",
         "countPlural=other": "{team} finished #{rank} in {competition} with {points} points."
@@ -326,14 +307,16 @@
   "role.competitionManager": "Competition manager",
   "role.reviewer": "Reviewer",
   "roles.holders": "People with a role",
-  "roles.emptyTitle": "No roles yet",
-  "roles.emptyBody": "Add a person below to share the work.",
   "roles.role": "Role",
   "roles.revoke": "Revoke",
   "roles.addPerson": "Add person",
   "roles.grantAs": "Role to grant",
   "roles.results": "Search results",
   "roles.add": "Add",
+  "roles.roleFor": "Role for {name}",
+  "roles.revokeFrom": "Revoke role from {name}",
+  "roles.addNamed": "Add {name}",
+  "roles.none": "No one holds a role yet. Add a person below to share the work.",
   "users.search": "Search by name or email",
   "users.noMatches": "No one matches that search.",
   "adminUsers.list": "Users",
@@ -372,11 +355,20 @@
   "configuration.tierKey": "Key: {key}",
   "configuration.individualPoints": "Individual points",
   "configuration.groupPoints": "Group points",
-  "configuration.moveTierUp": "Move {tier} up",
-  "configuration.moveTierDown": "Move {tier} down",
-  "configuration.removeTier": "Remove {tier}",
   "configuration.newTierLabel": "New tier label",
   "configuration.addTier": "Add tier",
+  "configuration.rowActions": "Actions for {name}",
+  "configuration.moveUp": "Move up",
+  "configuration.moveDown": "Move down",
+  "configuration.remove": "Remove",
+  "configuration.newTierLabelRequired": "Give the tier a label.",
+  "configuration.reason.timezone": "Every date and Cap window is read in this zone.",
+  "configuration.reason.tiers": "What an Entry can be, and what each pays.",
+  "configuration.reason.groupRule": "How much of the Team an Entry needs for group points.",
+  "configuration.reason.evidence": "How many photos each person adds for their part.",
+  "configuration.reason.review": "Whether a Reviewer checks each item before it scores.",
+  "configuration.reason.caps": "How many Entries count in a day or a week.",
+  "configuration.reason.teamSize": "The fewest and most people a Team can have.",
   "configuration.groupRuleKind": "Counted as",
   "configuration.groupRule.ratio": "Share of the team",
   "configuration.groupRule.count": "Number of people",
@@ -396,7 +388,6 @@
   "configuration.capCounts": "Counts",
   "configuration.capCounts.all": "All entries",
   "configuration.capCounts.group": "Group entries only",
-  "configuration.removeCap": "Remove cap {n}",
   "configuration.addCap": "Add cap",
   "configuration.save": "Save",
   "configuration.saved": "Saved as version {version}.",
@@ -437,14 +428,8 @@
   "lifecycle.noTeamsBelowMinimum": "Every Team has at least the minimum number of members.",
   "lifecycle.teamMemberCount": [
     {
-      "declarations": [
-        "input count",
-        "input name",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "input name", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{name} ({count} member)",
         "countPlural=other": "{name} ({count} members)"
@@ -453,13 +438,8 @@
   ],
   "lifecycle.pendingEntries": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} pending entry",
         "countPlural=other": "{count} pending entries"
@@ -468,13 +448,8 @@
   ],
   "lifecycle.pendingMissionClaims": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} pending mission claim",
         "countPlural=other": "{count} pending mission claims"
@@ -495,13 +470,8 @@
   "inbox.justNow": "Just now",
   "inbox.minutesAgo": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} minute ago",
         "countPlural=other": "{count} minutes ago"
@@ -510,13 +480,8 @@
   ],
   "inbox.hoursAgo": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} hour ago",
         "countPlural=other": "{count} hours ago"
@@ -525,13 +490,8 @@
   ],
   "inbox.daysAgo": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} day ago",
         "countPlural=other": "{count} days ago"
@@ -547,10 +507,19 @@
   "teams.role.member": "Member",
   "teams.emptyTitle": "No teams yet",
   "teams.emptyBody": "Teams appear here as they are created.",
+  "teams.none": "No teams yet. Teams appear here as they are created.",
   "teams.deletedGroup": "Deleted",
   "teams.deletedOn": "Deleted on {date}",
   "teams.joinedOn": "Joined {date}",
   "teams.roster": "Roster",
+  "teams.members": "Members",
+  "teams.rank": "Rank",
+  "teams.points": "Points",
+  "teams.transferTo": "Make {name} Captain",
+  "teams.removeMember": "Remove {name}",
+  "teams.acceptName": "Accept {name}",
+  "teams.rejectName": "Reject {name}",
+  "teams.cancelInviteTo": "Cancel invite to {name}",
   "teams.newTitle": "New team",
   "teams.name": "Name",
   "teams.joinPolicyLegend": "Who can join",
@@ -578,14 +547,8 @@
   "teams.softDeleteBody": "Its members leave it, its pending requests and invites are cancelled and its name is freed. Members are notified.",
   "teams.belowMinimum": [
     {
-      "declarations": [
-        "input min",
-        "input needed",
-        "local neededPlural = needed: plural"
-      ],
-      "selectors": [
-        "neededPlural"
-      ],
+      "declarations": ["input min", "input needed", "local neededPlural = needed: plural"],
+      "selectors": ["neededPlural"],
       "match": {
         "neededPlural=one": "Below the minimum of {min}: {needed} more needed",
         "neededPlural=other": "Below the minimum of {min}: {needed} more needed"
@@ -621,20 +584,33 @@
   "teams.messageLabel": "Message (optional)",
   "teams.sendRequest": "Send request",
   "teams.cancelRequest": "Cancel request",
+  "teams.requestToJoinNamed": "Request to join {team}",
+  "teams.cancelRequestNamed": "Cancel request to {team}",
+  "teams.acceptInvite": "Accept invite from {team}",
+  "teams.declineInvite": "Decline invite from {team}",
+  "teams.acceptRequestFrom": "Accept request from {name}",
+  "teams.rejectRequestFrom": "Reject request from {name}",
+  "teams.captainNamed": "Captain {name}",
   "teams.requestsHeading": "Join requests",
   "teams.invitesHeading": "Sent invites",
   "teams.cancelInvite": "Cancel invite",
   "teams.sendInvite": "Send invite",
   "teams.inviteSearch": "Search by name or email",
+  "teams.pickInviteeFirst": "Pick someone to invite first.",
   "teams.noInvitees": "No one to invite matches that.",
   "overview.invitesHeading": "Your invites",
   "overview.requestsHeading": "Your requests",
   "entry.record": "Record entry",
-  "entry.needsMe": "Needs me",
+  "entry.recorded": "Entry recorded.",
   "entry.emptyTitle": "No entries yet",
   "entry.emptyBody": "Entries your team records show up here.",
-  "entry.needsMeEmptyBody": "Nothing is waiting on your evidence.",
-  "entry.showMore": "Show more",
+  "entry.group.needsYourPart": "Needs your part",
+  "entry.group.waiting": "Waiting for review",
+  "entry.group.done": "Done",
+  "entry.confirmMyPart": "Confirm my part",
+  "entry.confirmMyPartIn": "Confirm my part in {entry}",
+  "entry.confirmedCount": "{fulfilled} of {total} confirmed",
+  "entry.none": "No entries yet. Record your team's first one.",
   "entry.status.incomplete": "Incomplete",
   "entry.status.pending": "Pending review",
   "entry.status.approved": "Approved",
@@ -654,13 +630,8 @@
   "home.needsYou": "Needs you",
   "home.pendingRequests": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} pending join request",
         "countPlural=other": "{count} pending join requests"
@@ -673,13 +644,8 @@
   "standings.rank": "#{rank}",
   "standings.points": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} point",
         "countPlural=other": "{count} points"
@@ -696,13 +662,8 @@
   "review.emptyBody": "Pending entries from the teams you review show up here, oldest first.",
   "review.rosterSize": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} person",
         "countPlural=other": "{count} people"
@@ -711,13 +672,8 @@
   ],
   "review.evidenceCount": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} image",
         "countPlural=other": "{count} images"
@@ -738,9 +694,7 @@
         "input teamSize",
         "local countPlural = count: plural"
       ],
-      "selectors": [
-        "countPlural"
-      ],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Approving awards {count} point (group: {fulfilled} of {teamSize}).",
         "countPlural=other": "Approving awards {count} points (group: {fulfilled} of {teamSize})."
@@ -755,9 +709,7 @@
         "input teamSize",
         "local countPlural = count: plural"
       ],
-      "selectors": [
-        "countPlural"
-      ],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Approving awards {count} point (individual: {fulfilled} of {teamSize}).",
         "countPlural=other": "Approving awards {count} points (individual: {fulfilled} of {teamSize})."
@@ -770,15 +722,38 @@
   "review.reason": "Reason",
   "review.approved": "Entry approved.",
   "review.rejected": "Entry rejected.",
+  "review.entriesTitle": "Review entries",
+  "review.claimsTitle": "Review claims",
+  "review.waiting": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} waiting, oldest first",
+        "countPlural=other": "{count} waiting, oldest first"
+      }
+    }
+  ],
+  "review.left": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{message} {count} left to review.",
+        "countPlural=other": "{message} {count} left to review."
+      }
+    }
+  ],
+  "review.noneLeft": "{message} Nothing left to review.",
+  "review.backToQueue": "Back to the queue",
+  "review.factTeam": "Team",
+  "review.factAward": "Would award",
+  "review.factMission": "Mission",
+  "review.factClaimed": "Claimed",
+  "review.factLinked": "Linked entries",
+  "review.noEvidence": "No evidence.",
+  "review.noLinked": "None",
   "entry.title": "Entries",
-  "entry.filter": "Show",
-  "entry.filter.all": "All",
-  "entry.filter.needsMe": "Needs me",
-  "entry.filter.incomplete": "Incomplete",
-  "entry.filter.pending": "Pending",
-  "entry.filter.approved": "Approved",
-  "entry.filter.rejected": "Rejected",
-  "entry.emptyFiltered": "No entries match this filter.",
   "entry.tier": "Tier",
   "entry.occurredAt": "When it happened",
   "entry.description": "Description (optional)",
@@ -792,6 +767,7 @@
   "entry.addMembers": "Add members",
   "entry.add": "Add",
   "entry.addMembersPick": "Pick at least one Teammate.",
+  "entry.youTakePart": "You record this Entry, so you take part in it.",
   "entry.membersAdded": "Members added. They're asked to fulfil.",
   "entry.removeMember": "Remove {name}",
   "entry.removeMemberTitle": "Remove {name} from this entry?",
@@ -812,8 +788,18 @@
   "entry.evidenceRefused": "{name} isn't a JPEG, PNG or WebP image of up to 10 MB.",
   "entry.removeImage": "Remove {name}",
   "entry.evidenceItem": "Evidence {index} from {name}",
+  "detail.details": "Details",
+  "detail.history": "History",
+  "detail.reviewed": "Reviewed: {status}",
+  "detail.fact": "{label}, {value}",
+  "entry.recordedBy": "Recorded by",
+  "entry.when": "When",
+  "entry.descriptionFact": "Description",
+  "entry.reason": "Reason",
+  "entry.needsYourPart": "Needs your part",
+  "entry.waitingForPart": "Waiting for their part",
+  "entry.noEvidence": "No evidence yet.",
   "entry.evidenceFrom": "Evidence from {name}",
-  "entry.close": "Close",
   "entry.fulfilTitle": "Fulfil your part",
   "entry.replaceTitle": "Replace your evidence",
   "entry.submitEvidence": "Submit evidence",
@@ -830,15 +816,13 @@
   "entry.nothingToFulfil": "There is nothing for you to fulfil on this entry.",
   "entry.nothingToEdit": "There is nothing for you to edit on this entry.",
   "entry.approvedTitle": "Approved entries",
-  "entry.approvedEmptyTitle": "No approved entries yet",
-  "entry.approvedEmptyBody": "Entries show up here once a Reviewer approves them.",
+  "entry.approvedNone": "No approved entries yet. Entries show up here once a Reviewer approves them.",
   "ledger.title": "Points history",
   "ledger.team": "Team",
   "ledger.source.entry": "Entry",
   "ledger.source.missionClaim": "Mission",
   "ledger.source.adjustment": "Adjustment",
   "ledger.reversed": "Reversed",
-  "ledger.showMore": "Show more",
   "ledger.emptyTitle": "No points yet",
   "ledger.emptyBody": "Points awarded or taken away appear here.",
   "ledger.signInPrompt": "Sign in to see this team's points history.",
@@ -850,6 +834,7 @@
   "ledger.post": "Post adjustment",
   "ledger.user": "User",
   "ledger.postTeam": "Team",
+  "ledger.teamRequired": "Choose the Team the adjustment is for.",
   "ledger.wholeTeam": "Whole team",
   "ledger.deletedUser": "Deleted user {index}",
   "ledger.amount": "Points",
@@ -859,15 +844,16 @@
   "ledger.reverseTitle": "Reverse this adjustment?",
   "ledger.reverseBody": "A reversal cancels its points. Say why.",
   "ledger.ended": "This competition has ended, so its ledger can no longer change.",
+  "ledger.sourceEntries": "Entries",
+  "ledger.sourceMissions": "Missions",
+  "ledger.sourceAdjustments": "Adjustments",
+  "ledger.sourceReversals": "Reversals",
+  "ledger.noMatchTitle": "Nothing matches",
+  "ledger.noMatchBody": "No Ledger rows match these filters.",
   "mission.points": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} point",
         "countPlural=other": "{count} points"
@@ -876,15 +862,12 @@
   ],
   "mission.window": "{start} – {end}",
   "mission.criterion": "Criterion",
+  "mission.completions": "Completions",
+  "mission.meta": "{points} · {completed}",
   "mission.limit": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} completion per team",
         "countPlural=other": "{count} completions per team"
@@ -901,15 +884,17 @@
   "mission.state.left": "{count} left",
   "mission.emptyTitle": "No missions yet",
   "mission.emptyBody": "Missions show up here once the organisers open them.",
+  "mission.filter": "Show",
+  "mission.filter.all": "All missions",
+  "mission.filter.open": "Open",
+  "mission.filter.closed": "Closed",
+  "mission.emptyFiltered": "No missions match this filter.",
+  "mission.showAll": "Show all missions",
+  "mission.none": "No missions yet. They show up here once the organisers open them.",
   "mission.teamsCompleted": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} team completed it",
         "countPlural=other": "{count} teams completed it"
@@ -918,14 +903,8 @@
   ],
   "mission.completionsLeft": [
     {
-      "declarations": [
-        "input left",
-        "input limit",
-        "local limitPlural = limit: plural"
-      ],
-      "selectors": [
-        "limitPlural"
-      ],
+      "declarations": ["input left", "input limit", "local limitPlural = limit: plural"],
+      "selectors": ["limitPlural"],
       "match": {
         "limitPlural=one": "{left} of {limit} completion left",
         "limitPlural=other": "{left} of {limit} completions left"
@@ -943,13 +922,8 @@
   "mission.claimBlocked.completionLimitReached": "Your team has no completions of this mission left.",
   "mission.pendingClaims": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} pending claim",
         "countPlural=other": "{count} pending claims"
@@ -959,7 +933,7 @@
   "mission.noPendingClaims": "No pending claims",
   "mission.changedMeanwhile": "This mission changed in the meantime. Check it and try again.",
   "mission.manage.new": "New mission",
-  "mission.manage.emptyBody": "A new mission starts as a draft that Teams don't see.",
+  "mission.manage.none": "No missions yet. A new mission starts as a draft that Teams don't see.",
   "mission.manage.ended": "This competition has ended, so its missions can no longer change.",
   "mission.manage.title": "Title",
   "mission.manage.startsAt": "Starts",
@@ -981,13 +955,8 @@
   "mission.manage.confirmTitle.close": "Close this mission?",
   "mission.manage.confirmBody.close": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Teams can no longer claim it. {count} claim is still pending review.",
         "countPlural=other": "Teams can no longer claim it. {count} claims are still pending review."
@@ -1004,6 +973,7 @@
   "mission.recordCompletion.title": "Record a completion",
   "mission.recordCompletion.description": "For a completion you saw. The team gets the mission's points at once.",
   "mission.recordCompletion.team": "Team",
+  "mission.recordCompletion.teamRequired": "Choose the Team that completed the mission.",
   "mission.recordCompletion.note": "Note",
   "mission.recordCompletion.noteInvalid": "A note needs 1 to {max} characters.",
   "mission.recordCompletion.noLinkable": "This team has no entries to link.",
@@ -1019,6 +989,8 @@
   "missionClaim.recordedByReviewer": "Recorded by a reviewer",
   "missionClaim.claimTitle": "Claim {title}",
   "missionClaim.note": "Note (optional)",
+  "missionClaim.noteFact": "Note",
+  "missionClaim.claimed": "Claimed",
   "missionClaim.noteTooLong": "Keep the note to {max} characters.",
   "missionClaim.linkedEntries": "Linked entries",
   "missionClaim.linkEntries": "Link entries (optional)",
@@ -1048,13 +1020,8 @@
   "missionClaim.reviewQueueEmpty": "Pending claims from the teams you review show up here, oldest first.",
   "missionClaim.linkedCount": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} linked entry",
         "countPlural=other": "{count} linked entries"
@@ -1065,13 +1032,8 @@
   "missionClaim.approveAgainTitle": "Approve this claim again?",
   "missionClaim.approvePreview": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Approving awards {count} point.",
         "countPlural=other": "Approving awards {count} points."
@@ -1080,5 +1042,107 @@
   ],
   "missionClaim.rejectTitle": "Reject this claim",
   "missionClaim.approved": "Claim approved.",
-  "missionClaim.rejected": "Claim rejected."
+  "missionClaim.rejected": "Claim rejected.",
+  "list.showMore": "Show more",
+  "list.moreShown": "{count} more shown",
+  "list.allShown": "All {count} shown",
+  "list.show": "Show",
+  "competition.none": "No competitions yet. They show up here once they open.",
+  "list.filterApplied": "Showing {value}",
+  "standings.tied": "tied",
+  "ledger.reversalOf": "Reversal of {source}",
+  "page.title": "{page} · {competition} · Urban Legends",
+  "page.titleNoCompetition": "{page} · Urban Legends",
+  "ledger.reverseRow": "Reverse {source}, {amount} for {subject}",
+  "ledger.showMore": "Show more",
+  "entry.section.what": "What",
+  "entry.section.whatReason": "The Tier sets the points.",
+  "entry.section.when": "When",
+  "entry.section.whenReason": "When it happened, in the Competition's time.",
+  "entry.section.who": "Who",
+  "entry.section.whoReason": "Group points need enough of the Team.",
+  "entry.section.proof": "Proof",
+  "entry.section.proofReason": "Your own part. Others add theirs later.",
+  "missionClaim.section.what": "What",
+  "missionClaim.section.whatReason": "Tell the Reviewer what the Team did.",
+  "missionClaim.section.entries": "Entries",
+  "missionClaim.section.entriesReason": "Link the Team's Entries that show it.",
+  "missionClaim.section.proof": "Proof",
+  "missionClaim.section.proofReason": "Photos that show the Mission was done.",
+  "mission.manage.section.what": "What",
+  "mission.manage.section.whatReason": "What a Team must do to complete it.",
+  "mission.manage.section.when": "When",
+  "mission.manage.section.whenReason": "Teams can claim it only inside this window.",
+  "mission.manage.section.points": "Reward",
+  "mission.manage.section.pointsReason": "What a completion pays, and how often a Team can complete it.",
+  "mission.manage.statusReason": "Teams see an open Mission; a closed one takes no new claims.",
+  "newCompetition.section.start": "Start",
+  "newCompetition.section.startReason": "A Preset fills in the Configuration; Blank leaves it to you.",
+  "competitionDetails.section.details": "Details",
+  "competitionDetails.section.detailsReason": "What everyone sees on the Overview.",
+  "competitionDetails.section.dates": "Dates",
+  "competitionDetails.section.datesReason": "When registration runs and when the Competition is played.",
+  "lifecycle.statusReason": "Each step moves the Competition on; it never goes back.",
+  "teams.section.team": "Team",
+  "teams.section.teamReason": "Its name, and who can join it.",
+  "profile.section.display": "Display",
+  "profile.section.displayReason": "How dates, words and colours appear to you.",
+  "detail.timeZone": "Time zone",
+  "detail.recordedBy": "Recorded by",
+  "detail.description": "Description",
+  "detail.rejectionReason": "Rejection reason",
+  "detail.note": "Note",
+  "detail.points": "Points",
+  "detail.completions": "Completions per team",
+  "detail.teamsCompleted": "Teams completed",
+  "detail.rank": "Rank",
+  "detail.historyApproved": "Approved by a reviewer",
+  "detail.historyRejected": "Rejected by a reviewer",
+  "detail.historyClaimed": "Claimed",
+  "detail.historyRecordedByReviewer": "Recorded by a reviewer",
+  "entry.fulfilledAt": "Fulfilled {date}",
+  "entry.historyRecorded": "{name} recorded this Entry",
+  "entry.historyFulfilled": "{name} fulfilled their part",
+  "detail.entry": "Entry",
+  "entry.fulfilledCount": "{count} of {total} fulfilled",
+  "ledger.today": "Today",
+  "ledger.yesterday": "Yesterday",
+  "ledger.dayNet": "Net {amount}",
+  "standings.lead": "Your team is #{rank}{tie}{behind}.",
+  "standings.leadTiedWith": " (tied with {name})",
+  "standings.leadTiedWithMany": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": " (tied with {count} other team)",
+        "countPlural=other": " (tied with {count} other teams)"
+      }
+    }
+  ],
+  "standings.leadBehind": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": ", {count} point behind {name}",
+        "countPlural=other": ", {count} points behind {name}"
+      }
+    }
+  ],
+  "standings.showInStandings": "Show in standings",
+  "form.what": "What",
+  "form.when": "When",
+  "form.who": "Who",
+  "form.proof": "Proof",
+  "entry.whatReason": "The Tier it counts for, and anything a Reviewer should know.",
+  "entry.whenReason": "The day and time it happened.",
+  "entry.whoReason": "Everyone who took part adds their own evidence.",
+  "entry.whoEditReason": "Removing a member deletes their evidence at once.",
+  "entry.proofReason": "Photos that show your part.",
+  "entry.youAlwaysTakePart": "You recorded it, so you take part.",
+  "missionClaim.whatReason": "Anything the Reviewer should know about the claim.",
+  "missionClaim.entriesReason": "Your Team's entries that count towards this Mission.",
+  "missionClaim.proofReason": "Photos that show the Mission done.",
+  "profile.signOutBody": "You'll need to sign in again to use Urban Legends on this device."
 }

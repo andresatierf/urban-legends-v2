@@ -9,7 +9,9 @@ const manager: Grants = { systemRoles: [], competitionRole: "competition_manager
 const team = { teamId: "T", memberCount: 3, teamSize: { min: 2 } };
 
 test("a member of the Team may leave it, and nothing else", () => {
-  expect(teamActions({ status: "active", grants: player, membership: "player", ownTeamId: "T" }, team)).toEqual({
+  expect(
+    teamActions({ status: "active", grants: player, membership: "player", ownTeamId: "T" }, team),
+  ).toEqual({
     leave: "leave",
     edit: false,
     softDelete: false,
@@ -18,13 +20,24 @@ test("a member of the Team may leave it, and nothing else", () => {
 });
 
 test("a Captain with others on the Team hands over first; alone, leaving disbands it", () => {
-  const scope = { status: "active", grants: captain, membership: "captain", ownTeamId: "T" } as const;
+  const scope = {
+    status: "active",
+    grants: captain,
+    membership: "captain",
+    ownTeamId: "T",
+  } as const;
   expect(teamActions(scope, team)).toMatchObject({ leave: "transferFirst", edit: true });
-  expect(teamActions(scope, { ...team, memberCount: 1 })).toMatchObject({ leave: "disband", edit: true, needed: 1 });
+  expect(teamActions(scope, { ...team, memberCount: 1 })).toMatchObject({
+    leave: "disband",
+    edit: true,
+    needed: 1,
+  });
 });
 
 test("a manager may soft-delete a Team they are not on", () => {
-  expect(teamActions({ status: "registration", grants: manager, membership: "spectator" }, team)).toEqual({
+  expect(
+    teamActions({ status: "registration", grants: manager, membership: "spectator" }, team),
+  ).toEqual({
     leave: null,
     edit: false,
     softDelete: true,
@@ -34,7 +47,11 @@ test("a manager may soft-delete a Team they are not on", () => {
 
 test("an ended Competition or a deleted Team offers no actions", () => {
   const scope = { grants: captain, membership: "captain", ownTeamId: "T" } as const;
-  expect(teamActions({ ...scope, status: "ended" }, team)).toMatchObject({ leave: null, edit: false, softDelete: false });
+  expect(teamActions({ ...scope, status: "ended" }, team)).toMatchObject({
+    leave: null,
+    edit: false,
+    softDelete: false,
+  });
   expect(teamActions({ ...scope, status: "active" }, { ...team, deletedAt: 1 })).toMatchObject({
     leave: null,
     edit: false,

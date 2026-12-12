@@ -4,11 +4,10 @@ import { m } from "@urban-legends/i18n";
 import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useRouter } from "expo-router";
-import { type RefObject, useState } from "react";
+import { type RefObject, useRef, useState } from "react";
 import { View } from "react-native";
-import { ActionButton } from "../components/ActionButton";
+import { Button, ButtonLink } from "../components/Button";
 import { ConfirmSheet } from "../components/ConfirmSheet";
-import { LinkButton } from "../components/LinkButton";
 
 export type Entry = FunctionReturnType<typeof api.entries.get>;
 
@@ -35,27 +34,51 @@ export function entryRefusal(entry: Entry, teammates: Member[] = []) {
  * (`canEdit`), Withdraw for a non-creator's unfulfilled Participation
  * (`canWithdraw`). Both flags already need an open Entry in an `active`
  * Competition. An open sheet stays up when the Entry moves on underneath it,
- * so its write is refused inline rather than vanishing. `leaving` is set for
- * the length of a Delete, so the screen can tell its own Delete's notFound
- * from any other.
+ * so its write is refused inline rather than vanishing. `onLeaving` is told
+ * when a Delete starts (and when it is refused), so the screen can tell its
+ * own Delete's notFound from any other.
  */
-export function EntryActions({ entry, leaving }: { entry: Entry; leaving: RefObject<boolean> }) {
+export function EntryActions({
+  entry,
+  onLeaving,
+}: {
+  entry: Entry;
+  onLeaving: (leaving: boolean) => void;
+}) {
   const withdraw = useMutation(api.entries.withdraw);
   const [confirming, setConfirming] = useState<"delete" | "withdraw" | null>(null);
   const close = () => setConfirming(null);
+  const deleteButton = useRef<View>(null);
+  const withdrawButton = useRef<View>(null);
   const describeRefusal = entryRefusal(entry);
 
   return (
     <View className="gap-3">
-      <EditActions entry={entry} onDelete={() => setConfirming("delete")} />
+      <EditActions
+        entry={entry}
+        deleteButton={deleteButton}
+        onDelete={() => setConfirming("delete")}
+      />
       {entry.canWithdraw && (
-        <ActionButton label={m["entry.withdraw"]()} variant="outline" onPress={() => setConfirming("withdraw")} />
+        <Button
+          label={m["entry.withdraw"]()}
+          variant="destructive-outline"
+          ref={withdrawButton}
+          onPress={() => setConfirming("withdraw")}
+        />
       )}
       {confirming === "delete" && (
-        <DeleteSheet entry={entry} leaving={leaving} describeRefusal={describeRefusal} onClose={close} />
+        <DeleteSheet
+          entry={entry}
+          onLeaving={onLeaving}
+          describeRefusal={describeRefusal}
+          trigger={deleteButton}
+          onClose={close}
+        />
       )}
       {confirming === "withdraw" && (
         <ConfirmSheet
+          trigger={withdrawButton}
           title={m["entry.withdrawTitle"]()}
           body={m["entry.withdrawBody"]()}
           confirmLabel={m["entry.withdraw"]()}
@@ -69,29 +92,44 @@ export function EntryActions({ entry, leaving }: { entry: Entry; leaving: RefObj
 }
 
 // Edit and Delete, for the creator or Captain.
-function EditActions({ entry, onDelete }: { entry: Entry; onDelete: () => void }) {
+function EditActions({
+  entry,
+  deleteButton,
+  onDelete,
+}: {
+  entry: Entry;
+  deleteButton: RefObject<View | null>;
+  onDelete: () => void;
+}) {
   if (!entry.canEdit) return null;
 
   return (
     <>
-      <LinkButton
+      <ButtonLink
         href={{ pathname: "/entries/[entryId]/edit", params: { entryId: entry.entryId } }}
         label={m["entry.edit"]()}
       />
-      <ActionButton label={m["entry.delete"]()} variant="outline" onPress={onDelete} />
+      <Button
+        ref={deleteButton}
+        label={m["entry.delete"]()}
+        variant="destructive-outline"
+        onPress={onDelete}
+      />
     </>
   );
 }
 
 function DeleteSheet({
   entry,
-  leaving,
+  onLeaving,
   describeRefusal,
+  trigger,
   onClose,
 }: {
   entry: Entry;
-  leaving: RefObject<boolean>;
+  onLeaving: (leaving: boolean) => void;
   describeRefusal: (error: unknown) => string;
+  trigger: RefObject<View | null>;
   onClose: () => void;
 }) {
   const router = useRouter();
@@ -99,16 +137,17 @@ function DeleteSheet({
 
   return (
     <ConfirmSheet
+      trigger={trigger}
       title={m["entry.deleteTitle"]()}
       body={m["entry.deleteBody"]()}
       confirmLabel={m["entry.delete"]()}
       describeRefusal={describeRefusal}
       onConfirm={async () => {
-        leaving.current = true;
+        onLeaving(true);
         try {
           await remove({ entryId: entry.entryId });
         } catch (error) {
-          leaving.current = false;
+          onLeaving(false);
           throw error;
         }
         router.dismissTo("/entries");

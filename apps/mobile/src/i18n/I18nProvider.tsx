@@ -1,7 +1,15 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { baseLocale, setLocale as setParaglideLocale, type Locale } from "@urban-legends/i18n";
 import { getLocales } from "expo-localization";
-import { createContext, Fragment, useCallback, useContext, useEffect, useState, type ReactNode } from "react";
+import {
+  createContext,
+  Fragment,
+  useCallback,
+  useContext,
+  useEffect,
+  useState,
+  type ReactNode,
+} from "react";
 import { holdSplash } from "../splash";
 import { LOCALE_STORAGE_KEY, restoreLocale } from "./mirror";
 

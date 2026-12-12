@@ -4,8 +4,13 @@ import type { Doc, Id } from "@urban-legends/backend/dataModel";
 import type { TestBackend } from "@urban-legends/backend/testing";
 import { toast } from "sonner";
 import { afterEach, describe, expect, test } from "vitest";
+import { chooseOption, expectInvalidFocus, optionNamesOf } from "./controls";
 import { renderAt } from "./renderAt";
+import { wideViewport } from "./viewport";
 import { ledgerTotal, seedAdmin, seedFixtures, seedReviewer, seedTeam } from "./seed";
+
+// A refusal is shown inline as an alert, never as a toast.
+const ALERT = '[role="alert"]';
 
 afterEach(() => {
   toast.dismiss();
@@ -33,7 +38,11 @@ type World = Awaited<ReturnType<typeof seedFixtures>> & {
 async function seedWorld(t: TestBackend): Promise<World> {
   const ids = await seedFixtures(t);
   await t.run((ctx) =>
-    ctx.db.patch(ids.c2026, { startsAt: Date.UTC(2026, 0, 1), endsAt: Date.UTC(2099, 0, 1), status: "active" }),
+    ctx.db.patch(ids.c2026, {
+      startsAt: Date.UTC(2026, 0, 1),
+      endsAt: Date.UTC(2099, 0, 1),
+      status: "active",
+    }),
   );
   const alpha = await seedTeam(t, ids.c2026, "Alpha", { memberClerkIds: [SAM] });
   const bravo = await seedTeam(t, ids.c2026, "Bravo");
@@ -107,7 +116,9 @@ async function claim(
   const as = t.withIdentity({ subject: clerkUserId });
   const storageIds: Id<"_storage">[] = [];
   for (let i = 0; i < images; i++) {
-    const storageId = await t.run((ctx) => ctx.storage.store(new Blob([new Uint8Array(16)], { type: "image/jpeg" })));
+    const storageId = await t.run((ctx) =>
+      ctx.storage.store(new Blob([new Uint8Array(16)], { type: "image/jpeg" })),
+    );
     await as.action(api.evidence.registerUpload, { storageId });
     storageIds.push(storageId);
   }
@@ -121,12 +132,22 @@ async function mainHeading(name: string) {
   return main().getByRole("heading", { level: 1, name });
 }
 
+/** The claim page's h1, once the claim has loaded: the h1 renders before it does. */
+async function claimHeading() {
+  await screen.findByRole("heading", { level: 2, name: "History" });
+  return mainHeading("Mission claim");
+}
+
 function queueRows() {
   return within(main().getByRole("list", { name: "Claims to review" })).getAllByRole("listitem");
 }
 
 describe("the claim review queue", () => {
-  type Seeded = World & { stairs: Id<"missions">; first: Id<"missionClaims">; second: Id<"missionClaims"> };
+  type Seeded = World & {
+    stairs: Id<"missions">;
+    first: Id<"missionClaims">;
+    second: Id<"missionClaims">;
+  };
 
   // Bravo claims Stairs with a linked Entry and two images, then Alpha claims
   // Stairs, then Bravo claims Rooftops bare.
@@ -143,16 +164,21 @@ describe("the claim review queue", () => {
   }
 
   test("lists pending claims oldest first, each with its Team, Mission, linked Entries and Evidence", async () => {
-    const { seeded } = await renderAt((s: Seeded) => `/c/${s.c2026}/review/claims`, { as: REVIEWER, seed: seedQueue });
+    const { seeded } = await renderAt((s: Seeded) => `/c/${s.c2026}/review/claims`, {
+      as: REVIEWER,
+      seed: seedQueue,
+    });
 
-    expect(await mainHeading("Claims")).toBeTruthy();
+    expect(await mainHeading("Review claims")).toBeTruthy();
     await (await mainSoon()).findByRole("list", { name: "Claims to review" });
     const rows = queueRows().map((row) => within(row));
     expect(rows).toHaveLength(3);
     const [first, alphas, second] = rows;
+    // Queue rows open the claim; they carry no review actions.
     expect(first!.getByRole("link", { name: "Stairs" }).getAttribute("href")).toBe(
-      `/c/${seeded.c2026}/missions/${seeded.stairs}/claims/${seeded.first}`,
+      `/c/${seeded.c2026}/review/claims?claim=${seeded.first}`,
     );
+    expect(first!.queryByRole("button")).toBeNull();
     expect(first!.getByText("Bravo")).toBeTruthy();
     expect(first!.getByText("1 linked entry")).toBeTruthy();
     expect(first!.getByText("2 images")).toBeTruthy();
@@ -181,7 +207,8 @@ describe("the claim review queue", () => {
       as: REVIEWER,
       seed: async (t) => {
         const world = await seedWorld(t);
-        for (let i = 1; i <= 21; i++) await claim(t, BRAVO_LEAD, await seedMission(t, world, `Mission ${i}`));
+        for (let i = 1; i <= 21; i++)
+          await claim(t, BRAVO_LEAD, await seedMission(t, world, `Mission ${i}`));
         return world;
       },
     });
@@ -191,6 +218,49 @@ describe("the claim review queue", () => {
     fireEvent.click(main().getByRole("button", { name: "Show more" }));
     await waitFor(() => expect(queueRows()).toHaveLength(21));
     expect(main().queryByRole("button", { name: "Show more" })).toBeNull();
+  });
+});
+
+describe("the claim review pane, from lg up", () => {
+  wideViewport();
+
+  // Bravo claims Stairs with a linked Entry and two images, then Rooftops bare.
+  async function seedTwo(t: TestBackend) {
+    const world = await seedWorld(t);
+    const stairs = await seedMission(t, world, "Stairs");
+    const rooftops = await seedMission(t, world, "Rooftops");
+    const entry = await seedEntry(t, world, world.bravo, STARTS);
+    const first = await claim(t, BRAVO_LEAD, stairs, { images: 2, linkedEntryIds: [entry] });
+    await claim(t, BRAVO_LEAD, rooftops);
+    return { ...world, first };
+  }
+
+  test("shows the oldest claim beside the queue; after a decision the next opens", async () => {
+    const { t, seeded } = await renderAt((s: World) => `/c/${s.c2026}/review/claims`, {
+      as: REVIEWER,
+      seed: seedTwo,
+    });
+
+    await (await mainSoon()).findByRole("list", { name: "Claims to review" });
+    const pane = within(main().getByRole("region", { name: "Stairs" }));
+    expect(await pane.findByRole("button", { name: "Evidence 2" })).toBeTruthy();
+    expect(pane.getByText("Team").nextElementSibling?.textContent).toBe("Bravo");
+    expect(pane.getByRole("link", { name: "Regular" })).toBeTruthy();
+    fireEvent.click(
+      within(pane.getByRole("group", { name: "Review" })).getByRole("button", { name: "Reject" }),
+    );
+    const dialog = within(await screen.findByRole("dialog", { name: "Reject this claim" }));
+    fireEvent.change(dialog.getByLabelText("Reason"), { target: { value: "No proof" } });
+    fireEvent.click(dialog.getByRole("button", { name: "Reject" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(await main().findByRole("heading", { level: 2, name: "Rooftops" })).toBeTruthy();
+    await waitFor(() =>
+      expect(screen.getByRole("status").textContent).toBe("Claim rejected. 1 left to review."),
+    );
+    expect((await t.run((ctx) => ctx.db.get("missionClaims", seeded.first)))!.status).toBe(
+      "rejected",
+    );
   });
 });
 
@@ -209,18 +279,21 @@ describe("reviewing on the claim detail", () => {
   /** `seedPending`, rejected by the Reviewer. */
   async function seedRejected(t: TestBackend): Promise<Seeded> {
     const seeded = await seedPending(t);
-    await t
-      .withIdentity({ subject: REVIEWER })
-      .mutation(api.missionClaims.reject, { claimId: seeded.claimId, from: "pending", reason: "Blurry" });
+    await t.withIdentity({ subject: REVIEWER }).mutation(api.missionClaims.reject, {
+      claimId: seeded.claimId,
+      from: "pending",
+      reason: "Blurry",
+    });
     return seeded;
   }
 
-  const claimOf = (t: TestBackend, claimId: Id<"missionClaims">) => t.run((ctx) => ctx.db.get(claimId));
+  const claimOf = (t: TestBackend, claimId: Id<"missionClaims">) =>
+    t.run((ctx) => ctx.db.get(claimId));
   const reviewActions = () => main().getByRole("group", { name: "Review" });
 
   test("approving says what it awards, then lands the points", async () => {
     const { t, seeded, mutation } = await renderAt(claimPath, { as: REVIEWER, seed: seedPending });
-    await mainHeading("Mission claim");
+    await claimHeading();
 
     fireEvent.click(within(reviewActions()).getByRole("button", { name: "Approve" }));
     const dialog = within(await screen.findByRole("alertdialog", { name: "Approve this claim?" }));
@@ -228,15 +301,22 @@ describe("reviewing on the claim detail", () => {
     fireEvent.click(dialog.getByRole("button", { name: "Approve" }));
 
     expect(await screen.findByText("Claim approved.")).toBeTruthy();
-    expect(mutation.mock.calls.map(([, args]) => args)).toContainEqual({ claimId: seeded.claimId, from: "pending" });
-    await waitFor(() => expect(main().getByRole("heading", { level: 1 }).parentElement!.textContent).toContain("Approved"));
+    expect(mutation.mock.calls.map(([, args]) => args)).toContainEqual({
+      claimId: seeded.claimId,
+      from: "pending",
+    });
+    await waitFor(() =>
+      expect(main().getByRole("heading", { level: 1 }).parentElement!.textContent).toContain(
+        "Approved",
+      ),
+    );
     expect((await claimOf(t, seeded.claimId))!.status).toBe("approved");
     expect(await ledgerTotal(t, seeded.alpha)).toBe(30);
   });
 
   test("rejecting needs a reason, which the claim then shows", async () => {
     const { t, seeded, mutation } = await renderAt(claimPath, { as: REVIEWER, seed: seedPending });
-    await mainHeading("Mission claim");
+    await claimHeading();
 
     fireEvent.click(within(reviewActions()).getByRole("button", { name: "Reject" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Reject this claim" }));
@@ -250,8 +330,11 @@ describe("reviewing on the claim detail", () => {
     fireEvent.click(dialog.getByRole("button", { name: "Reject" }));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(await main().findByText("Reason: Only one staircase")).toBeTruthy();
-    expect(await claimOf(t, seeded.claimId)).toMatchObject({ status: "rejected", rejectionReason: "Only one staircase" });
+    expect(await main().findByText("Only one staircase")).toBeTruthy();
+    expect(await claimOf(t, seeded.claimId)).toMatchObject({
+      status: "rejected",
+      rejectionReason: "Only one staircase",
+    });
   });
 
   test("rejecting an approved claim reverses its points", async () => {
@@ -266,37 +349,44 @@ describe("reviewing on the claim detail", () => {
         return seeded;
       },
     });
-    await mainHeading("Mission claim");
+    await claimHeading();
     expect(within(reviewActions()).queryByRole("button", { name: "Approve" })).toBeNull();
 
     fireEvent.click(within(reviewActions()).getByRole("button", { name: "Reject" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Reject this claim" }));
-    expect(dialog.getByText("Rejecting reverses its points. The team sees your reason.")).toBeTruthy();
+    expect(
+      dialog.getByText("Rejecting reverses its points. The team sees your reason."),
+    ).toBeTruthy();
     fireEvent.change(dialog.getByLabelText("Reason"), { target: { value: "Wrong town" } });
     fireEvent.click(dialog.getByRole("button", { name: "Reject" }));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(await main().findByText("Reason: Wrong town")).toBeTruthy();
+    expect(await main().findByText("Wrong town")).toBeTruthy();
     expect(await ledgerTotal(t, seeded.alpha)).toBe(0);
   });
 
   test("a rejected claim is approved again at the Mission's points", async () => {
     const { t, seeded, mutation } = await renderAt(claimPath, { as: REVIEWER, seed: seedRejected });
-    await mainHeading("Mission claim");
+    await claimHeading();
     expect(within(reviewActions()).queryByRole("button", { name: "Reject" })).toBeNull();
 
     fireEvent.click(within(reviewActions()).getByRole("button", { name: "Approve again" }));
-    const confirm = within(await screen.findByRole("alertdialog", { name: "Approve this claim again?" }));
+    const confirm = within(
+      await screen.findByRole("alertdialog", { name: "Approve this claim again?" }),
+    );
     expect(confirm.getByText("Approving awards 30 points.")).toBeTruthy();
     fireEvent.click(confirm.getByRole("button", { name: "Approve again" }));
 
     expect(await screen.findByText("Claim approved.")).toBeTruthy();
-    expect(mutation.mock.calls.map(([, args]) => args)).toContainEqual({ claimId: seeded.claimId, from: "rejected" });
+    expect(mutation.mock.calls.map(([, args]) => args)).toContainEqual({
+      claimId: seeded.claimId,
+      from: "rejected",
+    });
     await waitFor(() => expect(main().queryByText(/^Reason:/)).toBeNull());
     expect(await ledgerTotal(t, seeded.alpha)).toBe(30);
   });
 
-  test("sends the status the page showed: one changed meanwhile is a toast", async () => {
+  test("sends the status the page showed: one changed meanwhile is an alert", async () => {
     const { t, seeded, mutation } = await renderAt(claimPath, {
       as: REVIEWER,
       seed: async (t) => {
@@ -305,7 +395,7 @@ describe("reviewing on the claim detail", () => {
         return seeded;
       },
     });
-    await mainHeading("Mission claim");
+    await claimHeading();
     fireEvent.click(within(reviewActions()).getByRole("button", { name: "Approve" }));
     const dialog = within(await screen.findByRole("alertdialog", { name: "Approve this claim?" }));
 
@@ -321,28 +411,40 @@ describe("reviewing on the claim detail", () => {
     });
     fireEvent.click(dialog.getByRole("button", { name: "Approve" }));
 
-    expect(await screen.findByText("This claim changed in the meantime. Check it and try again.")).toBeTruthy();
+    expect(
+      await screen.findByText("This claim changed in the meantime. Check it and try again.", {
+        selector: ALERT,
+      }),
+    ).toBeTruthy();
     expect((await claimOf(t, seeded.claimId))!.status).toBe("rejected");
   });
 
-  test("a re-approval past the completion limit is a toast", async () => {
+  test("a re-approval past the completion limit is an alert", async () => {
     const { t, seeded } = await renderAt(claimPath, {
       as: REVIEWER,
       seed: async (t) => {
         const seeded = await seedRejected(t);
         // Once it is rejected Alpha claims again, and that claim is approved.
         const again = await claim(t, ALPHA_LEAD, seeded.missionId);
-        await t.withIdentity({ subject: REVIEWER }).mutation(api.missionClaims.approve, { claimId: again, from: "pending" });
+        await t
+          .withIdentity({ subject: REVIEWER })
+          .mutation(api.missionClaims.approve, { claimId: again, from: "pending" });
         return seeded;
       },
     });
-    await mainHeading("Mission claim");
+    await claimHeading();
 
     fireEvent.click(within(reviewActions()).getByRole("button", { name: "Approve again" }));
-    const confirm = within(await screen.findByRole("alertdialog", { name: "Approve this claim again?" }));
+    const confirm = within(
+      await screen.findByRole("alertdialog", { name: "Approve this claim again?" }),
+    );
     fireEvent.click(confirm.getByRole("button", { name: "Approve again" }));
 
-    expect(await screen.findByText("This team has already used every completion of this mission.")).toBeTruthy();
+    expect(
+      await screen.findByText("This team has already used every completion of this mission.", {
+        selector: ALERT,
+      }),
+    ).toBeTruthy();
     expect((await claimOf(t, seeded.claimId))!.status).toBe("rejected");
     expect(await ledgerTotal(t, seeded.alpha)).toBe(30);
   });
@@ -356,7 +458,7 @@ describe("reviewing on the claim detail", () => {
         return seeded;
       },
     });
-    await mainHeading("Mission claim");
+    await claimHeading();
 
     expect(main().queryByRole("group", { name: "Review" })).toBeNull();
     expect(main().queryByRole("button", { name: "Approve" })).toBeNull();
@@ -382,31 +484,37 @@ describe("Record completion", () => {
     return within(await screen.findByRole("dialog", { name: "Record a completion" }));
   }
 
-  const teamOptions = (dialog: ReturnType<typeof within>) =>
-    within(dialog.getByLabelText("Team")).getAllByRole("option").map((option) => option.textContent);
+  const teamPicker = (dialog: ReturnType<typeof within>) =>
+    dialog.getByRole("combobox", { name: "Team" });
 
   test("records an approved completion for the picked Team with a note and its Entries", async () => {
     const { t, seeded, router } = await renderAt(missionPath, { as: REVIEWER, seed: seedOpen });
     await mainHeading("Stairs");
 
     const dialog = await openDialog();
-    expect(teamOptions(dialog)).toEqual(["Alpha", "Bravo", "Night Owls"]);
-    fireEvent.change(dialog.getByLabelText("Team"), { target: { value: seeded.bravo } });
+    expect(await optionNamesOf(teamPicker(dialog))).toEqual(["Alpha", "Bravo", "Night Owls"]);
+    await chooseOption(teamPicker(dialog), "Bravo");
     const linked = within(await dialog.findByRole("group", { name: "Linked entries" }));
     const boxes = await linked.findAllByRole("checkbox");
     expect(boxes).toHaveLength(1);
     fireEvent.click(boxes[0]!);
 
-    // The note is required.
+    // The note is required, and Record focuses it.
     fireEvent.click(dialog.getByRole("button", { name: "Record" }));
-    expect(await dialog.findByText("A note needs 1 to 200 characters.")).toBeTruthy();
+    await waitFor(() =>
+      expectInvalidFocus(dialog.getByLabelText("Note"), "A note needs 1 to 200 characters."),
+    );
 
-    fireEvent.change(dialog.getByLabelText("Note"), { target: { value: "Saw them climb every one." } });
+    fireEvent.change(dialog.getByLabelText("Note"), {
+      target: { value: "Saw them climb every one." },
+    });
     fireEvent.click(dialog.getByRole("button", { name: "Record" }));
 
     expect(await screen.findByText("Completion recorded.")).toBeTruthy();
     const claims = await t.run(async (ctx) =>
-      (await ctx.db.query("missionClaims").collect()).filter((row) => row.missionId === seeded.missionId),
+      (await ctx.db.query("missionClaims").collect()).filter(
+        (row) => row.missionId === seeded.missionId,
+      ),
     );
     expect(claims).toHaveLength(1);
     expect(claims[0]).toMatchObject({
@@ -418,7 +526,9 @@ describe("Record completion", () => {
     });
     expect(await ledgerTotal(t, seeded.bravo)).toBe(30);
     await waitFor(() =>
-      expect(router.state.location.pathname).toBe(`/c/${seeded.c2026}/missions/${seeded.missionId}/claims/${claims[0]!._id}`),
+      expect(router.state.location.pathname).toBe(
+        `/c/${seeded.c2026}/missions/${seeded.missionId}/claims/${claims[0]!._id}`,
+      ),
     );
   });
 
@@ -427,7 +537,7 @@ describe("Record completion", () => {
     await mainHeading("Stairs");
 
     const dialog = await openDialog();
-    expect(teamOptions(dialog)).toEqual(["Bravo", "Night Owls"]);
+    expect(await optionNamesOf(teamPicker(dialog))).toEqual(["Bravo", "Night Owls"]);
   });
 
   test("works on a closed Mission too", async () => {
@@ -437,24 +547,30 @@ describe("Record completion", () => {
     expect(await main().findByRole("button", { name: "Record completion" })).toBeTruthy();
   });
 
-  test("a Team with no completions left is a toast, and the dialog stays", async () => {
+  test("a Team with no completions left is an alert, and the dialog stays", async () => {
     const { t, seeded } = await renderAt(missionPath, {
       as: REVIEWER,
       seed: async (t) => {
         const seeded = await seedOpen(t);
         const done = await claim(t, BRAVO_LEAD, seeded.missionId);
-        await t.withIdentity({ subject: REVIEWER }).mutation(api.missionClaims.approve, { claimId: done, from: "pending" });
+        await t
+          .withIdentity({ subject: REVIEWER })
+          .mutation(api.missionClaims.approve, { claimId: done, from: "pending" });
         return seeded;
       },
     });
     await mainHeading("Stairs");
 
     const dialog = await openDialog();
-    fireEvent.change(dialog.getByLabelText("Team"), { target: { value: seeded.bravo } });
+    await chooseOption(teamPicker(dialog), "Bravo");
     fireEvent.change(dialog.getByLabelText("Note"), { target: { value: "Again" } });
     fireEvent.click(dialog.getByRole("button", { name: "Record" }));
 
-    expect(await screen.findByText("This team has already used every completion of this mission.")).toBeTruthy();
+    expect(
+      await screen.findByText("This team has already used every completion of this mission.", {
+        selector: ALERT,
+      }),
+    ).toBeTruthy();
     expect(screen.getByRole("dialog", { name: "Record a completion" })).toBeTruthy();
     expect(await ledgerTotal(t, seeded.bravo)).toBe(30);
   });

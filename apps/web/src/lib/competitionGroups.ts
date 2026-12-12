@@ -13,7 +13,11 @@ type CompetitionRow = CompetitionList["competitions"][number];
  */
 export function competitionGroups(rows: readonly CompetitionRow[]) {
   const groups = [
-    { key: "open", label: m["shell.open"](), rows: rows.filter((r) => r.status === "registration" || r.status === "active") },
+    {
+      key: "open",
+      label: m["shell.open"](),
+      rows: rows.filter((r) => r.status === "registration" || r.status === "active"),
+    },
     { key: "past", label: m["shell.past"](), rows: rows.filter((r) => r.status === "ended") },
     { key: "drafts", label: m["shell.drafts"](), rows: rows.filter((r) => r.status === "draft") },
   ];

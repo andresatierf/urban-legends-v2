@@ -10,9 +10,9 @@ import { useSession, useSessionAuth } from "~/lib/session";
 
 export function FullPageStatus({ children }: { children: ReactNode }) {
   return (
-    <div role="status" className="flex min-h-svh items-center justify-center p-6 text-muted-foreground">
+    <output className="flex min-h-svh items-center justify-center p-6 text-muted-foreground">
       {children}
-    </div>
+    </output>
   );
 }
 

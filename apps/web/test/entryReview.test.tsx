@@ -5,7 +5,11 @@ import type { TestBackend } from "@urban-legends/backend/testing";
 import { toast } from "sonner";
 import { afterEach, describe, expect, test } from "vitest";
 import { renderAt } from "./renderAt";
+import { wideViewport } from "./viewport";
 import { ledgerTotal, seedAdmin, seedFixtures, seedReviewer, seedTeam } from "./seed";
+
+// A refusal is shown inline as an alert, never as a toast.
+const ALERT = '[role="alert"]';
 
 afterEach(() => {
   toast.dismiss();
@@ -31,7 +35,11 @@ type World = Awaited<ReturnType<typeof seedFixtures>> & {
 async function seedWorld(t: TestBackend): Promise<World> {
   const ids = await seedFixtures(t);
   await t.run((ctx) =>
-    ctx.db.patch(ids.c2026, { startsAt: Date.UTC(2026, 0, 1), endsAt: Date.UTC(2099, 0, 1), status: "active" }),
+    ctx.db.patch(ids.c2026, {
+      startsAt: Date.UTC(2026, 0, 1),
+      endsAt: Date.UTC(2099, 0, 1),
+      status: "active",
+    }),
   );
   const alpha = await seedTeam(t, ids.c2026, "Alpha", { memberClerkIds: [SAM] });
   const bravo = await seedTeam(t, ids.c2026, "Bravo");
@@ -49,8 +57,12 @@ async function seedWorld(t: TestBackend): Promise<World> {
 async function upload(t: TestBackend, clerkUserId: string, count: number) {
   const ids: Id<"_storage">[] = [];
   for (let i = 0; i < count; i++) {
-    const storageId = await t.run((ctx) => ctx.storage.store(new Blob([new Uint8Array(16)], { type: "image/jpeg" })));
-    await t.withIdentity({ subject: clerkUserId }).action(api.evidence.registerUpload, { storageId });
+    const storageId = await t.run((ctx) =>
+      ctx.storage.store(new Blob([new Uint8Array(16)], { type: "image/jpeg" })),
+    );
+    await t
+      .withIdentity({ subject: clerkUserId })
+      .action(api.evidence.registerUpload, { storageId });
     ids.push(storageId);
   }
   return ids;
@@ -119,31 +131,40 @@ describe("the review queue", () => {
       seed: seedQueue,
     });
 
-    expect(await mainHeading("Entries")).toBeTruthy();
+    expect(await mainHeading("Review entries")).toBeTruthy();
     await (await mainSoon()).findByRole("list", { name: "Entries to review" });
+    expect(main().getByText("3 waiting, oldest first")).toBeTruthy();
     const rows = queueRows();
     expect(rows).toHaveLength(3);
     const [first, alphas, second] = rows.map((row) => within(row));
     expect(first!.getByText("Bravo")).toBeTruthy();
+    // Queue rows open the item; they carry no review actions.
     expect(first!.getByRole("link", { name: "Regular" }).getAttribute("href")).toBe(
-      `/c/${seeded.c2026}/entries/${seeded.first}`,
+      `/c/${seeded.c2026}/review/entries?entry=${seeded.first}`,
     );
+    expect(first!.queryByRole("button")).toBeNull();
     expect(first!.getByText("Mar 12, 2026, 10:00 AM")).toBeTruthy();
     expect(first!.getByText("1 person")).toBeTruthy();
     expect(first!.getByText("1 image")).toBeTruthy();
     expect(alphas!.getByText("Alpha")).toBeTruthy();
     expect(second!.getByRole("link", { name: "Urban Sports" }).getAttribute("href")).toBe(
-      `/c/${seeded.c2026}/entries/${seeded.second}`,
+      `/c/${seeded.c2026}/review/entries?entry=${seeded.second}`,
     );
     expect(second!.getByText("Mar 10, 2026, 10:00 AM")).toBeTruthy();
     expect(second!.getByText("2 images")).toBeTruthy();
   });
 
   test("a Reviewer who plays is not offered their own Team's Entries", async () => {
-    await renderAt(({ c2026 }: World) => `/c/${c2026}/review/entries`, { as: SAM, seed: seedQueue });
+    await renderAt(({ c2026 }: World) => `/c/${c2026}/review/entries`, {
+      as: SAM,
+      seed: seedQueue,
+    });
 
     await (await mainSoon()).findByRole("list", { name: "Entries to review" });
-    expect(queueRows().map((row) => within(row).getByRole("link").textContent)).toEqual(["Regular", "Urban Sports"]);
+    expect(queueRows().map((row) => within(row).getByRole("link").textContent)).toEqual([
+      "Regular",
+      "Urban Sports",
+    ]);
     expect(main().queryByText("Alpha")).toBeNull();
   });
 
@@ -162,7 +183,10 @@ describe("the review queue", () => {
   });
 
   test("an empty queue says so", async () => {
-    await renderAt(({ c2026 }: World) => `/c/${c2026}/review/entries`, { as: REVIEWER, seed: seedWorld });
+    await renderAt(({ c2026 }: World) => `/c/${c2026}/review/entries`, {
+      as: REVIEWER,
+      seed: seedWorld,
+    });
 
     expect(await (await mainSoon()).findByText("Nothing to review")).toBeTruthy();
   });
@@ -188,6 +212,110 @@ describe("the review queue", () => {
   });
 });
 
+describe("the review pane, from lg up", () => {
+  wideViewport();
+
+  // Bravo's Regular Entry (one image), then Bravo's Urban Sports one (two).
+  async function seedTwo(t: TestBackend) {
+    const world = await seedWorld(t);
+    const first = await recordEntry(t, BRAVO_LEAD, world.c2026, { occurredAt: march(12) });
+    const second = await recordEntry(t, BRAVO_LEAD, world.c2026, {
+      occurredAt: march(10),
+      tier: "urbanSports",
+      images: 2,
+    });
+    return { ...world, first, second };
+  }
+
+  const pane = () => within(main().getByRole("region", { name: /^Regular|^Urban Sports/ }));
+
+  test("shows the oldest Entry beside the queue: its Evidence, facts and ReviewActions", async () => {
+    await renderAt(({ c2026 }: World) => `/c/${c2026}/review/entries`, {
+      as: REVIEWER,
+      seed: seedTwo,
+    });
+
+    await (await mainSoon()).findByRole("list", { name: "Entries to review" });
+    const [first, second] = queueRows().map((row) => within(row));
+    expect(first!.getByRole("link", { name: "Regular" }).getAttribute("aria-current")).toBe("page");
+    expect(second!.getByRole("link", { name: "Urban Sports" }).hasAttribute("aria-current")).toBe(
+      false,
+    );
+
+    expect(await pane().findByRole("button", { name: "Evidence 1 from Bravo Lead" })).toBeTruthy();
+    expect(pane().getByRole("heading", { level: 2, name: "Regular" })).toBeTruthy();
+    const facts = pane();
+    expect(facts.getByText("Team").nextElementSibling?.textContent).toBe("Bravo");
+    expect(facts.getByText("Roster").nextElementSibling?.textContent).toBe("Bravo Lead");
+    expect(facts.getByText("Would award").nextElementSibling?.textContent).toBe("2 points");
+    const actions = within(pane().getByRole("group", { name: "Review" }));
+    expect(actions.getByRole("button", { name: "Approve" })).toBeTruthy();
+    expect(actions.getByRole("button", { name: "Reject" })).toBeTruthy();
+  });
+
+  test("selecting a row shows that Entry", async () => {
+    await renderAt(({ c2026 }: World) => `/c/${c2026}/review/entries`, {
+      as: REVIEWER,
+      seed: seedTwo,
+    });
+
+    await (await mainSoon()).findByRole("list", { name: "Entries to review" });
+    const link = within(queueRows()[1]!).getByRole("link", { name: "Urban Sports" });
+    fireEvent.click(link);
+    expect(await main().findByRole("heading", { level: 2, name: "Urban Sports" })).toBeTruthy();
+    await waitFor(() => expect(link.getAttribute("aria-current")).toBe("page"));
+    expect(await pane().findByRole("button", { name: "Evidence 2 from Bravo Lead" })).toBeTruthy();
+  });
+
+  test("after a decision the next Entry opens and the number left is announced", async () => {
+    const { t, seeded } = await renderAt(({ c2026 }: World) => `/c/${c2026}/review/entries`, {
+      as: REVIEWER,
+      seed: seedTwo,
+    });
+
+    await (await mainSoon()).findByRole("list", { name: "Entries to review" });
+    fireEvent.click(await pane().findByRole("button", { name: "Approve" }));
+    const dialog = within(await screen.findByRole("alertdialog", { name: "Approve this entry?" }));
+    fireEvent.click(dialog.getByRole("button", { name: "Approve" }));
+
+    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(await main().findByRole("heading", { level: 2, name: "Urban Sports" })).toBeTruthy();
+    await waitFor(() =>
+      expect(screen.getByRole("status").textContent).toBe("Entry approved. 1 left to review."),
+    );
+    expect(queueRows()).toHaveLength(1);
+    expect((await t.run((ctx) => ctx.db.get("entries", seeded.first)))!.status).toBe("approved");
+  });
+});
+
+describe("the review queue on a phone", () => {
+  test("each Entry opens on its own page with ReviewActions and a way back", async () => {
+    const { seeded } = await renderAt(({ c2026 }: World) => `/c/${c2026}/review/entries`, {
+      as: REVIEWER,
+      seed: async (t) => {
+        const world = await seedWorld(t);
+        const first = await recordEntry(t, BRAVO_LEAD, world.c2026, { occurredAt: march(12) });
+        return { ...world, first };
+      },
+    });
+
+    await (await mainSoon()).findByRole("list", { name: "Entries to review" });
+    // The list is the page: no item beside it.
+    expect(main().queryByRole("group", { name: "Review" })).toBeNull();
+
+    fireEvent.click(within(queueRows()[0]!).getByRole("link", { name: "Regular" }));
+    const heading = await main().findByRole("heading", { level: 2, name: "Regular" });
+    expect(main().queryByRole("list", { name: "Entries to review" })).toBeNull();
+    await waitFor(() => expect(document.activeElement).toBe(heading));
+    expect(await main().findByRole("group", { name: "Review" })).toBeTruthy();
+
+    const back = main().getByRole("link", { name: "Back to the queue" });
+    expect(back.getAttribute("href")).toBe(`/c/${seeded.c2026}/review/entries`);
+    fireEvent.click(back);
+    expect(await main().findByRole("list", { name: "Entries to review" })).toBeTruthy();
+  });
+});
+
 describe("reviewing on the Entry detail", () => {
   type Seeded = World & { solo: Id<"entries">; withSam: Id<"entries"> };
 
@@ -195,25 +323,43 @@ describe("reviewing on the Entry detail", () => {
   // on Mar 12 that Sam has fulfilled too, so pending and group.
   async function seedPending(t: TestBackend): Promise<Seeded> {
     const world = await seedWorld(t);
-    const solo = await recordEntry(t, ALPHA_LEAD, world.c2026, { occurredAt: march(10), tier: "urbanSports" });
-    const withSam = await recordEntry(t, ALPHA_LEAD, world.c2026, { occurredAt: march(12), roster: [world.samId] });
+    const solo = await recordEntry(t, ALPHA_LEAD, world.c2026, {
+      occurredAt: march(10),
+      tier: "urbanSports",
+    });
+    const withSam = await recordEntry(t, ALPHA_LEAD, world.c2026, {
+      occurredAt: march(12),
+      roster: [world.samId],
+    });
     const storageIds = await upload(t, SAM, 1);
-    await t.withIdentity({ subject: SAM }).mutation(api.entries.fulfil, { entryId: withSam, storageIds });
+    await t
+      .withIdentity({ subject: SAM })
+      .mutation(api.entries.fulfil, { entryId: withSam, storageIds });
     return { ...world, solo, withSam };
   }
 
   /** `seedPending`, with the solo Entry approved by the Reviewer. */
   async function seedApproved(t: TestBackend): Promise<Seeded> {
     const seeded = await seedPending(t);
-    await t.withIdentity({ subject: REVIEWER }).mutation(api.entries.approve, { entryId: seeded.solo, from: "pending" });
+    await t
+      .withIdentity({ subject: REVIEWER })
+      .mutation(api.entries.approve, { entryId: seeded.solo, from: "pending" });
     return seeded;
   }
 
-  function openAt(entry: "solo" | "withSam", seed: (t: TestBackend) => Promise<Seeded>, as = REVIEWER) {
-    return renderAt((seeded: Seeded) => `/c/${seeded.c2026}/entries/${seeded[entry]}`, { as, seed });
+  function openAt(
+    entry: "solo" | "withSam",
+    seed: (t: TestBackend) => Promise<Seeded>,
+    as = REVIEWER,
+  ) {
+    return renderAt((seeded: Seeded) => `/c/${seeded.c2026}/entries/${seeded[entry]}`, {
+      as,
+      seed,
+    });
   }
 
-  const entryOf = (t: TestBackend, entryId: Id<"entries">) => t.run((ctx) => ctx.db.get("entries", entryId));
+  const entryOf = (t: TestBackend, entryId: Id<"entries">) =>
+    t.run((ctx) => ctx.db.get("entries", entryId));
   const reviewActions = () => main().getByRole("group", { name: "Review" });
 
   test("approving shows what it awards, then lands the points", async () => {
@@ -257,8 +403,11 @@ describe("reviewing on the Entry detail", () => {
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(await main().findByText("Rejected")).toBeTruthy();
-    expect(main().getByText("Reason: Blurry photos")).toBeTruthy();
-    expect(await entryOf(t, seeded.solo)).toMatchObject({ status: "rejected", rejectionReason: "Blurry photos" });
+    expect(main().getByText("Blurry photos")).toBeTruthy();
+    expect(await entryOf(t, seeded.solo)).toMatchObject({
+      status: "rejected",
+      rejectionReason: "Blurry photos",
+    });
   });
 
   test("rejecting an approved Entry reverses its points, and approving it again restores them", async () => {
@@ -269,8 +418,12 @@ describe("reviewing on the Entry detail", () => {
 
     fireEvent.click(within(reviewActions()).getByRole("button", { name: "Reject" }));
     const dialog = within(await screen.findByRole("dialog", { name: "Reject this entry" }));
-    expect(dialog.getByText("Rejecting reverses its points. The team sees your reason.")).toBeTruthy();
-    fireEvent.change(dialog.getByLabelText("Reason"), { target: { value: "Same run as yesterday" } });
+    expect(
+      dialog.getByText("Rejecting reverses its points. The team sees your reason."),
+    ).toBeTruthy();
+    fireEvent.change(dialog.getByLabelText("Reason"), {
+      target: { value: "Same run as yesterday" },
+    });
     fireEvent.click(dialog.getByRole("button", { name: "Reject" }));
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
@@ -278,7 +431,9 @@ describe("reviewing on the Entry detail", () => {
     expect(await ledgerTotal(t, seeded.alpha)).toBe(0);
 
     fireEvent.click(within(reviewActions()).getByRole("button", { name: "Approve again" }));
-    const confirm = within(await screen.findByRole("alertdialog", { name: "Approve this entry again?" }));
+    const confirm = within(
+      await screen.findByRole("alertdialog", { name: "Approve this entry again?" }),
+    );
     expect(confirm.getByText("Approving awards 3 points (individual: 1 of 2).")).toBeTruthy();
     fireEvent.click(confirm.getByRole("button", { name: "Approve again" }));
 
@@ -288,7 +443,7 @@ describe("reviewing on the Entry detail", () => {
     expect(await ledgerTotal(t, seeded.alpha)).toBe(3);
   });
 
-  test("sends the status the page showed: one changed meanwhile is a toast", async () => {
+  test("sends the status the page showed: one changed meanwhile is an alert", async () => {
     const { t, seeded, mutation } = await openAt("solo", async (t) => {
       const seeded = await seedPending(t);
       await seedAdmin(t);
@@ -310,12 +465,19 @@ describe("reviewing on the Entry detail", () => {
     });
     fireEvent.click(dialog.getByRole("button", { name: "Approve" }));
 
-    expect(await screen.findByText("This entry changed in the meantime. Check it and try again.")).toBeTruthy();
-    expect(mutation.mock.calls.map(([, args]) => args)).toContainEqual({ entryId: seeded.solo, from: "pending" });
+    expect(
+      await screen.findByText("This entry changed in the meantime. Check it and try again.", {
+        selector: ALERT,
+      }),
+    ).toBeTruthy();
+    expect(mutation.mock.calls.map(([, args]) => args)).toContainEqual({
+      entryId: seeded.solo,
+      from: "pending",
+    });
     expect((await entryOf(t, seeded.solo))!.status).toBe("rejected");
   });
 
-  test("a re-approval over a Cap is a toast naming it", async () => {
+  test("a re-approval over a Cap is an alert naming it", async () => {
     const { t, seeded } = await openAt("solo", async (t) => {
       const seeded = await seedPending(t);
       await t.withIdentity({ subject: REVIEWER }).mutation(api.entries.reject, {
@@ -330,11 +492,16 @@ describe("reviewing on the Entry detail", () => {
     await mainHeading("Urban Sports");
 
     fireEvent.click(within(reviewActions()).getByRole("button", { name: "Approve again" }));
-    const confirm = within(await screen.findByRole("alertdialog", { name: "Approve this entry again?" }));
+    const confirm = within(
+      await screen.findByRole("alertdialog", { name: "Approve this entry again?" }),
+    );
     fireEvent.click(confirm.getByRole("button", { name: "Approve again" }));
 
     expect(
-      await screen.findByText("Alpha Lead already has 1 entry on Mar 10 (limit: 1 per person per day)."),
+      await screen.findByText(
+        "Alpha Lead already has 1 entry on Mar 10 (limit: 1 per person per day).",
+        { selector: ALERT },
+      ),
     ).toBeTruthy();
     expect((await entryOf(t, seeded.solo))!.status).toBe("rejected");
   });

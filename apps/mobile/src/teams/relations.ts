@@ -6,7 +6,9 @@ import type { FunctionReturnType } from "convex/server";
 
 export type TeamRow = FunctionReturnType<typeof api.teams.listForViewer>["teams"][number];
 type Relation = NonNullable<TeamRow["relation"]>;
-type WithRelation<Kind extends Relation["kind"]> = TeamRow & { relation: Extract<Relation, { kind: Kind }> };
+type WithRelation<Kind extends Relation["kind"]> = TeamRow & {
+  relation: Extract<Relation, { kind: Kind }>;
+};
 
 /** The Teams that invited the viewer, and those the viewer asked to join, still pending. */
 export function pendingRelations(rows: readonly TeamRow[] | undefined): {

@@ -1,26 +1,32 @@
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
-import { claimIssue, claimRefusalText } from "@urban-legends/domain";
+import {
+  claimIssue,
+  claimRefusalText,
+  ENTRY_DESCRIPTION_MAX,
+  statusBadge,
+} from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { useState } from "react";
-import { Pressable, ScrollView, Text, TextInput, View } from "react-native";
+import { type RefObject, useRef, useState } from "react";
+import { Text, type TextInput, View } from "react-native";
 import { formatInstant } from "../competition/format";
-import { ActionButton } from "../components/ActionButton";
+import { Button } from "../components/Button";
+import { Checkbox } from "../components/Choice";
+import { Field } from "../components/Field";
 import { useHeldPage } from "../components/heldPage";
-import { InlineRefusal } from "../components/InlineRefusal";
-import { ENTRY_STATUS_LABEL } from "../entries/EntryParts";
+import { ShowMore, useShownRows } from "../components/ShowMore";
 import { EvidencePicker } from "../entries/EvidencePicker";
 import { EvidenceStrip } from "../entries/EvidenceThumbnail";
 import { uploadAll } from "../entries/uploadAll";
 import { type PickedImage, useUploadImage } from "../entries/uploadImage";
+import { FormActions, FormScreen, FormSection, focusFirstInvalid } from "../forms/Form";
 import { CLAIM_EVIDENCE_MAX } from "./MissionParts";
 
 type Linkable = FunctionReturnType<typeof api.missionClaims.linkableEntries>;
 
 const PAGE_SIZE = 20;
-const fieldLabel = "font-sans font-medium text-foreground";
 
 /** What a claim's form hands back: Evidence only when a new set was picked. */
 type ClaimSubmission = {
@@ -29,14 +35,26 @@ type ClaimSubmission = {
   storageIds?: Id<"_storage">[];
 };
 
+type ClaimErrors = { note?: string; evidence?: string };
+
+// The client's checks (the domain's `claimIssue`), each on the Field it is about.
+function claimErrors(note: string, imageCount: number): ClaimErrors {
+  const max = CLAIM_EVIDENCE_MAX;
+  return {
+    note: claimIssue(note, 0, { max }) ?? undefined,
+    evidence: claimIssue("", imageCount, { max }) ?? undefined,
+  };
+}
+
 /**
- * Claim Mission's and Edit claim's one form: the note, the Team's linkable
- * Entries as checkboxes (`missionClaims.linkableEntries`, newest first, a page
- * at a time) and Evidence through the Entries picker, up to
- * `CLAIM_EVIDENCE_MAX`. Editing (`currentEvidenceIds` given) shows the claim's
- * Evidence until **Replace evidence**, after which the picked images become its
- * whole set. Client checks run before any upload; refusals show under the
- * button.
+ * Claim Mission's and Edit claim's one form, in sections: **What** (the note),
+ * **Entries** (the Team's linkable Entries as checkboxes,
+ * `missionClaims.linkableEntries`, newest first, a page at a time) and
+ * **Proof** (Evidence through the Entries picker, up to `CLAIM_EVIDENCE_MAX`).
+ * Editing (`currentEvidenceIds` given) shows the claim's Evidence until
+ * **Replace evidence**, after which the picked images become its whole set.
+ * Client checks run before any upload and put their error on their Field,
+ * focusing the first; the server's refusal shows above the actions.
  */
 export function ClaimForm({
   title,
@@ -61,8 +79,11 @@ export function ClaimForm({
   const [linked, setLinked] = useState(initial.linkedEntryIds);
   const [replacing, setReplacing] = useState(!editing);
   const [images, setImages] = useState<PickedImage[]>([]);
-  const [message, setMessage] = useState<string | undefined>(undefined);
+  const [errors, setErrors] = useState<ClaimErrors>({});
+  const [refusal, setRefusal] = useState<string | undefined>(undefined);
   const [pending, setPending] = useState(false);
+  const noteRef = useRef<TextInput>(null);
+  const evidenceRef = useRef<View>(null);
 
   // The new Evidence set, uploaded, when the viewer is replacing it; nothing otherwise.
   const evidence = async (): Promise<Pick<ClaimSubmission, "storageIds">> => {
@@ -70,66 +91,119 @@ export function ClaimForm({
   };
 
   const submit = async () => {
-    const issue = claimIssue(note, images.length, { max: CLAIM_EVIDENCE_MAX });
-    if (issue !== null) {
-      setMessage(issue);
-      return;
-    }
-    setMessage(undefined);
+    const found = claimErrors(note, images.length);
+    setErrors(found);
+    setRefusal(undefined);
+    const invalid = focusFirstInvalid([
+      [found.note, noteRef],
+      [found.evidence, evidenceRef],
+    ]);
+    if (invalid) return;
     setPending(true);
     try {
       await onSubmit({ note, linkedEntryIds: linked, ...(await evidence()) });
     } catch (error) {
-      setMessage(claimRefusalText(error, editing ? "edit" : "create"));
+      setRefusal(claimRefusalText(error, editing ? "edit" : "create"));
       setPending(false);
     }
   };
 
   return (
-    <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-6 p-6">
-      <Text accessibilityRole="header" className="font-heading text-2xl font-semibold text-foreground">
+    <FormScreen>
+      <Text role="heading" className="font-sans text-heading font-semibold text-foreground">
         {title}
       </Text>
 
-      <View className="gap-2">
-        <Text className={fieldLabel}>{m["missionClaim.note"]()}</Text>
-        <TextInput
-          accessibilityLabel={m["missionClaim.note"]()}
+      <FormSection title={m["form.what"]()} reason={m["missionClaim.whatReason"]()}>
+        <Field
+          ref={noteRef}
+          label={m["missionClaim.note"]()}
+          limit={ENTRY_DESCRIPTION_MAX}
+          error={errors.note}
           value={note}
           onChangeText={setNote}
           multiline
-          className="min-h-20 rounded-md border border-input bg-background px-3 py-2 font-sans text-foreground"
         />
-      </View>
+      </FormSection>
 
-      <LinkedEntriesPicker competitionId={competitionId} timezone={timezone} value={linked} onChange={setLinked} />
+      <FormSection title={m["entry.title"]()} reason={m["missionClaim.entriesReason"]()}>
+        <LinkedEntriesPicker
+          competitionId={competitionId}
+          timezone={timezone}
+          value={linked}
+          onChange={setLinked}
+        />
+      </FormSection>
 
-      {replacing ? (
-        <NewEvidence
+      <FormSection title={m["form.proof"]()} reason={m["missionClaim.proofReason"]()}>
+        <ClaimProof
+          currentEvidenceIds={currentEvidenceIds}
+          replacing={replacing}
+          onReplacing={(next) => {
+            setImages([]);
+            setReplacing(next);
+          }}
           images={images}
-          onChange={setImages}
-          onKeep={
-            editing
-              ? () => {
-                  setImages([]);
-                  setReplacing(false);
-                }
-              : undefined
-          }
+          onImages={setImages}
+          evidenceRef={evidenceRef}
+          error={errors.evidence}
         />
-      ) : (
-        <View className="gap-2">
-          <Text className={fieldLabel}>{m["missionClaim.currentEvidence"]()}</Text>
-          <EvidenceStrip evidenceIds={currentEvidenceIds} />
-          <ActionButton variant="outline" label={m["entry.replaceEvidence"]()} onPress={() => setReplacing(true)} />
-        </View>
-      )}
+      </FormSection>
 
-      <View className="gap-2">
-        <ActionButton label={submitLabel} pending={pending} onPress={() => void submit()} />
-        <InlineRefusal message={message} />
-      </View>
-    </ScrollView>
+      <FormActions
+        submitLabel={submitLabel}
+        onSubmit={() => void submit()}
+        pending={pending}
+        refusal={refusal}
+      />
+    </FormScreen>
+  );
+}
+
+/**
+ * The Proof section's body: the claim's current Evidence with Replace evidence
+ * when editing, otherwise (or once replacing) the picker for a new set.
+ */
+function ClaimProof({
+  currentEvidenceIds,
+  replacing,
+  onReplacing,
+  images,
+  onImages,
+  evidenceRef,
+  error,
+}: {
+  currentEvidenceIds: Id<"evidence">[] | undefined;
+  replacing: boolean;
+  onReplacing: (replacing: boolean) => void;
+  images: PickedImage[];
+  onImages: (images: PickedImage[]) => void;
+  evidenceRef: RefObject<View | null>;
+  error: string | undefined;
+}) {
+  if (replacing) {
+    return (
+      <NewEvidence
+        images={images}
+        onChange={onImages}
+        evidenceRef={evidenceRef}
+        error={error}
+        onKeep={currentEvidenceIds === undefined ? undefined : () => onReplacing(false)}
+      />
+    );
+  }
+  return (
+    <View className="gap-2">
+      <Text className="font-sans text-body font-semibold text-foreground">
+        {m["missionClaim.currentEvidence"]()}
+      </Text>
+      <EvidenceStrip evidenceIds={currentEvidenceIds} />
+      <Button
+        variant="secondary"
+        label={m["entry.replaceEvidence"]()}
+        onPress={() => onReplacing(true)}
+      />
+    </View>
   );
 }
 
@@ -140,20 +214,32 @@ export function ClaimForm({
 function NewEvidence({
   images,
   onChange,
+  evidenceRef,
+  error,
   onKeep,
 }: {
   images: PickedImage[];
   onChange: (images: PickedImage[]) => void;
+  evidenceRef: RefObject<View | null>;
+  error: string | undefined;
   onKeep: (() => void) | undefined;
 }) {
   return (
     <View className="gap-2">
       {onKeep !== undefined && (
-        <Text className="font-sans text-sm text-muted-foreground">{m["missionClaim.replaceHint"]()}</Text>
+        <Text className="font-sans text-body font-regular text-muted-foreground">
+          {m["missionClaim.replaceHint"]()}
+        </Text>
       )}
-      <EvidencePicker images={images} onChange={onChange} max={CLAIM_EVIDENCE_MAX} />
+      <EvidencePicker
+        ref={evidenceRef}
+        images={images}
+        onChange={onChange}
+        max={CLAIM_EVIDENCE_MAX}
+        error={error}
+      />
       {onKeep !== undefined && (
-        <ActionButton variant="outline" label={m["missionClaim.keepEvidence"]()} onPress={onKeep} />
+        <Button variant="secondary" label={m["missionClaim.keepEvidence"]()} onPress={onKeep} />
       )}
     </View>
   );
@@ -176,16 +262,26 @@ function LinkedEntriesPicker({
 }) {
   const [limit, setLimit] = useState(PAGE_SIZE);
   const page = useHeldPage(useQuery(api.missionClaims.linkableEntries, { competitionId, limit }));
+  const rows = useShownRows(page, (p) => p.rows);
 
   return (
-    <View className="gap-2">
-      <Text className={fieldLabel}>{m["missionClaim.linkEntries"]()}</Text>
-      <LinkableRows page={page} timezone={timezone} value={value} onChange={onChange} />
-      {page?.hasMore === true && (
-        <Pressable accessibilityRole="button" onPress={() => setLimit((current) => current + PAGE_SIZE)} className="py-2">
-          <Text className="font-sans font-medium text-foreground">{m["missionClaim.showMoreEntries"]()}</Text>
-        </Pressable>
-      )}
+    <View className="gap-1">
+      <Text className="font-sans text-body font-semibold text-foreground">
+        {m["missionClaim.linkEntries"]()}
+      </Text>
+      <LinkableRows
+        page={page}
+        timezone={timezone}
+        value={value}
+        onChange={onChange}
+        rowRef={rows.rowRef}
+      />
+      <ShowMore
+        rows={rows}
+        hasMore={page?.hasMore}
+        label={m["missionClaim.showMoreEntries"]()}
+        onPress={() => setLimit((current) => current + PAGE_SIZE)}
+      />
     </View>
   );
 }
@@ -195,52 +291,37 @@ function LinkableRows({
   timezone,
   value,
   onChange,
+  rowRef,
 }: {
   page: Linkable | undefined;
   timezone: string;
   value: Id<"entries">[];
   onChange: (entryIds: Id<"entries">[]) => void;
+  rowRef: (index: number) => RefObject<View | null> | undefined;
 }) {
   if (page === undefined) return null;
   if (page.rows.length === 0) {
-    return <Text className="font-sans text-muted-foreground">{m["missionClaim.noLinkable"]()}</Text>;
+    return (
+      <Text className="font-sans text-body font-regular text-muted-foreground">
+        {m["missionClaim.noLinkable"]()}
+      </Text>
+    );
   }
-  return page.rows.map((entry) => {
+  return page.rows.map((entry, index) => {
     const checked = value.includes(entry.entryId);
-    const toggle = () => onChange(checked ? value.filter((id) => id !== entry.entryId) : [...value, entry.entryId]);
-    return <LinkableEntry key={entry.entryId} entry={entry} timezone={timezone} checked={checked} onToggle={toggle} />;
+    const when = formatInstant(entry.occurredAt, timezone);
+    const status = statusBadge("entry", entry.status).label;
+    return (
+      <Checkbox
+        key={entry.entryId}
+        ref={rowRef(index)}
+        label={entry.tierLabel}
+        meta={`${when} · ${status}`}
+        checked={checked}
+        onPress={() =>
+          onChange(checked ? value.filter((id) => id !== entry.entryId) : [...value, entry.entryId])
+        }
+      />
+    );
   });
-}
-
-function LinkableEntry({
-  entry,
-  timezone,
-  checked,
-  onToggle,
-}: {
-  entry: Linkable["rows"][number];
-  timezone: string;
-  checked: boolean;
-  onToggle: () => void;
-}) {
-  const when = formatInstant(entry.occurredAt, timezone);
-  const status = ENTRY_STATUS_LABEL[entry.status]();
-
-  return (
-    <Pressable
-      accessibilityRole="checkbox"
-      accessibilityLabel={`${entry.tierLabel}, ${when}, ${status}`}
-      accessibilityState={{ checked }}
-      onPress={onToggle}
-      className={`flex-row items-center gap-3 rounded-md border bg-card px-4 py-3 ${checked ? "border-primary" : "border-border"}`}
-    >
-      <View className="flex-1">
-        <Text className="font-sans font-medium text-card-foreground">{entry.tierLabel}</Text>
-        <Text className="font-sans text-sm text-muted-foreground">
-          {when} · {status}
-        </Text>
-      </View>
-      <Text className="font-sans text-primary">{checked ? "✓" : ""}</Text>
-    </Pressable>
-  );
 }

@@ -1,42 +1,52 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
 import { can } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { type FormEvent, type ReactNode, useId, useState } from "react";
-import { input } from "~/components/CompetitionDetailsFields";
-import { Forbidden, LoadingView, NotFound, RouteError } from "~/components/states";
+import { type FormEvent, type ReactNode, useState } from "react";
+import { ListRow, RowList, RowSection } from "~/components/ListRow";
+import { PageHeader } from "~/components/PageHeader";
+import { EmptyState, Forbidden, LoadingView, NotFound, RouteError } from "~/components/states";
 import {
   CancelRequest,
   MessageField,
   messageArg,
   messageError,
   RequestAnswer,
+  usePendingWrite,
 } from "~/components/teams/JoinActions";
 import { buttonVariants } from "~/components/ui/button";
-import { DialogActions, FormDialog } from "~/components/ui/dialog";
-import { UserIdentity } from "~/components/UserIdentity";
+import { Dialog, DialogActions } from "~/components/ui/dialog";
+import { Field } from "~/components/ui/field";
+import { InlineAlert } from "~/components/ui/inline-alert";
+import { Input } from "~/components/ui/input";
+import { TextLink } from "~/components/ui/text-link";
+import { UserIdentity, userName } from "~/components/UserIdentity";
 import { useCompetitionScope } from "~/lib/competitionScope";
-import { refusalCode, toastRefusal } from "~/lib/refusal";
+import { useInvalidFocus } from "~/lib/invalidFocus";
+import { refusalCode } from "~/lib/refusal";
 
 export const Route = createFileRoute("/c/$competitionId/_signedIn/teams/$teamId/requests")({
   component: RequestsGate,
   // As on the Team page: a deleted Team is refused notFound, inside the shell.
-  errorComponent: (props) => (refusalCode(props.error) === "notFound" ? <NotFound /> : <RouteError {...props} />),
+  errorComponent: (props) =>
+    refusalCode(props.error) === "notFound" ? <NotFound /> : <RouteError {...props} />,
 });
 
 type Pending = FunctionReturnType<typeof api.teams.requests>["requests"][number];
-
-const sectionHeading = "font-heading text-lg font-semibold";
 
 // teams.requests refuses anyone but the Team's Captain, so it is only asked
 // once the gate above has passed.
 function RequestsGate() {
   const { teamId } = Route.useParams();
   const { grants } = useCompetitionScope();
-  return can(grants, "captainTeam", { teamId }) ? <Requests teamId={teamId as Id<"teams">} /> : <Forbidden />;
+  return can(grants, "captainTeam", { teamId }) ? (
+    <Requests teamId={teamId as Id<"teams">} />
+  ) : (
+    <Forbidden />
+  );
 }
 
 // The Team's pending requests and invites. Every list and the head count are
@@ -46,42 +56,63 @@ function Requests({ teamId }: { teamId: Id<"teams"> }) {
   const team = useQuery(api.teams.get, { teamId });
   const pending = useQuery(api.teams.requests, { teamId });
 
-  if (team === undefined || pending === undefined) return <LoadingView />;
-  if (team.competitionId !== competition._id) return <NotFound />;
+  if (team !== undefined && team.competitionId !== competition._id) return <NotFound />;
 
+  // One header tree in every state, so the route-focused h1 is never remounted
+  // when the data arrives (docs/design/screens.md#every-family).
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
-      <header className="flex flex-col gap-2">
-        <p className="flex gap-4 text-sm">
-          <Link
-            to="/c/$competitionId/teams/$teamId"
-            params={{ competitionId: competition._id, teamId }}
-            className="font-medium text-primary underline-offset-4 hover:underline"
-          >
-            {team.name}
-          </Link>
-          <span className="text-muted-foreground">
-            {m["teams.memberCount"]({ count: team.memberCount, max: team.teamSize.max })}
-          </span>
-        </p>
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <h1 className="font-heading text-3xl font-semibold tracking-tight">{m["teams.requests"]()}</h1>
-          {competition.status === "registration" && <InviteDialog teamId={teamId} name={team.name} />}
-        </div>
-      </header>
+      {team !== undefined && (
+        <TextLink
+          to="/c/$competitionId/teams/$teamId"
+          params={{ competitionId: competition._id, teamId }}
+          className="self-start"
+        >
+          {team.name}
+        </TextLink>
+      )}
+      <PageHeader
+        title={m["teams.requests"]()}
+        meta={
+          team === undefined ? undefined : (
+            <span className="tabular-nums">
+              {m["teams.memberCount"]({ count: team.memberCount, max: team.teamSize.max })}
+            </span>
+          )
+        }
+        action={
+          team !== undefined &&
+          competition.status === "registration" && <InviteDialog teamId={teamId} name={team.name} />
+        }
+      />
+      {pending === undefined ? <LoadingView /> : <PendingLists pending={pending} />}
+    </div>
+  );
+}
+
+function PendingLists({ pending }: { pending: FunctionReturnType<typeof api.teams.requests> }) {
+  return (
+    <>
       <PendingSection
         title={m["teams.incomingRequests"]()}
         empty={m["teams.noRequests"]()}
         rows={pending.requests}
-        action={(row) => <RequestAnswer joinRequestId={row.joinRequestId} />}
+        action={(row) => (
+          <RequestAnswer joinRequestId={row.joinRequestId} from={userName(row.user)} />
+        )}
       />
       <PendingSection
         title={m["teams.sentInvites"]()}
         empty={m["teams.noInvites"]()}
         rows={pending.invites}
-        action={(row) => <CancelRequest joinRequestId={row.joinRequestId} />}
+        action={(row) => (
+          <CancelRequest
+            joinRequestId={row.joinRequestId}
+            name={m["teams.cancelInviteTo"]({ name: userName(row.user) })}
+          />
+        )}
       />
-    </div>
+    </>
   );
 }
 
@@ -96,86 +127,79 @@ function PendingSection({
   rows: Pending[];
   action: (row: Pending) => ReactNode;
 }) {
-  const headingId = useId();
   return (
-    <section aria-labelledby={headingId} className="flex flex-col gap-2">
-      <h2 id={headingId} className={sectionHeading}>
-        {title}
-      </h2>
+    <RowSection title={title}>
       {rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">{empty}</p>
+        <EmptyState sentence={empty} />
       ) : (
-        <ul className="flex flex-col divide-y rounded-lg ring-1 ring-foreground/10">
+        <RowList label={title}>
           {rows.map((row) => (
-            <li key={row.joinRequestId} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
-              <div className="flex min-w-0 flex-1 flex-col gap-1">
-                <UserIdentity user={row.user} />
-                {row.message !== undefined && <p className="text-sm text-muted-foreground">{row.message}</p>}
-              </div>
-              {action(row)}
-            </li>
+            <ListRow
+              key={row.joinRequestId}
+              title={<UserIdentity user={row.user} />}
+              meta={row.message}
+              actions={action(row)}
+            />
           ))}
-        </ul>
+        </RowList>
       )}
-    </section>
+    </RowSection>
   );
 }
 
 function InviteDialog({ teamId, name }: { teamId: Id<"teams">; name: string }) {
   const [open, setOpen] = useState(false);
   return (
-    <FormDialog trigger={m["teams.invite"]()} title={m["teams.inviteTitle"]({ name })} open={open} onOpenChange={setOpen}>
+    <Dialog
+      trigger={m["teams.invite"]()}
+      title={m["teams.inviteTitle"]({ name })}
+      open={open}
+      onOpenChange={setOpen}
+    >
       <InviteForm teamId={teamId} onDone={() => setOpen(false)} />
-    </FormDialog>
+    </Dialog>
   );
 }
 
 // The search is the one manage/roles uses, over Users who may be invited. A
 // pick counts only while it is among the current results, so Send never goes
-// to someone no longer shown. A duplicate invite is the server's to refuse.
+// to someone no longer shown. A duplicate invite is the server's to refuse: an
+// alert above the actions, and the dialog stays open.
 function InviteForm({ teamId, onDone }: { teamId: Id<"teams">; onDone: () => void }) {
   const invite = useMutation(api.joinRequests.invite);
   const [query, setQuery] = useState("");
   const [picked, setPicked] = useState<Id<"users"> | null>(null);
   const [message, setMessage] = useState("");
+  const [pickError, setPickError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
-  const found = useQuery(api.teams.searchInvitees, query.trim() === "" ? "skip" : { teamId, query });
-  const searchId = useId();
+  const [pending, run, refused] = usePendingWrite(onDone);
+  const [formRef, focusFirstInvalid] = useInvalidFocus();
+  const found = useQuery(
+    api.teams.searchInvitees,
+    query.trim() === "" ? "skip" : { teamId, query },
+  );
   const chosen = found?.find((user) => user.userId === picked);
 
   const send = (event: FormEvent) => {
     event.preventDefault();
-    if (chosen === undefined) return;
+    const unpicked = chosen === undefined ? m["teams.pickInviteeFirst"]() : null;
     const refused = messageError(message);
+    setPickError(unpicked);
     setError(refused);
-    if (refused !== null) return;
+    if (unpicked !== null || refused !== null || chosen === undefined) return focusFirstInvalid();
     const sent = messageArg(message);
-    setPending(true);
-    invite({ teamId, userId: chosen.userId, ...(sent !== undefined && { message: sent }) })
-      .catch(toastRefusal)
-      .finally(() => {
-        setPending(false);
-        onDone();
-      });
+    run(() =>
+      invite({ teamId, userId: chosen.userId, ...(sent !== undefined && { message: sent }) }),
+    );
   };
 
   return (
-    <form noValidate onSubmit={send} className="flex flex-col gap-4">
-      <div className="flex flex-col gap-2">
-        <label htmlFor={searchId} className="text-sm font-medium">
-          {m["users.search"]()}
-        </label>
-        <input
-          id={searchId}
-          type="search"
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          className={`${input} h-9 max-w-none`}
-        />
-      </div>
+    <form ref={formRef} noValidate onSubmit={send} className="flex flex-col gap-4">
+      <Field label={m["users.search"]()} error={pickError}>
+        <Input type="search" value={query} onChange={(event) => setQuery(event.target.value)} />
+      </Field>
       {found !== undefined && found.length === 0 && (
-        <p className="text-sm text-muted-foreground">{m["users.noMatches"]()}</p>
+        <p className="text-body text-muted-foreground">{m["users.noMatches"]()}</p>
       )}
       <ul aria-label={m["roles.results"]()} className="flex flex-col gap-1">
         {found?.map((user) => (
@@ -192,7 +216,8 @@ function InviteForm({ teamId, onDone }: { teamId: Id<"teams">; onDone: () => voi
         ))}
       </ul>
       <MessageField value={message} onChange={setMessage} error={error} />
-      <DialogActions submit={m["teams.send"]()} disabled={pending || chosen === undefined} />
+      <InlineAlert focus={refused}>{refused?.text}</InlineAlert>
+      <DialogActions submit={m["teams.send"]()} pending={pending} />
     </form>
   );
 }

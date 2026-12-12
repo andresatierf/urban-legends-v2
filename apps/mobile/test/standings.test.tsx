@@ -3,7 +3,9 @@ import type { Id } from "@urban-legends/backend/dataModel";
 import type { TestBackend } from "@urban-legends/backend/testing";
 import type { CompetitionStatus } from "@urban-legends/domain";
 import { router } from "expo-router";
+import { AccessibilityInfo } from "react-native";
 import { act, fireEvent, waitFor, within } from "expo-router/testing-library";
+import { expectTarget } from "./a11y";
 import { renderAt } from "./renderAt";
 import {
   ledgerTotal,
@@ -49,7 +51,8 @@ function seeding(status: CompetitionStatus = "active") {
       if (team === undefined) throw new Error("the fixture wrote no Night Owls");
       return team._id;
     });
-    const captain = (clerkUserId: string, firstName: string) => seedUser(t, clerkUserId, { firstName });
+    const captain = (clerkUserId: string, firstName: string) =>
+      seedUser(t, clerkUserId, { firstName });
     const bravo = await seedTeam(t, competitionId, {
       name: "bravo",
       joinPolicy: "closed",
@@ -76,38 +79,51 @@ function seeding(status: CompetitionStatus = "active") {
   };
 }
 
+// The Standings rows: each one link stop whose label summarises it, "#1, Alpha, tied, 30 points".
+const ROW = /^#\d+, /;
 async function rows(screen: Screen) {
-  await screen.findAllByTestId(/^standing-/);
-  return screen.getAllByTestId(/^standing-/);
+  await screen.findAllByRole("link", { name: ROW });
+  return screen.getAllByRole("link", { name: ROW });
 }
-const idsOf = (items: Awaited<ReturnType<typeof rows>>) => items.map((row) => row.props.testID as string);
+const labelsOf = (items: Awaited<ReturnType<typeof rows>>) =>
+  items.map((row) => row.props.accessibilityLabel as string);
+const rowCount = (screen: Screen) => screen.queryAllByRole("link", { name: ROW }).length;
 
-test("the Standings rank the live Teams by total, ties sharing a rank, each with the gap to the row above", async () => {
+test("the Standings rank the live Teams by total, ties sharing a rank and reading tied, each else with the gap to the row above", async () => {
   let seeded: Seeded | undefined;
   const { screen } = await renderAt("/standings", {
     as: "user_fresh",
     seed: async (t) => (seeded = await seeding()(t)),
   });
 
-  const items = await rows(screen);
-  const { alpha, bravo, nightOwls, owls } = seeded!;
-  expect(idsOf(items)).toEqual([`standing-${alpha}`, `standing-${bravo}`, `standing-${nightOwls}`]);
-  const [first, second, third] = items.map((row) => within(row));
-  const top = `${owls + 10} points`;
-
-  expect(first!.getByText("Alpha")).toBeTruthy();
-  expect(first!.getByText("#1")).toBeTruthy();
-  expect(first!.getByText(top)).toBeTruthy();
-  expect(first!.queryByText(/ to #/)).toBeNull();
-  expect(second!.getByText("bravo")).toBeTruthy();
-  expect(second!.getByText("#1")).toBeTruthy();
-  expect(second!.getByText(top)).toBeTruthy();
-  expect(second!.queryByText(/ to #/)).toBeNull();
-  expect(third!.getByText("Night Owls")).toBeTruthy();
-  expect(third!.getByText("#3")).toBeTruthy();
-  expect(third!.getByText(`${owls} points`)).toBeTruthy();
-  expect(third!.getByText("−10 to #1")).toBeTruthy();
+  const { owls } = seeded!;
+  expect(labelsOf(await rows(screen))).toEqual([
+    `#1, Alpha, ${owls + 10} points, tied`,
+    `#1, bravo, ${owls + 10} points, tied`,
+    `#3, Night Owls, ${owls} points, −10 to #1`,
+  ]);
   expect(screen.queryByText("Ghosts")).toBeNull();
+});
+
+test("the rank, points and gap use tabular figures", async () => {
+  let seeded: Seeded | undefined;
+  const { screen } = await renderAt("/standings", {
+    as: "user_fresh",
+    seed: async (t) => (seeded = await seeding()(t)),
+  });
+
+  const third = within((await rows(screen))[2]!);
+  for (const text of ["#3", `${seeded!.owls} points`, "−10 to #1"]) {
+    expect(third.getByText(text).props.className).toContain("tabular-nums");
+  }
+});
+
+test("a row is one link stop of at least 48pt", async () => {
+  const { screen } = await renderAt("/standings", { as: "user_fresh", seed: seeding() });
+
+  const [first] = await rows(screen);
+  expect(first!.props.className).toContain("min-h-12");
+  expect(within(first!).getByText("Alpha")).toBeTruthy();
 });
 
 test("a Player's own Team is the only row marked as theirs", async () => {
@@ -117,48 +133,91 @@ test("a Player's own Team is the only row marked as theirs", async () => {
     seed: async (t) => (seeded = await seeding()(t)),
   });
 
-  const items = await rows(screen);
-  const marked = items.filter((row) => within(row).queryByText("Your team") !== null);
-  expect(idsOf(marked)).toEqual([`standing-${seeded!.nightOwls}`]);
-  expect(marked[0]!.props.accessibilityState).toMatchObject({ selected: true });
-  for (const row of items.filter((row) => row !== marked[0])) {
-    expect(row.props.accessibilityState?.selected).not.toBe(true);
-  }
+  const marked = (await rows(screen)).filter(
+    (row) => within(row).queryByText("Your team") !== null,
+  );
+  expect(labelsOf(marked)).toEqual([
+    `#3, Night Owls, Your team, ${seeded!.owls} points, −10 to #1`,
+  ]);
+  // Muted text, not a badge or the accent colour.
+  expect(within(marked[0]!).getByText("Your team").props.className).toContain(
+    "text-muted-foreground",
+  );
+});
+
+test("a Player's Standings lead with a sentence on where their Team is and how far behind the Team above", async () => {
+  const { screen } = await renderAt("/standings", { as: "user_2026_member", seed: seeding() });
+
+  await rows(screen);
+  expect(screen.getByText("Your team is #3, 10 points behind bravo.")).toBeTruthy();
+});
+
+test("a tied Team's lead sentence names who it is tied with", async () => {
+  const { screen } = await renderAt("/standings", { as: "user_alpha_member", seed: seeding() });
+
+  await rows(screen);
+  expect(screen.getByText("Your team is #1 (tied with bravo).")).toBeTruthy();
+});
+
+test("the lead sentence follows the live Standings", async () => {
+  let seeded: Seeded | undefined;
+  const { screen, t } = await renderAt("/standings", {
+    as: "user_2026_member",
+    seed: async (t) => (seeded = await seeding()(t)),
+  });
+  expect(await screen.findByText("Your team is #3, 10 points behind bravo.")).toBeTruthy();
+
+  await act(() => seedAdjustment(t, seeded!.nightOwls, 25));
+
+  expect(await screen.findByText("Your team is #1.")).toBeTruthy();
+});
+
+test("the lead sentence's link moves screen-reader focus to the Team's row", async () => {
+  const focus = jest.spyOn(AccessibilityInfo, "sendAccessibilityEvent");
+  const { screen } = await renderAt("/standings", { as: "user_2026_member", seed: seeding() });
+
+  const link = await screen.findByRole("link", { name: "Show in standings" });
+  expectTarget(link);
+  fireEvent.press(link);
+
+  expect(focus).toHaveBeenCalledWith(expect.anything(), "focus");
+  focus.mockRestore();
 });
 
 test("the Standings wait for the viewer, so the own Team is marked from the first rows", async () => {
-  let seeded: Seeded | undefined;
   const { screen, releaseQueries } = await renderAt("/standings", {
     as: "user_2026_member",
-    seed: async (t) => (seeded = await seeding()(t)),
+    seed: seeding(),
     // The Competition's viewer read alone: the session's own, with no args, lets the app in.
     holdQueries: (name, args) => name === "users:viewer" && "competitionId" in args,
   });
 
   // Long enough for the Standings read itself to land (the router's timers are fake).
   await act(() => jest.advanceTimersByTimeAsync(500));
-  expect(screen.queryAllByTestId(/^standing-/)).toHaveLength(0);
+  expect(rowCount(screen)).toBe(0);
 
   await act(async () => releaseQueries());
-  const marked = (await rows(screen)).filter((row) => within(row).queryByText("Your team") !== null);
-  expect(idsOf(marked)).toEqual([`standing-${seeded!.nightOwls}`]);
+  const marked = (await rows(screen)).filter(
+    (row) => within(row).queryByText("Your team") !== null,
+  );
+  expect(labelsOf(marked)).toEqual([expect.stringContaining("Night Owls, Your team")]);
 });
 
-test("a Spectator sees no row marked as theirs, and no Final standings heading while active", async () => {
+test("a Spectator sees no row marked as theirs, no lead sentence, and no Final standings heading while active", async () => {
   const { screen } = await renderAt("/standings", { as: "user_fresh", seed: seeding() });
 
-  const items = await rows(screen);
-  expect(items).toHaveLength(3);
+  expect(await rows(screen)).toHaveLength(3);
   expect(screen.queryByText("Your team")).toBeNull();
-  for (const row of items) expect(row.props.accessibilityState?.selected).not.toBe(true);
-  expect(screen.queryByRole("header", { name: "Final standings" })).toBeNull();
+  expect(screen.queryByText(/^Your team is /)).toBeNull();
+  expect(screen.queryByRole("link", { name: "Show in standings" })).toBeNull();
+  expect(screen.queryByRole("heading", { name: "Final standings" })).toBeNull();
 });
 
 test("once the Competition has ended, the Standings are headed Final standings", async () => {
   const { screen } = await renderAt("/standings", { as: "user_fresh", seed: seeding("ended") });
 
   await rows(screen);
-  expect(screen.getByRole("header", { name: "Final standings" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Final standings" })).toBeTruthy();
 });
 
 test("with only soft-deleted Teams, the Standings show the empty state", async () => {
@@ -167,15 +226,16 @@ test("with only soft-deleted Teams, the Standings show the empty state", async (
     seed: async (t) => {
       const competitionId = await seedSeason(t, "2026", "active");
       await t.run(async (ctx) => {
-        for (const team of await ctx.db.query("teams").collect()) await ctx.db.patch(team._id, { deletedAt: 5000 });
+        for (const team of await ctx.db.query("teams").collect())
+          await ctx.db.patch(team._id, { deletedAt: 5000 });
       });
       await seedUser(t, "user_fresh");
       await remember(competitionId);
     },
   });
 
-  expect(await screen.findByRole("header", { name: "No standings yet" })).toBeTruthy();
-  expect(screen.queryAllByTestId(/^standing-/)).toHaveLength(0);
+  expect(await screen.findByRole("heading", { name: "No standings yet" })).toBeTruthy();
+  expect(rowCount(screen)).toBe(0);
 });
 
 test("tapping a row pushes that Team's screen over the tabs", async () => {
@@ -186,10 +246,10 @@ test("tapping a row pushes that Team's screen over the tabs", async () => {
   });
 
   const { bravo } = seeded!;
-  fireEvent.press(await screen.findByTestId(`standing-${bravo}`));
+  fireEvent.press(await screen.findByRole("link", { name: /^#1, bravo, / }));
 
   await waitFor(() => expect(screen.getPathname()).toBe(`/teams/${bravo}`));
-  expect(await screen.findByRole("header", { name: "bravo" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "bravo" })).toBeTruthy();
   expect(router.canGoBack()).toBe(true);
   act(() => router.back());
   await waitFor(() => expect(screen.getPathname()).toBe("/standings"));
@@ -201,25 +261,18 @@ test("a new ledger row re-ranks the list in place, with no navigation", async ()
     as: "user_fresh",
     seed: async (t) => (seeded = await seeding()(t)),
   });
-  const { alpha, bravo, nightOwls, owls } = seeded!;
-  expect(idsOf(await rows(screen))).toEqual([`standing-${alpha}`, `standing-${bravo}`, `standing-${nightOwls}`]);
+  const { nightOwls, owls } = seeded!;
+  expect(await rows(screen)).toHaveLength(3);
 
   await act(() => seedAdjustment(t, nightOwls, 25));
 
   await waitFor(() =>
-    expect(idsOf(screen.getAllByTestId(/^standing-/))).toEqual([
-      `standing-${nightOwls}`,
-      `standing-${alpha}`,
-      `standing-${bravo}`,
+    expect(labelsOf(screen.getAllByRole("link", { name: ROW }))).toEqual([
+      `#1, Night Owls, ${owls + 25} points`,
+      `#2, Alpha, ${owls + 10} points, tied`,
+      `#2, bravo, ${owls + 10} points, tied`,
     ]),
   );
-  const [first, second, third] = screen.getAllByTestId(/^standing-/).map((row) => within(row));
-  expect(first!.getByText("#1")).toBeTruthy();
-  expect(first!.getByText(`${owls + 25} points`)).toBeTruthy();
-  expect(second!.getByText("#2")).toBeTruthy();
-  expect(second!.getByText("−15 to #1")).toBeTruthy();
-  expect(third!.getByText("#2")).toBeTruthy();
-  expect(third!.getByText("−0 to #2")).toBeTruthy();
   expect(screen.getPathname()).toBe("/standings");
 });
 
@@ -240,10 +293,10 @@ async function seedBreakdown(t: TestBackend) {
 }
 type Breakdown = Awaited<ReturnType<typeof seedBreakdown>>;
 
-// The number a points line shows: '12 points' or '1 point'.
+// The number a breakdown line's label carries: '…, 12 points…' or '…, 1 point…'.
 function pointsIn(element: Parameters<typeof within>[0]) {
-  const text = within(element).getByText(/^-?\d+ points?$/).props.children as string;
-  return Number.parseInt(text, 10);
+  const label = String(element.props["aria-label"]);
+  return Number.parseInt(/(-?\d+) points?/.exec(label)![1]!, 10);
 }
 
 // Alpha's rank and total, and its breakdown lines (members with the Captain
@@ -251,29 +304,22 @@ function pointsIn(element: Parameters<typeof within>[0]) {
 // hand from the raw ledger.
 async function expectBreakdown(screen: Screen, t: TestBackend, seeded: Breakdown) {
   const total = await act(() => ledgerTotal(t, seeded.alpha));
-  const summary = await screen.findByTestId("team-points");
-  expect(within(summary).getByText("#1")).toBeTruthy();
-  expect(pointsIn(summary)).toBe(total);
+  expect(await screen.findByLabelText("Rank, #1")).toBeTruthy();
+  expect(pointsIn(screen.getByLabelText(/^Points, /))).toBe(total);
 
-  const al = screen.getByTestId(`roster-${seeded.al}`);
-  const sam = screen.getByTestId(`roster-${seeded.sam}`);
-  const rui = screen.getByTestId(`former-${seeded.rui}`);
-  const awards = screen.getByTestId("team-awards");
-  expect(within(al).getByLabelText("Al")).toBeTruthy();
-  expect(within(al).getByText("Captain")).toBeTruthy();
-  expect(pointsIn(al)).toBe(20);
-  expect(within(sam).getByLabelText("Sam")).toBeTruthy();
-  expect(within(sam).queryByText("Captain")).toBeNull();
-  expect(pointsIn(sam)).toBe(5);
-  expect(screen.getByRole("header", { name: "Former members" })).toBeTruthy();
-  expect(screen.getAllByTestId(/^former-/)).toHaveLength(1);
-  expect(within(rui).getByLabelText("Rui")).toBeTruthy();
-  expect(pointsIn(rui)).toBe(7);
-  expect(screen.queryByLabelText("Zé")).toBeNull();
-  expect(within(awards).getByText("Team awards")).toBeTruthy();
+  const al = screen.getByLabelText(/^Al, Captain, 20 points, Joined /);
+  const sam = screen.getByLabelText(/^Sam, 5 points, Joined /);
+  expect(screen.getByRole("heading", { name: "Former members" })).toBeTruthy();
+  const rui = screen.getByLabelText("Rui, 7 points");
+  expect(screen.queryByLabelText(/^Zé/)).toBeNull();
+  const awards = screen.getByLabelText(/^Team awards, /);
   expect(pointsIn(awards)).toBe(seeded.owls + 10 + 30);
+  // Points line up as tabular figures.
+  expect(screen.getAllByText("20 points").at(-1)!.props.className).toMatch(/tabular-nums/);
 
-  expect([al, sam, rui, awards].map(pointsIn).reduce((sum, points) => sum + points, 0)).toBe(total);
+  expect([al!, sam!, rui!, awards].map(pointsIn).reduce((sum, points) => sum + points, 0)).toBe(
+    total,
+  );
 }
 
 test("the Team screen shows its rank and total, broken down into lines that sum to it", async () => {
@@ -283,7 +329,7 @@ test("the Team screen shows its rank and total, broken down into lines that sum 
     seed: async (t) => (seeded = await seedBreakdown(t)),
   });
 
-  expect(await screen.findByRole("header", { name: "Alpha" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Alpha" })).toBeTruthy();
   await expectBreakdown(screen, t, seeded!);
 });
 
@@ -294,9 +340,9 @@ test("a Team no one has left with points shows no Former members", async () => {
     seed: async (t) => (seeded = await seeding()(t)),
   });
 
-  const awards = await screen.findByTestId("team-awards");
+  const awards = await screen.findByLabelText(/^Team awards, /);
   expect(pointsIn(awards)).toBe(seeded!.owls + 10);
-  expect(screen.queryByRole("header", { name: "Former members" })).toBeNull();
+  expect(screen.queryByRole("heading", { name: "Former members" })).toBeNull();
 });
 
 test("My Team shows the same rank, total and breakdown, above the roster actions", async () => {
@@ -306,12 +352,15 @@ test("My Team shows the same rank, total and breakdown, above the roster actions
     seed: async (t) => (seeded = await seedBreakdown(t)),
   });
 
-  expect(await screen.findByRole("header", { name: "Alpha" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Alpha" })).toBeTruthy();
   await expectBreakdown(screen, t, seeded!);
 
-  const summary = screen.getByTestId("team-points");
+  const summary = screen.getByLabelText(/^Points, /);
   const leave = await screen.findByRole("button", { name: "Leave team" });
-  expect(screen.UNSAFE_root.findAll((node) => node === summary || node === leave)).toEqual([summary, leave]);
+  expect(screen.UNSAFE_root.findAll((node) => node === summary || node === leave)).toEqual([
+    summary,
+    leave,
+  ]);
 });
 
 test("Home shows a Player their Team's rank and points", async () => {
@@ -321,18 +370,17 @@ test("Home shows a Player their Team's rank and points", async () => {
     seed: async (t) => (seeded = await seeding()(t)),
   });
 
-  const card = await screen.findByTestId("team-card");
-  await waitFor(() => expect(within(card).getByText("Night Owls")).toBeTruthy());
+  expect(await screen.findByText("Night Owls")).toBeTruthy();
   const total = await act(() => ledgerTotal(t, seeded!.nightOwls));
-  expect(await within(card).findByText("#3")).toBeTruthy();
-  expect(within(card).getByText(`${total} points`)).toBeTruthy();
+  expect(await screen.findByLabelText(`#3, ${total} points`)).toBeTruthy();
 });
 
 test("Home shows a Spectator no rank or points", async () => {
   const { screen } = await renderAt("/", { as: "user_fresh", seed: seeding() });
 
-  expect(await screen.findByText("Registration is closed: you are following this competition.")).toBeTruthy();
-  expect(screen.queryByTestId("team-card")).toBeNull();
+  expect(
+    await screen.findByText("Registration is closed: you are following this competition."),
+  ).toBeTruthy();
   expect(screen.queryByText(/^#\d+$/)).toBeNull();
   expect(screen.queryByText(/^-?\d+ points?$/)).toBeNull();
 });

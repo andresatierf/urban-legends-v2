@@ -11,8 +11,13 @@ const dist = `${root}dist`;
 describe("vite build", () => {
   beforeAll(() => {
     rmSync(dist, { recursive: true, force: true });
-    const build = Bun.spawnSync(["bun", "x", "vite", "build"], { cwd: root, stderr: "pipe", stdout: "pipe" });
-    if (build.exitCode !== 0) throw new Error(`vite build failed:\n${build.stdout}\n${build.stderr}`);
+    const build = Bun.spawnSync(["bun", "x", "vite", "build"], {
+      cwd: root,
+      stderr: "pipe",
+      stdout: "pipe",
+    });
+    if (build.exitCode !== 0)
+      throw new Error(`vite build failed:\n${build.stdout}\n${build.stderr}`);
   }, 120_000);
 
   test("emits only dist/client, with no server output", () => {

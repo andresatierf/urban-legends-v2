@@ -71,23 +71,26 @@ async function renderProbe(useAuth: UseAuth, seed?: (t: TestBackend) => Promise<
 test.each([
   ["at once", fakeUseAuth("user_live")],
   ["100 ms late", lateTokenUseAuth("user_live", 100)],
-])("a signed-in subject whose token arrives %s renders signedIn, and never signedOut on the way", async (_, useAuth) => {
-  await renderProbe(useAuth, (t) =>
-    t.run((ctx) =>
-      ctx.db.insert("users", {
-        clerkUserId: "user_live",
-        firstName: "Lia",
-        clerkUpdatedAt: 1,
-        updatedAt: 1,
-      }),
-    ),
-  );
+])(
+  "a signed-in subject whose token arrives %s renders signedIn, and never signedOut on the way",
+  async (_, useAuth) => {
+    await renderProbe(useAuth, (t) =>
+      t.run((ctx) =>
+        ctx.db.insert("users", {
+          clerkUserId: "user_live",
+          firstName: "Lia",
+          clerkUpdatedAt: 1,
+          updatedAt: 1,
+        }),
+      ),
+    );
 
-  expect(await screen.findByText("session: signedIn")).toBeTruthy();
-  expect(screen.getByText("isAuthenticated: true")).toBeTruthy();
-  expect(screen.getByText("firstName: Lia")).toBeTruthy();
-  expect(sessions).not.toContain("signedOut");
-});
+    expect(await screen.findByText("session: signedIn")).toBeTruthy();
+    expect(screen.getByText("isAuthenticated: true")).toBeTruthy();
+    expect(screen.getByText("firstName: Lia")).toBeTruthy();
+    expect(sessions).not.toContain("signedOut");
+  },
+);
 
 test("a signed-out subject renders signedOut once auth has settled", async () => {
   await renderProbe(fakeUseAuth(null));

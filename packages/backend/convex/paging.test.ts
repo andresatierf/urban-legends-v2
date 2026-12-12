@@ -37,6 +37,9 @@ describe("takePage", () => {
       page: [{ n: 2 }, { n: 4 }],
       hasMore: true,
     });
-    expect(await takePage(rows([1, 2, 3, 4, 5]), 2, select)).toEqual({ page: [{ n: 2 }, { n: 4 }], hasMore: false });
+    expect(await takePage(rows([1, 2, 3, 4, 5]), 2, select)).toEqual({
+      page: [{ n: 2 }, { n: 4 }],
+      hasMore: false,
+    });
   });
 });

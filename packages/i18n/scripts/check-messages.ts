@@ -10,7 +10,9 @@ const compiled = messages as unknown as Record<string, Message | undefined>;
 // locale without complaint, so the compiled module cannot show the gap.
 const keys: Record<string, string[]> = {};
 for (const locale of locales) {
-  const catalogue: Record<string, unknown> = await Bun.file(new URL(`../messages/${locale}.json`, import.meta.url)).json();
+  const catalogue: Record<string, unknown> = await Bun.file(
+    new URL(`../messages/${locale}.json`, import.meta.url),
+  ).json();
   keys[locale] = Object.keys(catalogue).filter((key) => key !== "$schema");
 }
 
@@ -23,7 +25,9 @@ const failures = checkMessages({
   render: (locale, key) => {
     const message = compiled[key];
     if (message === undefined) throw new Error("no compiled message; is src/paraglide stale?");
-    return COUNTS.map((count) => message(new Proxy({}, { get: () => count }), { locale })).join(" | ");
+    return COUNTS.map((count) => message(new Proxy({}, { get: () => count }), { locale })).join(
+      " | ",
+    );
   },
 });
 
@@ -38,4 +42,6 @@ if (failures.length > 0) {
   }
   process.exit(1);
 }
-console.log(`check-messages: ${Object.values(keys)[0]?.length ?? 0} key(s) identical and rendering in ${locales.join(", ")}`);
+console.log(
+  `check-messages: ${Object.values(keys)[0]?.length ?? 0} key(s) identical and rendering in ${locales.join(", ")}`,
+);

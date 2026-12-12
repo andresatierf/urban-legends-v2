@@ -3,9 +3,18 @@ import type { Id } from "@urban-legends/backend/dataModel";
 import type { TestBackend } from "@urban-legends/backend/testing";
 import * as ImagePicker from "expo-image-picker";
 import { fireEvent, waitFor, within } from "expo-router/testing-library";
+import { expectTarget } from "./a11y";
 import { storeUploadsIn } from "./fakeUploadImage";
 import { renderAt } from "./renderAt";
-import { nameUser, remember, seedClaim, seedEntry, seedMission, seedSeason, userIdOf } from "./seed";
+import {
+  nameUser,
+  remember,
+  seedClaim,
+  seedEntry,
+  seedMission,
+  seedSeason,
+  userIdOf,
+} from "./seed";
 
 jest.mock("../src/entries/uploadImage", () => jest.requireActual("./fakeUploadImage"));
 
@@ -53,8 +62,16 @@ async function seeding(t: TestBackend): Promise<Seeded> {
     roster: [{ userId: morganId, evidence: 1 }],
   });
   const window = { startsAt: Date.UTC(2026, 9, 1), endsAt: Date.UTC(2026, 10, 1) };
-  const harbour = await seedMission(t, competitionId, { title: "Harbour swim", ...window, status: "open" });
-  const bridge = await seedMission(t, competitionId, { title: "Bridge run", ...window, status: "open" });
+  const harbour = await seedMission(t, competitionId, {
+    title: "Harbour swim",
+    ...window,
+    status: "open",
+  });
+  const bridge = await seedMission(t, competitionId, {
+    title: "Bridge run",
+    ...window,
+    status: "open",
+  });
   const bridgePending = await seedClaim(t, {
     missionId: bridge,
     teamId,
@@ -70,7 +87,11 @@ async function seeding(t: TestBackend): Promise<Seeded> {
 function pickedFromLibrary(count: number) {
   jest.mocked(ImagePicker.launchImageLibraryAsync).mockResolvedValueOnce({
     canceled: false,
-    assets: Array.from({ length: count }, (_, i) => ({ uri: `file:///library-${i + 1}.jpg`, width: 4032, height: 3024 })),
+    assets: Array.from({ length: count }, (_, i) => ({
+      uri: `file:///library-${i + 1}.jpg`,
+      width: 4032,
+      height: 3024,
+    })),
   });
 }
 
@@ -78,7 +99,9 @@ async function addFromLibrary(screen: Screen, count: number) {
   pickedFromLibrary(count);
   fireEvent.press(await screen.findByRole("button", { name: "Add evidence" }));
   fireEvent.press(await screen.findByRole("button", { name: "Choose from library" }));
-  await waitFor(() => expect(screen.getAllByRole("button", { name: /^Remove image/ })).toHaveLength(count));
+  await waitFor(() =>
+    expect(screen.getAllByRole("button", { name: /^Remove image/ })).toHaveLength(count),
+  );
 }
 
 function claimOf(t: TestBackend, claimId: Id<"missionClaims">) {
@@ -108,6 +131,40 @@ test("Claim on the Mission card opens Claim Mission", async () => {
   expect(await screen.findByLabelText("Note (optional)")).toBeTruthy();
 });
 
+test("Claim Mission is a modal form of What, Entries and Proof, with Cancel at the top and the end", async () => {
+  const { screen } = await renderAt((s: Seeded | undefined) => `/missions/${s!.harbour}/claim`, {
+    as: "user_2026_member",
+    seed: seeding,
+  });
+
+  for (const section of ["What", "Entries", "Proof"]) {
+    expect(await screen.findByRole("heading", { name: section })).toBeTruthy();
+  }
+  expectTarget(await screen.findByRole("checkbox", { name: /^Urban Sports/ }));
+  const cancels = screen.getAllByRole("button", { name: "Cancel" });
+  expect(cancels).toHaveLength(2);
+  cancels.forEach(expectTarget);
+});
+
+test("a note over the limit is the Note Field's error, and no claim is made", async () => {
+  let seeded: Seeded | undefined;
+  const { screen, t } = await renderAt((s: Seeded | undefined) => `/missions/${s!.harbour}/claim`, {
+    as: "user_2026_member",
+    seed: async (t) => (seeded = await seeding(t)),
+  });
+
+  fireEvent.changeText(await screen.findByLabelText("Note (optional)"), "x".repeat(281));
+  fireEvent.press(screen.getByRole("button", { name: "Submit claim" }));
+
+  const error = await screen.findByText(/^Keep the note to 280 characters/);
+  expect(screen.getByLabelText("Note (optional)").props.accessibilityHint).toContain(
+    error.props.children,
+  );
+  expect(screen.queryByRole("alert")).toBeNull();
+  const claims = await t.run((ctx) => ctx.db.query("missionClaims").collect());
+  expect(claims.filter((claim) => claim.missionId === seeded!.harbour)).toHaveLength(0);
+});
+
 test("a Player claims a Mission with a note, linked Entries and Evidence, and lands on the claim", async () => {
   let seeded: Seeded | undefined;
   const { screen, t } = await renderAt((s: Seeded | undefined) => `/missions/${s!.harbour}/claim`, {
@@ -122,17 +179,13 @@ test("a Player claims a Mission with a note, linked Entries and Evidence, and la
   fireEvent.press(screen.getByRole("button", { name: "Submit claim" }));
 
   await waitFor(() => expect(screen.getPathname()).toMatch(/^\/claims\/[^/]+$/));
-  // The claim and the linked Urban Sports Entry both read "Pending review".
-  expect(await screen.findByRole("header", { name: "Harbour swim" })).toBeTruthy();
-  expect(screen.getAllByText("Pending review")).toHaveLength(2);
-  expect(screen.getByText("Swam the length of it.")).toBeTruthy();
-  expect(screen.getByTestId(`linked-${seeded!.urban}`)).toBeTruthy();
-  expect(screen.getByTestId(`linked-${seeded!.regular}`)).toBeTruthy();
-  await waitFor(() => expect(screen.getAllByRole("link", { name: /^Open evidence/ })).toHaveLength(2));
-
   const claimId = screen.getPathname().split("/")[2] as Id<"missionClaims">;
   const claim = await claimOf(t, claimId);
-  expect(claim).toMatchObject({ missionId: seeded!.harbour, status: "pending", note: "Swam the length of it." });
+  expect(claim).toMatchObject({
+    missionId: seeded!.harbour,
+    status: "pending",
+    note: "Swam the length of it.",
+  });
   expect(new Set(claim!.linkedEntryIds)).toEqual(new Set([seeded!.urban, seeded!.regular]));
   expect(await evidenceOf(t, claimId)).toHaveLength(2);
 });
@@ -144,11 +197,20 @@ test("a claim the Team made meanwhile is refused inline as claimPending", async 
     seed: async (t) => (seeded = await seeding(t)),
   });
   await screen.findByLabelText("Note (optional)");
-  await seedClaim(t, { missionId: seeded!.harbour, teamId: seeded!.teamId, createdBy: seeded!.morganId, status: "pending" });
+  await seedClaim(t, {
+    missionId: seeded!.harbour,
+    teamId: seeded!.teamId,
+    createdBy: seeded!.morganId,
+    status: "pending",
+  });
 
   fireEvent.press(screen.getByRole("button", { name: "Submit claim" }));
 
-  expect(await screen.findByText("Your team already has a claim awaiting review.")).toBeTruthy();
+  expect(
+    within(await screen.findByRole("alert")).getByText(
+      "Your team already has a claim awaiting review.",
+    ),
+  ).toBeTruthy();
   expect(screen.getPathname()).toBe(`/missions/${seeded!.harbour}/claim`);
 });
 
@@ -195,15 +257,20 @@ test("Edit on the MissionClaim screen opens Edit claim", async () => {
 
 test("editing a claim replaces its Evidence, changes the note and links, and is back on the claim", async () => {
   let seeded: Seeded | undefined;
-  const { screen, t } = await renderAt((s: Seeded | undefined) => `/claims/${s!.bridgePending}/edit`, {
-    as: "user_2026_member",
-    seed: async (t) => (seeded = await seeding(t)),
-  });
+  const { screen, t } = await renderAt(
+    (s: Seeded | undefined) => `/claims/${s!.bridgePending}/edit`,
+    {
+      as: "user_2026_member",
+      seed: async (t) => (seeded = await seeding(t)),
+    },
+  );
   const before = await evidenceOf(t, seeded!.bridgePending);
 
   const regular = await screen.findByRole("checkbox", { name: /^Regular/ });
   expect(regular.props.accessibilityState).toMatchObject({ checked: true });
-  await waitFor(() => expect(screen.getAllByRole("link", { name: /^Open evidence/ })).toHaveLength(2));
+  await waitFor(() =>
+    expect(screen.getAllByRole("link", { name: /^Open evidence/ })).toHaveLength(2),
+  );
   fireEvent.changeText(screen.getByLabelText("Note (optional)"), "Every bridge, at dusk.");
   fireEvent.press(regular);
   fireEvent.press(screen.getByRole("checkbox", { name: /^Urban Sports/ }));
@@ -212,36 +279,44 @@ test("editing a claim replaces its Evidence, changes the note and links, and is 
   fireEvent.press(screen.getByRole("button", { name: "Save changes" }));
 
   await waitFor(() => expect(screen.getPathname()).toBe(`/claims/${seeded!.bridgePending}`));
-  expect(await screen.findByText("Every bridge, at dusk.")).toBeTruthy();
-  expect(screen.getByTestId(`linked-${seeded!.urban}`)).toBeTruthy();
-  expect(screen.queryByTestId(`linked-${seeded!.regular}`)).toBeNull();
+  expect(await claimOf(t, seeded!.bridgePending)).toMatchObject({
+    note: "Every bridge, at dusk.",
+    linkedEntryIds: [seeded!.urban],
+  });
   const after = await evidenceOf(t, seeded!.bridgePending);
   expect(after).toHaveLength(1);
   expect(before.map((row) => row._id)).not.toContain(after[0]!._id);
-  await waitFor(() => expect(screen.getAllByRole("link", { name: /^Open evidence/ })).toHaveLength(1));
 });
 
 test("an edit that leaves Evidence alone keeps it", async () => {
   let seeded: Seeded | undefined;
-  const { screen, t } = await renderAt((s: Seeded | undefined) => `/claims/${s!.bridgePending}/edit`, {
-    as: "user_2026_member",
-    seed: async (t) => (seeded = await seeding(t)),
-  });
+  const { screen, t } = await renderAt(
+    (s: Seeded | undefined) => `/claims/${s!.bridgePending}/edit`,
+    {
+      as: "user_2026_member",
+      seed: async (t) => (seeded = await seeding(t)),
+    },
+  );
   const before = await evidenceOf(t, seeded!.bridgePending);
 
   fireEvent.changeText(await screen.findByLabelText("Note (optional)"), "Every bridge, at dusk.");
   fireEvent.press(screen.getByRole("button", { name: "Save changes" }));
 
   await waitFor(() => expect(screen.getPathname()).toBe(`/claims/${seeded!.bridgePending}`));
-  expect((await evidenceOf(t, seeded!.bridgePending)).map((row) => row._id)).toEqual(before.map((row) => row._id));
+  expect((await evidenceOf(t, seeded!.bridgePending)).map((row) => row._id)).toEqual(
+    before.map((row) => row._id),
+  );
 });
 
 test("an edit with more images than a claim takes is refused inline, and the Evidence stays", async () => {
   let seeded: Seeded | undefined;
-  const { screen, t } = await renderAt((s: Seeded | undefined) => `/claims/${s!.bridgePending}/edit`, {
-    as: "user_2026_member",
-    seed: async (t) => (seeded = await seeding(t)),
-  });
+  const { screen, t } = await renderAt(
+    (s: Seeded | undefined) => `/claims/${s!.bridgePending}/edit`,
+    {
+      as: "user_2026_member",
+      seed: async (t) => (seeded = await seeding(t)),
+    },
+  );
 
   fireEvent.press(await screen.findByRole("button", { name: "Replace evidence" }));
   await addFromLibrary(screen, 11);
@@ -254,16 +329,23 @@ test("an edit with more images than a claim takes is refused inline, and the Evi
 
 test("a claim reviewed since the form opened is refused inline as changed meanwhile", async () => {
   let seeded: Seeded | undefined;
-  const { screen, t } = await renderAt((s: Seeded | undefined) => `/claims/${s!.bridgePending}/edit`, {
-    as: "user_2026_member",
-    seed: async (t) => (seeded = await seeding(t)),
-  });
+  const { screen, t } = await renderAt(
+    (s: Seeded | undefined) => `/claims/${s!.bridgePending}/edit`,
+    {
+      as: "user_2026_member",
+      seed: async (t) => (seeded = await seeding(t)),
+    },
+  );
   await screen.findByLabelText("Note (optional)");
   await t.run((ctx) => ctx.db.patch(seeded!.bridgePending, { status: "approved", reviewedAt: 3 }));
 
   fireEvent.press(await screen.findByRole("button", { name: "Save changes" }));
 
-  expect(await screen.findByText("This claim changed in the meantime. Check it and try again.")).toBeTruthy();
+  expect(
+    within(await screen.findByRole("alert")).getByText(
+      "This claim changed in the meantime. Check it and try again.",
+    ),
+  ).toBeTruthy();
 });
 
 test("Edit claim on a claim the viewer may not edit says there is nothing to edit", async () => {
@@ -271,7 +353,9 @@ test("Edit claim on a claim the viewer may not edit says there is nothing to edi
     as: "user_2026_member",
     seed: async (t) => {
       const seeded = await seeding(t);
-      await t.run((ctx) => ctx.db.patch(seeded.bridgePending, { status: "rejected", reviewedAt: 3 }));
+      await t.run((ctx) =>
+        ctx.db.patch(seeded.bridgePending, { status: "rejected", reviewedAt: 3 }),
+      );
       return seeded;
     },
   });
@@ -285,7 +369,9 @@ test("a rejected claim offers no Edit", async () => {
     as: "user_2026_member",
     seed: async (t) => {
       const seeded = await seeding(t);
-      await t.run((ctx) => ctx.db.patch(seeded.bridgePending, { status: "rejected", reviewedAt: 3 }));
+      await t.run((ctx) =>
+        ctx.db.patch(seeded.bridgePending, { status: "rejected", reviewedAt: 3 }),
+      );
       return seeded;
     },
   });

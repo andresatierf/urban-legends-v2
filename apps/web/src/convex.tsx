@@ -4,6 +4,7 @@ import { getLocale } from "@urban-legends/i18n";
 import { ConvexReactClient, useMutation } from "convex/react";
 import { ConvexProviderWithClerk } from "convex/react-clerk";
 import { type ComponentProps, type ReactNode, useEffect, useRef, useState } from "react";
+import { clerkAppearance } from "~/lib/clerkAppearance";
 import { syncUserLocale } from "~/lib/locale";
 import { SessionAuthContext, type UseSessionAuth, useSession } from "~/lib/session";
 
@@ -52,7 +53,9 @@ function LocaleSync() {
     }
     if (written.current === userId) return;
     written.current = userId;
-    updateProfile({ locale: getLocale() }).catch((error: unknown) => console.error("storing the locale failed", error));
+    updateProfile({ locale: getLocale() }).catch((error: unknown) =>
+      console.error("storing the locale failed", error),
+    );
   }, [userId, locale, updateProfile]);
 
   return null;
@@ -84,7 +87,11 @@ export function ClerkConvexProviders({ children }: { children: ReactNode }) {
   // load so a missing URL surfaces as a readable error instead of a 500 at import time.
   const [client] = useState(createClient);
   return (
-    <ClerkProvider publishableKey={publishableKey()} afterSignOutUrl="/">
+    <ClerkProvider
+      publishableKey={publishableKey()}
+      afterSignOutUrl="/"
+      appearance={clerkAppearance}
+    >
       <SessionProviders client={client} useAuth={useAuth}>
         {children}
       </SessionProviders>

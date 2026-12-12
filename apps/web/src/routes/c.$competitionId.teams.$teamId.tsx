@@ -9,32 +9,38 @@ import type { FunctionReturnType } from "convex/server";
 import { Ellipsis } from "lucide-react";
 import { type FormEvent, useId, useState } from "react";
 import { ConfirmDialog } from "~/components/ConfirmDialog";
+import { BackArrow, DetailPage, Facts, Section } from "~/components/DetailParts";
+import { ListRow, RowList } from "~/components/ListRow";
+import { TextLink } from "~/components/ui/text-link";
+import { Tooltip } from "~/components/ui/tooltip";
 import { LoadingView, NotFound, RouteError } from "~/components/states";
 import { type JoinPolicy, TeamFields, teamNameIssue } from "~/components/TeamFields";
-import { Badge } from "~/components/ui/badge";
 import { Button, buttonVariants } from "~/components/ui/button";
-import { DialogActions, FormDialog } from "~/components/ui/dialog";
+import { Dialog, DialogActions } from "~/components/ui/dialog";
+import { MenuItem, MenuPopup } from "~/components/ui/menu";
 import { UserIdentity, userName } from "~/components/UserIdentity";
 import { useCompetitionScope } from "~/lib/competitionScope";
 import { formatInstant } from "~/lib/datetime";
-import { refusalCode, toastRefusal } from "~/lib/refusal";
+import { useFieldRefusal } from "~/lib/invalidFocus";
+import { refusalCode, useWrite } from "~/lib/refusal";
 import { teamActions } from "~/lib/teamActions";
+import { InlineAlert } from "~/components/ui/inline-alert";
 
 export const Route = createFileRoute("/c/$competitionId/teams/$teamId")({
   component: TeamPage,
   // teams.get and standings.forTeam refuse a Team the caller may not see, a
   // deleted one included, and useQuery rethrows it here. Caught at this route, it stays inside the shell
   // rather than replacing the Competition's layout.
-  errorComponent: (props) => (refusalCode(props.error) === "notFound" ? <NotFound /> : <RouteError {...props} />),
+  errorComponent: (props) =>
+    refusalCode(props.error) === "notFound" ? <NotFound /> : <RouteError {...props} />,
 });
 
 type Team = FunctionReturnType<typeof api.teams.get>;
 type RosterMember = Team["roster"][number];
 type TeamPoints = FunctionReturnType<typeof api.standings.forTeam>;
-type Confirming = { kind: "leave" | "disband" | "softDelete" } | { kind: "transfer" | "remove"; member: RosterMember };
-
-const menuItem =
-  "flex cursor-default items-center rounded-sm px-2 py-1.5 text-sm outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground";
+type Confirming =
+  | { kind: "leave" | "disband" | "softDelete" }
+  | { kind: "transfer" | "remove"; member: RosterMember };
 
 // One Team and its live roster, Captain first, with its rank and total from the
 // Standings aggregate: each member's points, the Users who left with points
@@ -43,6 +49,7 @@ const menuItem =
 // the way to its requests and invites while the Team is live. Every write lands
 // in the live queries, so the page never navigates: a member who leaves stays
 // on it as the public view, and a Team gone for the viewer becomes not-found.
+// Laid out per docs/design/screens.md#detail-pages-one-column.
 function TeamPage() {
   const { competitionId, teamId } = Route.useParams();
   const scope = useCompetitionScope();
@@ -51,24 +58,85 @@ function TeamPage() {
   const points = useQuery(api.standings.forTeam, { teamId: teamId as Id<"teams"> });
   const [confirming, setConfirming] = useState<Confirming | null>(null);
   const [editing, setEditing] = useState(false);
+  const back = (
+    <TextLink to="/c/$competitionId/teams" params={{ competitionId }} className="self-start">
+      <BackArrow />
+      {m["section.teams"]()}
+    </TextLink>
+  );
 
-  if (team === undefined || points === undefined) return <LoadingView />;
+  if (team === undefined || points === undefined) {
+    return (
+      <DetailPage back={back} header={{ title: m["shell.team"]() }}>
+        <LoadingView />
+      </DetailPage>
+    );
+  }
   // Ids never cross Competitions: another one's Team is not this one's.
   if (team.competitionId !== competition._id) return <NotFound />;
   const at = (ms: number) => formatInstant(ms, competition.timezone);
-  const actions = teamActions({ status: competition.status, ...scope, ownTeamId: scope.teamId }, team);
+  const actions = teamActions(
+    { status: competition.status, ...scope, ownTeamId: scope.teamId },
+    team,
+  );
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
-      <header className="flex flex-col gap-2">
-        <TeamHeading team={team} points={points} at={at} />
-        <TeamActionBar actions={actions} onEdit={() => setEditing(true)} onConfirm={setConfirming} />
-      </header>
-      {actions.needed > 0 && (
-        <p className="rounded-lg bg-muted px-4 py-3 text-sm">
-          {m["teams.belowMinimum"]({ min: team.teamSize.min, needed: actions.needed })}
-        </p>
-      )}
+    <DetailPage
+      back={back}
+      header={teamHeader(team, {
+        competitionId,
+        teamId,
+        captain: can(scope.grants, "captainTeam", { teamId }),
+      })}
+      controls={
+        <>
+          {team.deletedAt !== undefined && (
+            <p className="text-body text-muted-foreground">
+              {m["teams.deletedOn"]({ date: at(team.deletedAt) })}
+            </p>
+          )}
+          {actions.needed > 0 && (
+            <p className="text-body text-muted-foreground">
+              {m["teams.belowMinimum"]({ min: team.teamSize.min, needed: actions.needed })}
+            </p>
+          )}
+          <TeamActionBar
+            actions={actions}
+            onEdit={() => setEditing(true)}
+            onConfirm={setConfirming}
+          />
+        </>
+      }
+    >
+      <Section title={m["detail.details"]()}>
+        <Facts
+          facts={[
+            points.rank !== undefined && [
+              m["detail.rank"](),
+              m["standings.rank"]({ rank: points.rank }),
+            ],
+            [
+              m["detail.points"](),
+              <span key="total" className="tabular-nums">
+                {m["standings.points"]({ count: points.total })}
+              </span>,
+            ],
+            [
+              m["teams.teamAwards"](),
+              <span key="awards" className="tabular-nums">
+                {m["standings.points"]({ count: points.teamAwards })}
+              </span>,
+            ],
+          ]}
+        />
+        <TextLink
+          to="/c/$competitionId/teams/$teamId/entries"
+          params={{ competitionId, teamId }}
+          className="self-start"
+        >
+          {m["teams.ledgerLink"]()}
+        </TextLink>
+      </Section>
       <Roster
         team={team}
         points={points}
@@ -76,57 +144,41 @@ function TeamPage() {
         onPick={actions.edit ? (kind, member) => setConfirming({ kind, member }) : undefined}
       />
       <FormerMembers formerMembers={points.formerMembers} />
-      <p className="flex gap-4 text-sm">
-        <span className="text-muted-foreground">{m["teams.teamAwards"]()}</span>
-        <span className="tabular-nums">{m["standings.points"]({ count: points.teamAwards })}</span>
-      </p>
-      <Link
-        to="/c/$competitionId/teams/$teamId/entries"
-        params={{ competitionId, teamId }}
-        className="self-start text-sm font-medium text-primary underline-offset-4 hover:underline"
-      >
-        {m["teams.ledgerLink"]()}
-      </Link>
       <TeamConfirm team={team} confirming={confirming} onClose={() => setConfirming(null)} />
       <EditTeamDialog team={team} open={editing} onClose={() => setEditing(false)} />
-    </div>
+    </DetailPage>
   );
 }
 
-// The name, its deleted flag and the Captain's way to requests, then the
-// Team's size, policy, rank and total.
-function TeamHeading({ team, points, at }: { team: Team; points: TeamPoints; at: (ms: number) => string }) {
-  const { competitionId, teamId } = Route.useParams();
-  const { grants } = useCompetitionScope();
+// The name, its deleted flag, its size and policy, and the Captain's way to
+// requests as the header's one action.
+function teamHeader(
+  team: Team,
+  { competitionId, teamId, captain }: { competitionId: string; teamId: string; captain: boolean },
+) {
   const deleted = team.deletedAt !== undefined;
-  return (
-    <>
-      <div className="flex flex-wrap items-center gap-3">
-        <h1 className="font-heading text-3xl font-semibold tracking-tight">{team.name}</h1>
-        {deleted && <Badge variant="destructive">{m["teams.deletedGroup"]()}</Badge>}
-        {!deleted && can(grants, "captainTeam", { teamId }) && (
-          <Link
-            to="/c/$competitionId/teams/$teamId/requests"
-            params={{ competitionId, teamId }}
-            className={`${buttonVariants({ variant: "outline" })} ml-auto`}
-          >
-            {m["teams.requests"]()}
-          </Link>
-        )}
-      </div>
-      <p className="flex gap-4 text-sm text-muted-foreground">
+  return {
+    title: team.name,
+    badge: deleted && (
+      <span className="text-caption text-muted-foreground">{m["teams.deletedGroup"]()}</span>
+    ),
+    meta: (
+      <>
         <span>{m["teams.memberCount"]({ count: team.memberCount, max: team.teamSize.max })}</span>
+        {" · "}
         <span>{m[`teams.joinPolicy.${team.joinPolicy}`]()}</span>
-      </p>
-      <p className="flex gap-4 text-sm font-medium">
-        {points.rank !== undefined && <span>{m["standings.rank"]({ rank: points.rank })}</span>}
-        <span>{m["standings.points"]({ count: points.total })}</span>
-      </p>
-      {team.deletedAt !== undefined && (
-        <p className="text-sm text-muted-foreground">{m["teams.deletedOn"]({ date: at(team.deletedAt) })}</p>
-      )}
-    </>
-  );
+      </>
+    ),
+    action: !deleted && captain && (
+      <Link
+        to="/c/$competitionId/teams/$teamId/requests"
+        params={{ competitionId, teamId }}
+        className={buttonVariants({ variant: "secondary" })}
+      >
+        {m["teams.requests"]()}
+      </Link>
+    ),
+  };
 }
 
 function TeamActionBar({
@@ -144,32 +196,37 @@ function TeamActionBar({
   return (
     <div className="flex flex-wrap items-center gap-2">
       {edit && (
-        <Button variant="outline" onClick={onEdit}>
+        <Button variant="secondary" onClick={onEdit}>
           {m["teams.edit"]()}
         </Button>
       )}
       {leave === "transferFirst" && (
         <>
-          <Button variant="outline" disabled aria-describedby={hintId}>
+          <Button
+            variant="destructive-outline"
+            disabled
+            focusableWhenDisabled
+            aria-describedby={hintId}
+          >
             {m["teams.leave"]()}
           </Button>
-          <span id={hintId} className="text-sm text-muted-foreground">
+          <span id={hintId} className="text-body text-muted-foreground">
             {m["teams.transferFirst"]()}
           </span>
         </>
       )}
       {leave === "disband" && (
-        <Button variant="destructive" onClick={() => onConfirm({ kind: "disband" })}>
+        <Button variant="destructive-outline" onClick={() => onConfirm({ kind: "disband" })}>
           {m["teams.disband"]()}
         </Button>
       )}
       {leave === "leave" && (
-        <Button variant="outline" onClick={() => onConfirm({ kind: "leave" })}>
+        <Button variant="destructive-outline" onClick={() => onConfirm({ kind: "leave" })}>
           {m["teams.leave"]()}
         </Button>
       )}
       {softDelete && (
-        <Button variant="destructive" onClick={() => onConfirm({ kind: "softDelete" })}>
+        <Button variant="destructive-outline" onClick={() => onConfirm({ kind: "softDelete" })}>
           {m["teams.softDelete"]()}
         </Button>
       )}
@@ -191,73 +248,83 @@ function Roster({
 }) {
   const memberPoints = new Map(points.members.map((member) => [member.userId, member.total]));
   return (
-    <section aria-labelledby="team-roster" className="flex flex-col gap-2">
-      <h2 id="team-roster" className="font-heading text-lg font-semibold">
-        {m["teams.roster"]()}
-      </h2>
-      <ul className="flex flex-col divide-y rounded-lg ring-1 ring-foreground/10">
+    <Section title={m["teams.roster"]()}>
+      <RowList label={m["teams.roster"]()}>
         {team.roster.map((member) => (
-          <li key={member.userId} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
-            <UserIdentity user={member.user} />
-            {member.role === "captain" && <Badge variant="secondary">{m["teams.role.captain"]()}</Badge>}
-            <span className="ml-auto text-sm text-muted-foreground">
-              {m["teams.joinedOn"]({ date: at(member.joinedAt) })}
-            </span>
-            <span className="text-sm tabular-nums">
-              {m["standings.points"]({ count: memberPoints.get(member.userId) ?? 0 })}
-            </span>
-            {onPick !== undefined && member.role !== "captain" && (
-              <MemberMenu member={member} onPick={(kind) => onPick(kind, member)} />
-            )}
-          </li>
+          <ListRow
+            key={member.userId}
+            title={<UserIdentity user={member.user} />}
+            meta={
+              <>
+                {member.role === "captain" && <span>{m["teams.role.captain"]()}</span>}
+                <span>{m["teams.joinedOn"]({ date: at(member.joinedAt) })}</span>
+              </>
+            }
+            actions={
+              <span className="text-body tabular-nums">
+                {m["standings.points"]({ count: memberPoints.get(member.userId) ?? 0 })}
+              </span>
+            }
+            menu={
+              onPick !== undefined &&
+              member.role !== "captain" && (
+                <MemberMenu member={member} onPick={(kind) => onPick(kind, member)} />
+              )
+            }
+          />
         ))}
-      </ul>
-    </section>
+      </RowList>
+    </Section>
   );
 }
 
 function FormerMembers({ formerMembers }: { formerMembers: TeamPoints["formerMembers"] }) {
   if (formerMembers.length === 0) return null;
   return (
-    <section aria-labelledby="team-former" className="flex flex-col gap-2">
-      <h2 id="team-former" className="font-heading text-lg font-semibold">
-        {m["teams.formerMembers"]()}
-      </h2>
-      <ul className="flex flex-col divide-y rounded-lg ring-1 ring-foreground/10">
+    <Section title={m["teams.formerMembers"]()}>
+      <RowList label={m["teams.formerMembers"]()}>
         {formerMembers.map((former) => (
-          <li key={former.userId} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3">
-            <UserIdentity user={former.user} />
-            <span className="ml-auto text-sm tabular-nums">{m["standings.points"]({ count: former.total })}</span>
-          </li>
+          <ListRow
+            key={former.userId}
+            title={<UserIdentity user={former.user} />}
+            actions={
+              <span className="text-body tabular-nums">
+                {m["standings.points"]({ count: former.total })}
+              </span>
+            }
+          />
         ))}
-      </ul>
-    </section>
+      </RowList>
+    </Section>
   );
 }
 
 // Picking an item only records it: the page opens the confirmation, outside
 // the menu, so the two popups never hold focus at once.
-function MemberMenu({ member, onPick }: { member: RosterMember; onPick: (kind: "transfer" | "remove") => void }) {
+function MemberMenu({
+  member,
+  onPick,
+}: {
+  member: RosterMember;
+  onPick: (kind: "transfer" | "remove") => void;
+}) {
+  const label = m["teams.memberActions"]({ name: userName(member.user) });
   return (
     <Menu.Root>
-      <Menu.Trigger
-        aria-label={m["teams.memberActions"]({ name: userName(member.user) })}
-        className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
-      >
-        <Ellipsis aria-hidden="true" />
-      </Menu.Trigger>
-      <Menu.Portal>
-        <Menu.Positioner sideOffset={4} align="end" className="z-50">
-          <Menu.Popup className="min-w-44 rounded-md bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10">
-            <Menu.Item className={menuItem} onClick={() => onPick("transfer")}>
-              {m["teams.transfer"]()}
-            </Menu.Item>
-            <Menu.Item className={menuItem} onClick={() => onPick("remove")}>
-              {m["teams.remove"]()}
-            </Menu.Item>
-          </Menu.Popup>
-        </Menu.Positioner>
-      </Menu.Portal>
+      <Tooltip label={label}>
+        <Menu.Trigger
+          aria-label={label}
+          className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
+        >
+          <Ellipsis aria-hidden="true" />
+        </Menu.Trigger>
+      </Tooltip>
+      <MenuPopup align="end">
+        <MenuItem onClick={() => onPick("transfer")}>{m["teams.transfer"]()}</MenuItem>
+        <MenuItem destructive onClick={() => onPick("remove")}>
+          {m["teams.remove"]()}
+        </MenuItem>
+      </MenuPopup>
     </Menu.Root>
   );
 }
@@ -323,56 +390,59 @@ function TeamConfirm({
     }
   })();
 
-  return <ConfirmDialog open={confirming !== null} onClose={onClose} {...props} />;
+  return (
+    <ConfirmDialog
+      open={confirming !== null}
+      onClose={onClose}
+      destructive={confirming?.kind !== "transfer"}
+      {...props}
+    />
+  );
 }
 
-function EditTeamDialog({ team, open, onClose }: { team: Team; open: boolean; onClose: () => void }) {
+function EditTeamDialog({
+  team,
+  open,
+  onClose,
+}: {
+  team: Team;
+  open: boolean;
+  onClose: () => void;
+}) {
   return (
-    <FormDialog open={open} onOpenChange={(next) => !next && onClose()} title={m["teams.edit"]()}>
+    <Dialog open={open} onOpenChange={(next) => !next && onClose()} title={m["teams.edit"]()}>
       <EditTeamForm team={team} onSaved={onClose} />
-    </FormDialog>
+    </Dialog>
   );
 }
 
 // Mounted only while the dialog is open, so it starts from the Team as it is.
-// The name is checked as on Create Team; a taken one is a toast, and the
-// dialog stays open to fix it.
+// The name is checked as on Create Team; a taken one is an alert above the
+// actions, and the dialog stays open to fix it.
 function EditTeamForm({ team, onSaved }: { team: Team; onSaved: () => void }) {
   const update = useMutation(api.teams.update);
   const [name, setName] = useState(team.name);
   const [joinPolicy, setJoinPolicy] = useState<JoinPolicy>(team.joinPolicy);
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
-  const id = useId();
+  const { pending, refused, run } = useWrite();
+  const { formRef, error, refuse } = useFieldRefusal();
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    const refused = teamNameIssue(name);
-    setError(refused);
-    if (refused !== null) return;
-
-    setPending(true);
-    update({ teamId: team.teamId, name: name.trim(), joinPolicy })
-      .then(onSaved)
-      .catch(toastRefusal)
-      .finally(() => setPending(false));
+    if (refuse(teamNameIssue(name))) return;
+    run(() => update({ teamId: team.teamId, name: name.trim(), joinPolicy }), { done: onSaved });
   };
 
   return (
-    <form noValidate onSubmit={submit} className="flex flex-col gap-4">
+    <form ref={formRef} noValidate onSubmit={submit} className="flex flex-col gap-4">
       <TeamFields
-        id={id}
         name={name}
         onNameChange={setName}
+        nameError={error}
         joinPolicy={joinPolicy}
         onJoinPolicyChange={setJoinPolicy}
       />
-      {error !== null && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
-      <DialogActions submit={m["teams.save"]()} disabled={pending} />
+      <InlineAlert focus={refused}>{refused?.text}</InlineAlert>
+      <DialogActions submit={m["teams.save"]()} pending={pending} />
     </form>
   );
 }

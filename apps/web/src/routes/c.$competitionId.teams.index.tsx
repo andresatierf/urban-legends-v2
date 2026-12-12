@@ -2,6 +2,8 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { api } from "@urban-legends/backend/api";
 import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
+import { ListRow, RowList, RowSection, rowTitleLink } from "~/components/ListRow";
+import { PageHeader } from "~/components/PageHeader";
 import { EmptyState, LoadingView } from "~/components/states";
 import { RowAction } from "~/components/teams/JoinActions";
 import { buttonVariants } from "~/components/ui/button";
@@ -11,10 +13,6 @@ import { useCompetitionScope } from "~/lib/competitionScope";
 export const Route = createFileRoute("/c/$competitionId/teams/")({
   component: TeamsList,
 });
-
-const sectionHeading = "font-heading text-lg font-semibold";
-const list = "flex flex-col divide-y rounded-lg ring-1 ring-foreground/10";
-const nameLink = "truncate font-medium text-primary underline-offset-4 hover:underline";
 
 // The live Teams in name order, and for the Competition's managers the deleted
 // ones after them. A Spectator in registration may create one: signed out is a
@@ -34,56 +32,60 @@ function TeamsList() {
 
   return (
     <div className="mx-auto flex w-full max-w-3xl flex-1 flex-col gap-6 p-6">
-      <div className="flex items-center justify-between gap-4">
-        <h1 className="font-heading text-3xl font-semibold tracking-tight">{m["section.teams"]()}</h1>
-        {create}
-      </div>
+      <PageHeader title={m["section.teams"]()} action={create} />
       {data === undefined ? (
         <LoadingView />
       ) : (
         <>
           {data.teams.length === 0 ? (
-            <EmptyState title={m["teams.emptyTitle"]()} body={m["teams.emptyBody"]()} />
+            <EmptyState sentence={m["teams.none"]()} />
           ) : (
-            <ul className={list}>
+            <RowList>
               {data.teams.map((team) => (
-                <li key={team.teamId} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3">
-                  <Link
-                    to="/c/$competitionId/teams/$teamId"
-                    params={{ competitionId, teamId: team.teamId }}
-                    className={`${nameLink} min-w-0 flex-1`}
-                  >
-                    {team.name}
-                  </Link>
-                  <UserIdentity user={team.captain} />
-                  <span className="text-sm text-muted-foreground">
-                    {m["teams.memberCount"]({ count: team.memberCount, max: team.max })}
-                  </span>
-                  <span className="text-sm text-muted-foreground">{m[`teams.joinPolicy.${team.joinPolicy}`]()}</span>
-                  {joining && <RowAction team={team} />}
-                </li>
-              ))}
-            </ul>
-          )}
-          {data.deleted !== undefined && data.deleted.length > 0 && (
-            <section aria-labelledby="teams-deleted" className="flex flex-col gap-2">
-              <h2 id="teams-deleted" className={sectionHeading}>
-                {m["teams.deletedGroup"]()}
-              </h2>
-              <ul className={list}>
-                {data.deleted.map((team) => (
-                  <li key={team.teamId} className="px-4 py-3">
+                <ListRow
+                  key={team.teamId}
+                  title={
                     <Link
                       to="/c/$competitionId/teams/$teamId"
                       params={{ competitionId, teamId: team.teamId }}
-                      className={nameLink}
+                      className={rowTitleLink}
                     >
                       {team.name}
                     </Link>
-                  </li>
+                  }
+                  meta={
+                    <>
+                      <UserIdentity user={team.captain} />
+                      <span className="tabular-nums">
+                        {m["teams.memberCount"]({ count: team.memberCount, max: team.max })}
+                      </span>
+                      <span>{m[`teams.joinPolicy.${team.joinPolicy}`]()}</span>
+                    </>
+                  }
+                  actions={joining ? <RowAction team={team} /> : undefined}
+                />
+              ))}
+            </RowList>
+          )}
+          {data.deleted !== undefined && data.deleted.length > 0 && (
+            <RowSection title={m["teams.deletedGroup"]()}>
+              <RowList>
+                {data.deleted.map((team) => (
+                  <ListRow
+                    key={team.teamId}
+                    title={
+                      <Link
+                        to="/c/$competitionId/teams/$teamId"
+                        params={{ competitionId, teamId: team.teamId }}
+                        className={rowTitleLink}
+                      >
+                        {team.name}
+                      </Link>
+                    }
+                  />
                 ))}
-              </ul>
-            </section>
+              </RowList>
+            </RowSection>
           )}
         </>
       )}

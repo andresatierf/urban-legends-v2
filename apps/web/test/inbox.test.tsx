@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { Id } from "@urban-legends/backend/dataModel";
 import type { TestBackend } from "@urban-legends/backend/testing";
 import { describe, expect, test } from "vitest";
+import { visibleText } from "./controls";
 import { renderAt } from "./renderAt";
 import { type SeededNotification, seedFixtures, seedNotifications } from "./seed";
 
@@ -26,16 +27,26 @@ const started = (competitionId: Id<"competitions">, readAt?: number): SeededNoti
   event: { kind: "competitionStarted" },
   ...(readAt !== undefined && { readAt }),
 });
-const adminGranted: SeededNotification = { event: { kind: "roleGranted", grant: { scope: "system", role: "admin" } } };
+const adminGranted: SeededNotification = {
+  event: { kind: "roleGranted", grant: { scope: "system", role: "admin" } },
+};
 
 // jsdom applies no CSS, so the rail and the phone header are both in the DOM:
 // every query is scoped to its landmark.
 const sidebar = () => within(screen.getByRole("complementary", { name: "Sidebar" }));
-const banner = () => within(screen.getByRole("banner"));
+// The phone header; jsdom also counts the PageHeader's <header> inside main as a banner.
+const banner = () => within(screen.getAllByRole("banner")[0]!);
 const main = () => within(screen.getByRole("main"));
 // The shell mounts once the session resolves; until then there are no landmarks.
 const shellReady = () => screen.findByRole("main");
-const bells = () => [sidebar(), banner()].map((landmark) => landmark.getByRole("link", { name: /^Inbox/ }));
+// The rail's Inbox and the phone header's bell.
+const bells = () =>
+  [sidebar(), banner()].map((landmark) => landmark.getByRole("link", { name: /^Inbox/ }));
+// The visible count: the rail shows the "Inbox" label before it, the bell the count alone.
+const countOf = (bell: HTMLElement) => visibleText(bell).replace(/^Inbox/, "");
+
+const EMPTY =
+  "No notifications yet. Updates about your teams, entries and competitions show up here.";
 
 const readAts = (t: TestBackend, ids: Id<"notifications">[]) =>
   t.run(async (ctx) => Promise.all(ids.map(async (id) => (await ctx.db.get(id))?.readAt)));
@@ -44,11 +55,11 @@ describe("the bell", () => {
   test("with nothing unread it is a plain Inbox link", async () => {
     await renderAt("/inbox", { as: MEMBER, seed: seeding(() => []) });
     await shellReady();
-    await main().findByRole("heading", { name: "No notifications yet" });
+    await main().findByText(EMPTY);
 
-    for (const bell of bells()) {
-      expect(bell.getAttribute("aria-label")).toBe("Inbox");
-      expect(bell.textContent).toBe("");
+    for (const landmark of [sidebar(), banner()]) {
+      const bell = landmark.getByRole("link", { name: "Inbox" });
+      expect(countOf(bell)).toBe("");
     }
   });
 
@@ -65,7 +76,7 @@ describe("the bell", () => {
 
     await sidebar().findByRole("link", { name: "Inbox, 5 unread" });
     expect(banner().getByRole("link", { name: "Inbox, 5 unread" })).toBeTruthy();
-    for (const bell of bells()) expect(bell.textContent).toBe("5");
+    for (const bell of bells()) expect(countOf(bell)).toBe("5");
   });
 
   test("shows 99+ past 99", async () => {
@@ -76,7 +87,7 @@ describe("the bell", () => {
     await shellReady();
 
     await sidebar().findByRole("link", { name: "Inbox, 99+ unread" });
-    for (const bell of bells()) expect(bell.textContent).toBe("99+");
+    for (const bell of bells()) expect(countOf(bell)).toBe("99+");
   });
 });
 
@@ -103,7 +114,7 @@ test("with no rows it shows the empty state and no actions", async () => {
   await renderAt("/inbox", { as: "user_2026_requester", seed: seedFixtures });
   await shellReady();
 
-  expect(await main().findByRole("heading", { name: "No notifications yet" })).toBeTruthy();
+  expect(await main().findByText(EMPTY)).toBeTruthy();
   expect(main().getByRole("heading", { level: 1, name: "Inbox" })).toBeTruthy();
   expect(main().queryByRole("button", { name: "Mark all read" })).toBeNull();
   expect(main().queryByRole("button", { name: "Show more" })).toBeNull();
@@ -112,7 +123,10 @@ test("with no rows it shows the empty state and no actions", async () => {
 test("Show more reveals the older rows and goes once there are none", async () => {
   await renderAt("/inbox", {
     as: MEMBER,
-    seed: seeding(({ c2026 }) => [adminGranted, ...Array.from({ length: 20 }, () => started(c2026))]),
+    seed: seeding(({ c2026 }) => [
+      adminGranted,
+      ...Array.from({ length: 20 }, () => started(c2026)),
+    ]),
   });
   await shellReady();
 
@@ -129,14 +143,16 @@ test("Show more reveals the older rows and goes once there are none", async () =
   expect(main().queryByRole("button", { name: "Show more" })).toBeNull();
 });
 
-test("opening an item marks it read and goes to its route", async () => {
+test("an item's title is a link to its route, and following it marks it read", async () => {
   const { router, t, seeded } = await renderAt<Seeded>("/inbox", {
     as: MEMBER,
     seed: seeding(({ c2026 }) => [started(c2026)]),
   });
   await shellReady();
 
-  fireEvent.click(await main().findByRole("button", { name: /Competition started/ }));
+  const link = await main().findByRole("link", { name: "Competition started" });
+  expect(link.getAttribute("href")).toBe(`/c/${seeded.c2026}`);
+  fireEvent.click(link);
 
   await waitFor(() => expect(router.state.location.pathname).toBe(`/c/${seeded.c2026}`));
   expect(await screen.findByRole("heading", { level: 1, name: "Urban Legends 2026" })).toBeTruthy();
@@ -151,16 +167,15 @@ test("Mark all read clears every Competition's unread rows and the bell", async 
   await shellReady();
 
   await sidebar().findByRole("link", { name: "Inbox, 3 unread" });
-  for (const bell of bells()) expect(bell.textContent).toBe("3");
+  for (const bell of bells()) expect(countOf(bell)).toBe("3");
   expect(main().getAllByText("Unread")).toHaveLength(3);
 
   fireEvent.click(main().getByRole("button", { name: "Mark all read" }));
 
   await waitFor(() => expect(main().queryByText("Unread")).toBeNull());
   await waitFor(() => {
-    for (const bell of bells()) {
-      expect(bell.textContent).toBe("");
-      expect(bell.getAttribute("aria-label")).toBe("Inbox");
+    for (const landmark of [sidebar(), banner()]) {
+      expect(countOf(landmark.getByRole("link", { name: "Inbox" }))).toBe("");
     }
   });
   const readAt = await readAts(t, seeded.notificationIds);

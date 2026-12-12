@@ -6,7 +6,12 @@ import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { useCallback } from "react";
 
 /** A photo from the camera or the library, as the Evidence picker holds it. */
-export type PickedImage = { uri: string; width: number; height: number; mimeType?: string | undefined };
+export type PickedImage = {
+  uri: string;
+  width: number;
+  height: number;
+  mimeType?: string | undefined;
+};
 
 /** The longest edge an uploaded image keeps, in px. */
 const UPLOAD_LONG_EDGE = 2048;
@@ -31,7 +36,9 @@ async function shrinkToJpeg({ uri, width, height }: PickedImage): Promise<string
  * `invalidUpload` for anything the server will not keep. Screen tests replace
  * this module (test/fakeUploadImage.ts).
  */
-export function useUploadImage(competitionId: Id<"competitions">): (image: PickedImage) => Promise<Id<"_storage">> {
+export function useUploadImage(
+  competitionId: Id<"competitions">,
+): (image: PickedImage) => Promise<Id<"_storage">> {
   const generateUploadUrl = useMutation(api.evidence.generateUploadUrl);
   const registerUpload = useAction(api.evidence.registerUpload);
 

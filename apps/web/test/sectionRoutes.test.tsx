@@ -34,7 +34,9 @@ describe("signed out", () => {
   ];
   for (const [heading, path] of publicPaths) {
     test(`${path(":id")} stays public`, async () => {
-      const { router, seeded } = await renderAt(({ c2026 }: Ids) => path(c2026), { seed: seeding() });
+      const { router, seeded } = await renderAt(({ c2026 }: Ids) => path(c2026), {
+        seed: seeding(),
+      });
 
       expect(await mainHeading(heading)).toBeTruthy();
       expect(router.state.location.pathname).toBe(path(seeded.c2026));
@@ -48,7 +50,9 @@ describe("signed out", () => {
   ];
   for (const path of signedInPaths) {
     test(`${path(":id")} goes to sign-in, remembering the path`, async () => {
-      const { router, seeded } = await renderAt(({ c2026 }: Ids) => path(c2026), { seed: seeding() });
+      const { router, seeded } = await renderAt(({ c2026 }: Ids) => path(c2026), {
+        seed: seeding(),
+      });
 
       await waitFor(() => expect(router.state.location.pathname).toBe("/sign-in"));
       expect(router.state.location.search).toEqual({ redirect: path(seeded.c2026) });
@@ -59,7 +63,10 @@ describe("signed out", () => {
 describe("Review and Manage", () => {
   for (const path of ["review/entries", "manage/ledger"]) {
     test(`a Player is refused ${path}, inside the shell`, async () => {
-      await renderAt(({ c2026 }: Ids) => `/c/${c2026}/${path}`, { as: "user_2026_member", seed: seeding() });
+      await renderAt(({ c2026 }: Ids) => `/c/${c2026}/${path}`, {
+        as: "user_2026_member",
+        seed: seeding(),
+      });
 
       expect(await mainHeading(FORBIDDEN)).toBeTruthy();
       expect(screen.getByRole("navigation", { name: "Sections" })).toBeTruthy();
@@ -68,14 +75,20 @@ describe("Review and Manage", () => {
 
   test("a Reviewer opens Review", async () => {
     const reviewer = seeding((t, { c2026 }) => seedReviewer(t, c2026));
-    await renderAt(({ c2026 }: Ids) => `/c/${c2026}/review/entries`, { as: "user_reviewer", seed: reviewer });
-    expect(await mainHeading("Entries")).toBeTruthy();
+    await renderAt(({ c2026 }: Ids) => `/c/${c2026}/review/entries`, {
+      as: "user_reviewer",
+      seed: reviewer,
+    });
+    expect(await mainHeading("Review entries")).toBeTruthy();
     expect(screen.queryByRole("heading", { name: FORBIDDEN })).toBeNull();
   });
 
   test("a Reviewer is refused Manage", async () => {
     const reviewer = seeding((t, { c2026 }) => seedReviewer(t, c2026));
-    await renderAt(({ c2026 }: Ids) => `/c/${c2026}/manage/ledger`, { as: "user_reviewer", seed: reviewer });
+    await renderAt(({ c2026 }: Ids) => `/c/${c2026}/manage/ledger`, {
+      as: "user_reviewer",
+      seed: reviewer,
+    });
     expect(await mainHeading(FORBIDDEN)).toBeTruthy();
   });
 
@@ -85,7 +98,7 @@ describe("Review and Manage", () => {
   ];
   for (const [as, extra] of managers) {
     for (const [path, heading] of [
-      ["review/entries", "Entries"],
+      ["review/entries", "Review entries"],
       ["manage/ledger", "Ledger"],
     ] as const) {
       test(`${as} opens ${path}`, async () => {
@@ -103,7 +116,9 @@ describe("Review and Manage", () => {
       seed: seeding(),
     });
 
-    await waitFor(() => expect(router.state.location.pathname).toBe(`/c/${seeded.c2026}/review/entries`));
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(`/c/${seeded.c2026}/review/entries`),
+    );
   });
 });
 
@@ -138,7 +153,10 @@ describe("a draft", () => {
   ];
   for (const [as, path] of cases) {
     test(`/${path} is not-found, never forbidden (${as ?? "signed out"})`, async () => {
-      const { router, seeded } = await renderAt(({ c2026 }: Ids) => `/c/${c2026}/${path}`, { as, seed: draft });
+      const { router, seeded } = await renderAt(({ c2026 }: Ids) => `/c/${c2026}/${path}`, {
+        as,
+        seed: draft,
+      });
 
       expect(await screen.findByRole("heading", { name: "Page not found" })).toBeTruthy();
       expect(screen.queryByRole("heading", { name: FORBIDDEN })).toBeNull();

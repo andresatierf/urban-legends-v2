@@ -8,10 +8,13 @@ import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "~/components/ConfirmDialog";
+import { FormSection } from "~/components/FormSection";
+import { PageHeader } from "~/components/PageHeader";
 import { MissionForm, missionValues } from "~/components/missions/MissionForm";
 import { MissionReadOnlyNote, pendingText } from "~/components/missions/MissionParts";
 import { LoadingView, NotFound } from "~/components/states";
 import { Badge } from "~/components/ui/badge";
+import { statusBadge } from "~/lib/statusBadge";
 import { Button } from "~/components/ui/button";
 import { useCompetitionScope } from "~/lib/competitionScope";
 
@@ -36,7 +39,9 @@ const ACTIONS: Record<Status, Action[]> = {
  * manager stepped or deleted the Mission since this page loaded.
  */
 function missionRefusalText(error: unknown): string {
-  return refusalCode(error) === "invalidTransition" ? m["mission.changedMeanwhile"]() : refusalMessage(error);
+  return refusalCode(error) === "invalidTransition"
+    ? m["mission.changedMeanwhile"]()
+    : refusalMessage(error);
 }
 
 // One Mission's form and status steps, read from the manager's list so the
@@ -48,26 +53,27 @@ function ManageMission() {
   const groups = useQuery(api.missions.listForManage, { competitionId: competition._id });
   const update = useMutation(api.missions.update);
 
+  // The page is titled by the Mission, so it shows once the list is in.
   if (groups === undefined) return <LoadingView />;
   // Ids never cross Competitions: another one's Mission is not found here.
-  const row = [...groups.draft, ...groups.open, ...groups.closed].find((mission) => mission.missionId === missionId);
+  const row = [...groups.draft, ...groups.open, ...groups.closed].find(
+    (mission) => mission.missionId === missionId,
+  );
   if (row === undefined) return <NotFound />;
   const ended = competition.status === "ended";
 
   const save = (draft: MissionDraft) =>
-    update({ missionId: row.missionId, ...draft })
-      .then(() => toast.success(m["mission.manage.saved"]()))
-      .catch((error: unknown) => toast.error(missionRefusalText(error)));
+    update({ missionId: row.missionId, ...draft }).then(() =>
+      toast.success(m["mission.manage.saved"]()),
+    );
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
-      <header className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="font-heading text-3xl font-semibold tracking-tight">{row.title}</h1>
-          <Badge variant={row.status === "open" ? "default" : "outline"}>{m[`mission.status.${row.status}`]()}</Badge>
-        </div>
-        <p className="text-sm text-muted-foreground">{pendingText(row.pendingClaims)}</p>
-      </header>
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 p-6">
+      <PageHeader
+        title={row.title}
+        badge={row.status !== "open" && <Badge {...statusBadge("mission", row.status)} />}
+        meta={pendingText(row.pendingClaims)}
+      />
       {ended && <MissionReadOnlyNote />}
 
       {!ended && <StatusSteps row={row} />}
@@ -79,7 +85,12 @@ function ManageMission() {
         timeZone={competition.timezone}
         submitLabel={m["mission.manage.save"]()}
         onSubmit={save}
+        refusalText={missionRefusalText}
         readOnly={ended}
+        cancel={{
+          to: "/c/$competitionId/manage/missions",
+          params: { competitionId: competition._id },
+        }}
       />
     </div>
   );
@@ -102,28 +113,24 @@ function StatusSteps({ row }: { row: Row }) {
 
   const run = ({ action, from }: Confirming): Promise<unknown> => {
     const missionId = row.missionId as Id<"missions">;
-    const write =
-      action === "remove"
-        ? remove({ missionId }).then(() => {
-            toast.success(m["mission.manage.removed"]());
-            return navigate({ to: "/c/$competitionId/manage/missions", params: { competitionId } });
-          })
-        : steps[action]({ missionId, from });
-    // Refusals are worded for a Mission here, so ConfirmDialog never sees one.
-    return write.catch((error: unknown) => toast.error(missionRefusalText(error)));
+    return action === "remove"
+      ? remove({ missionId }).then(() => {
+          toast.success(m["mission.manage.removed"]());
+          return navigate({ to: "/c/$competitionId/manage/missions", params: { competitionId } });
+        })
+      : steps[action]({ missionId, from });
   };
 
   return (
-    <section aria-labelledby="mission-status" className="flex flex-col gap-3">
-      <h2 id="mission-status" className="font-heading text-lg font-semibold">
-        {m["mission.manage.status"]()}
-      </h2>
+    <FormSection title={m["mission.manage.status"]()} reason={m["mission.manage.statusReason"]()}>
       <div className="flex flex-wrap gap-2">
         {ACTIONS[row.status].map((action) => (
           <Button
             key={action}
-            variant={action === "remove" ? "destructive" : "default"}
-            onClick={() => setConfirming({ action, from: row.status, pendingClaims: row.pendingClaims })}
+            variant={action === "remove" ? "destructive-outline" : "secondary"}
+            onClick={() =>
+              setConfirming({ action, from: row.status, pendingClaims: row.pendingClaims })
+            }
           >
             {m[`mission.manage.action.${action}`]()}
           </Button>
@@ -135,11 +142,13 @@ function StatusSteps({ row }: { row: Row }) {
           title={m[`mission.manage.confirmTitle.${confirming.action}`]()}
           body={confirmBody(confirming)}
           confirmLabel={m[`mission.manage.action.${confirming.action}`]()}
+          destructive={confirming.action === "remove"}
           onConfirm={() => run(confirming)}
+          refusalText={missionRefusalText}
           onClose={() => setConfirming(null)}
         />
       )}
-    </section>
+    </FormSection>
   );
 }
 

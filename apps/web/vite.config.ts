@@ -18,15 +18,30 @@ function dropPrerenderServer(): Plugin {
       async handler(builder) {
         const ssr = builder.environments.ssr;
         if (!ssr) return;
-        await rm(resolve(ssr.config.root, ssr.config.build.outDir), { recursive: true, force: true });
+        await rm(resolve(ssr.config.root, ssr.config.build.outDir), {
+          recursive: true,
+          force: true,
+        });
       },
     },
   };
 }
 
+// Under e2e the four signed-in browser contexts each load Paraglide's ~1,650 message modules
+// unbundled, and Chromium starts refusing requests (net::ERR_INSUFFICIENT_RESOURCES). The
+// e2e dev server (playwright.config.ts) pre-bundles the catalogue into one module; day-to-day
+// dev keeps it as source so a recompiled catalogue shows up without a re-optimise.
+const prebundleMessages = process.env["E2E_PREBUNDLE_I18N"] === "1";
+
 export default defineConfig({
+  ...(prebundleMessages && { optimizeDeps: { include: ["@urban-legends/i18n"] } }),
   resolve: {
     alias: { "~": fileURLToPath(new URL("./src", import.meta.url)) },
   },
-  plugins: [tailwindcss(), tanstackStart({ spa: { enabled: true } }), viteReact(), dropPrerenderServer()],
+  plugins: [
+    tailwindcss(),
+    tanstackStart({ spa: { enabled: true } }),
+    viteReact(),
+    dropPrerenderServer(),
+  ],
 });

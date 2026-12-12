@@ -4,13 +4,27 @@ import type { Id } from "@urban-legends/backend/dataModel";
 import { m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { type FormEvent, type ReactNode, useState } from "react";
+import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
 import { EntryManagement, RosterMemberAction } from "~/components/entries/EntryEditing";
-import { EntryStatusBadge, FulfilledMark } from "~/components/entries/EntryParts";
 import { EvidencePicker, type PickedImage } from "~/components/entries/EvidencePicker";
-import { FormDialog } from "~/components/FormDialog";
-import { EvidenceThumbnail, EvidenceViewer, type Viewing } from "~/components/entries/EvidenceViewer";
+import { Dialog, DialogActions } from "~/components/ui/dialog";
+import {
+  EvidenceGrid,
+  EvidenceViewer,
+  entryEvidenceItems,
+  type Viewing,
+} from "~/components/entries/EvidenceViewer";
+import {
+  BackArrow,
+  DetailPage,
+  Facts,
+  History,
+  type HistoryRow,
+  Section,
+} from "~/components/DetailParts";
+import { ListRow, RowList } from "~/components/ListRow";
+import { TextLink } from "~/components/ui/text-link";
 import { ReviewActions } from "~/components/entries/ReviewActions";
 import { LoadingView, NotFound, RouteError } from "~/components/states";
 import { Button } from "~/components/ui/button";
@@ -20,128 +34,211 @@ import { formatInstant } from "~/lib/datetime";
 import { entryRefusalText, refusalCode } from "@urban-legends/domain";
 import { useSession } from "~/lib/session";
 import { useUploadImage } from "~/lib/uploadImage";
+import { InlineAlert } from "~/components/ui/inline-alert";
+import { Badge } from "~/components/ui/badge";
+import { statusBadge } from "~/lib/statusBadge";
 
 // Gated by `entries.get`, not by Membership: the Team's members and its
 // Reviewers read any status, any signed-in User an approved Entry, and everyone
 // else gets not-found.
 export const Route = createFileRoute("/c/$competitionId/_signedIn/entries/$entryId")({
   component: EntryPage,
-  errorComponent: (props) => (refusalCode(props.error) === "notFound" ? <NotFound /> : <RouteError {...props} />),
+  errorComponent: (props) =>
+    refusalCode(props.error) === "notFound" ? <NotFound /> : <RouteError {...props} />,
 });
 
 type Entry = FunctionReturnType<typeof api.entries.get>;
 type Participation = Entry["participations"][number];
 
+// docs/design/screens.md#detail-pages-one-column: the back link, the
+// PageHeader with the viewer's own part as its one action, the creator's and
+// the Reviewer's controls, then Details, Roster, Evidence and History.
 function EntryPage() {
   const { entryId } = Route.useParams();
-  const { competition } = useCompetitionScope();
+  const scope = useCompetitionScope();
   const session = useSession();
   const entry = useQuery(api.entries.get, { entryId: entryId as Id<"entries"> });
   const [viewing, setViewing] = useState<Viewing | null>(null);
   const [fulfilling, setFulfilling] = useState(false);
 
-  if (entry === undefined || session.state !== "signedIn") return <LoadingView />;
+  if (entry === undefined || session.state !== "signedIn") {
+    return (
+      <DetailPage back={<BackToList entry={undefined} />} header={{ title: m["detail.entry"]() }}>
+        <LoadingView />
+      </DetailPage>
+    );
+  }
   // Ids never cross Competitions: another one's Entry is not this one's.
-  if (entry.competitionId !== competition._id) return <NotFound />;
+  if (entry.competitionId !== scope.competition._id) return <NotFound />;
   const viewerId = session.viewer.user._id;
+  const own = entry.canFulfil ? entry.participations.find((p) => p.userId === viewerId) : undefined;
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
-      <header className="flex flex-col gap-2">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="font-heading text-3xl font-semibold tracking-tight">{entry.tierLabel}</h1>
-          {entry.status !== "deleted" && <EntryStatusBadge status={entry.status} />}
-        </div>
-        <p className="flex flex-wrap gap-x-3 text-sm text-muted-foreground">
-          <time dateTime={new Date(entry.occurredAt).toISOString()}>{formatInstant(entry.occurredAt, entry.timezone)}</time>
-          <span>{m["competition.timesIn"]({ timezone: entry.timezone })}</span>
-        </p>
-        {entry.description !== undefined && <p>{entry.description}</p>}
-        {entry.rejectionReason !== undefined && (
-          <p className="text-sm text-destructive">{m["entry.rejectionReason"]({ reason: entry.rejectionReason })}</p>
-        )}
-      </header>
+    <DetailPage
+      back={<BackToList entry={entry} />}
+      header={entryHeader(entry, own, () => setFulfilling(true))}
+      controls={
+        <>
+          <EntryManagement entry={entry} />
+          <ReviewActions entry={entry} />
+        </>
+      }
+    >
+      <EntryDetails entry={entry} />
+      <EntryRoster entry={entry} viewerId={viewerId} />
+      <EntryEvidence entry={entry} onView={setViewing} />
 
-      <EntryManagement entry={entry} />
-      <ReviewActions entry={entry} />
-
-      <section aria-labelledby="entry-roster" className="flex flex-col gap-2">
-        <h2 id="entry-roster" className="font-heading text-lg font-semibold">
-          {m["entry.roster"]()}
-        </h2>
-        <ul aria-label={m["entry.roster"]()} className="flex flex-col divide-y divide-border rounded-md border border-border">
-          {entry.participations.map((participation) => (
-            <ParticipationRow
-              key={participation.participationId}
-              participation={participation}
-              own={participation.userId === viewerId && entry.canFulfil}
-              onView={setViewing}
-              onFulfil={() => setFulfilling(true)}
-              action={<RosterMemberAction entry={entry} participation={participation} viewerId={viewerId} />}
-            />
-          ))}
-        </ul>
-      </section>
+      <Section title={m["detail.history"]()}>
+        <History rows={historyOf(entry)} timeZone={entry.timezone} />
+      </Section>
 
       <EvidenceViewer viewing={viewing} onClose={() => setViewing(null)} />
       <FulfilDialog
         open={fulfilling}
         entry={entry}
-        fulfilled={entry.participations.some((p) => p.userId === viewerId && p.fulfilled)}
+        fulfilled={own?.fulfilled ?? false}
         onClose={() => setFulfilling(false)}
       />
-    </div>
+    </DetailPage>
   );
 }
 
-function ParticipationRow({
-  participation,
-  own,
-  onView,
-  onFulfil,
-  action,
-}: {
-  participation: Participation;
-  /** The viewer's own Participation, which they may still fulfil or re-prove. */
-  own: boolean;
-  onView: (viewing: Viewing) => void;
-  onFulfil: () => void;
-  /** Remove or Withdraw, when the viewer may. */
-  action: ReactNode;
-}) {
-  const name = userName(participation.user);
+// The PageHeader: Tier, status, "Team · when", and the viewer's own part as
+// its one action.
+function entryHeader(entry: Entry, own: Participation | undefined, onFulfil: () => void) {
+  return {
+    title: entry.tierLabel,
+    badge: entry.status !== "deleted" && <Badge {...statusBadge("entry", entry.status)} />,
+    meta: (
+      <>
+        {entry.teamName} ·{" "}
+        <time dateTime={new Date(entry.occurredAt).toISOString()}>
+          {formatInstant(entry.occurredAt, entry.timezone)}
+        </time>
+      </>
+    ),
+    action: own !== undefined && (
+      <Button variant={own.fulfilled ? "secondary" : "default"} onClick={onFulfil}>
+        {own.fulfilled ? m["entry.replaceEvidence"]() : m["entry.fulfil"]()}
+      </Button>
+    ),
+  };
+}
+
+function EntryDetails({ entry }: { entry: Entry }) {
   return (
-    <li className="flex flex-col gap-3 px-4 py-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <UserIdentity user={participation.user} />
-        <FulfilledMark fulfilled={participation.fulfilled} />
-        {own && (
-          <Button variant={participation.fulfilled ? "outline" : "default"} className="ml-auto" onClick={onFulfil}>
-            {participation.fulfilled ? m["entry.replaceEvidence"]() : m["entry.fulfil"]()}
-          </Button>
-        )}
-        <span className={own ? undefined : "ml-auto"}>{action}</span>
-      </div>
-      {participation.evidenceIds !== undefined && participation.evidenceIds.length > 0 && (
-        <ul className="flex flex-wrap gap-2">
-          {participation.evidenceIds.map((evidenceId, i) => (
-            <li key={evidenceId}>
-              <EvidenceThumbnail
-                evidenceId={evidenceId}
-                label={m["entry.evidenceItem"]({ index: i + 1, name })}
-                onOpen={() =>
-                  onView({
-                    evidenceId,
-                    title: m["entry.evidenceFrom"]({ name }),
-                    alt: m["entry.evidenceItem"]({ index: i + 1, name }),
-                  })
-                }
-              />
-            </li>
-          ))}
-        </ul>
-      )}
-    </li>
+    <Section title={m["detail.details"]()}>
+      <Facts
+        facts={[
+          [m["detail.recordedBy"](), creatorName(entry)],
+          [m["detail.timeZone"](), entry.timezone],
+          entry.description !== undefined && [m["detail.description"](), entry.description],
+          entry.rejectionReason !== undefined && [
+            m["detail.rejectionReason"](),
+            entry.rejectionReason,
+          ],
+        ]}
+      />
+    </Section>
+  );
+}
+
+// Each member and their confirmation, with Remove or Withdraw where the viewer may.
+function EntryRoster({ entry, viewerId }: { entry: Entry; viewerId: Id<"users"> }) {
+  return (
+    <Section
+      title={m["entry.roster"]()}
+      lead={m["entry.fulfilledCount"]({
+        count: entry.participations.filter((p) => p.fulfilled).length,
+        total: entry.participations.length,
+      })}
+    >
+      <RowList label={m["entry.roster"]()}>
+        {entry.participations.map((participation) => (
+          <ListRow
+            key={participation.participationId}
+            title={<UserIdentity user={participation.user} />}
+            meta={confirmation(participation, entry.timezone)}
+            actions={
+              <RosterMemberAction entry={entry} participation={participation} viewerId={viewerId} />
+            }
+          />
+        ))}
+      </RowList>
+    </Section>
+  );
+}
+
+// The Team's own members go back to their Entries; anyone else (a Reviewer, a
+// stranger reading an approved Entry) to the Team's page.
+function BackToList({ entry }: { entry: Entry | undefined }) {
+  const { competition, teamId } = useCompetitionScope();
+  const competitionId = competition._id;
+  if (teamId !== undefined && (entry === undefined || entry.teamId === teamId)) {
+    return (
+      <TextLink to="/c/$competitionId/entries" params={{ competitionId }} className="self-start">
+        <BackArrow />
+        {m["section.entries"]()}
+      </TextLink>
+    );
+  }
+  if (entry === undefined) return null;
+  return (
+    <TextLink
+      to="/c/$competitionId/teams/$teamId"
+      params={{ competitionId, teamId: entry.teamId }}
+      className="self-start"
+    >
+      <BackArrow />
+      {entry.teamName}
+    </TextLink>
+  );
+}
+
+function nameOf(entry: Entry, userId: string): string | undefined {
+  const participation = entry.participations.find((p) => p.userId === userId);
+  return participation === undefined ? undefined : userName(participation.user);
+}
+
+function creatorName(entry: Entry): string {
+  return nameOf(entry, entry.createdBy) ?? m["user.deleted"]();
+}
+
+/** A roster member's confirmation: when they fulfilled their part, or that it is still owed. */
+function confirmation(participation: Participation, timeZone: string): string {
+  return participation.fulfilledAt === undefined
+    ? m["entry.waitingForPart"]()
+    : m["entry.fulfilledAt"]({ date: formatInstant(participation.fulfilledAt, timeZone) });
+}
+
+/** Recorded, each other member's part, and the review, as History rows. */
+function historyOf(entry: Entry): HistoryRow[] {
+  const rows: HistoryRow[] = [
+    { at: entry.createdAt, text: m["entry.historyRecorded"]({ name: creatorName(entry) }) },
+  ];
+  for (const p of entry.participations) {
+    // The creator's part came with the Entry itself.
+    if (p.fulfilledAt === undefined || p.userId === entry.createdBy) continue;
+    rows.push({ at: p.fulfilledAt, text: m["entry.historyFulfilled"]({ name: userName(p.user) }) });
+  }
+  if (entry.reviewedAt !== undefined && entry.status === "approved") {
+    rows.push({ at: entry.reviewedAt, text: m["detail.historyApproved"]() });
+  }
+  if (entry.reviewedAt !== undefined && entry.status === "rejected") {
+    rows.push({ at: entry.reviewedAt, text: m["detail.historyRejected"]() });
+  }
+  return rows;
+}
+
+// Every member's Evidence in one grid, captioned with its owner. Absent for a
+// viewer who may not see it.
+function EntryEvidence({ entry, onView }: { entry: Entry; onView: (viewing: Viewing) => void }) {
+  const items = entryEvidenceItems(entry.participations);
+  if (items.length === 0) return null;
+  return (
+    <Section title={m["entry.evidence"]()}>
+      <EvidenceGrid items={items} onView={onView} />
+    </Section>
   );
 }
 
@@ -159,7 +256,10 @@ function FulfilDialog({
   fulfilled: boolean;
   onClose: () => void;
 }) {
-  const options = useQuery(api.entries.formOptions, open ? { competitionId: entry.competitionId } : "skip");
+  const options = useQuery(
+    api.entries.formOptions,
+    open ? { competitionId: entry.competitionId } : "skip",
+  );
   const fulfil = useMutation(api.entries.fulfil);
   const uploadImage = useUploadImage(entry.competitionId);
   const [images, setImages] = useState<PickedImage[]>([]);
@@ -196,16 +296,16 @@ function FulfilDialog({
   };
 
   return (
-    <FormDialog
+    <Dialog
       open={open}
-      onClose={close}
+      onOpenChange={(next) => !next && close()}
       title={fulfilled ? m["entry.replaceTitle"]() : m["entry.fulfilTitle"]()}
-      onSubmit={submit}
-      error={error}
-      submitLabel={m["entry.submitEvidence"]()}
-      submitDisabled={pending || options === undefined}
     >
-      <EvidencePicker value={images} onChange={setImages} />
-    </FormDialog>
+      <form noValidate onSubmit={(event) => void submit(event)} className="flex flex-col gap-4">
+        <EvidencePicker value={images} onChange={setImages} />
+        <InlineAlert focus>{error}</InlineAlert>
+        <DialogActions submit={m["entry.submitEvidence"]()} pending={pending} />
+      </form>
+    </Dialog>
   );
 }

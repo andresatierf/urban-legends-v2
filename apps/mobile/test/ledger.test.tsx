@@ -2,9 +2,18 @@ import { beforeEach, expect, jest, test } from "@jest/globals";
 import { api } from "@urban-legends/backend/api";
 import type { TestBackend } from "@urban-legends/backend/testing";
 import { act, fireEvent, waitFor, within } from "expo-router/testing-library";
-import { ScrollView } from "react-native";
+import { AccessibilityInfo, ScrollView } from "react-native";
+import { expectAnnounced, expectTarget } from "./a11y";
 import { renderAt } from "./renderAt";
-import { nameUser, remember, seedAdjustment, seedMission, seedSeason, seedTeam, seedUser } from "./seed";
+import {
+  nameUser,
+  remember,
+  seedAdjustment,
+  seedMission,
+  seedSeason,
+  seedTeam,
+  seedUser,
+} from "./seed";
 
 // A Team 'Alpha' in the 2026 fixture's active Competition, with its Captain Al
 // and the viewer, member Sam, on the roster. Its rows are posted by the
@@ -25,7 +34,12 @@ async function seedAlpha(t: TestBackend) {
   const competitionId = await seedSeason(t, "2026");
   const al = await seedUser(t, "user_alpha", { firstName: "Al" });
   const sam = await seedUser(t, "user_sam", { firstName: "Sam" });
-  const alpha = await seedTeam(t, competitionId, { name: "Alpha", joinPolicy: "open", captainId: al, memberIds: [sam] });
+  const alpha = await seedTeam(t, competitionId, {
+    name: "Alpha",
+    joinPolicy: "open",
+    captainId: al,
+    memberIds: [sam],
+  });
   await remember(competitionId);
   return { competitionId, alpha, al, sam };
 }
@@ -54,49 +68,84 @@ async function seedPostedAndReversed(t: TestBackend) {
   return { ...seeded, bonus, penalty, reversal };
 }
 
+// Each ledger row is one stop whose label summarises it, led by its signed amount: "+20, Team, …".
+const ROW = /^[+-]\d+, /;
 async function ledgerRows(screen: Screen) {
-  await screen.findAllByTestId(/^ledger-row-/);
-  return screen.getAllByTestId(/^ledger-row-/);
+  await screen.findAllByLabelText(ROW);
+  return screen.getAllByLabelText(ROW);
 }
-const idsOf = (rows: Awaited<ReturnType<typeof ledgerRows>>) => rows.map((row) => row.props.testID as string);
+const labelsOf = (rows: Awaited<ReturnType<typeof ledgerRows>>) =>
+  // A linked row is a Pressable, which hands its aria-label on as accessibilityLabel; an unlinked one keeps it.
+  rows.map((row) => (row.props.accessibilityLabel ?? row.props["aria-label"]) as string);
 // A count, not the rows: a failing poll would otherwise pretty-print the whole tree, for seconds.
-const rowCount = (screen: Screen) => screen.queryAllByTestId(/^ledger-row-/).length;
+const rowCount = (screen: Screen) => screen.queryAllByLabelText(ROW).length;
+// Rows show the time only; their day is the heading above them.
+const WHEN = "\\d{1,2}:\\d{2}\\s[AP]M";
 
 test("My Team lists its Ledger newest first: a Reversal, a User's penalty, and the reversed original", async () => {
-  let seeded: Awaited<ReturnType<typeof seedPostedAndReversed>> | undefined;
-  const { screen } = await renderAt("/team", {
-    as: "user_sam",
-    seed: async (t) => (seeded = await seedPostedAndReversed(t)),
-  });
-  const { bonus, penalty, reversal } = seeded!;
+  const { screen } = await renderAt("/team", { as: "user_sam", seed: seedPostedAndReversed });
 
-  expect(await screen.findByRole("header", { name: "Points history" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Points history" })).toBeTruthy();
   const rows = await ledgerRows(screen);
-  expect(idsOf(rows)).toEqual([`ledger-row-${reversal}`, `ledger-row-${penalty}`, `ledger-row-${bonus}`]);
+  const when = (label: string) =>
+    new RegExp(`^${label.replace("+", "\\+").replace("WHEN", WHEN)}$`);
+  const labels = labelsOf(rows);
+  expect(labels).toHaveLength(3);
+  expect(labels[0]).toMatch(when("-20, Team, Reversal of Adjustment, WHEN, Posted twice"));
+  expect(labels[1]).toMatch(when("-5, Sam, Adjustment, WHEN, Late check-in"));
+  expect(labels[2]).toMatch(when("+20, Team, Adjustment, WHEN, Parade bonus, Reversed"));
   const [undo, fine, original] = rows.map((row) => within(row));
 
-  expect(undo!.getByText("Team")).toBeTruthy();
-  expect(undo!.getByText("Adjustment")).toBeTruthy();
-  expect(undo!.getByText("-20")).toBeTruthy();
-  // Muted: the Reversal's amount takes the muted colour token, an original's does not.
+  // A Reversal is named in text; its amount is muted too, an original's is not.
+  expect(undo!.getByText("Reversal of Adjustment")).toBeTruthy();
   expect(undo!.getByText("-20").props.className).toContain("text-muted-foreground");
   expect(original!.getByText("+20").props.className).not.toContain("text-muted-foreground");
   expect(fine!.getByText("-5").props.className).not.toContain("text-muted-foreground");
-  expect(undo!.getByText("Posted twice")).toBeTruthy();
   expect(undo!.queryByText("Reversed")).toBeNull();
-  expect(undo!.getByText(/2026/)).toBeTruthy();
-
   expect(fine!.getByLabelText("Sam")).toBeTruthy();
   expect(fine!.queryByText("Team")).toBeNull();
-  expect(fine!.getByText("Adjustment")).toBeTruthy();
-  expect(fine!.getByText("-5")).toBeTruthy();
-  expect(fine!.getByText("Late check-in")).toBeTruthy();
-  expect(fine!.queryByText("Reversed")).toBeNull();
+  // "Reversed" is a muted marker, not a badge or the accent colour.
+  expect(original!.getByText("Reversed").props.className).toContain("text-muted-foreground");
+});
 
-  expect(original!.getByText("Team")).toBeTruthy();
-  expect(original!.getByText("+20")).toBeTruthy();
-  expect(original!.getByText("Parade bonus")).toBeTruthy();
-  expect(original!.getByText("Reversed")).toBeTruthy();
+test("rows sit under day headings, newest first, each with a muted net for the day", async () => {
+  const { screen } = await renderAt("/team", {
+    as: "user_sam",
+    seed: async (t) => {
+      const { alpha } = await seedAlpha(t);
+      // An older day first (rows list in the order they were written), then two today.
+      // Noon UTC is the same calendar day in the Competition's zone, whichever it is.
+      const old = await seedAdjustment(t, alpha, -3);
+      await t.run((ctx) => ctx.db.patch(old._id, { occurredAt: Date.UTC(2025, 0, 6, 12) }));
+      await seedAdjustment(t, alpha, 20);
+      await seedAdjustment(t, alpha, -5);
+    },
+  });
+
+  await ledgerRows(screen);
+  // The day headings follow the section's own, "Points history", which is My Team's last.
+  const headings = screen
+    .getAllByRole("heading")
+    .map((heading) => heading.props.children as string);
+  expect(headings.slice(headings.indexOf("Points history"))).toEqual([
+    "Points history",
+    "Today",
+    "Mon, Jan 6, 2025",
+  ]);
+  const net = screen.getByText("Net +15");
+  expect(net.props.className).toContain("text-muted-foreground");
+  expect(net.props.className).toContain("tabular-nums");
+  expect(screen.getByText("Net -3")).toBeTruthy();
+  // The older row reads its time alone, not its date.
+  const [, , older] = labelsOf(screen.getAllByLabelText(ROW));
+  expect(older).toMatch(new RegExp(`^-3, Team, Adjustment, ${WHEN}, Seeded adjustment\\.$`));
+});
+
+test("the signed points use tabular figures", async () => {
+  const { screen } = await renderAt("/team", { as: "user_sam", seed: seedPostedAndReversed });
+
+  const [, fine] = await ledgerRows(screen);
+  expect(within(fine!).getByText("-5").props.className).toContain("tabular-nums");
 });
 
 test("a Mission row opens its MissionClaim", async () => {
@@ -111,13 +160,16 @@ test("a Mission row opens its MissionClaim", async () => {
         startsAt: 0,
         endsAt: Date.UTC(2099, 0, 1),
       });
-      claimId = await t
-        .withIdentity(MANAGER)
-        .mutation(api.missionClaims.record, { missionId, teamId: alpha, note: "Seen it.", linkedEntryIds: [] });
+      claimId = await t.withIdentity(MANAGER).mutation(api.missionClaims.record, {
+        missionId,
+        teamId: alpha,
+        note: "Seen it.",
+        linkedEntryIds: [],
+      });
     },
   });
 
-  fireEvent.press(await screen.findByRole("link", { name: "Stairs" }));
+  fireEvent.press(await screen.findByRole("link", { name: /, Stairs, / }));
 
   await waitFor(() => expect(screen.getPathname()).toBe(`/claims/${claimId}`));
 });
@@ -125,12 +177,13 @@ test("a Mission row opens its MissionClaim", async () => {
 test("a Team with no ledger rows says so", async () => {
   const { screen } = await renderAt("/team", { as: "user_sam", seed: seedAlpha });
 
-  expect(await screen.findByRole("header", { name: "Points history" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Points history" })).toBeTruthy();
   expect(await screen.findByText("No points yet")).toBeTruthy();
-  expect(screen.queryAllByTestId(/^ledger-row-/)).toHaveLength(0);
+  expect(rowCount(screen)).toBe(0);
 });
 
-test("Show more loads older rows and goes once nothing is left", async () => {
+test("Show more loads older rows, announces them, focuses the first, and then reads All N shown", async () => {
+  const focused = jest.spyOn(AccessibilityInfo, "sendAccessibilityEvent");
   const { screen } = await renderAt("/team", {
     as: "user_sam",
     seed: async (t) => {
@@ -141,14 +194,26 @@ test("Show more loads older rows and goes once nothing is left", async () => {
 
   await waitFor(() => expect(rowCount(screen)).toBe(20));
   // Newest first: the last seeded leads, and the first is past the page.
-  expect(within(screen.getAllByTestId(/^ledger-row-/)[0]!).getByText("+21")).toBeTruthy();
+  expect(labelsOf(screen.getAllByLabelText(ROW))[0]).toMatch(/^\+21, /);
   expect(screen.queryByText("+1")).toBeNull();
+  expect(screen.queryByText(/^All \d+ shown$/)).toBeNull();
 
-  fireEvent.press(screen.getByRole("button", { name: "Show more" }));
+  const more = screen.getByRole("button", { name: "Show more" });
+  expectTarget(more);
+  fireEvent.press(more);
 
   await waitFor(() => expect(rowCount(screen)).toBe(21));
   expect(screen.getByText("+1")).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Show more" })).toBeNull();
+  expect(screen.getByText("All 21 shown")).toBeTruthy();
+  expectAnnounced("1 more shown");
+  // The first newly loaded row takes screen-reader focus.
+  const first = screen.getAllByLabelText(ROW)[20]!;
+  expect(focused).toHaveBeenCalledWith(expect.anything(), "focus");
+  // jest-expo's View is a class component: the focused instance carries the row's own props.
+  const target = focused.mock.calls.at(-1)![0] as unknown as { props: Record<string, unknown> };
+  expect(target.props["aria-label"]).toBe(labelsOf([first])[0]);
+  expect(labelsOf([first])[0]).toMatch(/^\+1, /);
 });
 
 test("a new Adjustment appears at the top without a reload", async () => {
@@ -159,7 +224,7 @@ test("a new Adjustment appears at the top without a reload", async () => {
   });
   expect(await ledgerRows(screen)).toHaveLength(3);
 
-  const posted = await act(() =>
+  await act(() =>
     t.withIdentity(MANAGER).mutation(api.ledger.postAdjustment, {
       teamId: seeded!.alpha,
       amount: 12,
@@ -168,28 +233,41 @@ test("a new Adjustment appears at the top without a reload", async () => {
   );
 
   await waitFor(() => expect(rowCount(screen)).toBe(4));
-  const top = screen.getAllByTestId(/^ledger-row-/)[0]!;
-  expect(top.props.testID).toBe(`ledger-row-${posted}`);
-  expect(within(top).getByText("+12")).toBeTruthy();
-  expect(within(top).getByText("Best costume")).toBeTruthy();
+  const top = within(screen.getAllByLabelText(ROW)[0]!);
+  expect(top.getByText("+12")).toBeTruthy();
+  expect(top.getByText("Best costume")).toBeTruthy();
   expect(screen.getPathname()).toBe("/team");
 });
 
 test("?focus=ledger scrolls My Team to the Ledger once it is laid out", async () => {
-  const { screen } = await renderAt("/team?focus=ledger", { as: "user_sam", seed: seedPostedAndReversed });
+  const { screen } = await renderAt("/team?focus=ledger", {
+    as: "user_sam",
+    seed: seedPostedAndReversed,
+  });
 
-  const ledger = await screen.findByTestId("team-ledger");
-  fireEvent(ledger, "layout", { nativeEvent: { layout: { x: 0, y: 640, width: 320, height: 400 } } });
+  // A layout event on the heading reaches the section that holds it, as onLayout bubbles in RNTL.
+  const ledger = await screen.findByRole("heading", { name: "Points history" });
+  fireEvent(ledger, "layout", {
+    nativeEvent: { layout: { x: 0, y: 640, width: 320, height: 400 } },
+  });
 
   expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ y: 640 }));
 });
 
 test("?focus=ledger scrolls once: a later layout (Show more, a new row) leaves the scroll alone", async () => {
-  const { screen } = await renderAt("/team?focus=ledger", { as: "user_sam", seed: seedPostedAndReversed });
+  const { screen } = await renderAt("/team?focus=ledger", {
+    as: "user_sam",
+    seed: seedPostedAndReversed,
+  });
 
-  const ledger = await screen.findByTestId("team-ledger");
-  fireEvent(ledger, "layout", { nativeEvent: { layout: { x: 0, y: 640, width: 320, height: 400 } } });
-  fireEvent(ledger, "layout", { nativeEvent: { layout: { x: 0, y: 700, width: 320, height: 800 } } });
+  // A layout event on the heading reaches the section that holds it, as onLayout bubbles in RNTL.
+  const ledger = await screen.findByRole("heading", { name: "Points history" });
+  fireEvent(ledger, "layout", {
+    nativeEvent: { layout: { x: 0, y: 640, width: 320, height: 400 } },
+  });
+  fireEvent(ledger, "layout", {
+    nativeEvent: { layout: { x: 0, y: 700, width: 320, height: 800 } },
+  });
 
   expect(scrollTo).toHaveBeenCalledTimes(1);
   expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ y: 640 }));
@@ -198,8 +276,11 @@ test("?focus=ledger scrolls once: a later layout (Show more, a new row) leaves t
 test("without ?focus=ledger, My Team stays at the top", async () => {
   const { screen } = await renderAt("/team", { as: "user_sam", seed: seedPostedAndReversed });
 
-  const ledger = await screen.findByTestId("team-ledger");
-  fireEvent(ledger, "layout", { nativeEvent: { layout: { x: 0, y: 640, width: 320, height: 400 } } });
+  // A layout event on the heading reaches the section that holds it, as onLayout bubbles in RNTL.
+  const ledger = await screen.findByRole("heading", { name: "Points history" });
+  fireEvent(ledger, "layout", {
+    nativeEvent: { layout: { x: 0, y: 640, width: 320, height: 400 } },
+  });
 
   expect(scrollTo).not.toHaveBeenCalled();
 });
@@ -210,9 +291,12 @@ test("tapping an adjustmentPosted inbox item lands on My Team, scrolled to the L
     seed: async (t) => {
       const { alpha, sam } = await seedAlpha(t);
       await nameUser(t, "user_sam", "Sam");
-      await t
-        .withIdentity(MANAGER)
-        .mutation(api.ledger.postAdjustment, { teamId: alpha, userId: sam, amount: 8, reason: "Helped a rival" });
+      await t.withIdentity(MANAGER).mutation(api.ledger.postAdjustment, {
+        teamId: alpha,
+        userId: sam,
+        amount: 8,
+        reason: "Helped a rival",
+      });
     },
   });
 
@@ -220,8 +304,11 @@ test("tapping an adjustmentPosted inbox item lands on My Team, scrolled to the L
 
   await waitFor(() => expect(screen.getPathname()).toBe("/team"));
   expect(screen.getSearchParams()).toEqual({ focus: "ledger" });
-  const ledger = await screen.findByTestId("team-ledger");
-  expect(await within(ledger).findByText("Helped a rival")).toBeTruthy();
-  fireEvent(ledger, "layout", { nativeEvent: { layout: { x: 0, y: 720, width: 320, height: 400 } } });
+  // A layout event on the heading reaches the section that holds it, as onLayout bubbles in RNTL.
+  const ledger = await screen.findByRole("heading", { name: "Points history" });
+  expect(await screen.findByText("Helped a rival")).toBeTruthy();
+  fireEvent(ledger, "layout", {
+    nativeEvent: { layout: { x: 0, y: 720, width: 320, height: 400 } },
+  });
   expect(scrollTo).toHaveBeenCalledWith(expect.objectContaining({ y: 720 }));
 });

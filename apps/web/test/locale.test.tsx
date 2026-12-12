@@ -44,7 +44,9 @@ test("a pt user's inbox renders its items in pt", async () => {
   const seed = async (t: TestBackend) => {
     const { c2026 } = await seedFixtures(t);
     await seedRita("pt")(t);
-    await seedNotifications(t, "user_pt", [{ competitionId: c2026, event: { kind: "competitionStarted" } }]);
+    await seedNotifications(t, "user_pt", [
+      { competitionId: c2026, event: { kind: "competitionStarted" } },
+    ]);
   };
   await renderAt("/inbox", { as: "user_pt", seed });
   await waitFor(() => expect(document.cookie).toContain("locale=pt"));
@@ -89,7 +91,7 @@ test("choosing Português on the profile saves it on the User before the page re
 test("signed out, the header and the rail offer a language toggle, which switches the page", async () => {
   await renderAt("/");
 
-  const banner = await screen.findByRole("banner");
+  const banner = (await screen.findAllByRole("banner"))[0]!;
   expect(within(banner).getByRole("group", { name: "Language" })).toBeTruthy();
   const sidebar = screen.getByRole("complementary", { name: "Sidebar" });
   expect(within(sidebar).getByRole("group", { name: "Language" })).toBeTruthy();
@@ -109,7 +111,9 @@ test("signed in, no language toggle shows: the profile holds the choice", async 
   await renderAt("/profile", { as: "user_pt", seed: seedRita("en") });
 
   await screen.findByRole("heading", { name: "Profile" });
-  expect(within(screen.getByRole("banner")).queryByRole("group", { name: "Language" })).toBeNull();
+  // The phone header; the PageHeader's <header> inside main is a banner to jsdom too.
+  const header = screen.getAllByRole("banner")[0]!;
+  expect(within(header).queryByRole("group", { name: "Language" })).toBeNull();
   const sidebar = screen.getByRole("complementary", { name: "Sidebar" });
   expect(within(sidebar).queryByRole("group", { name: "Language" })).toBeNull();
 

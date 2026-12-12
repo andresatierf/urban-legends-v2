@@ -3,16 +3,13 @@
   "common.appName": "Urban Legends",
   "common.loading": "A carregar…",
   "common.retry": "Tentar novamente",
+  "common.counter": "{count} de {limit}",
+  "common.opensInBrowser": "Abre no navegador",
   "competition.listEmpty": "Ainda não há competições.",
   "competition.count": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} competição",
         "countPlural=other": "{count} competições"
@@ -20,8 +17,6 @@
     }
   ],
   "competition.listTitle": "Competições",
-  "competition.emptyTitle": "Ainda não há competições",
-  "competition.emptyDescription": "As competições vão aparecer aqui quando abrirem.",
   "error.unauthenticated": "Tens de iniciar sessão para fazer isso.",
   "error.notProvisioned": "A tua conta ainda está a ser configurada. Tenta novamente daqui a pouco.",
   "error.userDeleted": "Esta conta já não existe.",
@@ -61,12 +56,8 @@
   "error.capReached": "Isso ultrapassaria um dos limites de registos desta competição.",
   "error.capReached.entries": [
     {
-      "declarations": [
-        "input count"
-      ],
-      "selectors": [
-        "count"
-      ],
+      "declarations": ["input count"],
+      "selectors": ["count"],
       "match": {
         "count=1": "registo",
         "count=*": "registos"
@@ -75,12 +66,8 @@
   ],
   "error.capReached.groupEntries": [
     {
-      "declarations": [
-        "input count"
-      ],
-      "selectors": [
-        "count"
-      ],
+      "declarations": ["input count"],
+      "selectors": ["count"],
       "match": {
         "count=1": "registo de grupo",
         "count=*": "registos de grupo"
@@ -115,7 +102,8 @@
   "shell.sidebar": "Barra lateral",
   "shell.sections": "Secções",
   "shell.tabs": "Separadores",
-  "shell.menu": "Abrir menu",
+  "shell.menu": "Menu",
+  "shell.skipToContent": "Saltar para o conteúdo",
   "shell.more": "Mais",
   "shell.inbox": "Caixa de entrada",
   "shell.inboxUnread": "Caixa de entrada, {count} por ler",
@@ -124,9 +112,12 @@
   "inbox.unread": "Por ler",
   "inbox.emptyTitle": "Ainda sem notificações",
   "inbox.emptyBody": "As novidades sobre as tuas equipas, registos e competições vão aparecer aqui.",
+  "inbox.allMarkedRead": "Tudo marcado como lido",
+  "inbox.none": "Ainda sem notificações. As novidades sobre as tuas equipas, registos e competições aparecem aqui.",
   "shell.signIn": "Iniciar sessão",
   "shell.profile": "Perfil",
   "shell.switchCompetition": "Mudar de competição",
+  "shell.switcherCurrent": "Mudar de competição, atual:",
   "shell.allCompetitions": "Todas as competições",
   "shell.open": "Abertas",
   "shell.past": "Anteriores",
@@ -148,10 +139,10 @@
   "section.roles": "Funções",
   "section.ledger": "Registo de pontos",
   "section.placeholder": "Esta secção estará disponível em breve.",
-  "status.draft": "Rascunho",
-  "status.registration": "Inscrições",
-  "status.active": "Ativa",
-  "status.ended": "Terminada",
+  "competition.status.draft": "Rascunho",
+  "competition.status.registration": "Inscrições",
+  "competition.status.active": "Ativa",
+  "competition.status.ended": "Terminada",
   "overview.registrationDates": "Inscrições: {from} – {to}",
   "overview.playDates": "Período de pontuação: {from} – {to}",
   "overview.timezone": "Horas em {zone}",
@@ -160,10 +151,6 @@
   "page.notFoundBody": "Esta página não existe ou não a podes ver.",
   "page.forbiddenTitle": "Não podes abrir esta página",
   "page.forbiddenBody": "As tuas funções não incluem esta página.",
-  "competition.statusDraft": "Rascunho",
-  "competition.statusRegistration": "Inscrições abertas",
-  "competition.statusActive": "A decorrer",
-  "competition.statusEnded": "Terminada",
   "competition.registrationPeriod": "Inscrições: {start} – {end}",
   "competition.scoringWindow": "Pontuação: {start} – {end}",
   "competition.timesIn": "Horas em {timezone}",
@@ -171,6 +158,7 @@
   "competition.openOnWeb": "Abrir na web",
   "competition.past": "Anteriores",
   "competition.switchEmpty": "Não há competições para mostrar.",
+  "competition.current": "Atual",
   "competition.noneOpenTitle": "Nenhuma competição aberta",
   "competition.noneOpenBody": "Não tens nenhuma competição aberta neste momento. Muda para uma anterior ou volta quando as inscrições abrirem.",
   "shell.tabHome": "Início",
@@ -184,7 +172,10 @@
   "shell.notFoundBody": "Esse ecrã não existe.",
   "shell.goHome": "Ir para o Início",
   "common.cancel": "Cancelar",
+  "common.close": "Fechar",
+  "shell.notifications": "Notificações",
   "shell.settings": "Definições",
+  "shell.tabPosition": "{label}, separador, {position} de {count}",
   "profile.email": "Email",
   "profile.timezone": "Fuso horário",
   "profile.deviceTimezone": "Fuso horário do dispositivo (atualmente {zone})",
@@ -234,14 +225,8 @@
   "notification.entryApproved.title": "Entrada aprovada",
   "notification.entryApproved.body": [
     {
-      "declarations": [
-        "input count",
-        "input points",
-        "input team"
-      ],
-      "selectors": [
-        "count"
-      ],
+      "declarations": ["input count", "input points", "input team"],
+      "selectors": ["count"],
       "match": {
         "count=1": "Ganhaste {points} ponto para {team}.",
         "count=*": "Ganhaste {points} pontos para {team}."
@@ -253,15 +238,8 @@
   "notification.missionClaimApproved.title": "Missão aprovada",
   "notification.missionClaimApproved.body": [
     {
-      "declarations": [
-        "input count",
-        "input points",
-        "input team",
-        "input mission"
-      ],
-      "selectors": [
-        "count"
-      ],
+      "declarations": ["input count", "input points", "input team", "input mission"],
+      "selectors": ["count"],
       "match": {
         "count=1": "{team} ganhou {points} ponto com {mission}.",
         "count=*": "{team} ganhou {points} pontos com {mission}."
@@ -273,15 +251,8 @@
   "notification.adjustmentPosted.title": "Pontos ajustados",
   "notification.adjustmentPosted.body": [
     {
-      "declarations": [
-        "input count",
-        "input points",
-        "input team",
-        "input reason"
-      ],
-      "selectors": [
-        "count"
-      ],
+      "declarations": ["input count", "input points", "input team", "input reason"],
+      "selectors": ["count"],
       "match": {
         "count=1": "{points} ponto para {team}: {reason}",
         "count=*": "{points} pontos para {team}: {reason}"
@@ -302,9 +273,7 @@
         "input rank",
         "input competition"
       ],
-      "selectors": [
-        "count"
-      ],
+      "selectors": ["count"],
       "match": {
         "count=1": "{team} ficou em {rank}.º lugar em {competition} com {points} ponto.",
         "count=*": "{team} ficou em {rank}.º lugar em {competition} com {points} pontos."
@@ -320,14 +289,16 @@
   "role.competitionManager": "Gestor de competição",
   "role.reviewer": "Revisor",
   "roles.holders": "Pessoas com uma função",
-  "roles.emptyTitle": "Ainda sem funções",
-  "roles.emptyBody": "Adiciona uma pessoa abaixo para dividir o trabalho.",
   "roles.role": "Função",
   "roles.revoke": "Revogar",
   "roles.addPerson": "Adicionar pessoa",
   "roles.grantAs": "Função a atribuir",
   "roles.results": "Resultados da pesquisa",
   "roles.add": "Adicionar",
+  "roles.roleFor": "Função de {name}",
+  "roles.revokeFrom": "Revogar a função de {name}",
+  "roles.addNamed": "Adicionar {name}",
+  "roles.none": "Ainda ninguém tem uma função. Adiciona uma pessoa abaixo para dividir o trabalho.",
   "users.search": "Pesquisar por nome ou email",
   "users.noMatches": "Ninguém corresponde a essa pesquisa.",
   "adminUsers.list": "Utilizadores",
@@ -366,11 +337,20 @@
   "configuration.tierKey": "Chave: {key}",
   "configuration.individualPoints": "Pontos individuais",
   "configuration.groupPoints": "Pontos de grupo",
-  "configuration.moveTierUp": "Subir {tier}",
-  "configuration.moveTierDown": "Descer {tier}",
-  "configuration.removeTier": "Remover {tier}",
   "configuration.newTierLabel": "Nome do novo escalão",
   "configuration.addTier": "Adicionar escalão",
+  "configuration.rowActions": "Ações para {name}",
+  "configuration.moveUp": "Subir",
+  "configuration.moveDown": "Descer",
+  "configuration.remove": "Remover",
+  "configuration.newTierLabelRequired": "Dá um nome ao escalão.",
+  "configuration.reason.timezone": "Todas as datas e janelas de limite são lidas neste fuso.",
+  "configuration.reason.tiers": "O que uma Entrada pode ser e quanto vale cada uma.",
+  "configuration.reason.groupRule": "Que parte da Equipa uma Entrada precisa para pontos de grupo.",
+  "configuration.reason.evidence": "Quantas fotos cada pessoa adiciona pela sua parte.",
+  "configuration.reason.review": "Se um Revisor verifica cada item antes de pontuar.",
+  "configuration.reason.caps": "Quantas Entradas contam num dia ou numa semana.",
+  "configuration.reason.teamSize": "O mínimo e o máximo de pessoas numa Equipa.",
   "configuration.groupRuleKind": "Contada como",
   "configuration.groupRule.ratio": "Parte da equipa",
   "configuration.groupRule.count": "Número de pessoas",
@@ -390,7 +370,6 @@
   "configuration.capCounts": "Conta",
   "configuration.capCounts.all": "Todos os registos",
   "configuration.capCounts.group": "Só registos de grupo",
-  "configuration.removeCap": "Remover limite {n}",
   "configuration.addCap": "Adicionar limite",
   "configuration.save": "Guardar",
   "configuration.saved": "Guardado como versão {version}.",
@@ -431,14 +410,8 @@
   "lifecycle.noTeamsBelowMinimum": "Todas as Equipas têm pelo menos o número mínimo de membros.",
   "lifecycle.teamMemberCount": [
     {
-      "declarations": [
-        "input count",
-        "input name",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "input name", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{name} ({count} membro)",
         "countPlural=other": "{name} ({count} membros)"
@@ -447,13 +420,8 @@
   ],
   "lifecycle.pendingEntries": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} registo pendente",
         "countPlural=other": "{count} registos pendentes"
@@ -462,13 +430,8 @@
   ],
   "lifecycle.pendingMissionClaims": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} pedido de missão pendente",
         "countPlural=other": "{count} pedidos de missão pendentes"
@@ -489,13 +452,8 @@
   "inbox.justNow": "Agora mesmo",
   "inbox.minutesAgo": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "há {count} minuto",
         "countPlural=other": "há {count} minutos"
@@ -504,13 +462,8 @@
   ],
   "inbox.hoursAgo": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "há {count} hora",
         "countPlural=other": "há {count} horas"
@@ -519,13 +472,8 @@
   ],
   "inbox.daysAgo": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "há {count} dia",
         "countPlural=other": "há {count} dias"
@@ -541,10 +489,19 @@
   "teams.role.member": "Membro",
   "teams.emptyTitle": "Ainda não há equipas",
   "teams.emptyBody": "As Equipas aparecem aqui à medida que são criadas.",
+  "teams.none": "Ainda sem equipas. As equipas aparecem aqui à medida que são criadas.",
   "teams.deletedGroup": "Eliminadas",
   "teams.deletedOn": "Eliminada a {date}",
   "teams.joinedOn": "Entrou a {date}",
   "teams.roster": "Plantel",
+  "teams.members": "Membros",
+  "teams.rank": "Posição",
+  "teams.points": "Pontos",
+  "teams.transferTo": "Passar a capitania a {name}",
+  "teams.removeMember": "Remover {name}",
+  "teams.acceptName": "Aceitar {name}",
+  "teams.rejectName": "Rejeitar {name}",
+  "teams.cancelInviteTo": "Cancelar o convite a {name}",
   "teams.newTitle": "Nova equipa",
   "teams.name": "Nome",
   "teams.joinPolicyLegend": "Quem pode entrar",
@@ -572,14 +529,8 @@
   "teams.softDeleteBody": "Os membros saem, os pedidos e convites pendentes são cancelados e o nome fica livre. Os membros são avisados.",
   "teams.belowMinimum": [
     {
-      "declarations": [
-        "input min",
-        "input needed",
-        "local neededPlural = needed: plural"
-      ],
-      "selectors": [
-        "neededPlural"
-      ],
+      "declarations": ["input min", "input needed", "local neededPlural = needed: plural"],
+      "selectors": ["neededPlural"],
       "match": {
         "neededPlural=one": "Abaixo do mínimo de {min}: falta {needed}",
         "neededPlural=other": "Abaixo do mínimo de {min}: faltam {needed}"
@@ -615,20 +566,33 @@
   "teams.messageLabel": "Mensagem (opcional)",
   "teams.sendRequest": "Enviar pedido",
   "teams.cancelRequest": "Cancelar pedido",
+  "teams.requestToJoinNamed": "Pedir para entrar em {team}",
+  "teams.cancelRequestNamed": "Cancelar o pedido a {team}",
+  "teams.acceptInvite": "Aceitar o convite de {team}",
+  "teams.declineInvite": "Recusar o convite de {team}",
+  "teams.acceptRequestFrom": "Aceitar o pedido de {name}",
+  "teams.rejectRequestFrom": "Rejeitar o pedido de {name}",
+  "teams.captainNamed": "Capitão {name}",
   "teams.requestsHeading": "Pedidos de entrada",
   "teams.invitesHeading": "Convites enviados",
   "teams.cancelInvite": "Cancelar convite",
   "teams.sendInvite": "Enviar convite",
   "teams.inviteSearch": "Procurar por nome ou email",
+  "teams.pickInviteeFirst": "Escolha primeiro quem convidar.",
   "teams.noInvitees": "Ninguém para convidar corresponde a isso.",
   "overview.invitesHeading": "Os teus convites",
   "overview.requestsHeading": "Os teus pedidos",
   "entry.record": "Novo registo",
-  "entry.needsMe": "Precisa de mim",
+  "entry.recorded": "Registo guardado.",
   "entry.emptyTitle": "Ainda sem registos",
   "entry.emptyBody": "Os registos da tua equipa aparecem aqui.",
-  "entry.needsMeEmptyBody": "Nada está à espera das tuas provas.",
-  "entry.showMore": "Mostrar mais",
+  "entry.group.needsYourPart": "Precisam da tua parte",
+  "entry.group.waiting": "À espera de revisão",
+  "entry.group.done": "Concluídos",
+  "entry.confirmMyPart": "Confirmar a minha parte",
+  "entry.confirmMyPartIn": "Confirmar a minha parte em {entry}",
+  "entry.confirmedCount": "{fulfilled} de {total} confirmadas",
+  "entry.none": "Ainda sem registos. Regista o primeiro da tua equipa.",
   "entry.status.incomplete": "Incompleto",
   "entry.status.pending": "A aguardar revisão",
   "entry.status.approved": "Aprovado",
@@ -648,13 +612,8 @@
   "home.needsYou": "Precisa de ti",
   "home.pendingRequests": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} pedido de entrada pendente",
         "countPlural=other": "{count} pedidos de entrada pendentes"
@@ -667,13 +626,8 @@
   "standings.rank": "#{rank}",
   "standings.points": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} ponto",
         "countPlural=other": "{count} pontos"
@@ -690,13 +644,8 @@
   "review.emptyBody": "Os registos pendentes das equipas que revês aparecem aqui, os mais antigos primeiro.",
   "review.rosterSize": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} pessoa",
         "countPlural=other": "{count} pessoas"
@@ -705,13 +654,8 @@
   ],
   "review.evidenceCount": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} imagem",
         "countPlural=other": "{count} imagens"
@@ -732,9 +676,7 @@
         "input teamSize",
         "local countPlural = count: plural"
       ],
-      "selectors": [
-        "countPlural"
-      ],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Aprovar atribui {count} ponto (grupo: {fulfilled} de {teamSize}).",
         "countPlural=other": "Aprovar atribui {count} pontos (grupo: {fulfilled} de {teamSize})."
@@ -749,9 +691,7 @@
         "input teamSize",
         "local countPlural = count: plural"
       ],
-      "selectors": [
-        "countPlural"
-      ],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Aprovar atribui {count} ponto (individual: {fulfilled} de {teamSize}).",
         "countPlural=other": "Aprovar atribui {count} pontos (individual: {fulfilled} de {teamSize})."
@@ -764,15 +704,38 @@
   "review.reason": "Motivo",
   "review.approved": "Registo aprovado.",
   "review.rejected": "Registo rejeitado.",
+  "review.entriesTitle": "Rever registos",
+  "review.claimsTitle": "Rever pedidos",
+  "review.waiting": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{count} à espera, o mais antigo primeiro",
+        "countPlural=other": "{count} à espera, os mais antigos primeiro"
+      }
+    }
+  ],
+  "review.left": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": "{message} Falta {count} por rever.",
+        "countPlural=other": "{message} Faltam {count} por rever."
+      }
+    }
+  ],
+  "review.noneLeft": "{message} Não falta nada por rever.",
+  "review.backToQueue": "Voltar à fila",
+  "review.factTeam": "Equipa",
+  "review.factAward": "Atribuiria",
+  "review.factMission": "Missão",
+  "review.factClaimed": "Pedido",
+  "review.factLinked": "Registos ligados",
+  "review.noEvidence": "Sem provas.",
+  "review.noLinked": "Nenhum",
   "entry.title": "Registos",
-  "entry.filter": "Mostrar",
-  "entry.filter.all": "Todos",
-  "entry.filter.needsMe": "Precisam de mim",
-  "entry.filter.incomplete": "Incompletos",
-  "entry.filter.pending": "Pendentes",
-  "entry.filter.approved": "Aprovados",
-  "entry.filter.rejected": "Rejeitados",
-  "entry.emptyFiltered": "Nenhum registo corresponde a este filtro.",
   "entry.tier": "Nível",
   "entry.occurredAt": "Quando aconteceu",
   "entry.description": "Descrição (opcional)",
@@ -786,6 +749,7 @@
   "entry.addMembers": "Adicionar membros",
   "entry.add": "Adicionar",
   "entry.addMembersPick": "Escolhe pelo menos um colega de equipa.",
+  "entry.youTakePart": "Fazes este registo, por isso participas nele.",
   "entry.membersAdded": "Membros adicionados. Foi-lhes pedido que cumpram a sua parte.",
   "entry.removeMember": "Remover {name}",
   "entry.removeMemberTitle": "Remover {name} deste registo?",
@@ -806,8 +770,18 @@
   "entry.evidenceRefused": "{name} não é uma imagem JPEG, PNG ou WebP até 10 MB.",
   "entry.removeImage": "Remover {name}",
   "entry.evidenceItem": "Prova {index} de {name}",
+  "detail.details": "Detalhes",
+  "detail.history": "Histórico",
+  "detail.reviewed": "Revisto: {status}",
+  "detail.fact": "{label}, {value}",
+  "entry.recordedBy": "Registada por",
+  "entry.when": "Quando",
+  "entry.descriptionFact": "Descrição",
+  "entry.reason": "Motivo",
+  "entry.needsYourPart": "Precisa da tua parte",
+  "entry.waitingForPart": "À espera da sua parte",
+  "entry.noEvidence": "Ainda sem provas.",
   "entry.evidenceFrom": "Provas de {name}",
-  "entry.close": "Fechar",
   "entry.fulfilTitle": "Completa a tua parte",
   "entry.replaceTitle": "Substitui as tuas provas",
   "entry.submitEvidence": "Enviar provas",
@@ -824,15 +798,13 @@
   "entry.nothingToFulfil": "Não tens nada para completar neste registo.",
   "entry.nothingToEdit": "Não tens nada para editar neste registo.",
   "entry.approvedTitle": "Registos aprovados",
-  "entry.approvedEmptyTitle": "Ainda sem registos aprovados",
-  "entry.approvedEmptyBody": "Os registos aparecem aqui quando um Revisor os aprova.",
+  "entry.approvedNone": "Ainda sem registos aprovados. Os registos aparecem aqui quando um Revisor os aprova.",
   "ledger.title": "Histórico de pontos",
   "ledger.team": "Equipa",
   "ledger.source.entry": "Registo",
   "ledger.source.missionClaim": "Missão",
   "ledger.source.adjustment": "Ajuste",
   "ledger.reversed": "Revertido",
-  "ledger.showMore": "Mostrar mais",
   "ledger.emptyTitle": "Ainda sem pontos",
   "ledger.emptyBody": "Os pontos atribuídos ou retirados aparecem aqui.",
   "ledger.signInPrompt": "Inicia sessão para ver o histórico de pontos desta equipa.",
@@ -844,6 +816,7 @@
   "ledger.post": "Lançar ajuste",
   "ledger.user": "Utilizador",
   "ledger.postTeam": "Equipa",
+  "ledger.teamRequired": "Escolhe a equipa a que o ajuste se aplica.",
   "ledger.wholeTeam": "Toda a equipa",
   "ledger.deletedUser": "Utilizador eliminado {index}",
   "ledger.amount": "Pontos",
@@ -853,15 +826,16 @@
   "ledger.reverseTitle": "Reverter este ajuste?",
   "ledger.reverseBody": "Uma reversão anula os seus pontos. Indica o motivo.",
   "ledger.ended": "Esta competição terminou, por isso o seu registo de pontos já não pode mudar.",
+  "ledger.sourceEntries": "Registos",
+  "ledger.sourceMissions": "Missões",
+  "ledger.sourceAdjustments": "Ajustes",
+  "ledger.sourceReversals": "Reversões",
+  "ledger.noMatchTitle": "Nada corresponde",
+  "ledger.noMatchBody": "Nenhuma linha do registo de pontos corresponde a estes filtros.",
   "mission.points": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} ponto",
         "countPlural=other": "{count} pontos"
@@ -870,15 +844,12 @@
   ],
   "mission.window": "{start} – {end}",
   "mission.criterion": "Critério",
+  "mission.completions": "Conclusões",
+  "mission.meta": "{points} · {completed}",
   "mission.limit": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} conclusão por equipa",
         "countPlural=other": "{count} conclusões por equipa"
@@ -895,15 +866,17 @@
   "mission.state.left": "Faltam {count}",
   "mission.emptyTitle": "Ainda não há missões",
   "mission.emptyBody": "As missões aparecem aqui quando a organização as abrir.",
+  "mission.filter": "Mostrar",
+  "mission.filter.all": "Todas as missões",
+  "mission.filter.open": "Abertas",
+  "mission.filter.closed": "Fechadas",
+  "mission.emptyFiltered": "Nenhuma missão corresponde a este filtro.",
+  "mission.showAll": "Mostrar todas as missões",
+  "mission.none": "Ainda sem missões. Aparecem aqui quando a organização as abrir.",
   "mission.teamsCompleted": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} equipa concluiu-a",
         "countPlural=other": "{count} equipas concluíram-na"
@@ -912,14 +885,8 @@
   ],
   "mission.completionsLeft": [
     {
-      "declarations": [
-        "input left",
-        "input limit",
-        "local limitPlural = limit: plural"
-      ],
-      "selectors": [
-        "limitPlural"
-      ],
+      "declarations": ["input left", "input limit", "local limitPlural = limit: plural"],
+      "selectors": ["limitPlural"],
       "match": {
         "limitPlural=one": "{left} de {limit} conclusão disponível",
         "limitPlural=other": "{left} de {limit} conclusões disponíveis"
@@ -937,13 +904,8 @@
   "mission.claimBlocked.completionLimitReached": "A tua equipa já não tem conclusões disponíveis desta missão.",
   "mission.pendingClaims": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} pedido pendente",
         "countPlural=other": "{count} pedidos pendentes"
@@ -953,7 +915,7 @@
   "mission.noPendingClaims": "Sem pedidos pendentes",
   "mission.changedMeanwhile": "Esta missão mudou entretanto. Verifique-a e tente de novo.",
   "mission.manage.new": "Nova missão",
-  "mission.manage.emptyBody": "Uma missão nova começa como rascunho, que as Equipas não veem.",
+  "mission.manage.none": "Ainda sem missões. Uma missão nova começa como rascunho, que as equipas não veem.",
   "mission.manage.ended": "Esta competição terminou, por isso as suas missões já não podem mudar.",
   "mission.manage.title": "Título",
   "mission.manage.startsAt": "Começa",
@@ -975,13 +937,8 @@
   "mission.manage.confirmTitle.close": "Fechar esta missão?",
   "mission.manage.confirmBody.close": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "As Equipas deixam de a poder reivindicar. {count} pedido ainda aguarda revisão.",
         "countPlural=other": "As Equipas deixam de a poder reivindicar. {count} pedidos ainda aguardam revisão."
@@ -998,6 +955,7 @@
   "mission.recordCompletion.title": "Registar uma conclusão",
   "mission.recordCompletion.description": "Para uma conclusão que testemunhaste. A equipa recebe os pontos da missão de imediato.",
   "mission.recordCompletion.team": "Equipa",
+  "mission.recordCompletion.teamRequired": "Escolhe a equipa que completou a missão.",
   "mission.recordCompletion.note": "Nota",
   "mission.recordCompletion.noteInvalid": "A nota tem de ter entre 1 e {max} caracteres.",
   "mission.recordCompletion.noLinkable": "Esta equipa não tem registos para associar.",
@@ -1013,6 +971,8 @@
   "missionClaim.recordedByReviewer": "Registado por um revisor",
   "missionClaim.claimTitle": "Pedir {title}",
   "missionClaim.note": "Nota (opcional)",
+  "missionClaim.noteFact": "Nota",
+  "missionClaim.claimed": "Pedido",
   "missionClaim.noteTooLong": "A nota pode ter até {max} caracteres.",
   "missionClaim.linkedEntries": "Registos associados",
   "missionClaim.linkEntries": "Ligar registos (opcional)",
@@ -1042,13 +1002,8 @@
   "missionClaim.reviewQueueEmpty": "Os pedidos pendentes das equipas que revês aparecem aqui, os mais antigos primeiro.",
   "missionClaim.linkedCount": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "{count} registo associado",
         "countPlural=other": "{count} registos associados"
@@ -1059,13 +1014,8 @@
   "missionClaim.approveAgainTitle": "Aprovar este pedido de novo?",
   "missionClaim.approvePreview": [
     {
-      "declarations": [
-        "input count",
-        "local countPlural = count: plural"
-      ],
-      "selectors": [
-        "countPlural"
-      ],
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
       "match": {
         "countPlural=one": "Aprovar atribui {count} ponto.",
         "countPlural=other": "Aprovar atribui {count} pontos."
@@ -1074,5 +1024,107 @@
   ],
   "missionClaim.rejectTitle": "Rejeitar este pedido",
   "missionClaim.approved": "Pedido aprovado.",
-  "missionClaim.rejected": "Pedido rejeitado."
+  "missionClaim.rejected": "Pedido rejeitado.",
+  "list.showMore": "Mostrar mais",
+  "list.moreShown": "Mais {count} mostrados",
+  "list.allShown": "Todos os {count} mostrados",
+  "list.show": "Mostrar",
+  "competition.none": "Ainda sem competições. Aparecem aqui quando abrirem.",
+  "list.filterApplied": "A mostrar: {value}",
+  "standings.tied": "empatada",
+  "ledger.reversalOf": "Reversão de {source}",
+  "page.title": "{page} · {competition} · Urban Legends",
+  "page.titleNoCompetition": "{page} · Urban Legends",
+  "ledger.reverseRow": "Reverter {source}, {amount} para {subject}",
+  "ledger.showMore": "Mostrar mais",
+  "entry.section.what": "O quê",
+  "entry.section.whatReason": "O Escalão define os pontos.",
+  "entry.section.when": "Quando",
+  "entry.section.whenReason": "Quando aconteceu, na hora da Competição.",
+  "entry.section.who": "Quem",
+  "entry.section.whoReason": "Os pontos de grupo exigem parte suficiente da Equipa.",
+  "entry.section.proof": "Prova",
+  "entry.section.proofReason": "A tua parte. Os outros adicionam a sua depois.",
+  "missionClaim.section.what": "O quê",
+  "missionClaim.section.whatReason": "Conta ao Revisor o que a Equipa fez.",
+  "missionClaim.section.entries": "Entradas",
+  "missionClaim.section.entriesReason": "Liga as Entradas da Equipa que o mostram.",
+  "missionClaim.section.proof": "Prova",
+  "missionClaim.section.proofReason": "Fotos que mostram que a Missão foi feita.",
+  "mission.manage.section.what": "O quê",
+  "mission.manage.section.whatReason": "O que uma Equipa tem de fazer para a completar.",
+  "mission.manage.section.when": "Quando",
+  "mission.manage.section.whenReason": "As Equipas só a podem reclamar dentro deste período.",
+  "mission.manage.section.points": "Recompensa",
+  "mission.manage.section.pointsReason": "Quanto vale cada conclusão e quantas vezes uma Equipa a pode completar.",
+  "mission.manage.statusReason": "As Equipas veem uma Missão aberta; uma fechada não aceita novas reclamações.",
+  "newCompetition.section.start": "Início",
+  "newCompetition.section.startReason": "Uma predefinição preenche a Configuração; Em branco deixa-a contigo.",
+  "competitionDetails.section.details": "Detalhes",
+  "competitionDetails.section.detailsReason": "O que todos veem na Visão geral.",
+  "competitionDetails.section.dates": "Datas",
+  "competitionDetails.section.datesReason": "Quando decorrem as inscrições e quando se joga a Competição.",
+  "lifecycle.statusReason": "Cada passo faz avançar a Competição; nunca volta atrás.",
+  "teams.section.team": "Equipa",
+  "teams.section.teamReason": "O nome e quem pode entrar.",
+  "profile.section.display": "Apresentação",
+  "profile.section.displayReason": "Como vês as datas, as palavras e as cores.",
+  "detail.timeZone": "Fuso horário",
+  "detail.recordedBy": "Registado por",
+  "detail.description": "Descrição",
+  "detail.rejectionReason": "Motivo da rejeição",
+  "detail.note": "Nota",
+  "detail.points": "Pontos",
+  "detail.completions": "Conclusões por equipa",
+  "detail.teamsCompleted": "Equipas que concluíram",
+  "detail.rank": "Posição",
+  "detail.historyApproved": "Aprovado por um revisor",
+  "detail.historyRejected": "Rejeitado por um revisor",
+  "detail.historyClaimed": "Pedido feito",
+  "detail.historyRecordedByReviewer": "Registado por um revisor",
+  "entry.fulfilledAt": "Completou {date}",
+  "entry.historyRecorded": "{name} criou este registo",
+  "entry.historyFulfilled": "{name} completou a sua parte",
+  "detail.entry": "Registo",
+  "entry.fulfilledCount": "{count} de {total} completaram",
+  "ledger.today": "Hoje",
+  "ledger.yesterday": "Ontem",
+  "ledger.dayNet": "Saldo {amount}",
+  "standings.lead": "A tua equipa está em #{rank}{tie}{behind}.",
+  "standings.leadTiedWith": " (empatada com {name})",
+  "standings.leadTiedWithMany": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": " (empatada com {count} outra equipa)",
+        "countPlural=other": " (empatada com {count} outras equipas)"
+      }
+    }
+  ],
+  "standings.leadBehind": [
+    {
+      "declarations": ["input count", "local countPlural = count: plural"],
+      "selectors": ["countPlural"],
+      "match": {
+        "countPlural=one": ", a {count} ponto de {name}",
+        "countPlural=other": ", a {count} pontos de {name}"
+      }
+    }
+  ],
+  "standings.showInStandings": "Ver na classificação",
+  "form.what": "O quê",
+  "form.when": "Quando",
+  "form.who": "Quem",
+  "form.proof": "Prova",
+  "entry.whatReason": "O escalão a que conta, e o que um revisor deve saber.",
+  "entry.whenReason": "O dia e a hora em que aconteceu.",
+  "entry.whoReason": "Cada participante adiciona as suas próprias provas.",
+  "entry.whoEditReason": "Remover um membro apaga logo as suas provas.",
+  "entry.proofReason": "Fotografias que mostram a tua parte.",
+  "entry.youAlwaysTakePart": "Foste tu que a registaste, por isso participas.",
+  "missionClaim.whatReason": "O que o revisor deve saber sobre a reivindicação.",
+  "missionClaim.entriesReason": "Registos da tua equipa que contam para esta missão.",
+  "missionClaim.proofReason": "Fotografias que mostram a missão cumprida.",
+  "profile.signOutBody": "Vais ter de voltar a entrar para usar o Urban Legends neste dispositivo."
 }

@@ -10,7 +10,9 @@ import { useCallback } from "react";
  * file posted to it as is (no resizing on the web), then `registerUpload`, which
  * refuses `invalidUpload` for anything the server will not keep.
  */
-export function useUploadImage(competitionId: Id<"competitions">): (file: File) => Promise<Id<"_storage">> {
+export function useUploadImage(
+  competitionId: Id<"competitions">,
+): (file: File) => Promise<Id<"_storage">> {
   const generateUploadUrl = useMutation(api.evidence.generateUploadUrl);
   const registerUpload = useAction(api.evidence.registerUpload);
 

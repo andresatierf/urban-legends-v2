@@ -1,12 +1,24 @@
 /// <reference types="bun" />
 import { describe, expect, test } from "bun:test";
 import type { Id } from "@urban-legends/backend/dataModel";
-import { canJoinTeams, hasCompetitionRoleOrAdmin, homeCards, membershipIn, teamIdIn, type Viewer } from "./standing";
+import {
+  canJoinTeams,
+  hasCompetitionRoleOrAdmin,
+  homeCards,
+  membershipIn,
+  teamIdIn,
+  type Viewer,
+} from "./standing";
 
 const teamId = "team1" as Id<"teams">;
 const user = { _id: "user1", email: "casey@example.com", displayName: "Casey" };
 const signedOut = { session: "signedOut", user: null } as Viewer;
-const spectator = { session: "signedIn", user, systemRoles: [], membership: "spectator" } as unknown as Viewer;
+const spectator = {
+  session: "signedIn",
+  user,
+  systemRoles: [],
+  membership: "spectator",
+} as unknown as Viewer;
 const captain = {
   session: "signedIn",
   user,
@@ -69,17 +81,35 @@ describe("canJoinTeams", () => {
 
 describe("homeCards", () => {
   test("a Captain in registration has join requests to answer", () => {
-    expect(homeCards("registration", captain)).toEqual({ requestsFor: teamId, entriesNeedingYou: false });
+    expect(homeCards("registration", captain)).toEqual({
+      requestsFor: teamId,
+      entriesNeedingYou: false,
+    });
   });
 
   test("a Player in an active Competition has Entries to fulfil", () => {
-    expect(homeCards("active", player)).toEqual({ requestsFor: undefined, entriesNeedingYou: true });
+    expect(homeCards("active", player)).toEqual({
+      requestsFor: undefined,
+      entriesNeedingYou: true,
+    });
   });
 
   test("nothing waits on a Player in registration, a Captain once active, or a Spectator", () => {
-    expect(homeCards("registration", player)).toEqual({ requestsFor: undefined, entriesNeedingYou: false });
-    expect(homeCards("ended", captain)).toEqual({ requestsFor: undefined, entriesNeedingYou: false });
-    expect(homeCards("active", spectator)).toEqual({ requestsFor: undefined, entriesNeedingYou: false });
-    expect(homeCards("active", undefined)).toEqual({ requestsFor: undefined, entriesNeedingYou: false });
+    expect(homeCards("registration", player)).toEqual({
+      requestsFor: undefined,
+      entriesNeedingYou: false,
+    });
+    expect(homeCards("ended", captain)).toEqual({
+      requestsFor: undefined,
+      entriesNeedingYou: false,
+    });
+    expect(homeCards("active", spectator)).toEqual({
+      requestsFor: undefined,
+      entriesNeedingYou: false,
+    });
+    expect(homeCards("active", undefined)).toEqual({
+      requestsFor: undefined,
+      entriesNeedingYou: false,
+    });
   });
 });

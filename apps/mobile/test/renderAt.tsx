@@ -1,5 +1,10 @@
 import { jest } from "@jest/globals";
-import { createTestClient, fakeUseAuth, type TestBackend, testConvex } from "@urban-legends/backend/testing";
+import {
+  createTestClient,
+  fakeUseAuth,
+  type TestBackend,
+  testConvex,
+} from "@urban-legends/backend/testing";
 import { modules } from "@urban-legends/backend/testing/modules.jest";
 import { type FunctionReference, getFunctionName } from "convex/server";
 // Needs @testing-library/react-native 13: renderRouter breaks on RNTL 14
@@ -56,7 +61,9 @@ export async function renderAt<Seeded = unknown>(
   const seeded = await seed?.(t);
 
   let releaseMutations = () => {};
-  const held = holdMutations ? new Promise<void>((resolve) => (releaseMutations = resolve)) : Promise.resolve();
+  const held = holdMutations
+    ? new Promise<void>((resolve) => (releaseMutations = resolve))
+    : Promise.resolve();
   const send = client.mutation.bind(client) as SendMutation;
   const mutation = jest.fn<SendMutation>(async (...args) => {
     await held;

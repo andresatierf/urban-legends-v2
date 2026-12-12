@@ -2,9 +2,21 @@
   "name": "@urban-legends/tokens",
   "version": "0.0.0",
   "private": true,
+  "files": [
+    "tokens.css"
+  ],
   "type": "module",
   "exports": {
     "./tokens.css": "./tokens.css"
   },
-  "files": ["tokens.css"]
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.0",
+    "@types/culori": "^4.0.1",
+    "culori": "4.0.2",
+    "typescript": "catalog:"
+  }
 }

@@ -9,7 +9,9 @@ const server = Bun.serve({
     const status = Number(new URL(request.url).pathname.slice(1));
     if (status !== 200) return new Response("no", { status });
     const body = await request.text();
-    return Response.json({ storageId: `${request.method} ${request.headers.get("Content-Type")} ${body}` });
+    return Response.json({
+      storageId: `${request.method} ${request.headers.get("Content-Type")} ${body}`,
+    });
   },
 });
 afterAll(() => server.stop());

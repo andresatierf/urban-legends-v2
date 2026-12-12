@@ -17,12 +17,20 @@ function requiredEnv(name: string): string {
 setup("reset the local backend and the Clerk test users", async () => {
   const secretKey = requiredEnv("CLERK_SECRET_KEY");
   if (!secretKey.startsWith("sk_test_")) {
-    throw new Error("CLERK_SECRET_KEY must be a development instance key (sk_test_…); E2E never runs against production Clerk.");
+    throw new Error(
+      "CLERK_SECRET_KEY must be a development instance key (sk_test_…); E2E never runs against production Clerk.",
+    );
   }
-  const emails = [requiredEnv("E2E_ADMIN_EMAIL"), requiredEnv("E2E_PLAYER_EMAIL"), requiredEnv("E2E_TEAMMATE_EMAIL")];
+  const emails = [
+    requiredEnv("E2E_ADMIN_EMAIL"),
+    requiredEnv("E2E_PLAYER_EMAIL"),
+    requiredEnv("E2E_TEAMMATE_EMAIL"),
+  ];
   for (const email of emails) {
     if (!email.includes("+clerk_test")) {
-      throw new Error(`${email} must contain +clerk_test, so Clerk accepts the fixed sign-in code 424242.`);
+      throw new Error(
+        `${email} must contain +clerk_test, so Clerk accepts the fixed sign-in code 424242.`,
+      );
     }
   }
 
@@ -31,7 +39,8 @@ setup("reset the local backend and the Clerk test users", async () => {
   const clerkClient = createClerkClient({ secretKey });
   for (const email of emails) {
     const { data } = await clerkClient.users.getUserList({ emailAddress: [email] });
-    if (data.length === 0) await clerkClient.users.createUser({ emailAddress: [email], skipPasswordRequirement: true });
+    if (data.length === 0)
+      await clerkClient.users.createUser({ emailAddress: [email], skipPasswordRequirement: true });
   }
 
   convex("run", "testing:clearAll");
@@ -46,7 +55,9 @@ async function signIn(page: Page, identifier: string) {
   await page.goto("/sign-in");
   await clerk.signIn({ page, signInParams: { strategy: "email_code", identifier } });
   await page.goto("/");
-  await expect(page.getByRole("complementary", { name: "Sidebar" }).locator('a[href="/profile"]')).toBeVisible({
+  await expect(
+    page.getByRole("complementary", { name: "Sidebar" }).locator('a[href="/profile"]'),
+  ).toBeVisible({
     timeout: 30_000,
   });
 }

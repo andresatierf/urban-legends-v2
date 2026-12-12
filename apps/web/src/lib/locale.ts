@@ -1,4 +1,9 @@
-import { getLocale, resolveLocale, setLocale as setParaglideLocale, type Locale } from "@urban-legends/i18n";
+import {
+  getLocale,
+  resolveLocale,
+  setLocale as setParaglideLocale,
+  type Locale,
+} from "@urban-legends/i18n";
 import { reloadPage } from "./reload";
 
 // The web mirrors the chosen locale in the `locale` cookie (ADR-0009). The shared

@@ -12,7 +12,10 @@ test.each(CODES.flatMap((code) => locales.map((locale) => [code, locale] as cons
   (code, locale) => {
     const message = (m as Record<string, unknown>)[`error.${code}`];
     expect(typeof message).toBe("function");
-    const text = (message as (inputs: object, options: { locale: string }) => string)({}, { locale });
+    const text = (message as (inputs: object, options: { locale: string }) => string)(
+      {},
+      { locale },
+    );
     expect(text.trim()).not.toBe("");
   },
 );

@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { afterEach, beforeEach, jest } from "@jest/globals";
 import * as Notifications from "expo-notifications";
+import { announce } from "../src/a11y/announce";
 
 // Screens never render Clerk: production passes its `useAuth` in through
 // SessionProviders, and tests pass a fake. The sign-in route still imports these
@@ -14,6 +15,13 @@ jest.mock("@clerk/expo", () => ({
 jest.mock("@react-native-async-storage/async-storage", () =>
   require("@react-native-async-storage/async-storage/jest/async-storage-mock"),
 );
+
+// announce() is a mock in every test, so a screen test asserts what it spoke with
+// expectAnnounced (test/a11y.ts) instead of reaching into AccessibilityInfo.
+jest.mock("../src/a11y/announce", () => ({ announce: jest.fn() }));
+beforeEach(() => {
+  jest.mocked(announce).mockClear();
+});
 
 // Each test starts with no locale or theme mirror, whatever the last one stored.
 afterEach(() => AsyncStorage.clear());
@@ -51,9 +59,13 @@ beforeEach(() => {
   };
   jest.mocked(Notifications.getPermissionsAsync).mockResolvedValue(denied);
   jest.mocked(Notifications.requestPermissionsAsync).mockResolvedValue(denied);
-  jest.mocked(Notifications.getExpoPushTokenAsync).mockRejectedValue(new Error("no push token under Jest"));
+  jest
+    .mocked(Notifications.getExpoPushTokenAsync)
+    .mockRejectedValue(new Error("no push token under Jest"));
   jest.mocked(Notifications.getLastNotificationResponse).mockReturnValue(null);
-  jest.mocked(Notifications.addNotificationResponseReceivedListener).mockReturnValue({ remove: jest.fn() });
+  jest
+    .mocked(Notifications.addNotificationResponseReceivedListener)
+    .mockReturnValue({ remove: jest.fn() });
   jest.mocked(Notifications.clearLastNotificationResponseAsync).mockResolvedValue(undefined);
   jest.mocked(Notifications.setNotificationChannelAsync).mockResolvedValue(null);
 });
@@ -68,7 +80,9 @@ jest.mock("expo-image-picker", () => ({
 beforeEach(() => {
   const ImagePicker = jest.requireMock<typeof import("expo-image-picker")>("expo-image-picker");
   jest.mocked(ImagePicker.launchCameraAsync).mockResolvedValue({ canceled: true, assets: null });
-  jest.mocked(ImagePicker.launchImageLibraryAsync).mockResolvedValue({ canceled: true, assets: null });
+  jest
+    .mocked(ImagePicker.launchImageLibraryAsync)
+    .mockResolvedValue({ canceled: true, assets: null });
   jest.mocked(ImagePicker.requestCameraPermissionsAsync).mockResolvedValue({
     status: Notifications.PermissionStatus.GRANTED,
     granted: true,
@@ -92,7 +106,10 @@ jest.mock("@react-native-community/datetimepicker", () => {
   return {
     __esModule: true,
     default: (props: { mode?: string; testID?: string }) =>
-      createElement(View, { ...props, testID: props.testID ?? `date-picker-${props.mode ?? "date"}` }),
+      createElement(View, {
+        ...props,
+        testID: props.testID ?? `date-picker-${props.mode ?? "date"}`,
+      }),
   };
 });
 

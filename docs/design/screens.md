@@ -6,11 +6,11 @@ How each screen family applies the Coupon language and the [component inventory]
 
 Throwaway branches, never merged; open them to see the decisions below rendered.
 
-| Prototype | Branch | Run |
-|---|---|---|
-| Visual direction (Coupon vs the alternatives) | [`prototype/visual-direction`](https://github.com/andresatierf/urban-legends-v2/tree/prototype/visual-direction) | `bun run dev:web`, any route, `?variant=coupon`; `T` toggles the theme |
-| Screen families, web | [`prototype/screen-families`](https://github.com/andresatierf/urban-legends-v2/tree/prototype/screen-families) | `bun run dev:web`, open `/prototype/screens`; ←/→ variants, `S` data state, `T` theme, `L` language |
-| Screen families, mobile | same branch | `cd apps/mobile && bunx expo start --web --port 8099`, open `/prototype-screens` (or deep-link `urbanlegends:///prototype-screens`) |
+| Prototype                                     | Branch                                                                                                           | Run                                                                                                                                 |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| Visual direction (Coupon vs the alternatives) | [`prototype/visual-direction`](https://github.com/andresatierf/urban-legends-v2/tree/prototype/visual-direction) | `bun run dev:web`, any route, `?variant=coupon`; `T` toggles the theme                                                              |
+| Screen families, web                          | [`prototype/screen-families`](https://github.com/andresatierf/urban-legends-v2/tree/prototype/screen-families)   | `bun run dev:web`, open `/prototype/screens`; ←/→ variants, `S` data state, `T` theme, `L` language                                 |
+| Screen families, mobile                       | same branch                                                                                                      | `cd apps/mobile && bunx expo start --web --port 8099`, open `/prototype-screens` (or deep-link `urbanlegends:///prototype-screens`) |
 
 The chosen variants: Lists **B** (grouped by status) for your own work and **A** (flat with filters) otherwise, Detail **A** (one column), Forms **B** (side labels) and **C** (short form as dialog), Review **B** (split pane), Standings **B** (your team pinned), Ledger **B** (grouped by day).
 
@@ -43,7 +43,7 @@ Team, Entry, Mission, MissionClaim.
 
 - **Page forms** are sections (named per form, e.g. **What**, **When**, **Who**, **Proof**), each with a heading and a one-line reason. From `lg`, the heading and reason sit in a left column and the Fields on the right, with a hairline between sections; below `lg` they stack.
 - **Actions** come at the end: the `default` submit, then a `secondary` Cancel. Submit is never disabled for validation; on submit, focus goes to the first invalid Field. A server refusal is an InlineAlert above the actions and takes focus.
-- **Page or dialog**: a form is an `md` Dialog when it has **four fields or fewer, no Evidence, and no choice that changes the form**; otherwise it is a page. So Post adjustment is a dialog; Record entry, MissionClaim, MissionForm and Create competition are pages.
+- **Page or dialog**: a form is an `md` Dialog when it has **four fields or fewer, no Evidence, and no choice that changes the form**; otherwise it is a page. So Post adjustment is a dialog; Record entry, MissionClaim, MissionForm and Create competition are pages. Create Team stays a page although it is dialog-sized: it is a route that two pages link to and that sign-in returns a signed-out viewer to, which a dialog can't be.
 - **Mobile**: page forms are modal screens with Cancel and stacked sections; dialog-sized forms are Sheets.
 
 ## Review queues: split pane

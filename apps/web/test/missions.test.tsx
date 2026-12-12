@@ -4,7 +4,9 @@ import type { Doc, Id } from "@urban-legends/backend/dataModel";
 import type { TestBackend } from "@urban-legends/backend/testing";
 import { toast } from "sonner";
 import { afterEach, describe, expect, test, vi } from "vitest";
+import { checkedOf, chooseOption } from "./controls";
 import { renderAt } from "./renderAt";
+import { expectPageForm } from "./forms";
 import { seedFixtures, seedTeam, seedUser } from "./seed";
 
 // The real upload posts the file to a Convex upload URL, which convex-test does
@@ -19,7 +21,9 @@ vi.mock("~/lib/uploadImage", async () => {
       const register = useAction(api.evidence.registerUpload);
       return async (file: File) => {
         const bytes = new Uint8Array(await file.arrayBuffer());
-        const storageId = await backend.t!.run((ctx) => ctx.storage.store(new Blob([bytes], { type: file.type })));
+        const storageId = await backend.t!.run((ctx) =>
+          ctx.storage.store(new Blob([bytes], { type: file.type })),
+        );
         await register({ storageId });
         return storageId;
       };
@@ -54,7 +58,11 @@ async function seedWorld(t: TestBackend): Promise<World> {
   backend.t = t;
   const ids = await seedFixtures(t);
   await t.run((ctx) =>
-    ctx.db.patch(ids.c2026, { startsAt: Date.UTC(2026, 0, 1), endsAt: Date.UTC(2099, 0, 1), status: "active" }),
+    ctx.db.patch(ids.c2026, {
+      startsAt: Date.UTC(2026, 0, 1),
+      endsAt: Date.UTC(2099, 0, 1),
+      status: "active",
+    }),
   );
   await seedUser(t, STRANGER);
   const alpha = await seedTeam(t, ids.c2026, "Alpha", { memberClerkIds: [MEMBER] });
@@ -68,7 +76,9 @@ async function seedWorld(t: TestBackend): Promise<World> {
   return { ...ids, alpha, captainId: captainId!, memberId: memberId! };
 }
 
-type SeededMission = Partial<Pick<Doc<"missions">, "status" | "maxCompletionsPerTeam" | "points" | "description">>;
+type SeededMission = Partial<
+  Pick<Doc<"missions">, "status" | "maxCompletionsPerTeam" | "points" | "description">
+>;
 
 /** A Mission of `competitionId` titled `title`, over STARTS to ENDS, straight into the table. */
 function seedMission(t: TestBackend, world: World, title: string, fields: SeededMission = {}) {
@@ -89,7 +99,9 @@ function seedMission(t: TestBackend, world: World, title: string, fields: Seeded
   );
 }
 
-type SeededClaim = Partial<Pick<Doc<"missionClaims">, "status" | "note" | "rejectionReason" | "linkedEntryIds">>;
+type SeededClaim = Partial<
+  Pick<Doc<"missionClaims">, "status" | "note" | "rejectionReason" | "linkedEntryIds">
+>;
 
 /** A claim of Alpha's on `missionId` by `createdBy` (its Captain by default), straight into the table. */
 function seedClaim(
@@ -120,10 +132,21 @@ async function mainHeading(name: string) {
   return main().getByRole("heading", { level: 1, name });
 }
 
-/** The list's rows by title, in order. */
+/** The claim page's h1, once the claim has loaded: the h1 renders before it does. */
+async function claimHeading() {
+  await screen.findByRole("heading", { level: 2, name: "History" });
+  return mainHeading("Mission claim");
+}
+
+/** The list's rows, in order. */
 async function missionRows() {
   const list = await (await mainSoon()).findByRole("list", { name: "Missions" });
   return within(list).getAllByRole("listitem");
+}
+/** A row's title: its first link, the Mission's name. */
+const titleOf = (row: HTMLElement) => within(row).getAllByRole("link")[0]!.textContent;
+async function rowTitled(title: string) {
+  return within((await missionRows()).find((row) => titleOf(row) === title)!);
 }
 
 describe("the Missions list", () => {
@@ -137,6 +160,7 @@ describe("the Missions list", () => {
     await seedClaim(t, world, completed, { status: "approved" });
     await seedMission(t, world, "Three times", { maxCompletionsPerTeam: 3 });
     await seedMission(t, world, "Hidden draft", { status: "draft" });
+    await seedMission(t, world, "Closed one", { status: "closed" });
     return world;
   }
 
@@ -144,37 +168,69 @@ describe("the Missions list", () => {
     await renderAt(({ c2026 }: World) => `/c/${c2026}/missions`, { seed: seedStates });
 
     expect(await mainHeading("Missions")).toBeTruthy();
-    await waitFor(async () => expect(await missionRows()).toHaveLength(5));
-    const rows = await missionRows();
-    const titles = rows.map((row) => row.getAttribute("aria-label"));
+    await waitFor(async () => expect(await missionRows()).toHaveLength(6));
+    const titles = (await missionRows()).map(titleOf);
     expect(titles).not.toContain("Hidden draft");
     expect(titles).toContain("Climb every stair in the old town");
 
-    const claimable = within(rows.find((row) => row.getAttribute("aria-label") === "Claimable one")!);
+    const claimable = await rowTitled("Claimable one");
     expect(claimable.getByRole("link", { name: "Claimable one" })).toBeTruthy();
     expect(claimable.getByText("30 points")).toBeTruthy();
     expect(claimable.getByText("Mar 12, 2026, 10:00 AM – Mar 12, 2026, 6:00 PM")).toBeTruthy();
     expect(claimable.queryByText("Claimable")).toBeNull();
+    expect((await rowTitled("Closed one")).getByText("Closed")).toBeTruthy();
     expect(main().getByText("Times in Europe/Lisbon")).toBeTruthy();
   });
 
   test("as a Player, each row shows the Team's state", async () => {
-    const { seeded } = await renderAt(({ c2026 }: World) => `/c/${c2026}/missions`, { as: MEMBER, seed: seedStates });
-    await waitFor(async () => expect(await missionRows()).toHaveLength(5));
+    const { seeded } = await renderAt(({ c2026 }: World) => `/c/${c2026}/missions`, {
+      as: MEMBER,
+      seed: seedStates,
+    });
+    await waitFor(async () => expect(await missionRows()).toHaveLength(6));
 
-    const state = async (title: string) => {
-      const row = (await missionRows()).find((li) => li.getAttribute("aria-label") === title)!;
-      return within(row).getByTestId("claim-state").textContent;
-    };
-    expect(await state("Claimable one")).toBe("Claimable");
-    expect(await state("Pending one")).toBe("Pending");
-    expect(await state("Completed one")).toBe("Completed");
-    expect(await state("Three times")).toBe("3 left");
+    expect((await rowTitled("Claimable one")).getByText("Claimable")).toBeTruthy();
+    expect((await rowTitled("Pending one")).getByText("Pending")).toBeTruthy();
+    expect((await rowTitled("Completed one")).getByText("Completed")).toBeTruthy();
+    expect((await rowTitled("Three times")).getByText("3 left")).toBeTruthy();
     // Night Owls completed the fixture's Mission, not Alpha.
-    expect(await state("Climb every stair in the old town")).toBe("Claimable");
+    expect(
+      (await rowTitled("Climb every stair in the old town")).getByText("Claimable"),
+    ).toBeTruthy();
 
     const link = within((await missionRows())[0]!).getAllByRole("link")[0]!;
     expect(link.getAttribute("href")).toMatch(new RegExp(`^/c/${seeded.c2026}/missions/`));
+  });
+
+  test("a Show filter narrows the list to open or closed Missions", async () => {
+    await renderAt(({ c2026 }: World) => `/c/${c2026}/missions`, { seed: seedStates });
+    await waitFor(async () => expect(await missionRows()).toHaveLength(6));
+    const show = main().getByRole("combobox", { name: "Show" });
+
+    await chooseOption(show, "Closed");
+    await waitFor(async () => expect((await missionRows()).map(titleOf)).toEqual(["Closed one"]));
+
+    await chooseOption(show, "Open");
+    await waitFor(async () => expect(await missionRows()).toHaveLength(5));
+    expect((await missionRows()).map(titleOf)).not.toContain("Closed one");
+  });
+
+  test("filtered to nothing, one sentence and a way back to every Mission", async () => {
+    await renderAt(({ c2026 }: World) => `/c/${c2026}/missions`, {
+      seed: async (t) => {
+        const world = await seedWorld(t);
+        await seedMission(t, world, "Open one");
+        return world;
+      },
+    });
+    await waitFor(async () => expect(await missionRows()).toHaveLength(2));
+    await chooseOption(main().getByRole("combobox", { name: "Show" }), "Closed");
+    expect(await main().findByText("No missions match this filter.")).toBeTruthy();
+
+    fireEvent.click(main().getByRole("button", { name: "Show all missions" }));
+    await waitFor(async () => expect(await missionRows()).toHaveLength(2));
+    // The way back is gone with the sentence: focus is on the filter it reset, not <body>.
+    expect(document.activeElement).toBe(main().getByRole("combobox", { name: "Show" }));
   });
 });
 
@@ -205,7 +261,13 @@ describe("the Mission detail", () => {
     expect(main().getByText("One photo per staircase, whole Team in frame.")).toBeTruthy();
     expect(main().getByText("50 points")).toBeTruthy();
     expect(main().getByText("1 team completed it")).toBeTruthy();
-    expect(main().getByText("Times in Europe/Lisbon")).toBeTruthy();
+    const details = within(main().getByRole("region", { name: "Details" }));
+    expect(details.getByText("Time zone")).toBeTruthy();
+    expect(details.getByText("Europe/Lisbon")).toBeTruthy();
+    expect(main().getByRole("link", { name: "Missions" })).toBeTruthy();
+    await waitFor(() =>
+      expect(document.title).toMatch(/^Climb every stair in the old town · .+ · Urban Legends$/),
+    );
     expect(main().queryByRole("link", { name: "Claim mission" })).toBeNull();
     expect(main().queryByRole("button", { name: "Claim mission" })).toBeNull();
   });
@@ -229,13 +291,18 @@ describe("the Mission detail", () => {
       as: MEMBER,
       seed: async (t) => {
         const world = await seedWorld(t);
-        return { ...world, missionId: await seedMission(t, world, "Twice", { maxCompletionsPerTeam: 2 }) };
+        return {
+          ...world,
+          missionId: await seedMission(t, world, "Twice", { maxCompletionsPerTeam: 2 }),
+        };
       },
     });
 
     expect(await mainHeading("Twice")).toBeTruthy();
     const claim = await (await mainSoon()).findByRole("link", { name: "Claim mission" });
-    expect(claim.getAttribute("href")).toBe(`/c/${seeded.c2026}/missions/${seeded.missionId}/claims/new`);
+    expect(claim.getAttribute("href")).toBe(
+      `/c/${seeded.c2026}/missions/${seeded.missionId}/claims/new`,
+    );
     expect(main().getByText("2 of 2 completions left")).toBeTruthy();
     expect(main().getByText("Your team hasn't claimed this mission yet.")).toBeTruthy();
   });
@@ -284,8 +351,12 @@ describe("the Mission detail", () => {
         },
       });
 
-      const claim = (await (await mainSoon()).findByRole("button", { name: "Claim mission" })) as HTMLButtonElement;
-      expect(claim.disabled).toBe(true);
+      const claim = (await (
+        await mainSoon()
+      ).findByRole("button", { name: "Claim mission" })) as HTMLButtonElement;
+      // Disabled with a reason: focusable and inert (docs/design/accessibility-web.md#forms).
+      expect(claim.getAttribute("aria-disabled")).toBe("true");
+      expect(claim.disabled).toBe(false);
       expect(claim.getAttribute("aria-describedby")).toBe(main().getByText(reason).id);
     });
   }
@@ -303,11 +374,12 @@ describe("the Mission detail", () => {
     });
 
     const claims = await (await mainSoon()).findByRole("list", { name: "Your team's claims" });
-    const links = within(claims).getAllByRole("link");
-    expect(links.map((link) => link.textContent)).toEqual([
+    const rows = within(claims).getAllByRole("listitem");
+    expect(rows.map((row) => row.textContent)).toEqual([
       expect.stringContaining("Rejected"),
       expect.stringContaining("Pending review"),
     ]);
+    const links = within(claims).getAllByRole("link");
     expect(links[1]!.getAttribute("href")).toBe(
       `/c/${seeded.c2026}/missions/${seeded.missionId}/claims/${seeded.pendingId}`,
     );
@@ -316,7 +388,12 @@ describe("the Mission detail", () => {
 });
 
 /** A pending Entry of Alpha's at `occurredAt`, straight into the table. */
-function seedEntry(t: TestBackend, world: World, occurredAt: number, status: Doc<"entries">["status"] = "pending") {
+function seedEntry(
+  t: TestBackend,
+  world: World,
+  occurredAt: number,
+  status: Doc<"entries">["status"] = "pending",
+) {
   return t.run((ctx) =>
     ctx.db.insert("entries", {
       teamId: world.alpha,
@@ -339,7 +416,9 @@ function pick(input: HTMLElement, files: File[]) {
 }
 
 function claimsOf(t: TestBackend, missionId: Id<"missions">) {
-  return t.run(async (ctx) => (await ctx.db.query("missionClaims").collect()).filter((row) => row.missionId === missionId));
+  return t.run(async (ctx) =>
+    (await ctx.db.query("missionClaims").collect()).filter((row) => row.missionId === missionId),
+  );
 }
 
 describe("Claim Mission", () => {
@@ -355,20 +434,36 @@ describe("Claim Mission", () => {
   }
 
   async function openForm() {
-    const rendered = await renderAt(({ c2026, missionId }: Seeded) => `/c/${c2026}/missions/${missionId}/claims/new`, {
-      as: MEMBER,
-      seed: seedClaimable,
-    });
+    const rendered = await renderAt(
+      ({ c2026, missionId }: Seeded) => `/c/${c2026}/missions/${missionId}/claims/new`,
+      {
+        as: MEMBER,
+        seed: seedClaimable,
+      },
+    );
     await mainHeading("Claim mission");
     await (await mainSoon()).findByLabelText("Note (optional)");
     return rendered;
   }
 
+  test("is a page form: What, Entries and Proof, then Claim mission and Cancel", async () => {
+    const { seeded } = await openForm();
+
+    expectPageForm({
+      title: "Claim mission · Urban Legends 2026 · Urban Legends",
+      sections: ["What", "Entries", "Proof"],
+      submit: "Claim mission",
+      cancel: `/c/${seeded.c2026}/missions/${seeded.missionId}`,
+    });
+  });
+
   test("claims with a note, a linked Entry and Evidence, then opens the claim", async () => {
     const { router, seeded, t } = await openForm();
     expect(main().getByText("Stairs")).toBeTruthy();
 
-    fireEvent.change(main().getByLabelText("Note (optional)"), { target: { value: "  All of them.  " } });
+    fireEvent.change(main().getByLabelText("Note (optional)"), {
+      target: { value: "  All of them.  " },
+    });
     const linked = within(await main().findByRole("group", { name: "Linked entries" }));
     // Only the linkable Entry is offered, in the Competition's zone.
     expect(linked.getAllByRole("checkbox")).toHaveLength(1);
@@ -383,7 +478,11 @@ describe("Claim Mission", () => {
       ),
     );
     const [claim] = await claimsOf(t, seeded.missionId);
-    expect(claim).toMatchObject({ status: "pending", note: "All of them.", linkedEntryIds: [seeded.entryId] });
+    expect(claim).toMatchObject({
+      status: "pending",
+      note: "All of them.",
+      linkedEntryIds: [seeded.entryId],
+    });
     expect(router.state.location.pathname.endsWith(claim!._id)).toBe(true);
     const evidence = await t.run((ctx) => ctx.db.query("evidence").collect());
     expect(evidence.filter((row) => row.owner.kind === "missionClaim")).toHaveLength(1);
@@ -405,13 +504,17 @@ describe("Claim Mission", () => {
     expect((await main().findByRole("alert")).textContent).toBe(
       "Only your team's incomplete, pending or approved entries can be linked.",
     );
-    expect(router.state.location.pathname).toBe(`/c/${seeded.c2026}/missions/${seeded.missionId}/claims/new`);
+    expect(router.state.location.pathname).toBe(
+      `/c/${seeded.c2026}/missions/${seeded.missionId}/claims/new`,
+    );
     expect(await claimsOf(t, seeded.missionId)).toHaveLength(0);
   });
 
   test("a note over the limit is refused inline with no write", async () => {
     const { mutation } = await openForm();
-    fireEvent.change(main().getByLabelText("Note (optional)"), { target: { value: "x".repeat(281) } });
+    fireEvent.change(main().getByLabelText("Note (optional)"), {
+      target: { value: "x".repeat(281) },
+    });
     fireEvent.click(main().getByRole("button", { name: "Claim mission" }));
 
     expect(await main().findByText("Keep the note to 280 characters.")).toBeTruthy();
@@ -419,31 +522,40 @@ describe("Claim Mission", () => {
   });
 
   test("a Mission the Team can't claim shows why instead of the form", async () => {
-    await renderAt(({ c2026, missionId }: WithMission) => `/c/${c2026}/missions/${missionId}/claims/new`, {
-      as: MEMBER,
-      seed: async (t) => {
-        const world = await seedWorld(t);
-        const missionId = await seedMission(t, world, "Stairs");
-        await seedClaim(t, world, missionId);
-        return { ...world, missionId };
+    await renderAt(
+      ({ c2026, missionId }: WithMission) => `/c/${c2026}/missions/${missionId}/claims/new`,
+      {
+        as: MEMBER,
+        seed: async (t) => {
+          const world = await seedWorld(t);
+          const missionId = await seedMission(t, world, "Stairs");
+          await seedClaim(t, world, missionId);
+          return { ...world, missionId };
+        },
       },
-    });
+    );
 
-    expect(await (await mainSoon()).findByText("Your team already has a claim awaiting review.")).toBeTruthy();
+    expect(
+      await (await mainSoon()).findByText("Your team already has a claim awaiting review."),
+    ).toBeTruthy();
     expect(main().queryByRole("button", { name: "Claim mission" })).toBeNull();
   });
 
   test("signed out goes to sign-in", async () => {
-    const { router } = await renderAt(({ c2026, missionId }: Seeded) => `/c/${c2026}/missions/${missionId}/claims/new`, {
-      seed: seedClaimable,
-    });
+    const { router } = await renderAt(
+      ({ c2026, missionId }: Seeded) => `/c/${c2026}/missions/${missionId}/claims/new`,
+      {
+        seed: seedClaimable,
+      },
+    );
     await waitFor(() => expect(router.state.location.pathname).toBe("/sign-in"));
   });
 });
 
 describe("the MissionClaim detail", () => {
   type Seeded = WithMission & { entryId: Id<"entries">; claimId: Id<"missionClaims"> };
-  const claimPath = ({ c2026, missionId, claimId }: Seeded) => `/c/${c2026}/missions/${missionId}/claims/${claimId}`;
+  const claimPath = ({ c2026, missionId, claimId }: Seeded) =>
+    `/c/${c2026}/missions/${missionId}/claims/${claimId}`;
 
   // Alpha Lead's pending claim through the real `create`: a note, one linked
   // Entry and one image of Evidence.
@@ -451,7 +563,9 @@ describe("the MissionClaim detail", () => {
     const world = await seedWorld(t);
     const missionId = await seedMission(t, world, "Stairs");
     const entryId = await seedEntry(t, world, STARTS);
-    const storageId = await t.run((ctx) => ctx.storage.store(new Blob([new Uint8Array(16)], { type: "image/jpeg" })));
+    const storageId = await t.run((ctx) =>
+      ctx.storage.store(new Blob([new Uint8Array(16)], { type: "image/jpeg" })),
+    );
     const captain = t.withIdentity({ subject: CAPTAIN });
     await captain.action(api.evidence.registerUpload, { storageId });
     const claimId = await captain.mutation(api.missionClaims.create, {
@@ -466,7 +580,7 @@ describe("the MissionClaim detail", () => {
   test("shows the status, note, linked Entries with their status, and Evidence in the viewer", async () => {
     const { seeded } = await renderAt(claimPath, { as: CAPTAIN, seed: seedPending });
 
-    const heading = await mainHeading("Mission claim");
+    const heading = await claimHeading();
     expect(heading.parentElement!.textContent).toContain("Pending review");
     expect(main().getByRole("link", { name: "Stairs" })).toBeTruthy();
     expect(main().getByText("Every staircase.")).toBeTruthy();
@@ -491,8 +605,8 @@ describe("the MissionClaim detail", () => {
     expect((note as HTMLTextAreaElement).value).toBe("Every staircase.");
     fireEvent.change(note, { target: { value: "Most staircases." } });
     const linked = within(await main().findByRole("group", { name: "Linked entries" }));
-    const box = (await linked.findAllByRole("checkbox"))[0] as HTMLInputElement;
-    await waitFor(() => expect(box.checked).toBe(true));
+    const box = (await linked.findAllByRole("checkbox"))[0]!;
+    await waitFor(() => expect(checkedOf(box)).toBe(true));
     fireEvent.click(box);
     fireEvent.click(main().getByRole("button", { name: "Save changes" }));
 
@@ -502,7 +616,11 @@ describe("the MissionClaim detail", () => {
     expect(claim).toMatchObject({ note: "Most staircases.", linkedEntryIds: [] });
     // The Evidence is kept when no images are picked.
     const evidence = await t.run((ctx) => ctx.db.query("evidence").collect());
-    expect(evidence.filter((row) => row.owner.kind === "missionClaim" && row.owner.missionClaimId === seeded.claimId)).toHaveLength(1);
+    expect(
+      evidence.filter(
+        (row) => row.owner.kind === "missionClaim" && row.owner.missionClaimId === seeded.claimId,
+      ),
+    ).toHaveLength(1);
   });
 
   test("the creator drops an image of Evidence and adds another", async () => {
@@ -536,7 +654,11 @@ describe("the MissionClaim detail", () => {
 
     expect(await screen.findByText("Claim updated.")).toBeTruthy();
     const evidence = await t.run((ctx) => ctx.db.query("evidence").collect());
-    expect(evidence.filter((row) => row.owner.kind === "missionClaim" && row.owner.missionClaimId === seeded.claimId)).toHaveLength(0);
+    expect(
+      evidence.filter(
+        (row) => row.owner.kind === "missionClaim" && row.owner.missionClaimId === seeded.claimId,
+      ),
+    ).toHaveLength(0);
   });
 
   test("an edit refusal stays in the form", async () => {
@@ -574,7 +696,9 @@ describe("the MissionClaim detail", () => {
   test("the creator withdraws it behind a confirm", async () => {
     const { seeded, t } = await renderAt(claimPath, { as: CAPTAIN, seed: seedPending });
     fireEvent.click(await (await mainSoon()).findByRole("button", { name: "Withdraw claim" }));
-    const confirm = within(await screen.findByRole("alertdialog", { name: "Withdraw this claim?" }));
+    const confirm = within(
+      await screen.findByRole("alertdialog", { name: "Withdraw this claim?" }),
+    );
     fireEvent.click(confirm.getByRole("button", { name: "Withdraw claim" }));
 
     expect(await screen.findByText("Claim withdrawn.")).toBeTruthy();
@@ -583,13 +707,17 @@ describe("the MissionClaim detail", () => {
     expect(main().queryByRole("button", { name: "Withdraw claim" })).toBeNull();
     expect((await t.run((ctx) => ctx.db.get(seeded.claimId)))!.status).toBe("withdrawn");
     const evidence = await t.run((ctx) => ctx.db.query("evidence").collect());
-    expect(evidence.filter((row) => row.owner.kind === "missionClaim" && row.owner.missionClaimId === seeded.claimId)).toHaveLength(0);
+    expect(
+      evidence.filter(
+        (row) => row.owner.kind === "missionClaim" && row.owner.missionClaimId === seeded.claimId,
+      ),
+    ).toHaveLength(0);
   });
 
   test("a teammate who didn't create it reads it with no Edit or Withdraw", async () => {
     await renderAt(claimPath, { as: MEMBER, seed: seedPending });
 
-    expect(await mainHeading("Mission claim")).toBeTruthy();
+    expect(await claimHeading()).toBeTruthy();
     expect(await main().findByRole("button", { name: "Evidence 1" })).toBeTruthy();
     expect(main().queryByRole("button", { name: "Edit claim" })).toBeNull();
     expect(main().queryByRole("button", { name: "Withdraw claim" })).toBeNull();
@@ -600,12 +728,14 @@ describe("the MissionClaim detail", () => {
       as: MEMBER,
       seed: async (t) => {
         const seeded = await seedPending(t);
-        await t.run((ctx) => ctx.db.patch(seeded.claimId, { status: "rejected", rejectionReason: "Too few" }));
+        await t.run((ctx) =>
+          ctx.db.patch(seeded.claimId, { status: "rejected", rejectionReason: "Too few" }),
+        );
         return seeded;
       },
     });
 
-    expect(await (await mainSoon()).findByText("Reason: Too few")).toBeTruthy();
+    expect(await (await mainSoon()).findByText("Too few")).toBeTruthy();
     expect(main().getByText("Rejected")).toBeTruthy();
   });
 
@@ -615,15 +745,24 @@ describe("the MissionClaim detail", () => {
       seed: async (t) => {
         const world = await seedWorld(t);
         // The fixture's claim: Night Owls', approved, with a linked Entry.
-        const claim = await t.run(async (ctx) => (await ctx.db.query("missionClaims").collect())[0]!);
-        return { ...world, missionId: claim.missionId, claimId: claim._id, entryId: claim.linkedEntryIds[0]! };
+        const claim = await t.run(
+          async (ctx) => (await ctx.db.query("missionClaims").collect())[0]!,
+        );
+        return {
+          ...world,
+          missionId: claim.missionId,
+          claimId: claim._id,
+          entryId: claim.linkedEntryIds[0]!,
+        };
       },
     });
 
-    const heading = await mainHeading("Mission claim");
+    const heading = await claimHeading();
     expect(heading.parentElement!.textContent).toContain("Approved");
     expect(main().getByText("Eight staircases, photos attached.")).toBeTruthy();
-    expect(within(main().getByRole("list", { name: "Linked entries" })).getAllByRole("link")).toHaveLength(1);
+    expect(
+      within(main().getByRole("list", { name: "Linked entries" })).getAllByRole("link"),
+    ).toHaveLength(1);
     expect(main().queryByRole("heading", { name: "Evidence" })).toBeNull();
     expect(main().queryByRole("button", { name: /^Evidence/ })).toBeNull();
     expect(main().queryByRole("button", { name: "Edit claim" })).toBeNull();

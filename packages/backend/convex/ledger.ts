@@ -408,6 +408,8 @@ type LedgerRowView = {
   reason?: string;
   reversal: boolean;
   reversed: boolean;
+  /** The Reversal that undid this row, which the row links to. */
+  reversedBy?: Id<"ledger">;
   label?: string;
   href?: string;
 };
@@ -418,12 +420,18 @@ type CompetitionLedgerRowView = LedgerRowView & { team: { teamId: Id<"teams">; n
 // route. An Entry row: the Entry's Tier label, read by key from the current
 // Configuration (the `tierInUse` guard keeps the key present). A MissionClaim
 // row: the Mission's current title and the claim under its Mission.
-async function sourceTarget(ctx: QueryCtx, row: Doc<"ledger">): Promise<Pick<LedgerRowView, "label" | "href">> {
+async function sourceTarget(
+  ctx: QueryCtx,
+  row: Doc<"ledger">,
+): Promise<Pick<LedgerRowView, "label" | "href">> {
   switch (row.source.kind) {
     case "entry": {
       const entry = (await ctx.db.get("entries", row.source.entryId))!;
       const competition = (await ctx.db.get("competitions", row.competitionId))!;
-      return { label: findTier(competition.config, entry.tier)?.label ?? entry.tier, href: `entries/${entry._id}` };
+      return {
+        label: findTier(competition.config, entry.tier)?.label ?? entry.tier,
+        href: `entries/${entry._id}`,
+      };
     }
     case "missionClaim": {
       const claim = (await ctx.db.get("missionClaims", row.source.missionClaimId))!;
@@ -437,6 +445,7 @@ async function sourceTarget(ctx: QueryCtx, row: Doc<"ledger">): Promise<Pick<Led
 
 async function ledgerRowView(ctx: QueryCtx, row: Doc<"ledger">): Promise<LedgerRowView> {
   const reason = reasonOf(row);
+  const reversedBy = (await reversalsOf(ctx, row._id))[0]?._id;
   return {
     ...(await sourceTarget(ctx, row)),
     ledgerId: row._id,
@@ -446,7 +455,8 @@ async function ledgerRowView(ctx: QueryCtx, row: Doc<"ledger">): Promise<LedgerR
     ...(row.userId !== undefined && { user: userIdentity(await ctx.db.get("users", row.userId)) }),
     ...(reason !== undefined && { reason }),
     reversal: row.reversalOf !== undefined,
-    reversed: (await reversalsOf(ctx, row._id)).length > 0,
+    reversed: reversedBy !== undefined,
+    ...(reversedBy !== undefined && { reversedBy }),
   };
 }
 
@@ -489,7 +499,13 @@ export const listForCompetition = query({
     limit: v.number(),
     teamId: v.optional(v.id("teams")),
     sourceKind: v.optional(
-      v.union(v.literal("entry"), v.literal("missionClaim"), v.literal("adjustment")),
+      v.union(
+        v.literal("entry"),
+        v.literal("missionClaim"),
+        v.literal("adjustment"),
+        // Every Reversal, whatever it reverses.
+        v.literal("reversal"),
+      ),
     ),
   },
   handler: async (
@@ -509,7 +525,11 @@ export const listForCompetition = query({
         )
         .collect()
     )
-      .filter((row) => sourceKind === undefined || row.source.kind === sourceKind)
+      .filter((row) =>
+        sourceKind === "reversal"
+          ? row.reversalOf !== undefined
+          : sourceKind === undefined || row.source.kind === sourceKind,
+      )
       .sort((a, b) => b._creationTime - a._creationTime);
     return {
       rows: await Promise.all(
@@ -545,7 +565,10 @@ export const adjustmentTargets = query({
       .collect();
     const userIds = [...new Set(stints.map((stint) => stint.userId))];
     return Promise.all(
-      userIds.map(async (userId) => ({ userId, user: userIdentity(await ctx.db.get("users", userId)) })),
+      userIds.map(async (userId) => ({
+        userId,
+        user: userIdentity(await ctx.db.get("users", userId)),
+      })),
     );
   },
 });

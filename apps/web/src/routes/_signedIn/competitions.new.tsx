@@ -1,21 +1,33 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { api } from "@urban-legends/backend/api";
-import { can, DEFAULT_TIMEZONE, isTimezone, PRESET_KEYS, PRESETS, type PresetKey } from "@urban-legends/domain";
+import {
+  can,
+  DEFAULT_TIMEZONE,
+  isTimezone,
+  PRESET_KEYS,
+  PRESETS,
+  type PresetKey,
+} from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useMutation } from "convex/react";
-import { type FormEvent, useId, useState } from "react";
+import { type FormEvent, useState } from "react";
 import {
   CompetitionDetailsFields,
-  detailsError,
+  type DetailsIssues,
   detailsInstants,
+  detailsIssues,
   NO_DETAILS,
 } from "~/components/CompetitionDetailsFields";
-import { RadioOption } from "~/components/RadioOption";
+import { FormActions, FormSection } from "~/components/FormSection";
+import { PageHeader } from "~/components/PageHeader";
 import { Shell } from "~/components/shell/Shell";
 import { Forbidden } from "~/components/states";
-import { Button } from "~/components/ui/button";
-import { toastRefusal } from "~/lib/refusal";
+import { Field } from "~/components/ui/field";
+import { Radio, RadioGroup } from "~/components/ui/radio-group";
+import { useInvalidFocus } from "~/lib/invalidFocus";
 import { useSession } from "~/lib/session";
+import { useRefusal } from "~/lib/refusal";
+import { InlineAlert } from "~/components/ui/inline-alert";
 
 export const Route = createFileRoute("/_signedIn/competitions/new")({
   component: NewCompetition,
@@ -39,15 +51,16 @@ type Start = PresetKey | "blank";
 
 // The dates are wall times in the zone the new Competition will have: the
 // Preset's, or for Blank the creator's own when valid, as competitions.create
-// decides it. A taken name only the server can know, so it comes back as a toast.
+// decides it. A taken name only the server can know, so it comes back as an alert.
 function NewCompetitionForm({ userTimezone }: { userTimezone: string | undefined }) {
   const create = useMutation(api.competitions.create);
   const navigate = useNavigate();
   const [start, setStart] = useState<Start>("2026");
   const [details, setDetails] = useState(NO_DETAILS);
-  const [error, setError] = useState<string | null>(null);
+  const [issues, setIssues] = useState<DetailsIssues>({});
   const [pending, setPending] = useState(false);
-  const id = useId();
+  const [formRef, focusFirstInvalid] = useInvalidFocus();
+  const { refused: serverRefused, refuse, clear } = useRefusal();
 
   const timezone =
     start === "blank"
@@ -60,12 +73,18 @@ function NewCompetitionForm({ userTimezone }: { userTimezone: string | undefined
     event.preventDefault();
     const { name, description } = details;
     const at = detailsInstants(details.dates, timezone);
-    const refused = detailsError(name, at);
-    setError(refused);
-    if (refused !== null) return;
+    const refused = detailsIssues(name, at);
+    setIssues(refused);
+    if (Object.keys(refused).length > 0) return focusFirstInvalid();
 
     setPending(true);
-    create({ name, description, start: start === "blank" ? { blank: true } : { preset: start }, ...at })
+    clear();
+    create({
+      name,
+      description,
+      start: start === "blank" ? { blank: true } : { preset: start },
+      ...at,
+    })
       .then((competitionId) =>
         navigate(
           start === "blank"
@@ -73,49 +92,51 @@ function NewCompetitionForm({ userTimezone }: { userTimezone: string | undefined
             : { to: "/c/$competitionId/manage", params: { competitionId } },
         ),
       )
-      .catch(toastRefusal)
+      .catch(refuse)
       .finally(() => setPending(false));
   };
 
   return (
-    <form noValidate onSubmit={submit} className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
-      <h1 className="font-heading text-3xl font-semibold tracking-tight">{m["page.newCompetition"]()}</h1>
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 p-6">
+      <PageHeader title={m["page.newCompetition"]()} />
+      <form ref={formRef} noValidate onSubmit={submit} className="flex flex-col gap-6">
+        <FormSection
+          title={m["newCompetition.section.start"]()}
+          reason={m["newCompetition.section.startReason"]()}
+        >
+          <Field label={m["newCompetition.startingPoint"]()} hideLabel group>
+            <RadioGroup value={start} onValueChange={setStart}>
+              {PRESET_KEYS.map((key) => (
+                <Radio
+                  key={key}
+                  value={key}
+                  label={PRESETS[key].label}
+                  description={PRESETS[key].description}
+                />
+              ))}
+              <Radio
+                value="blank"
+                label={m["newCompetition.blank"]()}
+                description={m["newCompetition.blankDescription"]()}
+              />
+            </RadioGroup>
+          </Field>
+        </FormSection>
 
-      <fieldset className="flex flex-col gap-3">
-        <legend className="mb-2 text-sm font-medium">{m["newCompetition.startingPoint"]()}</legend>
-        {PRESET_KEYS.map((key) => (
-          <RadioOption
-            key={key}
-            id={`${id}-${key}`}
-            name="start"
-            checked={start === key}
-            onChange={() => setStart(key)}
-            label={PRESETS[key].label}
-            description={PRESETS[key].description}
-          />
-        ))}
-        <RadioOption
-          id={`${id}-blank`}
-          name="start"
-          checked={start === "blank"}
-          onChange={() => setStart("blank")}
-          label={m["newCompetition.blank"]()}
-          description={m["newCompetition.blankDescription"]()}
+        <CompetitionDetailsFields
+          value={details}
+          onChange={setDetails}
+          timezone={timezone}
+          issues={issues}
         />
-      </fieldset>
 
-      <CompetitionDetailsFields value={details} onChange={setDetails} timezone={timezone} />
-
-      {error !== null && (
-        <p role="alert" className="text-sm text-destructive">
-          {error}
-        </p>
-      )}
-      <div>
-        <Button type="submit" size="lg" disabled={pending}>
-          {m["newCompetition.create"]()}
-        </Button>
-      </div>
-    </form>
+        <FormActions
+          submit={m["newCompetition.create"]()}
+          pending={pending}
+          cancel={{ to: "/" }}
+          alert={<InlineAlert focus={serverRefused}>{serverRefused?.text}</InlineAlert>}
+        />
+      </form>
+    </div>
   );
 }

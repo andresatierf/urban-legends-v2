@@ -1,20 +1,28 @@
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
-import { ENTRY_DESCRIPTION_MAX, entryRefusalText } from "@urban-legends/domain";
+import { entryRefusalText } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { Redirect, useRouter } from "expo-router";
-import { useState } from "react";
-import { ScrollView, View } from "react-native";
-import { type CompetitionRow, useCompetition } from "../../../competition/SelectedCompetitionProvider";
+import { useRef, useState } from "react";
+import type { TextInput, View } from "react-native";
+import {
+  type CompetitionRow,
+  useCompetition,
+} from "../../../competition/SelectedCompetitionProvider";
 import { teamIdIn } from "../../../competition/standing";
-import { ActionButton } from "../../../components/ActionButton";
+import { announce } from "../../../a11y/announce";
 import { EmptyState } from "../../../components/EmptyState";
-import { InlineRefusal } from "../../../components/InlineRefusal";
-import { LoadingView } from "../../../components/LoadingView";
-import { type EntryDraft, EntryFields, entryDescriptionValid, RosterPicker } from "../../../entries/EntryFields";
-import { EvidencePicker } from "../../../entries/EvidencePicker";
+import { Loading } from "../../../components/Loading";
+import {
+  descriptionError,
+  type EntryDraft,
+  EntryFields,
+  RosterPicker,
+} from "../../../entries/EntryFields";
+import { EvidencePicker, evidenceCountError } from "../../../entries/EvidencePicker";
+import { FormActions, FormScreen, FormSection, focusFirstInvalid } from "../../../forms/Form";
 import { uploadAll } from "../../../entries/uploadAll";
 import { type PickedImage, useUploadImage } from "../../../entries/uploadImage";
 import { useSession } from "../../../session/session";
@@ -33,22 +41,37 @@ export default function RecordEntry() {
   if (competition.status !== "active") {
     return <EmptyState title={m["entry.record"]()} body={m["error.competitionNotActive"]()} />;
   }
-  if (viewer === undefined) return <LoadingView />;
+  if (viewer === undefined) return <Loading />;
   if (teamId === undefined) return <Redirect href="/" />;
   return <TeamRecordEntry competition={competition} teamId={teamId} />;
 }
 
-function TeamRecordEntry({ competition, teamId }: { competition: CompetitionRow; teamId: Id<"teams"> }) {
+function TeamRecordEntry({
+  competition,
+  teamId,
+}: {
+  competition: CompetitionRow;
+  teamId: Id<"teams">;
+}) {
   const session = useSession();
   const team = useQuery(api.teams.get, { teamId });
   const options = useQuery(api.entries.formOptions, { competitionId: competition._id });
 
-  if (team === undefined || options === undefined || session.state !== "signedIn") return <LoadingView />;
-  return <RecordEntryForm competition={competition} team={team} options={options} viewerId={session.viewer.user._id} />;
+  if (team === undefined || options === undefined || session.state !== "signedIn")
+    return <Loading />;
+  return (
+    <RecordEntryForm
+      competition={competition}
+      team={team}
+      options={options}
+      viewerId={session.viewer.user._id}
+    />
+  );
 }
 
-// Every check the client can make runs before anything is uploaded; the rest,
-// Caps included, are the server's, and its refusal shows under the button. On
+// Every check the client can make runs before anything is uploaded, and puts
+// its error on the Field it is about, focusing the first; the rest, Caps
+// included, are the server's, and its refusal shows above the actions. On
 // success the form replaces itself with the new Entry.
 function RecordEntryForm({
   competition,
@@ -71,8 +94,11 @@ function RecordEntryForm({
   }));
   const [roster, setRoster] = useState<string[]>([]);
   const [images, setImages] = useState<PickedImage[]>([]);
-  const [message, setMessage] = useState<string | undefined>(undefined);
+  const [errors, setErrors] = useState<{ description?: string; evidence?: string }>({});
+  const [refusal, setRefusal] = useState<string | undefined>(undefined);
   const [pending, setPending] = useState(false);
+  const descriptionRef = useRef<TextInput>(null);
+  const evidenceRef = useRef<View>(null);
   const { min, max } = options.evidencePerParticipation;
 
   // A per-person Cap's sentence names the member from the Team's roster.
@@ -81,18 +107,18 @@ function RecordEntryForm({
     return user === undefined || "deleted" in user ? user : user.displayName;
   };
 
-  const clientRefusal = () => {
-    if (!entryDescriptionValid(draft.description)) {
-      return m["entry.descriptionTooLong"]({ max: ENTRY_DESCRIPTION_MAX });
-    }
-    if (images.length < min || images.length > max) return m["error.invalidEvidenceCount.range"]({ min, max });
-    return undefined;
-  };
-
   const submit = async () => {
-    const refused = clientRefusal();
-    setMessage(refused);
-    if (refused !== undefined) return;
+    const found = {
+      description: descriptionError(draft.description),
+      evidence: evidenceCountError(images.length, { min, max }),
+    };
+    setErrors(found);
+    setRefusal(undefined);
+    const invalid = focusFirstInvalid([
+      [found.description, descriptionRef],
+      [found.evidence, evidenceRef],
+    ]);
+    if (invalid) return;
 
     setPending(true);
     try {
@@ -105,22 +131,42 @@ function RecordEntryForm({
         roster: roster as Id<"users">[],
         storageIds,
       });
+      announce(m["entry.recorded"]());
       router.replace({ pathname: "/entries/[entryId]", params: { entryId } });
     } catch (error) {
-      setMessage(entryRefusalText(error, { timeZone: competition.timezone, memberName }));
+      setRefusal(entryRefusalText(error, { timeZone: competition.timezone, memberName }));
       setPending(false);
     }
   };
 
   return (
-    <ScrollView className="flex-1 bg-background" contentContainerClassName="gap-6 p-6" keyboardShouldPersistTaps="handled">
-      <EntryFields tiers={options.tiers} timeZone={competition.timezone} value={draft} onChange={setDraft} />
-      <RosterPicker team={team.roster} viewerId={viewerId} value={roster} onChange={setRoster} />
-      <EvidencePicker images={images} onChange={setImages} max={max} />
-      <View className="gap-2">
-        <ActionButton label={m["entry.record"]()} pending={pending} onPress={() => void submit()} />
-        <InlineRefusal message={message} />
-      </View>
-    </ScrollView>
+    <FormScreen>
+      <EntryFields
+        tiers={options.tiers}
+        timeZone={competition.timezone}
+        value={draft}
+        onChange={setDraft}
+        descriptionError={errors.description}
+        descriptionRef={descriptionRef}
+      />
+      <FormSection title={m["form.who"]()} reason={m["entry.whoReason"]()}>
+        <RosterPicker team={team.roster} viewerId={viewerId} value={roster} onChange={setRoster} />
+      </FormSection>
+      <FormSection title={m["form.proof"]()} reason={m["entry.proofReason"]()}>
+        <EvidencePicker
+          ref={evidenceRef}
+          images={images}
+          onChange={setImages}
+          max={max}
+          error={errors.evidence}
+        />
+      </FormSection>
+      <FormActions
+        submitLabel={m["entry.record"]()}
+        onSubmit={() => void submit()}
+        pending={pending}
+        refusal={refusal}
+      />
+    </FormScreen>
   );
 }

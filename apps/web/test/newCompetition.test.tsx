@@ -3,8 +3,13 @@ import type { TestBackend } from "@urban-legends/backend/testing";
 import { toast } from "sonner";
 import { afterEach, describe, expect, test } from "vitest";
 import { zonedInstant } from "~/lib/datetime";
+import { expectInvalidFocus } from "./controls";
 import { renderAt } from "./renderAt";
+import { expectPageForm } from "./forms";
 import { seedAdmin, seedFixtures, seedOrganizer, seedUser } from "./seed";
+
+// A refusal is shown inline as an alert, never as a toast.
+const ALERT = '[role="alert"]';
 
 afterEach(() => {
   toast.dismiss();
@@ -20,7 +25,8 @@ function seeding(extra?: (t: TestBackend) => Promise<unknown>) {
   };
 }
 
-const newLink = (home: HTMLElement) => within(home).queryByRole("link", { name: "New competition" });
+const newLink = (home: HTMLElement) =>
+  within(home).queryByRole("link", { name: "New competition" });
 
 describe("the New competition link on the home", () => {
   for (const [as, extra] of [
@@ -71,9 +77,24 @@ async function openForm(extra?: (t: TestBackend) => Promise<unknown>) {
   return rendered;
 }
 
+describe("the form", () => {
+  test("is a page form: Start, Details and Dates, then Create competition and Cancel", async () => {
+    await openForm();
+
+    expectPageForm({
+      title: "New competition · Urban Legends",
+      sections: ["Start", "Details", "Dates"],
+      submit: "Create competition",
+      cancel: "/",
+    });
+  });
+});
+
 function fill(name: string, dates: Record<string, string> = DATES) {
   fireEvent.change(screen.getByLabelText("Name"), { target: { value: name } });
-  fireEvent.change(screen.getByLabelText("Description"), { target: { value: "A night-time run." } });
+  fireEvent.change(screen.getByLabelText("Description"), {
+    target: { value: "A night-time run." },
+  });
   // jsdom keeps a datetime-local value only in the 'YYYY-MM-DDTHH:mm' shape.
   for (const [label, value] of Object.entries(dates)) {
     fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -120,8 +141,9 @@ describe("creating a Competition", () => {
     });
 
     await router.navigate({ to: "/", search: { all: true } });
-    const drafts = await screen.findByRole("region", { name: "Drafts" });
-    expect(within(drafts).getByText("Night Run 2027")).toBeTruthy();
+    const home = await screen.findByRole("list", { name: "Competitions" });
+    const listed = within(home).getByRole("link", { name: "Night Run 2027" }).closest("li")!;
+    expect(within(listed).getByText("Draft")).toBeTruthy();
   });
 
   test("Blank lands on its Configuration page, with no presetKey, in the creator's own zone", async () => {
@@ -141,7 +163,9 @@ describe("creating a Competition", () => {
     submit();
 
     const row = await created(t, seeded);
-    await waitFor(() => expect(router.state.location.pathname).toBe(`/c/${row._id}/manage/configuration`));
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(`/c/${row._id}/manage/configuration`),
+    );
     const main = screen.getByRole("main");
     expect(await within(main).findByRole("heading", { name: "Configuration" })).toBeTruthy();
     expect(row).not.toHaveProperty("presetKey");
@@ -149,42 +173,61 @@ describe("creating a Competition", () => {
     expect(row.startsAt).toBe(zonedInstant(DATES["Scoring starts"], "America/New_York"));
   });
 
-  test("a name another Competition has, in another case and with spaces, is a toast and writes nothing", async () => {
+  test("a name another Competition has, in another case and with spaces, is an alert and writes nothing", async () => {
     const { router, t } = await openForm();
 
     fill(" urban legends 2026 ");
     submit();
 
-    expect(await screen.findByText("That name is already taken.")).toBeTruthy();
+    expect(
+      await screen.findByText("That name is already taken.", { selector: ALERT }),
+    ).toBeTruthy();
     expect(router.state.location.pathname).toBe("/competitions/new");
     expect(await competitions(t)).toHaveLength(2);
   });
 
-  for (const [what, dates] of [
-    ["registration closing before it opens", { ...DATES, "Registration closes": "2026-09-30T09:00" }],
-    ["scoring ending before it starts", { ...DATES, "Scoring ends": "2026-10-15T23:00" }],
-    ["a date left empty", { ...DATES, "Scoring starts": "" }],
+  for (const [what, dates, field] of [
+    [
+      "registration closing before it opens",
+      { ...DATES, "Registration closes": "2026-09-30T09:00" },
+      "Registration closes",
+    ],
+    [
+      "scoring ending before it starts",
+      { ...DATES, "Scoring ends": "2026-10-15T23:00" },
+      "Scoring ends",
+    ],
+    ["a date left empty", { ...DATES, "Scoring starts": "" }, "Scoring starts"],
   ] as const) {
-    test(`${what} is refused inline without calling the server`, async () => {
+    test(`${what} is refused on ${field}, which takes focus, without calling the server`, async () => {
       const { router, t } = await openForm();
 
       fill("Night Run 2027", dates);
       submit();
 
-      const alert = await screen.findByRole("alert");
-      expect(alert.textContent).toBe("Check the dates: each phase has to end after it starts.");
+      await waitFor(() =>
+        expectInvalidFocus(
+          screen.getByLabelText(field),
+          "Check the dates: each phase has to end after it starts.",
+        ),
+      );
+      expect(
+        screen.getByRole<HTMLButtonElement>("button", { name: "Create competition" }).disabled,
+      ).toBe(false);
       expect(router.state.location.pathname).toBe("/competitions/new");
       expect(await competitions(t)).toHaveLength(2);
     });
   }
 
-  test("a blank name is refused inline without calling the server", async () => {
+  test("a blank name is refused on Name, which takes focus, without calling the server", async () => {
     const { t } = await openForm();
 
     fill("   ");
     submit();
 
-    expect((await screen.findByRole("alert")).textContent).toBe("Give the competition a name.");
+    await waitFor(() =>
+      expectInvalidFocus(screen.getByLabelText("Name"), "Give the competition a name."),
+    );
     expect(await competitions(t)).toHaveLength(2);
   });
 });

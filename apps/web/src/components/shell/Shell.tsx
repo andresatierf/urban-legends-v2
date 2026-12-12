@@ -1,16 +1,25 @@
-import { Dialog } from "@base-ui/react/dialog";
 import { Link, useLocation } from "@tanstack/react-router";
 import { type Grants, type SectionKey, sectionVisible } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
-import { Ellipsis, Menu } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { Menu } from "lucide-react";
+import { type ReactNode, useState } from "react";
 import { LanguageToggle } from "~/components/LanguageToggle";
 import { FullPageStatus, Provisioning, SignOutDeleted } from "~/components/session";
+import { Button } from "~/components/ui/button";
+import { Drawer } from "~/components/ui/drawer";
 import { UserIdentity } from "~/components/UserIdentity";
 import { sectionHref } from "~/lib/sections";
 import { useSession } from "~/lib/session";
-import { InboxBell, RailContent, type ShellCompetition, type ShellUser, SignInLink } from "./RailContent";
+import { cn } from "~/lib/utils";
+import {
+  InboxBell,
+  RailContent,
+  type ShellCompetition,
+  type ShellUser,
+  SignInLink,
+} from "./RailContent";
 import { Switcher } from "./Switcher";
+import { focusRing } from "~/lib/focusRing";
 
 type Props = {
   /** The Competition the page is in; absent outside one, where no sections show. */
@@ -29,10 +38,9 @@ type Props = {
 export function Shell({ competition, grants, children }: Props) {
   const session = useSession();
   const pathname = useLocation({ select: (location) => location.pathname });
-  const [drawerOpen, setDrawerOpen] = useState(false);
-
-  // Following a link inside the drawer closes it.
-  useEffect(() => setDrawerOpen(false), [pathname]);
+  // The drawer is open on the page it was opened on, so following a link inside it closes it.
+  const [drawerAt, setDrawerAt] = useState<string | null>(null);
+  const drawerOpen = drawerAt === pathname;
 
   switch (session.state) {
     case "loading":
@@ -43,31 +51,36 @@ export function Shell({ competition, grants, children }: Props) {
       return <SignOutDeleted />;
   }
 
-  const user: ShellUser | undefined = session.state === "signedIn" ? session.viewer.user : undefined;
+  const user: ShellUser | undefined =
+    session.state === "signedIn" ? session.viewer.user : undefined;
   const rail = { competition, grants, user };
-  const openDrawer = () => setDrawerOpen(true);
+  const openDrawer = () => setDrawerAt(pathname);
 
   return (
     <div className="flex h-svh overflow-hidden bg-background text-foreground">
+      <SkipLink />
       <aside
         aria-label={m["shell.sidebar"]()}
-        className="hidden w-60 shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground lg:flex"
+        className="hidden w-60 shrink-0 flex-col border-r border-border bg-background lg:flex"
       >
         <RailContent {...rail} />
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center gap-1 border-b border-sidebar-border bg-sidebar px-2 py-1.5 text-sidebar-foreground lg:hidden">
-          <button
-            type="button"
-            aria-label={m["shell.menu"]()}
+        {/* Wraps rather than scrolls sideways at 320px and with PT copy; the switcher takes the slack. */}
+        <header className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-border bg-background px-2 py-1 lg:hidden">
+          <Button
+            variant="ghost"
+            size="sm"
+            aria-haspopup="dialog"
+            aria-expanded={drawerOpen}
             onClick={openDrawer}
-            className="rounded-md p-1.5 hover:bg-sidebar-accent"
           >
-            <Menu aria-hidden="true" className="size-5" />
-          </button>
+            <Menu aria-hidden="true" />
+            {m["shell.menu"]()}
+          </Button>
           <Switcher competition={competition} compact />
-          <div className="ml-auto flex items-center gap-1">
+          <div className="ml-auto flex shrink-0 items-center gap-1">
             {user === undefined ? (
               <>
                 <LanguageToggle />
@@ -76,31 +89,61 @@ export function Shell({ competition, grants, children }: Props) {
             ) : (
               <>
                 <InboxBell />
-                <Link to="/profile" className="rounded-md p-1 hover:bg-sidebar-accent">
-                  <UserIdentity user={user} showName={false} />
+                <Link to="/profile" className={cn("rounded-full", focusRing)}>
+                  <UserIdentity user={user} showName={false} size="large" />
                 </Link>
               </>
             )}
           </div>
         </header>
 
-        <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">{children}</main>
+        <main id={MAIN_ID} tabIndex={-1} className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+          {children}
+        </main>
 
         {competition !== undefined && grants !== undefined && (
-          <BottomTabs competition={competition} grants={grants} onMore={openDrawer} />
+          <BottomTabs
+            competition={competition}
+            grants={grants}
+            onMore={openDrawer}
+            drawerOpen={drawerOpen}
+          />
         )}
       </div>
 
-      <Dialog.Root open={drawerOpen} onOpenChange={setDrawerOpen}>
-        <Dialog.Portal>
-          <Dialog.Backdrop className="fixed inset-0 z-40 bg-black/40 lg:hidden" />
-          <Dialog.Popup className="fixed inset-y-0 left-0 z-50 w-72 max-w-[85vw] bg-sidebar text-sidebar-foreground shadow-lg outline-none lg:hidden">
-            <Dialog.Title className="sr-only">{m["shell.sidebar"]()}</Dialog.Title>
-            <RailContent {...rail} />
-          </Dialog.Popup>
-        </Dialog.Portal>
-      </Dialog.Root>
+      <Drawer
+        open={drawerOpen}
+        onOpenChange={(open) => setDrawerAt(open ? pathname : null)}
+        title={m["shell.sidebar"]()}
+        // Left by following one of its links: the route change focuses the new h1.
+        returnFocus={drawerAt === null || drawerAt === pathname}
+      >
+        <RailContent {...rail} />
+      </Drawer>
     </div>
+  );
+}
+
+const MAIN_ID = "main";
+
+// docs/design/accessibility-web.md#skip-link-and-shell-order: the first Tab stop, shown only
+// while focused. It focuses `main` itself rather than following the fragment, so the URL
+// (and the router) never see `#main`.
+function SkipLink() {
+  return (
+    <a
+      href={`#${MAIN_ID}`}
+      onClick={(event) => {
+        event.preventDefault();
+        document.getElementById(MAIN_ID)?.focus();
+      }}
+      className={cn(
+        "sr-only rounded-sm bg-secondary text-body font-semibold text-secondary-foreground focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-50 focus:px-3 focus:py-2",
+        focusRing,
+      )}
+    >
+      {m["shell.skipToContent"]()}
+    </a>
   );
 }
 
@@ -110,14 +153,20 @@ function BottomTabs({
   competition,
   grants,
   onMore,
+  drawerOpen,
 }: {
   competition: ShellCompetition;
   grants: Grants;
   onMore: () => void;
+  drawerOpen: boolean;
 }) {
   const id = competition._id;
   const teamId = grants.teamMember?.teamId;
-  const tab = (key: SectionKey, label: string) => ({ to: sectionHref(id, key), label, exact: key === "overview" });
+  const tab = (key: SectionKey, label: string) => ({
+    to: sectionHref(id, key),
+    label,
+    exact: key === "overview",
+  });
 
   const tabs =
     sectionVisible("entries", grants, competition.status) && teamId !== undefined
@@ -125,7 +174,11 @@ function BottomTabs({
           tab("overview", m["section.overview"]()),
           tab("entries", m["section.entries"]()),
           tab("missions", m["section.missions"]()),
-          { to: `${sectionHref(id, "teams")}/${teamId}`, label: m["section.myTeam"](), exact: false },
+          {
+            to: `${sectionHref(id, "teams")}/${teamId}`,
+            label: m["section.myTeam"](),
+            exact: false,
+          },
         ]
       : [
           tab("overview", m["section.overview"]()),
@@ -134,18 +187,30 @@ function BottomTabs({
           tab("missions", m["section.missions"]()),
         ];
 
-  const cell =
-    "flex flex-col items-center justify-center px-1 py-2 text-xs text-muted-foreground data-[status=active]:font-medium data-[status=active]:text-foreground";
+  // docs/design/components.md#shell: labels only, equal widths, at least 48px; PT labels wrap.
+  // The active tab is semibold with a top indicator as well as its tint.
+  const cell = cn(
+    "flex min-h-12 min-w-0 items-center justify-center border-t-2 border-transparent px-1 py-1 text-center text-caption break-words text-muted-foreground hover:text-foreground aria-expanded:font-semibold aria-expanded:text-foreground data-[status=active]:border-primary data-[status=active]:font-semibold data-[status=active]:text-foreground",
+    focusRing,
+  );
 
   return (
-    <nav aria-label={m["shell.tabs"]()} className="grid grid-cols-5 border-t border-sidebar-border bg-sidebar lg:hidden">
+    <nav
+      aria-label={m["shell.tabs"]()}
+      className="grid grid-cols-5 border-t border-border bg-background lg:hidden"
+    >
       {tabs.map(({ to, label, exact }) => (
         <Link key={to} to={to} activeOptions={{ exact }} className={cell}>
           {label}
         </Link>
       ))}
-      <button type="button" onClick={onMore} className={cell}>
-        <Ellipsis aria-hidden="true" className="size-4" />
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        aria-expanded={drawerOpen}
+        onClick={onMore}
+        className={cell}
+      >
         {m["shell.more"]()}
       </button>
     </nav>

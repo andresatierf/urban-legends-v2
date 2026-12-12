@@ -1,14 +1,26 @@
 import { describe, expect, test } from "bun:test";
-import { rankStandings } from "./standings";
+import { rankStandings, standingsLead } from "./standings";
 
 const team = (name: string, total: number) => ({ teamId: `team_${name}`, name, total });
 
 describe("rankStandings", () => {
   test.each<[number[], number[]]>([
-    [[30, 30, 10], [1, 1, 3]],
-    [[5, -3], [1, 2]],
-    [[10, 20, 30], [1, 2, 3]],
-    [[7, 7, 7], [1, 1, 1]],
+    [
+      [30, 30, 10],
+      [1, 1, 3],
+    ],
+    [
+      [5, -3],
+      [1, 2],
+    ],
+    [
+      [10, 20, 30],
+      [1, 2, 3],
+    ],
+    [
+      [7, 7, 7],
+      [1, 1, 1],
+    ],
   ])("ranks totals %p as %p", (totals, ranks) => {
     const rows = rankStandings(totals.map((total, i) => team(`T${i}`, total)));
 
@@ -16,8 +28,14 @@ describe("rankStandings", () => {
   });
 
   test.each<[number[], (number | undefined)[]]>([
-    [[50, 40, 40, 10], [undefined, 10, 0, 30]],
-    [[5, -3], [undefined, 8]],
+    [
+      [50, 40, 40, 10],
+      [undefined, 10, 0, 30],
+    ],
+    [
+      [5, -3],
+      [undefined, 8],
+    ],
   ])("gives totals %p the gaps %p", (totals, gaps) => {
     const rows = rankStandings(totals.map((total, i) => team(`T${i}`, total)));
 
@@ -59,5 +77,42 @@ describe("rankStandings", () => {
 
     expect(input).toEqual(copy);
     expect(rows.map((row) => row.colour)).toEqual(["blue", "red"]);
+  });
+});
+
+describe("standingsLead", () => {
+  const rows = rankStandings([
+    { teamId: "a", name: "Alpha", total: 40 },
+    { teamId: "b", name: "bravo", total: 30 },
+    { teamId: "c", name: "Charlie", total: 30 },
+    { teamId: "d", name: "Delta", total: 30 },
+    { teamId: "e", name: "Echo", total: 29 },
+  ]);
+
+  test("a lone leader is just #1", () => {
+    expect(standingsLead(rows, "a")).toBe("Your team is #1.");
+  });
+
+  test("names the one Team it is tied with, and the gap to the nearest Team above", () => {
+    const pair = rankStandings([
+      { teamId: "a", name: "Alpha", total: 40 },
+      { teamId: "b", name: "bravo", total: 30 },
+      { teamId: "c", name: "Charlie", total: 30 },
+    ]);
+    expect(standingsLead(pair, "c")).toBe(
+      "Your team is #2 (tied with bravo), 10 points behind Alpha.",
+    );
+  });
+
+  test("counts the Teams when more share its rank", () => {
+    expect(standingsLead(rows, "b")).toBe(
+      "Your team is #2 (tied with 2 other teams), 10 points behind Alpha.",
+    );
+  });
+
+  test("one point behind is singular; no Team of the viewer's means no sentence", () => {
+    expect(standingsLead(rows, "e")).toBe("Your team is #5, 1 point behind Delta.");
+    expect(standingsLead(rows, undefined)).toBeUndefined();
+    expect(standingsLead(rows, "z")).toBeUndefined();
   });
 });

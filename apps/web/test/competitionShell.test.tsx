@@ -3,6 +3,7 @@ import type { TestBackend } from "@urban-legends/backend/testing";
 import { describe, expect, test } from "vitest";
 import { formatInstant } from "~/lib/datetime";
 import { REMEMBERED_COMPETITION_KEY } from "~/lib/rememberedCompetition";
+import { visibleText } from "./controls";
 import { renderAt } from "./renderAt";
 import { makeDraft, seedAdmin, seedFixtures, seedReviewer } from "./seed";
 
@@ -53,13 +54,17 @@ describe("not-found and drafts", () => {
       }),
     });
 
-    expect(await screen.findByRole("heading", { level: 1, name: "Urban Legends 2026" })).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Urban Legends 2026" }),
+    ).toBeTruthy();
   });
 
   test("the draft's Competition manager sees its Overview", async () => {
     await renderAt(({ c2026 }: Ids) => `/c/${c2026}`, { as: "user_2026_creator", seed: draft });
 
-    expect(await screen.findByRole("heading", { level: 1, name: "Urban Legends 2026" })).toBeTruthy();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Urban Legends 2026" }),
+    ).toBeTruthy();
   });
 });
 
@@ -71,7 +76,9 @@ describe("the remembered Competition", () => {
     });
 
     await screen.findByRole("heading", { level: 1, name: "Urban Legends 2026" });
-    await waitFor(() => expect(localStorage.getItem(REMEMBERED_COMPETITION_KEY)).toBe(seeded.c2026));
+    await waitFor(() =>
+      expect(localStorage.getItem(REMEMBERED_COMPETITION_KEY)).toBe(seeded.c2026),
+    );
   });
 
   test("is not written on not-found", async () => {
@@ -175,9 +182,144 @@ describe("the phone tabs", () => {
   });
 });
 
+describe("the phone drawer", () => {
+  async function openFrom(opener: () => HTMLElement) {
+    await renderAt(({ c2026 }: Ids) => `/c/${c2026}/teams`, {
+      as: "user_2026_requester",
+      seed: seeding(),
+    });
+    await screen.findByRole("navigation", { name: "Tabs" });
+    const button = opener();
+    button.focus();
+    fireEvent.click(button);
+    return { button, drawer: within(await screen.findByRole("dialog", { name: "Sidebar" })) };
+  }
+  const tabsMore = () =>
+    within(screen.getByRole("navigation", { name: "Tabs" })).getByRole("button", { name: "More" });
+
+  test("opens on --scrim with a visible Close, focus on the current section's link", async () => {
+    const { button, drawer } = await openFrom(tabsMore);
+
+    expect(button.getAttribute("aria-haspopup")).toBe("dialog");
+    expect(button.getAttribute("aria-expanded")).toBe("true");
+    expect(drawer.getByRole("button", { name: "Close" })).toBeTruthy();
+    const current = drawer.getByRole("link", { name: "Teams" });
+    expect(current.getAttribute("aria-current")).toBe("page");
+    await waitFor(() => expect(document.activeElement).toBe(current));
+  });
+
+  test("Esc closes it and returns focus to the button that opened it", async () => {
+    const { button } = await openFrom(tabsMore);
+
+    fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Sidebar" })).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(button));
+    expect(button.getAttribute("aria-expanded")).toBe("false");
+  });
+
+  test("following a link in it closes it", async () => {
+    const { drawer } = await openFrom(tabsMore);
+
+    fireEvent.click(drawer.getByRole("link", { name: "Standings" }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Sidebar" })).toBeNull());
+  });
+});
+
+describe("the frame", () => {
+  // The phone header; jsdom also counts the PageHeader's <header> inside main as a banner.
+  const banner = () => screen.getAllByRole("banner")[0]!;
+  const atStandings = (as: string) =>
+    renderAt(({ c2026 }: Ids) => `/c/${c2026}/standings`, { as, seed: seeding() });
+
+  test("the skip link is the first Tab stop and moves focus to main", async () => {
+    await atStandings("user_2026_requester");
+    await screen.findByRole("heading", { name: "Standings" });
+
+    const stops = document.querySelectorAll<HTMLElement>(
+      "a[href], button, input, [tabindex]:not([tabindex='-1'])",
+    );
+    const skip = screen.getByRole("link", { name: "Skip to content" });
+    expect(stops[0]).toBe(skip);
+
+    fireEvent.click(skip);
+
+    expect(document.activeElement).toBe(screen.getByRole("main"));
+  });
+
+  test("the phone header's Menu button is labelled, not icon-only, and opens the drawer", async () => {
+    await atStandings("user_2026_requester");
+    await screen.findByRole("heading", { name: "Standings" });
+
+    const menu = within(banner()).getByRole("button", { name: "Menu" });
+    expect(menu.textContent).toBe("Menu");
+    expect(menu.getAttribute("aria-haspopup")).toBe("dialog");
+    fireEvent.click(menu);
+
+    expect(await screen.findByRole("dialog", { name: "Sidebar" })).toBeTruthy();
+    expect(menu.getAttribute("aria-expanded")).toBe("true");
+  });
+
+  test("the Inbox is labelled in the rail footer and a bell in the phone header", async () => {
+    await atStandings("user_2026_member");
+    await screen.findByRole("heading", { name: "Standings" });
+
+    expect(visibleText(within(sidebar()).getByRole("link", { name: "Inbox" }))).toBe("Inbox");
+    const bell = within(banner()).getByRole("link", { name: "Inbox" });
+    expect(bell.textContent).toBe("");
+  });
+
+  test("the bottom tabs are labels only", async () => {
+    await atStandings("user_2026_requester");
+    const tabs = await screen.findByRole("navigation", { name: "Tabs" });
+
+    expect(tabs.querySelector("svg")).toBeNull();
+  });
+});
+
+describe("a route change", () => {
+  test("focuses the new page's h1 and titles the document; the first load moves nothing", async () => {
+    await renderAt(({ c2026 }: Ids) => `/c/${c2026}/standings`, {
+      as: "user_2026_requester",
+      seed: seeding(),
+    });
+    const standings = await screen.findByRole("heading", { level: 1, name: "Standings" });
+    expect(document.activeElement).not.toBe(standings);
+
+    const teamsLink = within(sections()).getByRole("link", { name: "Teams" });
+    teamsLink.focus();
+    fireEvent.click(teamsLink);
+
+    const teams = await screen.findByRole("heading", { level: 1, name: "Teams" });
+    await waitFor(() => expect(document.activeElement).toBe(teams));
+    expect(document.title).toBe("Teams · Urban Legends 2026 · Urban Legends");
+  });
+
+  test("from a link in the drawer lands on the h1, not back on the drawer's opener", async () => {
+    await renderAt(({ c2026 }: Ids) => `/c/${c2026}/standings`, {
+      as: "user_2026_requester",
+      seed: seeding(),
+    });
+    await screen.findByRole("heading", { level: 1, name: "Standings" });
+    const menu = screen.getByRole("button", { name: "Menu" });
+    menu.focus();
+    fireEvent.click(menu);
+    const drawer = within(await screen.findByRole("dialog", { name: "Sidebar" }));
+
+    fireEvent.click(drawer.getByRole("link", { name: "Teams" }));
+
+    const teams = await screen.findByRole("heading", { level: 1, name: "Teams" });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Sidebar" })).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(teams));
+  });
+});
+
 describe("the switcher", () => {
   async function pick(name: string) {
-    fireEvent.click(await within(sidebar()).findByRole("button", { name: /Urban Legends 2026|All competitions/ }));
+    fireEvent.click(
+      await within(sidebar()).findByRole("button", { name: /Urban Legends 2026|All competitions/ }),
+    );
     fireEvent.click(await screen.findByRole("menuitem", { name }));
   }
 
@@ -190,11 +332,16 @@ describe("the switcher", () => {
 
     await pick("Urban Legends 2025");
 
-    await waitFor(() => expect(router.state.location.pathname).toBe(`/c/${seeded.c2025}/standings`));
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(`/c/${seeded.c2025}/standings`),
+    );
   });
 
   test("opens a Competition's Overview from outside one, and offers All competitions", async () => {
-    const { router, seeded } = await renderAt(() => "/profile", { as: "user_2026_creator", seed: seeding() });
+    const { router, seeded } = await renderAt(() => "/profile", {
+      as: "user_2026_creator",
+      seed: seeding(),
+    });
     await screen.findByRole("heading", { name: "Profile" });
 
     fireEvent.click(within(sidebar()).getByRole("button", { name: /All competitions/ }));
@@ -216,5 +363,7 @@ test("the Overview shows the description, status and dates in the Competition's 
   expect(main.getByText(competition.description)).toBeTruthy();
   expect(main.getByText("Active")).toBeTruthy();
   expect(main.getByText(/Europe\/Lisbon/)).toBeTruthy();
-  expect(main.getByText(new RegExp(formatInstant(competition.startsAt, "Europe/Lisbon")))).toBeTruthy();
+  expect(
+    main.getByText(new RegExp(formatInstant(competition.startsAt, "Europe/Lisbon"))),
+  ).toBeTruthy();
 });

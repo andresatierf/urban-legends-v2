@@ -1,0 +1,122 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  // docs/design/enforcement.md#lint. Everywhere: correctness rules as errors, with react (and its hooks rules).
+  "plugins": ["eslint", "typescript", "unicorn", "oxc", "react"],
+  "categories": { "correctness": "error" },
+  "rules": { "react/rules-of-hooks": "error" },
+  // The contracts plugin's two rule sets; each is switched on only in its app's override below.
+  "jsPlugins": [
+    {
+      "name": "contracts-web",
+      "specifier": "./tools/oxlint-plugin-contracts/src/web.ts"
+    },
+    {
+      "name": "contracts-mobile",
+      "specifier": "./tools/oxlint-plugin-contracts/src/mobile.ts"
+    }
+  ],
+  // Generated code, and Sandcastle's copies of the repo.
+  "ignorePatterns": [
+    ".sandcastle/**",
+    "packages/backend/convex/_generated/**",
+    "packages/backend/testing/modules.jest.ts",
+    "packages/i18n/src/paraglide/**",
+    "apps/web/src/routeTree.gen.ts",
+    "apps/mobile/uniwind-types.d.ts"
+  ],
+  "overrides": [
+    // Web adds jsx-a11y, every rule an error.
+    {
+      "files": ["apps/web/**"],
+      "plugins": ["eslint", "typescript", "unicorn", "oxc", "react", "jsx-a11y"],
+      "rules": {
+        "jsx-a11y/alt-text": "error",
+        "jsx-a11y/anchor-ambiguous-text": "error",
+        "jsx-a11y/anchor-has-content": "error",
+        "jsx-a11y/anchor-is-valid": "error",
+        "jsx-a11y/aria-activedescendant-has-tabindex": "error",
+        "jsx-a11y/aria-props": "error",
+        "jsx-a11y/aria-proptypes": "error",
+        "jsx-a11y/aria-role": "error",
+        "jsx-a11y/aria-unsupported-elements": "error",
+        "jsx-a11y/autocomplete-valid": "error",
+        "jsx-a11y/click-events-have-key-events": "error",
+        "jsx-a11y/control-has-associated-label": "error",
+        "jsx-a11y/heading-has-content": "error",
+        "jsx-a11y/html-has-lang": "error",
+        "jsx-a11y/iframe-has-title": "error",
+        "jsx-a11y/img-redundant-alt": "error",
+        "jsx-a11y/interactive-supports-focus": "error",
+        "jsx-a11y/label-has-associated-control": "error",
+        "jsx-a11y/lang": "error",
+        "jsx-a11y/media-has-caption": "error",
+        "jsx-a11y/mouse-events-have-key-events": "error",
+        "jsx-a11y/no-access-key": "error",
+        "jsx-a11y/no-aria-hidden-on-focusable": "error",
+        "jsx-a11y/no-autofocus": "error",
+        "jsx-a11y/no-distracting-elements": "error",
+        "jsx-a11y/no-interactive-element-to-noninteractive-role": "error",
+        "jsx-a11y/no-noninteractive-element-interactions": "error",
+        "jsx-a11y/no-noninteractive-element-to-interactive-role": "error",
+        "jsx-a11y/no-noninteractive-tabindex": "error",
+        "jsx-a11y/no-redundant-roles": "error",
+        "jsx-a11y/no-static-element-interactions": "error",
+        "jsx-a11y/prefer-tag-over-role": "error",
+        "jsx-a11y/role-has-required-aria-props": "error",
+        "jsx-a11y/role-supports-aria-props": "error",
+        "jsx-a11y/scope": "error",
+        "jsx-a11y/tabindex-no-positive": "error",
+        "contracts-web/icon-button-has-label": "error",
+        "contracts-web/no-disabled-submit": "error",
+        "contracts-web/no-error-toast": "error",
+        "contracts-web/no-toast-action": "error",
+        "contracts-web/no-focus-alpha": "error",
+        "contracts-web/outline-none-needs-ring": "error",
+        "contracts-web/no-shadow-outside-floating-layers": "error",
+        "contracts-web/spacing-scale": "error"
+      }
+    },
+    // Mobile: no jsx-a11y, which assumes the DOM.
+    {
+      "files": ["apps/mobile/**"],
+      "plugins": ["eslint", "typescript", "unicorn", "oxc", "react"],
+      "rules": {
+        "contracts-mobile/no-accessibility-props": "error",
+        "contracts-mobile/no-text-scale-caps": "error",
+        "contracts-mobile/announce-through-helper": "error"
+      }
+    },
+    // Mobile tests query by role, label or text.
+    {
+      "files": ["apps/mobile/test/**"],
+      "rules": {
+        "contracts-mobile/no-testid-queries": "error"
+      }
+    },
+    // docs/design/accessibility-mobile.md#largest-font-scale: the contract's two exceptions to
+    // "font scale is never capped". Tab labels and the header badge cap their scale and pair
+    // with iOS's Large Content Viewer. Not a baseline entry: this one stays.
+    {
+      "files": ["apps/mobile/src/shell/TabBar.tsx", "apps/mobile/src/shell/InboxBell.tsx"],
+      "rules": { "contracts-mobile/no-text-scale-caps": "off" }
+    },
+    // docs/design/principles.md#1-elevation-flat-in-the-page-one-shadow-for-what-floats: the
+    // floating-layer components carry `shadow-elevation`. Their popups take focus only as a
+    // container (Base UI moves it to an item or control inside), so they drop the outline; the
+    // items and controls inside carry the ring. Not a baseline entry: this one stays.
+    {
+      "files": [
+        "apps/web/src/components/ui/{combobox,dialog,drawer,menu,select,sonner,tooltip}.tsx"
+      ],
+      "rules": {
+        "contracts-web/no-shadow-outside-floating-layers": "off",
+        "contracts-web/outline-none-needs-ring": "off"
+      }
+    },
+    // Unit tests that compile or merge class names hold them as fixtures, not as UI.
+    {
+      "files": ["apps/web/src/**/*.test.ts"],
+      "rules": { "contracts-web/no-shadow-outside-floating-layers": "off" }
+    }
+  ]
+}

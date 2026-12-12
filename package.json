@@ -1,9 +1,12 @@
 {
   "name": "urban-legends",
   "private": true,
-  "type": "module",
   "workspaces": {
-    "packages": ["apps/*", "packages/*"],
+    "packages": [
+      "apps/*",
+      "packages/*",
+      "tools/*"
+    ],
     "catalog": {
       "typescript": "~6.0.3",
       "react": "19.2.3",
@@ -12,6 +15,7 @@
       "convex": "^1.46.0"
     }
   },
+  "type": "module",
   "scripts": {
     "dev": "turbo run dev",
     "dev:web": "bun run --filter @urban-legends/web dev",
@@ -23,10 +27,15 @@
     "test": "turbo run test",
     "e2e": "bun run --filter @urban-legends/web e2e",
     "codegen": "bun run --filter @urban-legends/backend codegen",
-    "fallow": "fallow --fail-on-issues"
+    "fallow": "fallow --fail-on-issues",
+    "lint": "oxlint",
+    "format": "oxfmt",
+    "format:check": "oxfmt --check"
   },
   "devDependencies": {
     "fallow": "3.54.0",
+    "oxfmt": "0.80.0",
+    "oxlint": "1.95.0",
     "turbo": "^2.10.0",
     "typescript": "catalog:"
   },

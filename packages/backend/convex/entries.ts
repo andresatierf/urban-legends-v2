@@ -11,7 +11,13 @@ import {
 import { type Infer, v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
-import { type DatabaseReader, mutation, type MutationCtx, query, type QueryCtx } from "./_generated/server";
+import {
+  type DatabaseReader,
+  mutation,
+  type MutationCtx,
+  query,
+  type QueryCtx,
+} from "./_generated/server";
 import { type LoadedGrants, loadGrants } from "./authority";
 import { callerTeam, consumeUploads, purgePendingUploads } from "./evidence";
 import { awardEntry, reverseSource, validatedReason } from "./ledger";
@@ -75,7 +81,11 @@ async function deleteEvidenceOf(ctx: MutationCtx, participationId: Id<"participa
 
 // `occurredAt` within the scoring window and not in the future.
 function checkOccurredAt(competition: Doc<"competitions">, occurredAt: number) {
-  if (occurredAt < competition.startsAt || occurredAt > competition.endsAt || occurredAt > Date.now()) {
+  if (
+    occurredAt < competition.startsAt ||
+    occurredAt > competition.endsAt ||
+    occurredAt > Date.now()
+  ) {
     refuse("occurredOutsideWindow");
   }
 }
@@ -131,8 +141,11 @@ export async function checkCaps(
 
   const liveSize = liveSizeCache(ctx.db);
   const groupQualified = async (tierKey: string, roster: Id<"users">[], teamId: Id<"teams">) =>
-    scoreEntry(competition.config, { tierKey, fulfilledCount: roster.length, teamSize: await liveSize(teamId) })
-      .groupQualified;
+    scoreEntry(competition.config, {
+      tierKey,
+      fulfilledCount: roster.length,
+      teamSize: await liveSize(teamId),
+    }).groupQualified;
 
   // The week window always contains the day window.
   const windows = caps.map((cap) => capWindow(cap.window, candidate.occurredAt, timezone));
@@ -150,7 +163,8 @@ export async function checkCaps(
       roster,
       occurredAt: entry.occurredAt,
       groupQualified:
-        (await approvedGroupQualified(ctx.db, entry)) ?? (await groupQualified(entry.tier, roster, entry.teamId)),
+        (await approvedGroupQualified(ctx.db, entry)) ??
+        (await groupQualified(entry.tier, roster, entry.teamId)),
     });
   }
 
@@ -209,7 +223,9 @@ async function entriesInWindow(
   for (const userId of candidate.roster) {
     const participations = await db
       .query("participations")
-      .withIndex("by_user_and_competition", (q) => q.eq("userId", userId).eq("competitionId", competition._id))
+      .withIndex("by_user_and_competition", (q) =>
+        q.eq("userId", userId).eq("competitionId", competition._id),
+      )
       .collect();
     for (const { entryId } of participations) {
       if (entries.has(entryId)) continue;
@@ -286,7 +302,9 @@ export async function approveEntry(
         kind: "entryApproved",
         entryId: entry._id,
         teamId: entry.teamId,
-        amount: rows.filter((row) => row.userId === userId).reduce((sum, row) => sum + row.amount, 0),
+        amount: rows
+          .filter((row) => row.userId === userId)
+          .reduce((sum, row) => sum + row.amount, 0),
         teamAmount: score.points,
         groupQualified: score.groupQualified,
       },
@@ -297,7 +315,11 @@ export async function approveEntry(
 // Moves an `incomplete` Entry whose every Participation is fulfilled to
 // `pending`, and through auto approval under `review.entries: auto`.
 // `triggeredBy` is the member whose act completed it.
-async function settleIfComplete(ctx: MutationCtx, entryId: Id<"entries">, triggeredBy: Id<"users">) {
+async function settleIfComplete(
+  ctx: MutationCtx,
+  entryId: Id<"entries">,
+  triggeredBy: Id<"users">,
+) {
   const entry = (await ctx.db.get("entries", entryId))!;
   if (entry.status !== "incomplete") return;
   const participations = await participationsOf(ctx.db, entryId);
@@ -386,7 +408,11 @@ export const create = mutation({
         updatedAt: now,
       });
       if (userId === user._id) {
-        await insertEvidence(ctx, (await ctx.db.get("participations", participationId))!, args.storageIds);
+        await insertEvidence(
+          ctx,
+          (await ctx.db.get("participations", participationId))!,
+          args.storageIds,
+        );
       }
     }
 
@@ -427,7 +453,11 @@ async function readableEntry(ctx: QueryCtx, entryId: Id<"entries">, userId: Id<"
 export const fulfil = mutation({
   args: { entryId: v.id("entries"), storageIds: v.array(v.id("_storage")) },
   handler: async (ctx, { entryId, storageIds }): Promise<null> => {
-    const { user, own: participation, competition } = await writableEntry(ctx, entryId, isParticipant);
+    const {
+      user,
+      own: participation,
+      competition,
+    } = await writableEntry(ctx, entryId, isParticipant);
     checkEvidenceCount(competition, storageIds.length);
 
     await deleteEvidenceOf(ctx, participation._id);
@@ -467,11 +497,19 @@ function isParticipant(caller: Caller): caller is Participant {
 
 // Who may withdraw: a roster member other than the creator, not yet fulfilled.
 function mayWithdraw(caller: Caller): caller is Participant {
-  return isParticipant(caller) && caller.own.fulfilledAt === undefined && caller.entry.createdBy !== caller.user._id;
+  return (
+    isParticipant(caller) &&
+    caller.own.fulfilledAt === undefined &&
+    caller.entry.createdBy !== caller.user._id
+  );
 }
 
 // An Entry's writes need its Team live and its Competition `active`.
-async function requireWritableTeam(db: DatabaseReader, teamId: Id<"teams">, competition: Doc<"competitions">) {
+async function requireWritableTeam(
+  db: DatabaseReader,
+  teamId: Id<"teams">,
+  competition: Doc<"competitions">,
+) {
   const team = await db.get("teams", teamId);
   if (team === null || team.deletedAt !== undefined) return refuse("notFound");
   requireActive(competition);
@@ -494,10 +532,19 @@ async function writableEntry(
   entryId: Id<"entries">,
   may: (caller: Caller) => boolean,
 ): Promise<Caller & { competition: Doc<"competitions"> }>;
-async function writableEntry(ctx: MutationCtx, entryId: Id<"entries">, may: (caller: Caller) => boolean) {
+async function writableEntry(
+  ctx: MutationCtx,
+  entryId: Id<"entries">,
+  may: (caller: Caller) => boolean,
+) {
   const user = await requireUser(ctx);
   const { entry, competition, grants } = await readableEntry(ctx, entryId, user._id);
-  const caller: Caller = { user, entry, grants, own: await participationOf(ctx.db, entryId, user._id) };
+  const caller: Caller = {
+    user,
+    entry,
+    grants,
+    own: await participationOf(ctx.db, entryId, user._id),
+  };
   if (!may(caller)) return refuse("forbidden");
   await requireWritableTeam(ctx.db, entry.teamId, competition);
   if (!isOpen(entry)) return refuse("invalidTransition");
@@ -520,7 +567,8 @@ export const update = mutation({
     const { entry, competition } = await writableEntry(ctx, args.entryId, managesEntry);
     const tier = args.tier ?? entry.tier;
     if (args.tier !== undefined) checkTier(competition, args.tier);
-    const description = args.description === undefined ? entry.description : checkedDescription(args.description);
+    const description =
+      args.description === undefined ? entry.description : checkedDescription(args.description);
     const occurredAt = args.occurredAt ?? entry.occurredAt;
     if (occurredAt !== entry.occurredAt) {
       checkOccurredAt(competition, occurredAt);
@@ -533,7 +581,12 @@ export const update = mutation({
       });
     }
 
-    await ctx.db.patch("entries", entry._id, { tier, description, occurredAt, updatedAt: Date.now() });
+    await ctx.db.patch("entries", entry._id, {
+      tier,
+      description,
+      occurredAt,
+      updatedAt: Date.now(),
+    });
     return null;
   },
 });
@@ -606,7 +659,11 @@ export async function dropParticipation(
  * rows and stored images; the Participation rows stay as audit. `deletedBy`
  * is absent when a cascade deletes it. Silent.
  */
-export async function deleteEntry(ctx: MutationCtx, entry: Doc<"entries">, deletedBy?: Id<"users">): Promise<void> {
+export async function deleteEntry(
+  ctx: MutationCtx,
+  entry: Doc<"entries">,
+  deletedBy?: Id<"users">,
+): Promise<void> {
   for (const participation of await participationsOf(ctx.db, entry._id)) {
     await deleteEvidenceOf(ctx, participation._id);
   }
@@ -777,12 +834,20 @@ export const get = query({
     const roster = await rosterView(ctx.db, participations);
     const viewEvidence = can(grants, "viewEvidence", target);
     const review = can(grants, "review", target);
-    const caller: Caller = { user, entry, grants, own: participations.find((p) => p.userId === user._id) ?? null };
+    const caller: Caller = {
+      user,
+      entry,
+      grants,
+      own: participations.find((p) => p.userId === user._id) ?? null,
+    };
     const teamSize = (await liveRoster(ctx.db, entry.teamId)).length;
+    const team = (await ctx.db.get("teams", entry.teamId))!;
 
     return {
       entryId: entry._id,
       teamId: entry.teamId,
+      teamName: team.name,
+      createdAt: entry._creationTime,
       competitionId: entry.competitionId,
       tier: entry.tier,
       tierLabel: tierLabel(competition, entry.tier),
@@ -795,7 +860,10 @@ export const get = query({
         participations.map(async (p, i) => ({
           participationId: p._id,
           ...roster[i]!,
-          ...(viewEvidence && { evidenceIds: (await evidenceOf(ctx.db, p._id)).map((row) => row._id) }),
+          ...(p.fulfilledAt !== undefined && { fulfilledAt: p.fulfilledAt }),
+          ...(viewEvidence && {
+            evidenceIds: (await evidenceOf(ctx.db, p._id)).map((row) => row._id),
+          }),
         })),
       ),
       ...entryAbilities(competition, caller, review),
@@ -924,7 +992,8 @@ async function entryIfListed(
   if (entry.status === "deleted") return null;
   if (filter !== "all" && filter !== "needsMe" && entry.status !== filter) return null;
   const participations = await participationsOf(db, entry._id);
-  const waitsOnUser = isOpen(entry) && participations.some((p) => p.userId === userId && p.fulfilledAt === undefined);
+  const waitsOnUser =
+    isOpen(entry) && participations.some((p) => p.userId === userId && p.fulfilledAt === undefined);
   if (filter === "needsMe" && !waitsOnUser) return null;
   return { entry, participations };
 }
@@ -934,7 +1003,11 @@ async function entryIfListed(
 // The Entry a review mutation acts on, after the shared refusals: `review` on
 // its Team, a live Team, an `active` Competition, and `from` equal to the
 // stored status.
-async function reviewableEntry(ctx: MutationCtx, entryId: Id<"entries">, from: Doc<"entries">["status"]) {
+async function reviewableEntry(
+  ctx: MutationCtx,
+  entryId: Id<"entries">,
+  from: Doc<"entries">["status"],
+) {
   const user = await requireUser(ctx);
   const { entry, competition, grants } = await readableEntry(ctx, entryId, user._id);
   if (!can(grants, "review", { teamId: entry.teamId })) return refuse("forbidden");
@@ -982,7 +1055,11 @@ export const reject = mutation({
     const { user, entry } = await reviewableEntry(ctx, entryId, from);
     const reason = validatedReason(rawReason);
 
-    const reversals = await reverseSource(ctx, { kind: "entry", entryId }, { reason, createdBy: user._id });
+    const reversals = await reverseSource(
+      ctx,
+      { kind: "entry", entryId },
+      { reason, createdBy: user._id },
+    );
     const now = Date.now();
     await ctx.db.patch("entries", entryId, {
       status: "rejected",
@@ -996,7 +1073,13 @@ export const reject = mutation({
       competitionId: entry.competitionId,
       actorId: user._id,
       recipients: (await participationsOf(ctx.db, entryId)).map((p) => p.userId),
-      event: { kind: "entryRejected", entryId, teamId: entry.teamId, reason, reversed: reversals.length > 0 },
+      event: {
+        kind: "entryRejected",
+        entryId,
+        teamId: entry.teamId,
+        reason,
+        reversed: reversals.length > 0,
+      },
     });
     return null;
   },
@@ -1016,7 +1099,9 @@ export const reviewQueue = query({
     const { page, hasMore } = await takePage(
       ctx.db
         .query("entries")
-        .withIndex("by_competition_and_status", (q) => q.eq("competitionId", competitionId).eq("status", "pending")),
+        .withIndex("by_competition_and_status", (q) =>
+          q.eq("competitionId", competitionId).eq("status", "pending"),
+        ),
       clampLimit(limit, ENTRY_LIST_MAX),
       (entry) => (entry.teamId === ownTeamId ? null : entry),
     );

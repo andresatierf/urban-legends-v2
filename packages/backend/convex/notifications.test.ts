@@ -171,12 +171,15 @@ describe("push queue", () => {
     const en = await seedUser(t, "user_en", { locale: "en" });
     const pt = await seedUser(t, "user_pt", { locale: "pt" });
     const none = await seedUser(t, "user_none");
-    for (const userId of [en, pt, none]) await recordToken(t, userId, `ExponentPushToken[${userId}]`);
+    for (const userId of [en, pt, none])
+      await recordToken(t, userId, `ExponentPushToken[${userId}]`);
 
     await t.run((ctx) => notify(ctx, { recipients: [en, pt, none], event: ROLE_GRANTED }));
 
     const english = { title: "Role granted", body: "You're now Admin in Urban Legends." };
-    const [enPushes, ptPushes, nonePushes] = await Promise.all([en, pt, none].map((u) => pushesFor(t, u)));
+    const [enPushes, ptPushes, nonePushes] = await Promise.all(
+      [en, pt, none].map((u) => pushesFor(t, u)),
+    );
     expect(enPushes).toHaveLength(1);
     expect(enPushes?.[0]).toMatchObject(english);
     expect(ptPushes).toHaveLength(1);
@@ -313,9 +316,13 @@ describe("push tokens", () => {
     const t = testConvex(modules);
 
     expect(
-      await refusalCode(t.mutation(api.notifications.registerPushToken, { token: "ExponentPushToken[x]" })),
+      await refusalCode(
+        t.mutation(api.notifications.registerPushToken, { token: "ExponentPushToken[x]" }),
+      ),
     ).toBe("unauthenticated");
-    expect(await refusalCode(t.mutation(api.notifications.removePushToken, {}))).toBe("unauthenticated");
+    expect(await refusalCode(t.mutation(api.notifications.removePushToken, {}))).toBe(
+      "unauthenticated",
+    );
   });
 });
 
@@ -325,7 +332,9 @@ describe("preferences", () => {
     await seedUser(t, "user_a");
 
     expect(
-      await t.withIdentity({ subject: "user_a" }).query(api.notifications.getNotificationPreferences, {}),
+      await t
+        .withIdentity({ subject: "user_a" })
+        .query(api.notifications.getNotificationPreferences, {}),
     ).toEqual({
       team: { push: true },
       review: { push: true },
@@ -386,9 +395,11 @@ describe("preferences", () => {
     );
     const [before] = await preferenceRows(t);
 
-    await t.withIdentity({ subject: "user_a" }).mutation(api.notifications.setNotificationPreferences, {
-      categories: { roles: { push: false } },
-    });
+    await t
+      .withIdentity({ subject: "user_a" })
+      .mutation(api.notifications.setNotificationPreferences, {
+        categories: { roles: { push: false } },
+      });
 
     const rows = await preferenceRows(t);
     expect(rows.map((row) => row.userId).sort()).toEqual([caller, other].sort());
@@ -400,14 +411,21 @@ describe("preferences", () => {
 
     expect(
       await refusalCode(
-        t.mutation(api.notifications.setNotificationPreferences, { categories: { team: { push: false } } }),
+        t.mutation(api.notifications.setNotificationPreferences, {
+          categories: { team: { push: false } },
+        }),
       ),
     ).toBe("unauthenticated");
     expect(await preferenceRows(t)).toEqual([]);
   });
 });
 
-function seedTeam(t: TestBackend, competitionId: Id<"competitions">, createdBy: Id<"users">, name: string) {
+function seedTeam(
+  t: TestBackend,
+  competitionId: Id<"competitions">,
+  createdBy: Id<"users">,
+  name: string,
+) {
   return t.run((ctx) =>
     ctx.db.insert("teams", { competitionId, name, joinPolicy: "open", createdBy, updatedAt: 1000 }),
   );
@@ -415,7 +433,8 @@ function seedTeam(t: TestBackend, competitionId: Id<"competitions">, createdBy: 
 
 function notifyMany(t: TestBackend, userId: Id<"users">, count: number) {
   return t.run(async (ctx) => {
-    for (let i = 0; i < count; i++) await notify(ctx, { recipients: [userId], event: ROLE_GRANTED });
+    for (let i = 0; i < count; i++)
+      await notify(ctx, { recipients: [userId], event: ROLE_GRANTED });
   });
 }
 
@@ -633,14 +652,20 @@ describe("markRead", () => {
     const t = testConvex(modules);
     const a = await seedUser(t, "user_a");
     const notificationId = await t.run(async (ctx) => {
-      const id = await ctx.db.insert("notifications", { userId: a, event: ROLE_GRANTED, updatedAt: 1000 });
+      const id = await ctx.db.insert("notifications", {
+        userId: a,
+        event: ROLE_GRANTED,
+        updatedAt: 1000,
+      });
       await ctx.db.delete(id);
       return id;
     });
 
     expect(
       await refusalCode(
-        t.withIdentity({ subject: "user_a" }).mutation(api.notifications.markRead, { notificationId }),
+        t
+          .withIdentity({ subject: "user_a" })
+          .mutation(api.notifications.markRead, { notificationId }),
       ),
     ).toBe("notFound");
   });
@@ -699,12 +724,16 @@ describe("inbox auth", () => {
     await t.run((ctx) => notify(ctx, { recipients: [a], event: ROLE_GRANTED }));
     const [row] = await rowsFor(t, a);
 
-    expect(await refusalCode(t.query(api.notifications.list, { limit: 10 }))).toBe("unauthenticated");
+    expect(await refusalCode(t.query(api.notifications.list, { limit: 10 }))).toBe(
+      "unauthenticated",
+    );
     expect(await refusalCode(t.query(api.notifications.unreadCount, {}))).toBe("unauthenticated");
     expect(
       await refusalCode(t.mutation(api.notifications.markRead, { notificationId: row!._id })),
     ).toBe("unauthenticated");
-    expect(await refusalCode(t.mutation(api.notifications.markAllRead, {}))).toBe("unauthenticated");
+    expect(await refusalCode(t.mutation(api.notifications.markAllRead, {}))).toBe(
+      "unauthenticated",
+    );
     expect(await t.run((ctx) => ctx.db.get(row!._id))).not.toHaveProperty("readAt");
   });
 });

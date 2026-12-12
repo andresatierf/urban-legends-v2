@@ -2,7 +2,6 @@
   "name": "@urban-legends/mobile",
   "version": "0.0.0",
   "private": true,
-  "//": "@testing-library/react-native is pinned to 13.3.3: expo-router/testing-library's renderRouter is not compatible with RNTL 14 (expo/expo#47444). Lift the pin at SDK 58.",
   "main": "index.ts",
   "scripts": {
     "dev": "expo start",
@@ -15,8 +14,7 @@
   },
   "dependencies": {
     "@clerk/expo": "^4.7.1",
-    "@expo-google-fonts/ibm-plex-sans": "^0.4.1",
-    "@expo-google-fonts/space-grotesk": "^0.4.1",
+    "@expo-google-fonts/atkinson-hyperlegible-next": "^0.4.1",
     "@formatjs/intl-pluralrules": "^6.3.15",
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-native-community/datetimepicker": "9.1.0",
@@ -38,10 +36,12 @@
     "expo-splash-screen": "~57.0.9",
     "expo-status-bar": "~57.0.1",
     "expo-system-ui": "~57.0.4",
+    "lucide-react-native": "^1.89.0",
     "react": "catalog:",
     "react-native": "0.86.3",
     "react-native-safe-area-context": "~5.7.0",
     "react-native-screens": "~4.26.0",
+    "react-native-svg": "15.15.4",
     "tailwindcss": "^4.3.3",
     "uniwind": "^1.12.0"
   },
@@ -55,5 +55,6 @@
     "jest-expo": "~57.0.5",
     "react-test-renderer": "19.2.3",
     "typescript": "catalog:"
-  }
+  },
+  "//": "@testing-library/react-native is pinned to 13.3.3: expo-router/testing-library's renderRouter is not compatible with RNTL 14 (expo/expo#47444). Lift the pin at SDK 58."
 }

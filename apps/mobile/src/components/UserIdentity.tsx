@@ -19,13 +19,15 @@ export function UserIdentity({ user, variant = "full" }: Props) {
 
   let avatar;
   if (deleted) {
-    avatar = <View testID="user-identity-deleted" className="size-8 rounded-full bg-muted" />;
+    avatar = <View className="size-8 rounded-full bg-muted" />;
   } else if (user.imageUrl !== undefined) {
     avatar = <Image source={{ uri: user.imageUrl }} className="size-8 rounded-full" />;
   } else {
     avatar = (
       <View className="size-8 items-center justify-center rounded-full bg-muted">
-        <Text className="font-sans font-medium text-muted-foreground">{name.charAt(0).toUpperCase()}</Text>
+        <Text className="font-sans font-semibold text-muted-foreground">
+          {name.charAt(0).toUpperCase()}
+        </Text>
       </View>
     );
   }
@@ -33,11 +35,11 @@ export function UserIdentity({ user, variant = "full" }: Props) {
   return (
     <View
       accessible={variant === "full"}
-      accessibilityLabel={variant === "full" ? name : undefined}
+      aria-label={variant === "full" ? name : undefined}
       className="flex-row items-center gap-2"
     >
       {avatar}
-      {variant === "full" && <Text className="font-sans text-foreground">{name}</Text>}
+      {variant === "full" && <Text className="font-sans font-regular text-foreground">{name}</Text>}
     </View>
   );
 }

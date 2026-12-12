@@ -6,10 +6,17 @@ import { renderAt } from "./renderAt";
 test("a first sign-in shows the setup status until the user row lands, then the signed-in page", async () => {
   const { t } = await renderAt("/profile", { as: "user_new" });
 
-  const status = await screen.findByText("Setting up your account…");
-  expect(status.closest("[role=status]")).not.toBeNull();
+  await waitFor(() =>
+    expect(screen.getAllByRole("status").map((el) => el.textContent)).toContain(
+      "Setting up your account…",
+    ),
+  );
 
-  await t.mutation(internal.users.upsertFromClerk, { clerkUserId: "user_new", firstName: "Lia", clerkUpdatedAt: 1 });
+  await t.mutation(internal.users.upsertFromClerk, {
+    clerkUserId: "user_new",
+    firstName: "Lia",
+    clerkUpdatedAt: 1,
+  });
 
   expect(await screen.findByRole("heading", { name: "Profile" })).toBeTruthy();
   // In the rail's footer and the phone header alike.
@@ -25,7 +32,9 @@ test("a signed-out visitor to a signed-in route is sent to sign-in, remembering 
   expect(router.state.location.pathname).toBe("/sign-in");
   expect(router.state.location.search).toEqual({ redirect: "/profile" });
   expect(screen.getByTestId("clerk-sign-in").dataset["forceRedirectUrl"]).toBe("/profile");
-  expect(screen.getByTestId("clerk-sign-in").dataset["signUpUrl"]).toBe("/sign-up?redirect=%2Fprofile");
+  expect(screen.getByTestId("clerk-sign-in").dataset["signUpUrl"]).toBe(
+    "/sign-up?redirect=%2Fprofile",
+  );
   expect(signOut).not.toHaveBeenCalled();
 });
 
@@ -64,11 +73,18 @@ test("a deleted user is taken to the account-deleted page and signed out of Cler
     as: "user_gone",
     seed: (t) =>
       t.run((ctx) =>
-        ctx.db.insert("users", { clerkUserId: "user_gone", clerkUpdatedAt: 1, updatedAt: 1, deletedAt: 1 }),
+        ctx.db.insert("users", {
+          clerkUserId: "user_gone",
+          clerkUpdatedAt: 1,
+          updatedAt: 1,
+          deletedAt: 1,
+        }),
       ),
   });
 
-  expect(await screen.findByRole("heading", { name: "This account no longer exists" })).toBeTruthy();
+  expect(
+    await screen.findByRole("heading", { name: "This account no longer exists" }),
+  ).toBeTruthy();
   expect(router.state.location.pathname).toBe("/account-deleted");
   await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
   expect(signOut).toHaveBeenCalledWith({ redirectUrl: "/account-deleted" });

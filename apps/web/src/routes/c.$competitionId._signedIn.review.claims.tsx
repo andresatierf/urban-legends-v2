@@ -1,15 +1,27 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { api } from "@urban-legends/backend/api";
+import type { Id } from "@urban-legends/backend/dataModel";
 import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useState } from "react";
-import { useHeldPage } from "~/lib/heldPage";
-import { EmptyState, LoadingView, ShowMore } from "~/components/states";
+import { EvidenceViewer, type Viewing } from "~/components/entries/EvidenceViewer";
+import { ListRow, rowTitleLink } from "~/components/ListRow";
+import { ClaimReviewActions } from "~/components/missions/ClaimReviewActions";
+import { EvidenceList } from "~/components/review/EvidenceList";
+import { type Decided, Facts, itemHeading, ReviewQueue } from "~/components/review/ReviewQueue";
+import { LoadingView } from "~/components/states";
+import { TextLink } from "~/components/ui/text-link";
 import { useCompetitionScope } from "~/lib/competitionScope";
-import { formatRelative } from "~/lib/datetime";
+import { formatInstant, formatRelative } from "~/lib/datetime";
+import { useHeldPage } from "~/lib/heldPage";
+
+type Search = { claim?: string | undefined };
 
 export const Route = createFileRoute("/c/$competitionId/_signedIn/review/claims")({
+  validateSearch: (search: Record<string, unknown>): Search => ({
+    claim: typeof search.claim === "string" ? search.claim : undefined,
+  }),
   component: ClaimQueue,
 });
 
@@ -17,61 +29,159 @@ const PAGE = 20;
 
 type Page = FunctionReturnType<typeof api.missionClaims.reviewQueue>;
 type Row = Page["rows"][number];
+type Claim = FunctionReturnType<typeof api.missionClaims.get>;
 
 // The Competition's pending MissionClaims, oldest made first, without the
 // viewer's own Team (an Admin sees every one). Show more raises the limit of
 // one live query, as the Entries queue does.
 function ClaimQueue() {
   const { competition } = useCompetitionScope();
+  const { competitionId } = Route.useParams();
+  const { claim } = Route.useSearch();
+  const navigate = Route.useNavigate();
   const [limit, setLimit] = useState(PAGE);
-  const page = useHeldPage(useQuery(api.missionClaims.reviewQueue, { competitionId: competition._id, limit }), competition._id);
+  // "Claimed 2 days ago" is read against when the page opened.
+  const [now] = useState(Date.now);
+  const page = useHeldPage(
+    useQuery(api.missionClaims.reviewQueue, { competitionId: competition._id, limit }),
+    competition._id,
+  );
 
   return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
-      <h1 className="font-heading text-3xl font-semibold tracking-tight">{m["section.reviewClaims"]()}</h1>
-
-      {page === undefined ? (
-        <LoadingView />
-      ) : page.rows.length === 0 ? (
-        <EmptyState title={m["review.emptyTitle"]()} body={m["missionClaim.reviewQueueEmpty"]()} />
-      ) : (
-        <>
-          <ul
-            aria-label={m["missionClaim.reviewQueue"]()}
-            className="flex flex-col divide-y divide-border rounded-md border border-border"
-          >
-            {page.rows.map((row) => (
-              <QueueRow key={row.claimId} row={row} />
-            ))}
-          </ul>
-          {page.hasMore && <ShowMore onClick={() => setLimit((l) => l + PAGE)} />}
-        </>
+    <ReviewQueue
+      title={m["review.claimsTitle"]()}
+      label={m["missionClaim.reviewQueue"]()}
+      empty={{ title: m["review.emptyTitle"](), body: m["missionClaim.reviewQueueEmpty"]() }}
+      page={page}
+      onShowMore={() => setLimit((l) => l + PAGE)}
+      idOf={(row) => row.claimId}
+      selected={claim}
+      open={(id) => void navigate({ search: { claim: id }, replace: true })}
+      back={
+        <TextLink
+          to="/c/$competitionId/review/claims"
+          params={{ competitionId }}
+          className="self-start"
+        >
+          {m["review.backToQueue"]()}
+        </TextLink>
+      }
+      row={(row, current) => (
+        <ListRow
+          key={row.claimId}
+          title={
+            <Link
+              to="/c/$competitionId/review/claims"
+              params={{ competitionId }}
+              search={{ claim: row.claimId }}
+              aria-current={current ? "page" : undefined}
+              className={rowTitleLink}
+            >
+              {row.missionTitle}
+            </Link>
+          }
+          meta={
+            <>
+              <span>{row.team.name}</span>
+              <span>
+                {m["missionClaim.claimedAt"]({ date: formatRelative(row.createdAt, now) })}
+              </span>
+              <span>{m["missionClaim.linkedCount"]({ count: row.linkedEntryCount })}</span>
+              <span>{m["review.evidenceCount"]({ count: row.evidenceCount })}</span>
+            </>
+          }
+        />
       )}
-    </div>
+      item={(row, decided) => <ClaimItem row={row} decided={decided} />}
+    />
   );
 }
 
-function QueueRow({ row }: { row: Row }) {
-  const { competitionId } = Route.useParams();
+// The shown claim: its heading and Team from the queue row right away, then
+// its Evidence, facts and ClaimReviewActions once `missionClaims.get` reads it.
+function ClaimItem({ row, decided }: { row: Row; decided: Decided }) {
+  const claim = useQuery(api.missionClaims.get, { claimId: row.claimId as Id<"missionClaims"> });
+  const [viewing, setViewing] = useState<Viewing | null>(null);
+
   return (
-    <li className="flex flex-col gap-1 px-4 py-3">
-      <div className="flex flex-wrap items-center gap-3">
-        <Link
-          to="/c/$competitionId/missions/$missionId/claims/$claimId"
-          params={{ competitionId, missionId: row.missionId, claimId: row.claimId }}
-          className="font-medium underline-offset-4 hover:underline"
-        >
+    <section aria-labelledby={itemHeading.id} className="flex flex-col gap-6">
+      <div className="flex flex-col gap-1">
+        <h2 {...itemHeading} className="text-title font-semibold">
           {row.missionTitle}
-        </Link>
-        <span className="text-sm">{row.team.name}</span>
-        <span className="ml-auto text-sm text-muted-foreground">
-          {m["missionClaim.claimedAt"]({ date: formatRelative(row.createdAt, Date.now()) })}
-        </span>
+        </h2>
+        <p className="text-body text-muted-foreground">{row.team.name}</p>
+        {claim?.note !== undefined && <p>{claim.note}</p>}
       </div>
-      <p className="flex flex-wrap gap-x-4 text-sm text-muted-foreground">
-        <span>{m["missionClaim.linkedCount"]({ count: row.linkedEntryCount })}</span>
-        <span>{m["review.evidenceCount"]({ count: row.evidenceCount })}</span>
-      </p>
-    </li>
+      {claim === undefined ? (
+        <LoadingView />
+      ) : (
+        <>
+          <EvidenceList
+            items={(claim.evidence ?? []).map(({ evidenceId }, i) => ({
+              evidenceId,
+              label: m["missionClaim.evidenceItem"]({ index: i + 1 }),
+              title: m["missionClaim.evidence"](),
+            }))}
+            onOpen={setViewing}
+          />
+          <ClaimFacts claim={claim} team={row.team.name} />
+          <ClaimReviewActions claim={claim} onDecided={decided} />
+          <EvidenceViewer viewing={viewing} onClose={() => setViewing(null)} />
+        </>
+      )}
+    </section>
+  );
+}
+
+function ClaimFacts({ claim, team }: { claim: Claim; team: string }) {
+  const { competitionId } = Route.useParams();
+  const linked = claim.linkedEntries;
+  return (
+    <Facts
+      items={[
+        [m["review.factTeam"](), team],
+        [
+          m["review.factMission"](),
+          <TextLink
+            key="mission"
+            to="/c/$competitionId/missions/$missionId"
+            params={{ competitionId, missionId: claim.missionId }}
+          >
+            {claim.missionTitle}
+          </TextLink>,
+        ],
+        [m["review.factClaimed"](), formatInstant(claim.createdAt, claim.timezone)],
+        [
+          m["review.factAward"](),
+          claim.points === undefined ? (
+            "—"
+          ) : (
+            <span className="tabular-nums">{m["mission.points"]({ count: claim.points })}</span>
+          ),
+        ],
+        [
+          m["review.factLinked"](),
+          linked.length === 0 ? (
+            m["review.noLinked"]()
+          ) : (
+            <ul className="flex flex-col gap-1">
+              {linked.map((entry) => (
+                <li key={entry.entryId}>
+                  <TextLink
+                    to="/c/$competitionId/entries/$entryId"
+                    params={{ competitionId, entryId: entry.entryId }}
+                  >
+                    {entry.tierLabel}
+                  </TextLink>{" "}
+                  <span className="text-muted-foreground">
+                    {formatInstant(entry.occurredAt, claim.timezone)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ),
+        ],
+      ]}
+    />
   );
 }

@@ -5,10 +5,12 @@ import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useNavigation, useRouter } from "expo-router";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
-import { LoadingView } from "../components/LoadingView";
+import { Loading } from "../components/Loading";
 import { readRememberedCompetition, REMEMBERED_COMPETITION_KEY } from "./remembered";
 
-export type CompetitionRow = FunctionReturnType<typeof api.competitions.listForViewer>["competitions"][number];
+export type CompetitionRow = FunctionReturnType<
+  typeof api.competitions.listForViewer
+>["competitions"][number];
 
 type SelectedCompetitionValue = {
   /** The Competition the shell shows, or null when none is open to the User. */
@@ -52,7 +54,7 @@ export function SelectedCompetitionProvider({ children }: { children: ReactNode 
     });
   }, []);
 
-  if (list === undefined || remembered === undefined) return <LoadingView />;
+  if (list === undefined || remembered === undefined) return <Loading />;
 
   const { competitions } = list;
   const selectedId = mobileDefaultCompetition(competitions, remembered);
@@ -67,14 +69,16 @@ export function SelectedCompetitionProvider({ children }: { children: ReactNode 
 
 export function useSelectedCompetition(): SelectedCompetitionValue {
   const value = useContext(SelectedCompetitionContext);
-  if (value === null) throw new Error("useSelectedCompetition must be used inside <SelectedCompetitionProvider>");
+  if (value === null)
+    throw new Error("useSelectedCompetition must be used inside <SelectedCompetitionProvider>");
   return value;
 }
 
 /** The selected Competition, for screens that only render while one is selected. */
 export function useCompetition(): CompetitionRow {
   const { competition } = useSelectedCompetition();
-  if (competition === null) throw new Error("useCompetition must be used while a Competition is selected");
+  if (competition === null)
+    throw new Error("useCompetition must be used while a Competition is selected");
   return competition;
 }
 

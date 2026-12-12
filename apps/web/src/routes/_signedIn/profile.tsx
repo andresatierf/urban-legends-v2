@@ -1,17 +1,23 @@
-import { Combobox } from "@base-ui/react/combobox";
 import { createFileRoute } from "@tanstack/react-router";
 import { api } from "@urban-legends/backend/api";
 import { PUSH_PREFERENCE_CATEGORIES, TIMEZONES } from "@urban-legends/domain";
 import { getLocale, type Locale, m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
-import { type ChangeEvent, type ReactNode, useId, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
+import { FormSection } from "~/components/FormSection";
+import { PageHeader } from "~/components/PageHeader";
 import { Shell } from "~/components/shell/Shell";
 import { Button } from "~/components/ui/button";
+import { Checkbox } from "~/components/ui/checkbox";
+import { Combobox } from "~/components/ui/combobox";
+import { Field } from "~/components/ui/field";
+import { Radio, RadioGroup } from "~/components/ui/radio-group";
 import { UserIdentity } from "~/components/UserIdentity";
 import { setLocale } from "~/lib/locale";
-import { toastRefusal } from "~/lib/refusal";
 import { type SignedInViewer, useSession, useSessionAuth } from "~/lib/session";
 import { readStoredTheme, setTheme, type ThemePreference } from "~/lib/theme";
+import { useRefusal } from "~/lib/refusal";
+import { InlineAlert } from "~/components/ui/inline-alert";
 
 export const Route = createFileRoute("/_signedIn/profile")({
   component: Profile,
@@ -29,17 +35,26 @@ function Profile() {
 
   return (
     <Shell>
-      <div className="mx-auto flex w-full max-w-3xl flex-col gap-6 p-6">
-        <h1 className="font-heading text-3xl font-semibold tracking-tight">{m["shell.profile"]()}</h1>
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-8 p-6">
+        <PageHeader title={m["shell.profile"]()} />
         <div className="flex flex-col gap-1">
-          <UserIdentity user={user} />
-          {user.email !== undefined && <p className="text-sm text-muted-foreground">{user.email}</p>}
+          <UserIdentity user={user} size="large" />
+          {user.email !== undefined && (
+            <p className="text-body text-muted-foreground">{user.email}</p>
+          )}
         </div>
-        <TimezoneField timezone={user.timezone} />
-        <LanguageField />
-        <ThemeField />
-        <PushPreferencesField />
-        <div>
+        <FormSection
+          title={m["profile.section.display"]()}
+          reason={m["profile.section.displayReason"]()}
+        >
+          <TimezoneField timezone={user.timezone} />
+          <LanguageField />
+          <ThemeField />
+        </FormSection>
+        <FormSection title={m["pushPreferences.heading"]()} reason={m["pushPreferences.hint"]()}>
+          <PushPreferencesField />
+        </FormSection>
+        <div className="border-t border-border pt-6">
           <Button variant="outline" onClick={() => void signOut()}>
             {m["profile.signOut"]()}
           </Button>
@@ -51,61 +66,43 @@ function Profile() {
 
 type ZoneItem = { zone: string | null; label: string };
 
-const option =
-  "flex cursor-default items-center rounded-sm px-2 py-1.5 text-sm outline-none select-none data-highlighted:bg-accent data-highlighted:text-accent-foreground";
-
 // The device entry clears the stored zone, so dates follow the device again.
 function TimezoneField({ timezone }: { timezone: SignedInViewer["user"]["timezone"] }) {
   const updateProfile = useMutation(api.users.updateProfile);
-  const inputId = useId();
   const items = useMemo<ZoneItem[]>(
     () => [
-      { zone: null, label: m["profile.deviceTimezone"]({ zone: Intl.DateTimeFormat().resolvedOptions().timeZone }) },
+      {
+        zone: null,
+        label: m["profile.deviceTimezone"]({
+          zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+        }),
+      },
       ...TIMEZONES.map((zone) => ({ zone, label: zone })),
     ],
     [],
   );
-  const value = items.find((item) => item.zone === (timezone ?? null)) ?? items[0];
+  const value = items.find((item) => item.zone === (timezone ?? null)) ?? items[0]!;
+  const { refused, refuse, clear } = useRefusal();
 
-  const pick = (item: ZoneItem | null) => {
-    if (item === null || item.zone === value?.zone) return;
-    updateProfile({ timezone: item.zone }).catch(toastRefusal);
+  const pick = (item: ZoneItem) => {
+    if (item.zone === value.zone) return;
+    clear();
+    updateProfile({ timezone: item.zone }).catch(refuse);
   };
 
   return (
-    <div className="flex flex-col gap-2">
-      <label htmlFor={inputId} className="text-sm font-medium">
-        {m["profile.timezone"]()}
-      </label>
-      <Combobox.Root
+    <Field label={m["profile.timezone"]()}>
+      <Combobox
         items={items}
         value={value}
         onValueChange={pick}
         itemToStringLabel={(item) => item.label}
         isItemEqualToValue={(item, selected) => item.zone === selected.zone}
-      >
-        <Combobox.Input
-          id={inputId}
-          className="h-9 w-full max-w-sm rounded-md border border-input bg-transparent px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30"
-        />
-        <Combobox.Portal>
-          <Combobox.Positioner sideOffset={4} align="start" className="z-50">
-            <Combobox.Popup className="max-h-72 w-(--anchor-width) min-w-56 overflow-y-auto rounded-md bg-popover p-1 text-popover-foreground shadow-md ring-1 ring-foreground/10">
-              <Combobox.Empty className="px-2 py-1.5 text-sm text-muted-foreground empty:hidden">
-                {m["profile.timezoneEmpty"]()}
-              </Combobox.Empty>
-              <Combobox.List>
-                {(item: ZoneItem) => (
-                  <Combobox.Item key={item.zone ?? ""} value={item} className={option}>
-                    {item.label}
-                  </Combobox.Item>
-                )}
-              </Combobox.List>
-            </Combobox.Popup>
-          </Combobox.Positioner>
-        </Combobox.Portal>
-      </Combobox.Root>
-    </div>
+        itemKey={(item) => item.zone ?? ""}
+        empty={m["profile.timezoneEmpty"]()}
+      />
+      <InlineAlert focus={refused}>{refused?.text}</InlineAlert>
+    </Field>
   );
 }
 
@@ -114,20 +111,21 @@ function TimezoneField({ timezone }: { timezone: SignedInViewer["user"]["timezon
 function LanguageField() {
   const updateProfile = useMutation(api.users.updateProfile);
   const current = getLocale();
+  const { refused, refuse, clear } = useRefusal();
 
   const choose = (locale: Locale) => {
-    updateProfile({ locale }).then(() => setLocale(locale), toastRefusal);
+    clear();
+    updateProfile({ locale }).then(() => setLocale(locale), refuse);
   };
 
   return (
-    <RadioGroup legend={m["profile.language"]()}>
-      <Radio name="language" checked={current === "en"} onChange={() => choose("en")}>
-        {m["language.en"]()}
-      </Radio>
-      <Radio name="language" checked={current === "pt"} onChange={() => choose("pt")}>
-        {m["language.pt"]()}
-      </Radio>
-    </RadioGroup>
+    <Field label={m["profile.language"]()} group>
+      <RadioGroup value={current} onValueChange={choose} className="flex-row flex-wrap gap-4">
+        <Radio value="en" label={m["language.en"]()} />
+        <Radio value="pt" label={m["language.pt"]()} />
+      </RadioGroup>
+      <InlineAlert focus={refused}>{refused?.text}</InlineAlert>
+    </Field>
   );
 }
 
@@ -146,21 +144,22 @@ function ThemeField() {
   };
 
   return (
-    <RadioGroup legend={m["profile.theme"]()}>
-      {THEMES.map(({ preference, label }) => (
-        <Radio key={preference} name="theme" checked={theme === preference} onChange={() => choose(preference)}>
-          {label()}
-        </Radio>
-      ))}
-    </RadioGroup>
+    <Field label={m["profile.theme"]()} group>
+      <RadioGroup value={theme} onValueChange={choose} className="flex-row flex-wrap gap-4">
+        {THEMES.map(({ preference, label }) => (
+          <Radio key={preference} value={preference} label={label()} />
+        ))}
+      </RadioGroup>
+    </Field>
   );
 }
 
-// Push only: the inbox row is always written. Native checkboxes rather than a
-// switch, because the master needs a mixed state and role=switch has none.
+// Push only: the inbox row is always written. Checkboxes rather than a switch,
+// because the master needs a mixed state and role=switch has none.
 function PushPreferencesField() {
   const prefs = useQuery(api.notifications.getNotificationPreferences);
   const setPreferences = useMutation(api.notifications.setNotificationPreferences);
+  const { refused, refuse, clear } = useRefusal();
 
   if (prefs === undefined) return <fieldset />;
   const on = PUSH_PREFERENCE_CATEGORIES.filter(({ category }) => prefs[category].push).length;
@@ -168,15 +167,22 @@ function PushPreferencesField() {
   const mixed = on > 0 && !allOn;
 
   const setAll = () => {
-    const categories = Object.fromEntries(PUSH_PREFERENCE_CATEGORIES.map(({ category }) => [category, { push: !allOn }]));
-    setPreferences({ categories }).catch(toastRefusal);
+    const categories = Object.fromEntries(
+      PUSH_PREFERENCE_CATEGORIES.map(({ category }) => [category, { push: !allOn }]),
+    );
+    save(categories);
+  };
+  const save = (categories: Parameters<typeof setPreferences>[0]["categories"]) => {
+    clear();
+    setPreferences({ categories }).catch(refuse);
   };
 
   return (
+    // The section's h2 shows the name; the legend gives it to the group.
     <fieldset className="flex flex-col gap-2">
-      <legend className="mb-2 text-sm font-medium">{m["pushPreferences.heading"]()}</legend>
-      <p className="text-sm text-muted-foreground">{m["pushPreferences.hint"]()}</p>
-      <Checkbox checked={allOn} indeterminate={mixed} onChange={setAll}>
+      <legend className="sr-only">{m["pushPreferences.heading"]()}</legend>
+      <InlineAlert focus={refused}>{refused?.text}</InlineAlert>
+      <Checkbox checked={allOn} indeterminate={mixed} onCheckedChange={setAll}>
         {m["pushPreferences.all"]()}
       </Checkbox>
       <div className="flex flex-wrap gap-4">
@@ -184,70 +190,12 @@ function PushPreferencesField() {
           <Checkbox
             key={category}
             checked={prefs[category].push}
-            onChange={(event) =>
-              setPreferences({ categories: { [category]: { push: event.target.checked } } }).catch(toastRefusal)
-            }
+            onCheckedChange={(push) => save({ [category]: { push } })}
           >
             {label()}
           </Checkbox>
         ))}
       </div>
     </fieldset>
-  );
-}
-
-function RadioGroup({ legend, children }: { legend: string; children: ReactNode }) {
-  return (
-    <fieldset className="flex flex-col gap-2">
-      <legend className="mb-2 text-sm font-medium">{legend}</legend>
-      <div className="flex flex-wrap gap-4">{children}</div>
-    </fieldset>
-  );
-}
-
-function Radio({
-  name,
-  checked,
-  onChange,
-  children,
-}: {
-  name: string;
-  checked: boolean;
-  onChange: () => void;
-  children: ReactNode;
-}) {
-  return (
-    <label className="flex items-center gap-2 text-sm">
-      <input type="radio" name={name} checked={checked} onChange={onChange} className="accent-primary" />
-      {children}
-    </label>
-  );
-}
-
-function Checkbox({
-  checked,
-  indeterminate = false,
-  onChange,
-  children,
-}: {
-  checked: boolean;
-  indeterminate?: boolean;
-  onChange: (event: ChangeEvent<HTMLInputElement>) => void;
-  children: ReactNode;
-}) {
-  return (
-    <label className="flex items-center gap-2 text-sm">
-      {/* React has no indeterminate prop; an inline ref reruns on every render. */}
-      <input
-        type="checkbox"
-        ref={(el) => {
-          if (el) el.indeterminate = indeterminate;
-        }}
-        checked={checked}
-        onChange={onChange}
-        className="accent-primary"
-      />
-      {children}
-    </label>
   );
 }

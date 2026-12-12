@@ -4,9 +4,9 @@ import { claimChanges } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useRef } from "react";
 import { EmptyState } from "../../../../components/EmptyState";
-import { LoadingView } from "../../../../components/LoadingView";
+import { Loading } from "../../../../components/Loading";
+import { useStaysOpen } from "../../../../forms/Form";
 import { ClaimForm } from "../../../../missions/ClaimForm";
 import { claimFormStart } from "../../../../missions/claimEdits";
 
@@ -19,12 +19,10 @@ export default function EditClaim() {
   const claim = useQuery(api.missionClaims.get, { claimId: claimId as Id<"missionClaims"> });
   const update = useMutation(api.missionClaims.update);
   const router = useRouter();
-  // Once the form is up it stays, so a review meanwhile is refused inline.
-  const formShown = useRef(false);
+  const formShown = useStaysOpen(claim?.canEdit);
 
-  if (claim === undefined) return <LoadingView />;
-  if (claim.canEdit) formShown.current = true;
-  if (!formShown.current) {
+  if (claim === undefined) return <Loading />;
+  if (!formShown) {
     return <EmptyState title={m["missionClaim.edit"]()} body={m["missionClaim.nothingToEdit"]()} />;
   }
   const { initial, currentEvidenceIds } = claimFormStart(claim);

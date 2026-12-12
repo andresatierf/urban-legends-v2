@@ -10,7 +10,12 @@ import {
 
 // One event per kind: the mapped type makes a missing kind a typecheck failure.
 const EVENTS: { [K in NotificationKind]: Extract<NotificationEvent, { kind: K }> } = {
-  joinRequestReceived: { kind: "joinRequestReceived", joinRequestId: "jr1", teamId: "t1", userId: "u1" },
+  joinRequestReceived: {
+    kind: "joinRequestReceived",
+    joinRequestId: "jr1",
+    teamId: "t1",
+    userId: "u1",
+  },
   inviteReceived: { kind: "inviteReceived", joinRequestId: "jr1", teamId: "t1" },
   joinRequestAccepted: { kind: "joinRequestAccepted", teamId: "t1" },
   joinRequestRejected: { kind: "joinRequestRejected", teamId: "t1" },
@@ -29,7 +34,13 @@ const EVENTS: { [K in NotificationKind]: Extract<NotificationEvent, { kind: K }>
     teamAmount: 12,
     groupQualified: false,
   },
-  entryRejected: { kind: "entryRejected", entryId: "e1", teamId: "t1", reason: "Blurry photo", reversed: false },
+  entryRejected: {
+    kind: "entryRejected",
+    entryId: "e1",
+    teamId: "t1",
+    reason: "Blurry photo",
+    reversed: false,
+  },
   missionClaimApproved: {
     kind: "missionClaimApproved",
     missionClaimId: "mc1",
@@ -97,7 +108,11 @@ const NEEDS: Record<NotificationKind, readonly NameField[]> = {
 const KINDS = Object.keys(EVENTS) as NotificationKind[];
 const BY_LOCALE = KINDS.flatMap((kind) => locales.map((locale) => [kind, locale] as const));
 
-function render(event: NotificationEvent, locale: (typeof locales)[number], names: NotificationNames = NAMES) {
+function render(
+  event: NotificationEvent,
+  locale: (typeof locales)[number],
+  names: NotificationNames = NAMES,
+) {
   return notificationText(event, names, { locale });
 }
 
@@ -197,7 +212,10 @@ describe("notificationText", () => {
   });
 
   test("names a Competition role and its Competition", () => {
-    const granted = { kind: "roleGranted", grant: { scope: "competition", role: "reviewer" } } as const;
+    const granted = {
+      kind: "roleGranted",
+      grant: { scope: "competition", role: "reviewer" },
+    } as const;
     expect(body(granted, "en")).toContain("Reviewer");
     expect(body(granted, "en")).toContain(NAMES.competition);
     expect(body(granted, "pt")).toContain("Revisor");
@@ -206,7 +224,10 @@ describe("notificationText", () => {
 
   test("names a system role and the app, needing no Competition", () => {
     const granted = { kind: "roleGranted", grant: { scope: "system", role: "admin" } } as const;
-    for (const [locale, role] of [["en", "Admin"], ["pt", "Administrador"]] as const) {
+    for (const [locale, role] of [
+      ["en", "Admin"],
+      ["pt", "Administrador"],
+    ] as const) {
       const text = notificationText(granted, {}, { locale }).body;
       expect(text).toContain(role);
       expect(text).toContain("Urban Legends");
@@ -234,7 +255,14 @@ describe("notificationText", () => {
 
 describe("PUSH_PREFERENCE_CATEGORIES", () => {
   test("lists each push category once, in settings order, with its label", () => {
-    const listed = PUSH_PREFERENCE_CATEGORIES.map(({ category, label }) => `${category}: ${label({}, { locale: "en" })}`);
-    expect(listed).toEqual(["team: Team", "review: Review", "competition: Competition", "roles: Roles"]);
+    const listed = PUSH_PREFERENCE_CATEGORIES.map(
+      ({ category, label }) => `${category}: ${label({}, { locale: "en" })}`,
+    );
+    expect(listed).toEqual([
+      "team: Team",
+      "review: Review",
+      "competition: Competition",
+      "roles: Roles",
+    ]);
   });
 });

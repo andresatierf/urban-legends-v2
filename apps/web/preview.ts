@@ -6,7 +6,8 @@ import { fileURLToPath } from "node:url";
 const client = fileURLToPath(new URL("./dist/client", import.meta.url));
 const shell = Bun.file(`${client}/_shell.html`);
 
-if (!(await shell.exists())) throw new Error("dist/client/_shell.html not found. Run `bun run build` first.");
+if (!(await shell.exists()))
+  throw new Error("dist/client/_shell.html not found. Run `bun run build` first.");
 
 const server = Bun.serve({
   port: Number(process.env.PORT ?? 4173),
