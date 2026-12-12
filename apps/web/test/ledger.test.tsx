@@ -388,7 +388,10 @@ describe("manage/ledger", () => {
     const posted = (await rowsOf(t, seeded.alpha)).filter(
       (row) => row.source.kind === "adjustment" && row.source.reason === "Bonus",
     );
-    expect(posted.map((row) => row.userId).sort()).toEqual([seeded.member, seeded.former].sort());
+    const byId = (a?: string, b?: string) => String(a).localeCompare(String(b));
+    expect(posted.map((row) => row.userId).sort(byId)).toEqual(
+      [seeded.member, seeded.former].sort(byId),
+    );
   });
 
   test("the User picker follows the Team, back to Whole team", async () => {

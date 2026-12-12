@@ -22,6 +22,7 @@ test("stops at the first refused upload", async () => {
     if (uri === "a") throw new Error("invalidUpload");
     return uri;
   };
+  // oxlint-disable-next-line typescript/await-thenable -- bun-types types `rejects` as sync; at runtime it must be awaited
   await expect(uploadAll([image("a"), image("b")], upload)).rejects.toThrow("invalidUpload");
   expect(started).toEqual(["a"]);
 });

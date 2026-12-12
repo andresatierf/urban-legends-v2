@@ -20,7 +20,7 @@ function applyBoldText(enabled: boolean) {
 export function useBoldText() {
   useEffect(() => {
     let current = true;
-    AccessibilityInfo.isBoldTextEnabled().then((enabled) => {
+    void AccessibilityInfo.isBoldTextEnabled().then((enabled) => {
       if (current) applyBoldText(enabled);
     });
     const subscription = AccessibilityInfo.addEventListener("boldTextChanged", applyBoldText);

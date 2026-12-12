@@ -91,7 +91,7 @@ export function createTestClient(backend: TestBackend): {
       mutation: refreshing(accessor.mutation) as T["mutation"],
       action: refreshing(accessor.action) as T["action"],
       run: refreshing(accessor.run) as T["run"],
-      fetch: refreshing(accessor.fetch),
+      fetch: refreshing(accessor.fetch.bind(accessor)),
       finishInProgressScheduledFunctions: refreshing(accessor.finishInProgressScheduledFunctions),
       finishAllScheduledFunctions: refreshing(accessor.finishAllScheduledFunctions),
       withIdentity: (attributes) => withRefresh(accessor.withIdentity(attributes)),

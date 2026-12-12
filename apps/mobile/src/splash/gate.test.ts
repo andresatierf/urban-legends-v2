@@ -4,7 +4,12 @@ import { createSplashGate } from "./gate";
 
 function counter() {
   const calls = { hide: 0 };
-  return { calls, hide: () => void calls.hide++ };
+  return {
+    calls,
+    hide: () => {
+      calls.hide++;
+    },
+  };
 }
 
 describe("createSplashGate", () => {

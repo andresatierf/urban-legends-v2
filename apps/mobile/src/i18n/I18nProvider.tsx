@@ -33,13 +33,13 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
-    restoreLocale(
+    void restoreLocale(
       AsyncStorage,
       getLocales().map((l) => l.languageTag),
     ).then((restored) => {
       // Paraglide's strategy falls through to its global on React Native: no cookie,
       // no navigator.languages. It must be set before the re-render reads getLocale().
-      setParaglideLocale(restored, { reload: false });
+      void setParaglideLocale(restored, { reload: false });
       setLocaleState(restored);
       setReady(true);
     });
@@ -51,7 +51,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   }, [ready]);
 
   const setLocale = useCallback((next: Locale) => {
-    setParaglideLocale(next, { reload: false });
+    void setParaglideLocale(next, { reload: false });
     setLocaleState(next);
     AsyncStorage.setItem(LOCALE_STORAGE_KEY, next).catch(() => {
       // Storage unavailable: the choice holds until the app restarts.

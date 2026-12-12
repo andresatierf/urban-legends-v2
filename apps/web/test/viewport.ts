@@ -6,10 +6,9 @@ export function wideViewport() {
   let phone: typeof window.matchMedia;
   beforeEach(() => {
     phone = window.matchMedia;
-    window.matchMedia = (query: string) => ({
-      ...phone(query),
-      matches: query.includes("min-width: 64rem"),
-    });
+    // test/setup.ts's stub returns a fresh plain object per call, so it is safe to overwrite.
+    window.matchMedia = (query: string) =>
+      Object.assign(phone(query), { matches: query.includes("min-width: 64rem") });
   });
   afterEach(() => {
     window.matchMedia = phone;

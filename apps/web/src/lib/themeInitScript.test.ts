@@ -18,6 +18,7 @@ function runScript(localStorage: { getItem(key: string): string | null }, osDark
   const matchMedia = (query: string) => ({
     matches: query === "(prefers-color-scheme: dark)" && osDark,
   });
+  // oxlint-disable-next-line typescript/no-implied-eval -- runs the inline script's real source on purpose
   new Function("document", "localStorage", "matchMedia", THEME_INIT_SCRIPT)(
     document,
     localStorage,

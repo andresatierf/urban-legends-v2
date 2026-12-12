@@ -24,7 +24,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   useBoldText();
 
   useEffect(() => {
-    readStoredTheme(AsyncStorage).then((stored) => {
+    void readStoredTheme(AsyncStorage).then((stored) => {
       // 'system' is Uniwind's follow-the-device mode, so the preference goes straight through.
       Uniwind.setTheme(stored);
       setPreference(stored);

@@ -31,9 +31,13 @@ test("Loading shows nothing at first, then one status after ~300ms", () => {
   render(<Loading />);
 
   expect(screen.queryByRole("status")).toBeNull();
-  act(() => vi.advanceTimersByTime(299));
+  act(() => {
+    vi.advanceTimersByTime(299);
+  });
   expect(screen.queryByRole("status")).toBeNull();
-  act(() => vi.advanceTimersByTime(1));
+  act(() => {
+    vi.advanceTimersByTime(1);
+  });
   expect(screen.getByRole("status").textContent).toBe("Loading…");
 });
 

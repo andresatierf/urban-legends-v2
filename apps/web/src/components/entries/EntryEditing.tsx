@@ -172,7 +172,7 @@ function EditEntryForm({
       ref={formRef}
       aria-label={m["entry.editTitle"]()}
       noValidate
-      onSubmit={(event) => void submit(event)}
+      onSubmit={submit}
       className="flex flex-col gap-4 border-y border-border py-4"
     >
       <TierSelect

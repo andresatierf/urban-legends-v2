@@ -47,7 +47,7 @@ export function MenuDrawer() {
   );
 }
 
-const DESTINATIONS: [label: () => string, href: Href][] = [
+const DESTINATIONS: [label: () => string, href: Href & string][] = [
   [() => m["shell.switchCompetition"](), "/switch-competition"],
   [() => m["shell.inbox"](), "/inbox"],
   [() => m["shell.profile"](), "/profile"],
@@ -93,7 +93,7 @@ function Drawer({ onClose }: { onClose: () => void }) {
           <View>
             {DESTINATIONS.map(([label, href]) => (
               <Pressable
-                key={String(href)}
+                key={href}
                 role="link"
                 onPress={() => go(href)}
                 className="min-h-12 justify-center rounded-lg px-2"

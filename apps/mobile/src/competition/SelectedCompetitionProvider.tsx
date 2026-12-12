@@ -38,7 +38,7 @@ export function SelectedCompetitionProvider({ children }: { children: ReactNode 
 
   useEffect(() => {
     let current = true;
-    readRememberedCompetition(AsyncStorage).then((stored) => {
+    void readRememberedCompetition(AsyncStorage).then((stored) => {
       // A choice made while the read was in flight wins over what was stored.
       if (current) setRemembered((chosen) => (chosen === undefined ? stored : chosen));
     });

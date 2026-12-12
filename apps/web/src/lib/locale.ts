@@ -33,7 +33,7 @@ export function setLocale(locale: Locale): void {
   // Paraglide writes the same cookie without SameSite, and the last write sets the
   // attributes, so ours goes second. Its own reload is off: reloadPage is the one
   // screen tests stub.
-  setParaglideLocale(locale, { reload: false });
+  void setParaglideLocale(locale, { reload: false });
   document.cookie = localeCookie(locale);
   if (changed) reloadPage();
 }

@@ -17,7 +17,7 @@ describe("vite build", () => {
       stdout: "pipe",
     });
     if (build.exitCode !== 0)
-      throw new Error(`vite build failed:\n${build.stdout}\n${build.stderr}`);
+      throw new Error(`vite build failed:\n${build.stdout.toString()}\n${build.stderr.toString()}`);
   }, 120_000);
 
   test("emits only dist/client, with no server output", () => {
