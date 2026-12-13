@@ -6,7 +6,7 @@ export type Entry_Historyfulfilled1Inputs = {
 /**
 * | output |
 * | --- |
-* | "{name} fulfilled their part" |
+* | "{name} confirmed their part" |
 *
 * @param {Entry_Historyfulfilled1Inputs} inputs
 * @param {{ locale?: "en" | "pt" }} options

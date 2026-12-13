@@ -221,7 +221,7 @@ describe("editing the Configuration", () => {
     fireEvent.change(screen.getByLabelText("New tier label"), { target: { value: "Night Run" } });
     fireEvent.click(add());
 
-    expect(within(group("Tier 3")).getByText("Key: nightRun")).toBeTruthy();
+    expect(within(group("Tier 3")).queryByText(/nightRun/)).toBeNull();
     expect(field("Tier 3", "Label").value).toBe("Night Run");
     fireEvent.click(saveButton());
 

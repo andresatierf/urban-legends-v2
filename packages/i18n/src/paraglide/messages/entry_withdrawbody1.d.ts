@@ -4,7 +4,7 @@ export type Entry_Withdrawbody1Inputs = {};
 /**
 * | output |
 * | --- |
-* | "You come off the roster and aren't asked to fulfil any more." |
+* | "You come off the roster and aren't asked to confirm your part any more." |
 *
 * @param {Entry_Withdrawbody1Inputs} inputs
 * @param {{ locale?: "en" | "pt" }} options

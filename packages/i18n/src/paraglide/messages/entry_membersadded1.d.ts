@@ -4,7 +4,7 @@ export type Entry_Membersadded1Inputs = {};
 /**
 * | output |
 * | --- |
-* | "Members added. They're asked to fulfil." |
+* | "Members added. They're asked to confirm their part." |
 *
 * @param {Entry_Membersadded1Inputs} inputs
 * @param {{ locale?: "en" | "pt" }} options

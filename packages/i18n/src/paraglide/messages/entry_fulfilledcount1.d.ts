@@ -7,7 +7,7 @@ export type Entry_Fulfilledcount1Inputs = {
 /**
 * | output |
 * | --- |
-* | "{count} of {total} fulfilled" |
+* | "{count} of {total} confirmed" |
 *
 * @param {Entry_Fulfilledcount1Inputs} inputs
 * @param {{ locale?: "en" | "pt" }} options

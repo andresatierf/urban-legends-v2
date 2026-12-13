@@ -6,7 +6,7 @@ import { getLocale, experimentalStaticLocale } from '../runtime.js';
 /** @typedef {{}} Section_Myteam1Inputs */
 
 const en_section_myteam1 = /** @type {(inputs: Section_Myteam1Inputs) => LocalizedString} */ () => {
-	return /** @type {LocalizedString} */ (`My Team`)
+	return /** @type {LocalizedString} */ (`My team`)
 };
 
 const pt_section_myteam1 = /** @type {(inputs: Section_Myteam1Inputs) => LocalizedString} */ () => {
@@ -16,7 +16,7 @@ const pt_section_myteam1 = /** @type {(inputs: Section_Myteam1Inputs) => Localiz
 /**
 * | output |
 * | --- |
-* | "My Team" |
+* | "My team" |
 *
 * @param {Section_Myteam1Inputs} inputs
 * @param {{ locale?: "en" | "pt" }} options

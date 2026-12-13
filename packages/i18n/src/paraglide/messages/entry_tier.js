@@ -10,7 +10,7 @@ const en_entry_tier = /** @type {(inputs: Entry_TierInputs) => LocalizedString} 
 };
 
 const pt_entry_tier = /** @type {(inputs: Entry_TierInputs) => LocalizedString} */ () => {
-	return /** @type {LocalizedString} */ (`Nível`)
+	return /** @type {LocalizedString} */ (`Escalão`)
 };
 
 /**

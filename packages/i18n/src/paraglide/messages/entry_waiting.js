@@ -10,7 +10,7 @@ const en_entry_waiting = /** @type {(inputs: Entry_WaitingInputs) => LocalizedSt
 };
 
 const pt_entry_waiting = /** @type {(inputs: Entry_WaitingInputs) => LocalizedString} */ () => {
-	return /** @type {LocalizedString} */ (`Por completar`)
+	return /** @type {LocalizedString} */ (`Por confirmar`)
 };
 
 /**

@@ -4,7 +4,7 @@ export type Shell_Fulfilparticipation1Inputs = {};
 /**
 * | output |
 * | --- |
-* | "Fulfil participation" |
+* | "Confirm my part" |
 *
 * @param {Shell_Fulfilparticipation1Inputs} inputs
 * @param {{ locale?: "en" | "pt" }} options

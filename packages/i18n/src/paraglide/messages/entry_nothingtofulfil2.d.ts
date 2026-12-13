@@ -4,7 +4,7 @@ export type Entry_Nothingtofulfil2Inputs = {};
 /**
 * | output |
 * | --- |
-* | "There is nothing for you to fulfil on this entry." |
+* | "There is nothing for you to confirm on this entry." |
 *
 * @param {Entry_Nothingtofulfil2Inputs} inputs
 * @param {{ locale?: "en" | "pt" }} options

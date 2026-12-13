@@ -6,17 +6,17 @@ import { getLocale, experimentalStaticLocale } from '../runtime.js';
 /** @typedef {{ name: NonNullable<unknown> }} Entry_Historyfulfilled1Inputs */
 
 const en_entry_historyfulfilled1 = /** @type {(inputs: Entry_Historyfulfilled1Inputs) => LocalizedString} */ (i) => {
-	return /** @type {LocalizedString} */ (`${i?.name} fulfilled their part`)
+	return /** @type {LocalizedString} */ (`${i?.name} confirmed their part`)
 };
 
 const pt_entry_historyfulfilled1 = /** @type {(inputs: Entry_Historyfulfilled1Inputs) => LocalizedString} */ (i) => {
-	return /** @type {LocalizedString} */ (`${i?.name} completou a sua parte`)
+	return /** @type {LocalizedString} */ (`${i?.name} confirmou a sua parte`)
 };
 
 /**
 * | output |
 * | --- |
-* | "{name} fulfilled their part" |
+* | "{name} confirmed their part" |
 *
 * @param {Entry_Historyfulfilled1Inputs} inputs
 * @param {{ locale?: "en" | "pt" }} options

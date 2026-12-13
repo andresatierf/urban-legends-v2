@@ -6,17 +6,17 @@ import { getLocale, experimentalStaticLocale } from '../runtime.js';
 /** @typedef {{ date: NonNullable<unknown> }} Entry_Fulfilledat1Inputs */
 
 const en_entry_fulfilledat1 = /** @type {(inputs: Entry_Fulfilledat1Inputs) => LocalizedString} */ (i) => {
-	return /** @type {LocalizedString} */ (`Fulfilled ${i?.date}`)
+	return /** @type {LocalizedString} */ (`Confirmed ${i?.date}`)
 };
 
 const pt_entry_fulfilledat1 = /** @type {(inputs: Entry_Fulfilledat1Inputs) => LocalizedString} */ (i) => {
-	return /** @type {LocalizedString} */ (`Completou ${i?.date}`)
+	return /** @type {LocalizedString} */ (`Confirmou ${i?.date}`)
 };
 
 /**
 * | output |
 * | --- |
-* | "Fulfilled {date}" |
+* | "Confirmed {date}" |
 *
 * @param {Entry_Fulfilledat1Inputs} inputs
 * @param {{ locale?: "en" | "pt" }} options

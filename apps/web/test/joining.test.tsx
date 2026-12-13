@@ -249,7 +249,7 @@ describe("the Teams list's join actions", () => {
       .withIdentity({ subject: "user_Alpha_captain" })
       .mutation(api.joinRequests.accept, { joinRequestId: request! });
 
-    expect((await screen.findAllByRole("link", { name: "My Team" })).length).toBeGreaterThan(0);
+    expect((await screen.findAllByRole("link", { name: "My team" })).length).toBeGreaterThan(0);
     await waitFor(() => expect(main().queryByRole("link", { name: "Create a Team" })).toBeNull());
     for (const item of main().getAllByRole("listitem"))
       expect(within(item).queryAllByRole("button")).toHaveLength(0);
@@ -318,7 +318,7 @@ describe("the Overview's create-or-join card", () => {
     expect(main().getByText("3 / 5")).toBeTruthy();
     expect(main().getByText("Member")).toBeTruthy();
     expect(router.state.location.pathname).toBe(`/c/${seeded.c2026}`);
-    expect(screen.getAllByRole("link", { name: "My Team" }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("link", { name: "My team" }).length).toBeGreaterThan(0);
   });
 });
 
