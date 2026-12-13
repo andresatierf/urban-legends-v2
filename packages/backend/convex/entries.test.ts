@@ -2014,7 +2014,7 @@ describe("entries.reviewQueue", () => {
     return { ...world, ...reviewers, dans, group, caios };
   }
 
-  test("lists the Competition's pending Entries oldest first, each with its Team, Tier, roster size and Evidence count", async () => {
+  test("lists the Competition's pending Entries oldest first, each with its Team, Tier, points, when it was recorded, roster size and Evidence count", async () => {
     const t = testConvex(modules);
     const { competitionId, teamId, otherTeamId, dans, group, caios } = await seedQueue(t);
 
@@ -2028,11 +2028,15 @@ describe("entries.reviewQueue", () => {
       tier: "regular",
       tierLabel: "Regular",
       occurredAt: AN_HOUR_AGO,
+      createdAt: expect.any(Number),
+      points: 2,
       rosterSize: 1,
       evidenceCount: 1,
     });
     expect(rows[1]).toMatchObject({
       team: { teamId, name: "Night Owls" },
+      createdAt: expect.any(Number),
+      points: 20,
       rosterSize: 2,
       evidenceCount: 3,
     });

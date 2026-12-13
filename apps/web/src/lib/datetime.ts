@@ -98,3 +98,22 @@ export function formatRelative(
   }
   return new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone }).format(ms);
 }
+
+// Each unit applies below the next one's size; days have no ceiling.
+const WAITING_UNITS: [unit: "minute" | "hour" | "day", size: number, below: number][] = [
+  ["minute", MINUTE, HOUR],
+  ["hour", HOUR, DAY],
+  ["day", DAY, Number.POSITIVE_INFINITY],
+];
+
+/**
+ * How long something has waited since `ms`, as a short duration in whole units
+ * ("5 min", "2 hr", "3 days"); under a minute reads as one.
+ */
+export function formatWaiting(ms: number, now: number, locale: string = getLocale()): string {
+  const elapsed = Math.max(now - ms, MINUTE);
+  const [unit, size] = WAITING_UNITS.find(([, , below]) => elapsed < below)!;
+  return new Intl.NumberFormat(locale, { style: "unit", unit, unitDisplay: "short" }).format(
+    Math.floor(elapsed / size),
+  );
+}

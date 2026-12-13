@@ -577,16 +577,21 @@ export const reviewQueue = query({
 
     return {
       rows: await Promise.all(
-        page.map(async (claim) => ({
-          claimId: claim._id,
-          missionId: claim.missionId,
-          missionTitle: (await ctx.db.get("missions", claim.missionId))!.title,
-          // Soft-deleting a Team withdraws its pending claims, so the Team is live.
-          team: { teamId: claim.teamId, name: (await ctx.db.get("teams", claim.teamId))!.name },
-          createdAt: claim._creationTime,
-          linkedEntryCount: claim.linkedEntryIds.length,
-          evidenceCount: (await evidenceOf(ctx.db, claim._id)).length,
-        })),
+        page.map(async (claim) => {
+          const mission = (await ctx.db.get("missions", claim.missionId))!;
+          return {
+            claimId: claim._id,
+            missionId: claim.missionId,
+            missionTitle: mission.title,
+            // What approving would award: the Mission's own points.
+            points: mission.points,
+            // Soft-deleting a Team withdraws its pending claims, so the Team is live.
+            team: { teamId: claim.teamId, name: (await ctx.db.get("teams", claim.teamId))!.name },
+            createdAt: claim._creationTime,
+            linkedEntryCount: claim.linkedEntryIds.length,
+            evidenceCount: (await evidenceOf(ctx.db, claim._id)).length,
+          };
+        }),
       ),
       hasMore,
     };

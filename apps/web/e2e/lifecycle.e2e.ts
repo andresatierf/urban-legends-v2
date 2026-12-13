@@ -56,8 +56,8 @@ test("the MVP lifecycle: 2026 Preset to Final standings", async ({ browser }) =>
     admin,
     `/c/${competitionId}/entries/${entryId}`,
     "Entry approved.",
-    async (dialog) => {
-      const preview = await dialog.getByText(/Approving awards \d+ points?/).textContent();
+    async (page) => {
+      const preview = await page.getByText(/Approving awards \d+ points?/).textContent();
       entryAwards = Number(/awards (\d+) point/.exec(preview ?? "")?.[1]);
     },
   );

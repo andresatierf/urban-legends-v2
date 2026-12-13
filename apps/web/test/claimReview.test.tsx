@@ -163,7 +163,7 @@ describe("the claim review queue", () => {
     return { ...world, stairs, first, second };
   }
 
-  test("lists pending claims oldest first, each with its Team, Mission, linked Entries and Evidence", async () => {
+  test("lists pending claims oldest first, each by Team, Mission and points, with time waiting and Evidence", async () => {
     const { seeded } = await renderAt((s: Seeded) => `/c/${s.c2026}/review/claims`, {
       as: REVIEWER,
       seed: seedQueue,
@@ -175,16 +175,14 @@ describe("the claim review queue", () => {
     expect(rows).toHaveLength(3);
     const [first, alphas, second] = rows;
     // Queue rows open the claim; they carry no review actions.
-    expect(first!.getByRole("link", { name: "Stairs" }).getAttribute("href")).toBe(
+    expect(first!.getByRole("link", { name: "Bravo · Stairs · +30" }).getAttribute("href")).toBe(
       `/c/${seeded.c2026}/review/claims?claim=${seeded.first}`,
     );
     expect(first!.queryByRole("button")).toBeNull();
-    expect(first!.getByText("Bravo")).toBeTruthy();
-    expect(first!.getByText("1 linked entry")).toBeTruthy();
+    expect(first!.getByText("Waiting 1 min")).toBeTruthy();
     expect(first!.getByText("2 images")).toBeTruthy();
-    expect(alphas!.getByText("Alpha")).toBeTruthy();
-    expect(second!.getByRole("link", { name: "Rooftops" })).toBeTruthy();
-    expect(second!.getByText("0 linked entries")).toBeTruthy();
+    expect(alphas!.getByRole("link", { name: "Alpha · Stairs · +30" })).toBeTruthy();
+    expect(second!.getByRole("link", { name: "Bravo · Rooftops · +30" })).toBeTruthy();
     expect(second!.getByText("0 images")).toBeTruthy();
   });
 
@@ -193,7 +191,7 @@ describe("the claim review queue", () => {
 
     await (await mainSoon()).findByRole("list", { name: "Claims to review" });
     expect(queueRows()).toHaveLength(2);
-    expect(main().queryByText("Alpha")).toBeNull();
+    expect(main().queryByText(/Alpha/)).toBeNull();
   });
 
   test("an empty queue says so", async () => {
@@ -235,7 +233,7 @@ describe("the claim review pane, from lg up", () => {
     return { ...world, first };
   }
 
-  test("shows the oldest claim beside the queue; after a decision the next opens", async () => {
+  test("shows the oldest claim beside the queue; after a rejection the next opens", async () => {
     const { t, seeded } = await renderAt((s: World) => `/c/${s.c2026}/review/claims`, {
       as: REVIEWER,
       seed: seedTwo,
@@ -244,7 +242,9 @@ describe("the claim review pane, from lg up", () => {
     await (await mainSoon()).findByRole("list", { name: "Claims to review" });
     const pane = within(main().getByRole("region", { name: "Stairs" }));
     expect(await pane.findByRole("button", { name: "Evidence 2" })).toBeTruthy();
-    expect(pane.getByText("Team").nextElementSibling?.textContent).toBe("Bravo");
+    // The Team shows once, under the heading; what approving awards sits above the actions.
+    expect(pane.getAllByText("Bravo")).toHaveLength(1);
+    expect(pane.getByText("Approving awards 30 points.")).toBeTruthy();
     expect(pane.getByRole("link", { name: "Regular" })).toBeTruthy();
     fireEvent.click(
       within(pane.getByRole("group", { name: "Review" })).getByRole("button", { name: "Reject" }),
@@ -256,11 +256,46 @@ describe("the claim review pane, from lg up", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(await main().findByRole("heading", { level: 2, name: "Rooftops" })).toBeTruthy();
     await waitFor(() =>
-      expect(screen.getByRole("status").textContent).toBe("Claim rejected. 1 left to review."),
+      expect(screen.getByRole("status").textContent).toBe(
+        "Rejected Bravo · Stairs. 1 left to review.",
+      ),
     );
+    // A rejection has no Undo.
+    expect(main().getByText("Rejected Bravo · Stairs.")).toBeTruthy();
+    expect(main().queryByRole("button", { name: "Undo" })).toBeNull();
     expect((await t.run((ctx) => ctx.db.get("missionClaims", seeded.first)))!.status).toBe(
       "rejected",
     );
+  });
+
+  test("A approves the shown claim at once, and Undo reverses it with a set reason", async () => {
+    const { t, seeded } = await renderAt((s: World) => `/c/${s.c2026}/review/claims`, {
+      as: REVIEWER,
+      seed: seedTwo,
+    });
+
+    await (await mainSoon()).findByRole("list", { name: "Claims to review" });
+    const pane = within(main().getByRole("region", { name: "Stairs" }));
+    await pane.findByRole("button", { name: "Approve" });
+    const h1 = main().getByRole("heading", { level: 1 });
+    h1.focus();
+    fireEvent.keyDown(h1, { key: "a" });
+
+    expect(await main().findByRole("heading", { level: 2, name: "Rooftops" })).toBeTruthy();
+    expect(main().getByText("Approved Bravo · Stairs.")).toBeTruthy();
+    await waitFor(async () => expect(await ledgerTotal(t, seeded.bravo)).toBe(30));
+    fireEvent.click(main().getByRole("button", { name: "Undo" }));
+
+    expect(
+      await main().findByText(
+        "Approval undone: Bravo · Stairs is rejected and its points reversed.",
+      ),
+    ).toBeTruthy();
+    expect(await t.run((ctx) => ctx.db.get("missionClaims", seeded.first))).toMatchObject({
+      status: "rejected",
+      rejectionReason: "Approval undone by the reviewer.",
+    });
+    expect(await ledgerTotal(t, seeded.bravo)).toBe(0);
   });
 });
 
@@ -291,14 +326,12 @@ describe("reviewing on the claim detail", () => {
     t.run((ctx) => ctx.db.get(claimId));
   const reviewActions = () => main().getByRole("group", { name: "Review" });
 
-  test("approving says what it awards, then lands the points", async () => {
+  test("approving says what it awards, then lands the points in one action", async () => {
     const { t, seeded, mutation } = await renderAt(claimPath, { as: REVIEWER, seed: seedPending });
     await claimHeading();
 
+    expect(main().getByText("Approving awards 30 points.")).toBeTruthy();
     fireEvent.click(within(reviewActions()).getByRole("button", { name: "Approve" }));
-    const dialog = within(await screen.findByRole("alertdialog", { name: "Approve this claim?" }));
-    expect(dialog.getByText("Approving awards 30 points.")).toBeTruthy();
-    fireEvent.click(dialog.getByRole("button", { name: "Approve" }));
 
     expect(await screen.findByText("Claim approved.")).toBeTruthy();
     expect(mutation.mock.calls.map(([, args]) => args)).toContainEqual({
@@ -370,12 +403,8 @@ describe("reviewing on the claim detail", () => {
     await claimHeading();
     expect(within(reviewActions()).queryByRole("button", { name: "Reject" })).toBeNull();
 
+    expect(main().getByText("Approving awards 30 points.")).toBeTruthy();
     fireEvent.click(within(reviewActions()).getByRole("button", { name: "Approve again" }));
-    const confirm = within(
-      await screen.findByRole("alertdialog", { name: "Approve this claim again?" }),
-    );
-    expect(confirm.getByText("Approving awards 30 points.")).toBeTruthy();
-    fireEvent.click(confirm.getByRole("button", { name: "Approve again" }));
 
     expect(await screen.findByText("Claim approved.")).toBeTruthy();
     expect(mutation.mock.calls.map(([, args]) => args)).toContainEqual({
@@ -396,8 +425,6 @@ describe("reviewing on the claim detail", () => {
       },
     });
     await claimHeading();
-    fireEvent.click(within(reviewActions()).getByRole("button", { name: "Approve" }));
-    const dialog = within(await screen.findByRole("alertdialog", { name: "Approve this claim?" }));
 
     // An Admin rejects it just before this Reviewer's approval reaches the server.
     const send = mutation.getMockImplementation()!;
@@ -409,7 +436,7 @@ describe("reviewing on the claim detail", () => {
       });
       return send(...args);
     });
-    fireEvent.click(dialog.getByRole("button", { name: "Approve" }));
+    fireEvent.click(within(reviewActions()).getByRole("button", { name: "Approve" }));
 
     expect(
       await screen.findByText("This claim changed in the meantime. Check it and try again.", {
@@ -435,10 +462,6 @@ describe("reviewing on the claim detail", () => {
     await claimHeading();
 
     fireEvent.click(within(reviewActions()).getByRole("button", { name: "Approve again" }));
-    const confirm = within(
-      await screen.findByRole("alertdialog", { name: "Approve this claim again?" }),
-    );
-    fireEvent.click(confirm.getByRole("button", { name: "Approve again" }));
 
     expect(
       await screen.findByText("This team has already used every completion of this mission.", {

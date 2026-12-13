@@ -1599,7 +1599,7 @@ describe("missionClaims.reviewQueue", () => {
     return { ...world, moonriseId, birdsClaim, owlsClaim };
   }
 
-  test("a Reviewer sees the Competition's pending claims oldest first, each with its Team, Mission and counts", async () => {
+  test("a Reviewer sees the Competition's pending claims oldest first, each with its Team, Mission, points and counts", async () => {
     const t = testConvex(modules);
     const { competitionId, teamId, otherTeamId, missionId, moonriseId, birdsClaim, owlsClaim } =
       await seedQueue(t);
@@ -1610,6 +1610,7 @@ describe("missionClaims.reviewQueue", () => {
           claimId: birdsClaim,
           missionId,
           missionTitle: "Sunrise",
+          points: 50,
           team: { teamId: otherTeamId, name: "Early Birds" },
           createdAt: expect.any(Number),
           linkedEntryCount: 1,
@@ -1619,6 +1620,7 @@ describe("missionClaims.reviewQueue", () => {
           claimId: owlsClaim,
           missionId: moonriseId,
           missionTitle: "Moonrise",
+          points: 50,
           team: { teamId, name: "Night Owls" },
           createdAt: expect.any(Number),
           linkedEntryCount: 2,

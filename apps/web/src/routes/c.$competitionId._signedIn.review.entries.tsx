@@ -12,7 +12,14 @@ import {
 } from "~/components/entries/EvidenceViewer";
 import { ReviewActions } from "~/components/entries/ReviewActions";
 import { ListRow, rowTitleLink } from "~/components/ListRow";
-import { type Decided, Facts, itemHeading, ReviewQueue } from "~/components/review/ReviewQueue";
+import {
+  type Decided,
+  Facts,
+  itemHeading,
+  ReviewQueue,
+  RowMeta,
+  RowTitle,
+} from "~/components/review/ReviewQueue";
 import { EvidenceList } from "~/components/review/EvidenceList";
 import { LoadingView } from "~/components/states";
 import { TextLink } from "~/components/ui/text-link";
@@ -44,6 +51,8 @@ function EntryQueue() {
   const { entry } = Route.useSearch();
   const navigate = Route.useNavigate();
   const [limit, setLimit] = useState(PAGE);
+  // "Waiting 2 hr" is read against when the page opened.
+  const [now] = useState(Date.now);
   const page = useHeldPage(
     useQuery(api.entries.reviewQueue, { competitionId: competition._id, limit }),
     competition._id,
@@ -59,6 +68,7 @@ function EntryQueue() {
       page={page}
       onShowMore={() => setLimit((l) => l + PAGE)}
       idOf={(row) => row.entryId}
+      subjectOf={(row) => `${row.team.name} · ${row.tierLabel}`}
       selected={entry}
       open={(id) => void navigate({ search: { entry: id }, replace: true })}
       back={
@@ -81,19 +91,10 @@ function EntryQueue() {
               aria-current={current ? "page" : undefined}
               className={rowTitleLink}
             >
-              {row.tierLabel}
+              <RowTitle subject={[row.team.name, row.tierLabel]} points={row.points} />
             </Link>
           }
-          meta={
-            <>
-              <span>{row.team.name}</span>
-              <time dateTime={new Date(row.occurredAt).toISOString()}>
-                {formatInstant(row.occurredAt, timeZone)}
-              </time>
-              <span>{m["review.rosterSize"]({ count: row.rosterSize })}</span>
-              <span>{m["review.evidenceCount"]({ count: row.evidenceCount })}</span>
-            </>
-          }
+          meta={<RowMeta waitingSince={row.createdAt} now={now} evidence={row.evidenceCount} />}
         />
       )}
       item={(row, decided) => <EntryItem row={row} decided={decided} />}
@@ -113,6 +114,7 @@ function EntryItem({ row, decided }: { row: Row; decided: Decided }) {
         <h2 {...itemHeading} className="text-title font-semibold">
           {row.tierLabel}
         </h2>
+        {/* The Team and when: the Facts don't repeat them, nor the Tier or the award. */}
         <p className="text-body text-muted-foreground">
           {row.team.name} · {formatInstant(row.occurredAt, entry?.timezone ?? "UTC")}
         </p>
@@ -125,22 +127,10 @@ function EntryItem({ row, decided }: { row: Row; decided: Decided }) {
           <EvidenceList items={entryEvidenceItems(entry.participations)} onOpen={setViewing} />
           <Facts
             items={[
-              [m["review.factTeam"](), row.team.name],
-              [m["entry.tier"](), entry.tierLabel],
               [m["entry.roster"](), entry.participations.map((p) => userName(p.user)).join(", ")],
-              [
-                m["review.factAward"](),
-                entry.preview === undefined ? (
-                  "—"
-                ) : (
-                  <span className="tabular-nums">
-                    {m["mission.points"]({ count: entry.preview.points })}
-                  </span>
-                ),
-              ],
             ]}
           />
-          <ReviewActions entry={entry} onDecided={decided} />
+          <ReviewActions entry={entry} onDecided={decided} keyed />
           <EvidenceViewer viewing={viewing} onClose={() => setViewing(null)} />
         </>
       )}

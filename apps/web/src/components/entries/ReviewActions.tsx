@@ -5,9 +5,13 @@ import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
-import { ConfirmDialog } from "~/components/ConfirmDialog";
 import { ReasonField, reasonIssue } from "~/components/ReasonField";
-import { Button } from "~/components/ui/button";
+import {
+  approveLabel,
+  type Decision,
+  ReviewButtons,
+  type Undo,
+} from "~/components/review/ReviewButtons";
 import { Dialog, DialogActions } from "~/components/ui/dialog";
 import { InlineAlert } from "~/components/ui/inline-alert";
 import { useFieldRefusal } from "~/lib/invalidFocus";
@@ -16,12 +20,6 @@ import { userName } from "~/components/UserIdentity";
 
 type Entry = FunctionReturnType<typeof api.entries.get>;
 type Preview = NonNullable<Entry["preview"]>;
-
-// Each action carries the status the page showed when it was opened, so a
-// review of an Entry that changed meanwhile is refused rather than misapplied.
-type Opened =
-  | { kind: "approve"; from: "pending" | "rejected" }
-  | { kind: "reject"; from: "pending" | "approved" };
 
 /** What approving awards, e.g. "Approving awards 20 points (group: 3 of 4)." */
 function previewSentence({ points, groupQualified, fulfilledCount, teamSize }: Preview): string {
@@ -40,90 +38,88 @@ function reviewRefusalText(error: unknown, entry: Entry): string {
   });
 }
 
+/** Outside a review queue a decision is a toast. */
+function toastDecision({ kind }: Decision) {
+  toast.success(kind === "approved" ? m["review.approved"]() : m["review.rejected"]());
+}
+
 /**
  * Approve and Reject as `entries.get` allows them (`canApprove`, `canReject`):
  * both on a pending Entry, Reject on an approved one (which reverses its
- * points) and Approve again on a rejected one. Nothing otherwise. The outcome
- * is a toast, or goes to `onDecided` (a review queue moving to the next item).
+ * points) and Approve again on a rejected one. Nothing otherwise. Approve acts
+ * at once and hands `onDecided` its Undo; each action sends the status the page
+ * showed, so a review of an Entry that changed meanwhile is refused rather than
+ * misapplied. The outcome is a toast, or goes to `onDecided` (a review queue
+ * moving to the next item).
  */
 export function ReviewActions({
   entry,
-  onDecided = toast.success,
+  onDecided = toastDecision,
+  keyed = false,
 }: {
   entry: Entry;
-  onDecided?: (message: string) => void;
+  onDecided?: (decision: Decision) => void;
+  /** In a review queue, whose A and R shortcuts the buttons announce. */
+  keyed?: boolean;
 }) {
-  const [opened, setOpened] = useState<Opened | null>(null);
+  const [rejecting, setRejecting] = useState<RejectFrom | null>(null);
   const approve = useMutation(api.entries.approve);
+  const reject = useMutation(api.entries.reject);
+  const refusalText = (error: unknown) => reviewRefusalText(error, entry);
+  const { pending, refused, run } = useWrite(refusalText);
 
   if (!entry.canApprove && !entry.canReject) return null;
-  const close = () => setOpened(null);
+  const { entryId } = entry;
   // `canApprove` holds only from `pending` or `rejected`, `canReject` only from `pending` or `approved`.
-  const again = entry.status === "rejected";
+  const approveFrom = entry.status === "rejected" ? "rejected" : "pending";
+  const undo: Undo = {
+    run: () => reject({ entryId, from: "approved", reason: m["review.undoReason"]() }),
+    refusalText,
+  };
 
   return (
-    <fieldset aria-label={m["review.actions"]()} className="flex min-w-0 flex-wrap gap-2">
-      {entry.canApprove && (
-        <Button
-          onClick={() => setOpened({ kind: "approve", from: again ? "rejected" : "pending" })}
-        >
-          {again ? m["review.approveAgain"]() : m["review.approve"]()}
-        </Button>
-      )}
-      {entry.canReject && (
-        <Button
-          variant="destructive-outline"
-          onClick={() =>
-            setOpened({
-              kind: "reject",
-              from: entry.status === "approved" ? "approved" : "pending",
-            })
-          }
-        >
-          {m["review.reject"]()}
-        </Button>
-      )}
-
-      <ConfirmDialog
-        open={opened?.kind === "approve"}
-        title={
-          opened?.from === "rejected" ? m["review.approveAgainTitle"]() : m["review.approveTitle"]()
-        }
-        body={entry.preview === undefined ? "" : previewSentence(entry.preview)}
-        confirmLabel={
-          opened?.from === "rejected" ? m["review.approveAgain"]() : m["review.approve"]()
-        }
-        onConfirm={async () => {
-          if (opened?.kind !== "approve") return;
-          await approve({ entryId: entry.entryId, from: opened.from });
-          onDecided(m["review.approved"]());
-        }}
-        refusalText={(error) => reviewRefusalText(error, entry)}
-        onClose={close}
-      />
+    <ReviewButtons
+      preview={entry.preview && previewSentence(entry.preview)}
+      approve={entry.canApprove ? approveLabel(approveFrom) : null}
+      onApprove={() =>
+        run(() => approve({ entryId, from: approveFrom }), {
+          done: () => onDecided({ kind: "approved", undo }),
+        })
+      }
+      onReject={
+        entry.canReject
+          ? () => setRejecting(entry.status === "approved" ? "approved" : "pending")
+          : null
+      }
+      pending={pending}
+      refused={refused}
+      keyed={keyed}
+    >
       <RejectDialog
-        opened={opened?.kind === "reject" ? opened : null}
+        from={rejecting}
         entry={entry}
-        onClose={close}
-        onDecided={onDecided}
+        onClose={() => setRejecting(null)}
+        onDecided={() => onDecided({ kind: "rejected" })}
       />
-    </fieldset>
+    </ReviewButtons>
   );
 }
+
+type RejectFrom = "pending" | "approved";
 
 // The reason is checked here against the Ledger's limits before any write, and
 // an invalid one stays inline. Any other refusal is an alert above the
 // actions, and the dialog stays open.
 function RejectDialog({
-  opened,
+  from,
   entry,
   onClose,
   onDecided,
 }: {
-  opened: { from: "pending" | "approved" } | null;
+  from: RejectFrom | null;
   entry: Entry;
   onClose: () => void;
-  onDecided: (message: string) => void;
+  onDecided: () => void;
 }) {
   const { formRef, error, refuse } = useFieldRefusal();
   const reject = useMutation(api.entries.reject);
@@ -139,15 +135,14 @@ function RejectDialog({
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (opened === null) return;
+    if (from === null) return;
     if (refuse(reasonIssue(reason))) return;
     const trimmed = reason.trim();
 
-    const { from } = opened;
     run(() => reject({ entryId: entry.entryId, from, reason: trimmed }), {
       done: () => {
         close();
-        onDecided(m["review.rejected"]());
+        onDecided();
       },
       onField: (thrown) => {
         const onField = refusalCode(thrown) === "invalidReason";
@@ -159,11 +154,11 @@ function RejectDialog({
 
   return (
     <Dialog
-      open={opened !== null}
+      open={from !== null}
       onOpenChange={(next) => !next && close()}
       title={m["review.rejectTitle"]()}
       description={
-        opened?.from === "approved" ? m["review.rejectApprovedBody"]() : m["review.rejectBody"]()
+        from === "approved" ? m["review.rejectApprovedBody"]() : m["review.rejectBody"]()
       }
     >
       <form ref={formRef} noValidate onSubmit={submit} className="flex flex-col gap-4">

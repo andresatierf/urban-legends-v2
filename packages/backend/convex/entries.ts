@@ -1106,11 +1106,18 @@ export const reviewQueue = query({
       (entry) => (entry.teamId === ownTeamId ? null : entry),
     );
 
+    const liveSize = liveSizeCache(ctx.db);
     return {
       rows: await Promise.all(
         page.map(async (entry) => {
           const participations = await participationsOf(ctx.db, entry._id);
           const evidence = await Promise.all(participations.map((p) => evidenceOf(ctx.db, p._id)));
+          // What approving would award now, as `entries.get`'s preview reads it.
+          const { points } = scoreEntry(competition.config, {
+            tierKey: entry.tier,
+            fulfilledCount: participations.length,
+            teamSize: await liveSize(entry.teamId),
+          });
           return {
             entryId: entry._id,
             // Soft-deleting a Team deletes its open Entries, so the Team is live.
@@ -1118,6 +1125,8 @@ export const reviewQueue = query({
             tier: entry.tier,
             tierLabel: tierLabel(competition, entry.tier),
             occurredAt: entry.occurredAt,
+            createdAt: entry._creationTime,
+            points,
             rosterSize: participations.length,
             evidenceCount: evidence.reduce((sum, rows) => sum + rows.length, 0),
           };

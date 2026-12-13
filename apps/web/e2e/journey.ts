@@ -192,22 +192,23 @@ export async function activeEntry(
 }
 
 /**
- * The Reviewer approves what `path` shows from its Review group, then waits for
- * `approved`, the toast saying so. `beforeConfirm` reads the confirm dialog first.
+ * The Reviewer approves what `path` shows from its Review group, in one action,
+ * then waits for `approved`, the toast saying so. `beforeApprove` reads the page
+ * first (what approving awards sits above the actions).
  */
 export async function approve(
   reviewer: Page,
   path: string,
   approved: string,
-  beforeConfirm?: (dialog: Locator) => Promise<void>,
+  beforeApprove?: (page: Page) => Promise<void>,
 ) {
   await reviewer.goto(path);
-  await reviewer
+  const button = reviewer
     .getByRole("group", { name: "Review" })
-    .getByRole("button", { name: "Approve", exact: true })
-    .click();
-  await beforeConfirm?.(reviewer.getByRole("alertdialog"));
-  await confirm(reviewer, "Approve");
+    .getByRole("button", { name: "Approve", exact: true });
+  await button.waitFor();
+  await beforeApprove?.(reviewer);
+  await button.click();
   await expect(reviewer.getByText(approved)).toBeVisible();
 }
 

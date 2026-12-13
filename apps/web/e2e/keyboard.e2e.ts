@@ -337,27 +337,35 @@ test.describe("review queues", () => {
     await admin.keyboard.press("Enter");
     await expect(list.getByRole("link")).toBeFocused();
 
-    // Approve opens the ConfirmDialog with Cancel focused; Esc returns focus to Approve.
+    // The shortcuts are announced on the buttons and shown under the queue.
     const approve = admin
       .getByRole("group", { name: "Review" })
       .getByRole("button", { name: "Approve", exact: true });
-    await approve.focus();
-    await admin.keyboard.press("Enter");
-    const dialog = admin.getByRole("alertdialog");
-    await expect(dialog.getByRole("button", { name: "Cancel" })).toBeFocused();
-    await admin.keyboard.press("Escape");
-    await expect(dialog).toBeHidden();
-    await expect(approve).toBeFocused();
+    await expect(approve).toHaveAttribute("aria-keyshortcuts", "A");
+    await expect(admin.getByText("next, previous")).toBeVisible();
 
-    // Confirming from the keyboard: the last item leaves, it says so, and focus stays on the page.
-    await admin.keyboard.press("Enter");
-    await dialog.getByRole("button", { name: "Approve", exact: true }).focus();
-    await admin.keyboard.press("Enter");
-    await expect(dialog).toBeHidden();
-    await expect(admin.getByRole("status").filter({ hasText: "Entry approved." })).toHaveText(
-      "Entry approved. Nothing left to review.",
-    );
+    // R opens Reject's reason Dialog; typing an A in it is text, not a shortcut; Esc closes it.
+    await admin.keyboard.press("r");
+    const reject = admin.getByRole("dialog", { name: "Reject this entry" });
+    await expect(reject.getByLabel("Reason")).toBeFocused();
+    await admin.keyboard.press("a");
+    await expect(reject.getByLabel("Reason")).toHaveValue("a");
+    await admin.keyboard.press("Escape");
+    await expect(reject).toBeHidden();
+
+    // A approves at once: the last item leaves, it says so, Undo is offered, and focus stays on the page.
+    await list.getByRole("link").focus();
+    await admin.keyboard.press("a");
+    await expect(
+      admin.getByRole("status").filter({ hasText: "Approved Night Owls · " }),
+    ).toContainText("Nothing left to review.");
     await expect(admin.getByText("Nothing to review")).toBeVisible();
+    await expectFocusNotOnBody(admin);
+
+    // Undo from the keyboard: its line takes focus and says the approval is undone.
+    await admin.getByRole("button", { name: "Undo" }).focus();
+    await admin.keyboard.press("Enter");
+    await expect(admin.getByText(/^Approval undone: Night Owls · /)).toBeFocused();
     await expectFocusNotOnBody(admin);
     for (const page of [admin, player, teammate]) await page.context().close();
   });

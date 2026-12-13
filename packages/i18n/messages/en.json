@@ -660,16 +660,6 @@
   "review.queueLabel": "Entries to review",
   "review.emptyTitle": "Nothing to review",
   "review.emptyBody": "Pending entries from the teams you review show up here, oldest first.",
-  "review.rosterSize": [
-    {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
-      "match": {
-        "countPlural=one": "{count} person",
-        "countPlural=other": "{count} people"
-      }
-    }
-  ],
   "review.evidenceCount": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],
@@ -684,8 +674,6 @@
   "review.approve": "Approve",
   "review.approveAgain": "Approve again",
   "review.reject": "Reject",
-  "review.approveTitle": "Approve this entry?",
-  "review.approveAgainTitle": "Approve this entry again?",
   "review.previewGroup": [
     {
       "declarations": [
@@ -746,13 +734,21 @@
   ],
   "review.noneLeft": "{message} Nothing left to review.",
   "review.backToQueue": "Back to the queue",
-  "review.factTeam": "Team",
-  "review.factAward": "Would award",
   "review.factMission": "Mission",
   "review.factClaimed": "Claimed",
   "review.factLinked": "Linked entries",
   "review.noEvidence": "No evidence.",
   "review.noLinked": "None",
+  "review.waitingFor": "Waiting {duration}",
+  "review.approvedItem": "Approved {subject}.",
+  "review.rejectedItem": "Rejected {subject}.",
+  "review.undo": "Undo",
+  "review.undone": "Approval undone: {subject} is rejected and its points reversed.",
+  "review.undoReason": "Approval undone by the reviewer.",
+  "review.shortcuts": "Keyboard shortcuts",
+  "review.keyMove": "next, previous",
+  "review.keyApprove": "approve",
+  "review.keyReject": "reject",
   "entry.title": "Entries",
   "entry.tier": "Tier",
   "entry.occurredAt": "When it happened",
@@ -1018,18 +1014,6 @@
   "missionClaim.joinTeamFirst": "Join a team to claim missions.",
   "missionClaim.reviewQueue": "Claims to review",
   "missionClaim.reviewQueueEmpty": "Pending claims from the teams you review show up here, oldest first.",
-  "missionClaim.linkedCount": [
-    {
-      "declarations": ["input count", "local countPlural = count: plural"],
-      "selectors": ["countPlural"],
-      "match": {
-        "countPlural=one": "{count} linked entry",
-        "countPlural=other": "{count} linked entries"
-      }
-    }
-  ],
-  "missionClaim.approveTitle": "Approve this claim?",
-  "missionClaim.approveAgainTitle": "Approve this claim again?",
   "missionClaim.approvePreview": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],

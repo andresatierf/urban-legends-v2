@@ -9,11 +9,18 @@ import { EvidenceViewer, type Viewing } from "~/components/entries/EvidenceViewe
 import { ListRow, rowTitleLink } from "~/components/ListRow";
 import { ClaimReviewActions } from "~/components/missions/ClaimReviewActions";
 import { EvidenceList } from "~/components/review/EvidenceList";
-import { type Decided, Facts, itemHeading, ReviewQueue } from "~/components/review/ReviewQueue";
+import {
+  type Decided,
+  Facts,
+  itemHeading,
+  ReviewQueue,
+  RowMeta,
+  RowTitle,
+} from "~/components/review/ReviewQueue";
 import { LoadingView } from "~/components/states";
 import { TextLink } from "~/components/ui/text-link";
 import { useCompetitionScope } from "~/lib/competitionScope";
-import { formatInstant, formatRelative } from "~/lib/datetime";
+import { formatInstant } from "~/lib/datetime";
 import { useHeldPage } from "~/lib/heldPage";
 
 type Search = { claim?: string | undefined };
@@ -40,7 +47,7 @@ function ClaimQueue() {
   const { claim } = Route.useSearch();
   const navigate = Route.useNavigate();
   const [limit, setLimit] = useState(PAGE);
-  // "Claimed 2 days ago" is read against when the page opened.
+  // "Waiting 2 hr" is read against when the page opened.
   const [now] = useState(Date.now);
   const page = useHeldPage(
     useQuery(api.missionClaims.reviewQueue, { competitionId: competition._id, limit }),
@@ -55,6 +62,7 @@ function ClaimQueue() {
       page={page}
       onShowMore={() => setLimit((l) => l + PAGE)}
       idOf={(row) => row.claimId}
+      subjectOf={(row) => `${row.team.name} · ${row.missionTitle}`}
       selected={claim}
       open={(id) => void navigate({ search: { claim: id }, replace: true })}
       back={
@@ -77,19 +85,10 @@ function ClaimQueue() {
               aria-current={current ? "page" : undefined}
               className={rowTitleLink}
             >
-              {row.missionTitle}
+              <RowTitle subject={[row.team.name, row.missionTitle]} points={row.points} />
             </Link>
           }
-          meta={
-            <>
-              <span>{row.team.name}</span>
-              <span>
-                {m["missionClaim.claimedAt"]({ date: formatRelative(row.createdAt, now) })}
-              </span>
-              <span>{m["missionClaim.linkedCount"]({ count: row.linkedEntryCount })}</span>
-              <span>{m["review.evidenceCount"]({ count: row.evidenceCount })}</span>
-            </>
-          }
+          meta={<RowMeta waitingSince={row.createdAt} now={now} evidence={row.evidenceCount} />}
         />
       )}
       item={(row, decided) => <ClaimItem row={row} decided={decided} />}
@@ -124,8 +123,8 @@ function ClaimItem({ row, decided }: { row: Row; decided: Decided }) {
             }))}
             onOpen={setViewing}
           />
-          <ClaimFacts claim={claim} team={row.team.name} />
-          <ClaimReviewActions claim={claim} onDecided={decided} />
+          <ClaimFacts claim={claim} />
+          <ClaimReviewActions claim={claim} onDecided={decided} keyed />
           <EvidenceViewer viewing={viewing} onClose={() => setViewing(null)} />
         </>
       )}
@@ -133,13 +132,13 @@ function ClaimItem({ row, decided }: { row: Row; decided: Decided }) {
   );
 }
 
-function ClaimFacts({ claim, team }: { claim: Claim; team: string }) {
+// The Team is under the heading, and what approving awards above the actions.
+function ClaimFacts({ claim }: { claim: Claim }) {
   const { competitionId } = Route.useParams();
   const linked = claim.linkedEntries;
   return (
     <Facts
       items={[
-        [m["review.factTeam"](), team],
         [
           m["review.factMission"](),
           <TextLink
@@ -151,14 +150,6 @@ function ClaimFacts({ claim, team }: { claim: Claim; team: string }) {
           </TextLink>,
         ],
         [m["review.factClaimed"](), formatInstant(claim.createdAt, claim.timezone)],
-        [
-          m["review.factAward"](),
-          claim.points === undefined ? (
-            "—"
-          ) : (
-            <span className="tabular-nums">{m["mission.points"]({ count: claim.points })}</span>
-          ),
-        ],
         [
           m["review.factLinked"](),
           linked.length === 0 ? (

@@ -50,8 +50,9 @@ Team, Entry, Mission, MissionClaim.
 
 Entries and MissionClaims share the anatomy.
 
-- **Desktop** (`lg` and up): the queue on the left, compact rows oldest first with title, Team and time waiting; the selected row carries `aria-current`; **rows carry no review actions**. The selected item on the right: its Evidence, facts (Team, roster, Tier, what it would award), then ReviewActions as a labelled group. Approve is `default`, the only filled primary on the view, and opens a ConfirmDialog; Reject is `destructive-outline` and opens a reason Dialog.
-- **Phones and mobile**: the queue is a list; each item opens its own page with the same content and ReviewActions. After a decision the next item opens and the number left is announced.
+- **Desktop** (`lg` and up): the queue on the left, compact rows oldest first. Each row's title reads "{Team} · {Tier} · +{points}" (a claim: "{Team} · {Mission} · +{points}"), and its meta line reads "Waiting 2 hr" and the Evidence count. The selected row carries `aria-current`; **rows carry no review actions**. Under the queue, a hint line lists the shortcuts ([`accessibility-web.md`](accessibility-web.md#review-queue-shortcuts)). The selected item on the right: its heading with the Team and when under it, its Evidence, the facts the heading doesn't already say (the roster; a claim's Mission, when it was claimed and its linked Entries), then ReviewActions: the points sentence, then Approve (`default`, the only filled primary on the view, acting at once) and Reject (`destructive-outline`, opening a reason Dialog).
+- **Phones and mobile**: the queue is a list; each item opens its own page with the same content and ReviewActions.
+- **After a decision** the next item opens, the number left is announced, and the decision takes the top of the pane as the LastDecision line; an approval offers Undo there ([`components.md`](components.md#domain-components)). Amended by [Speed up review: one-action Approve, informative queue rows and keyboard shortcuts](https://github.com/andresatierf/urban-legends-v2/issues/326).
 
 ## Standings: your team pinned
 
