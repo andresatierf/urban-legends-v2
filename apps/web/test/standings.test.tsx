@@ -123,9 +123,10 @@ describe("the Standings page", () => {
     });
 
     await screen.findByRole("main");
-    expect(await main().findByRole("heading", { name: "No standings yet" })).toBeTruthy();
     expect(
-      main().getByText("Teams appear here, ranked by points, once they are created."),
+      await main().findByText(
+        "No standings yet. Teams appear here, ranked by points, once they are created.",
+      ),
     ).toBeTruthy();
     expect(main().queryAllByRole("listitem")).toHaveLength(0);
   });
@@ -144,7 +145,7 @@ describe("the Standings page", () => {
     });
 
     await screen.findByRole("main");
-    expect(await main().findByRole("heading", { name: "No standings yet" })).toBeTruthy();
+    expect(await main().findByText(/^No standings yet\./)).toBeTruthy();
   });
 
   test("re-ranks live as a ledger row is written, with no navigation", async () => {

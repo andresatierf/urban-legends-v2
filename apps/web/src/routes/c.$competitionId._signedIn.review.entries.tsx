@@ -55,7 +55,7 @@ function EntryQueue() {
       title={m["review.entriesTitle"]()}
       meta={<span>{m["competition.timesIn"]({ timezone: timeZone })}</span>}
       label={m["review.queueLabel"]()}
-      empty={{ title: m["review.emptyTitle"](), body: m["review.emptyBody"]() }}
+      empty={m["review.none"]()}
       page={page}
       onShowMore={() => setLimit((l) => l + PAGE)}
       idOf={(row) => row.entryId}

@@ -9,9 +9,7 @@ export const Route = createFileRoute("/account-deleted")({
 function AccountDeleted() {
   return (
     <main className="mx-auto flex max-w-md flex-col gap-2 p-6">
-      <h1 className="text-heading font-semibold tracking-tight">
-        {m["session.accountDeletedTitle"]()}
-      </h1>
+      <h1 className="text-heading font-semibold">{m["session.accountDeletedTitle"]()}</h1>
       <p className="text-muted-foreground">{m["session.accountDeletedBody"]()}</p>
     </main>
   );

@@ -23,7 +23,7 @@ type ReviewQueueProps<Row> = {
   meta?: ReactNode;
   /** The queue list's accessible name. */
   label: string;
-  empty: { title: string; body: string };
+  empty: string;
   page: Page<Row> | undefined;
   onShowMore: () => void;
   idOf: (row: Row) => string;
@@ -62,7 +62,7 @@ export function ReviewQueue<Row>(props: ReviewQueueProps<Row>) {
       {page === undefined ? (
         <LoadingView />
       ) : page.rows.length === 0 ? (
-        <EmptyQueue {...props.empty} />
+        <EmptyQueue sentence={props.empty} />
       ) : (
         <Queue {...props} page={page} />
       )}
@@ -167,14 +167,14 @@ function useKeptFocus(itemId: string | undefined, selected: string | undefined, 
  * (docs/design/accessibility-web.md#controls-that-remove-themselves). A frame later, once the
  * closing dialog has tried to hand focus back to its gone trigger.
  */
-function EmptyQueue({ title, body }: { title: string; body: string }) {
+function EmptyQueue({ sentence }: { sentence: string }) {
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
       if (focusLost()) document.querySelector<HTMLElement>("main h1")?.focus();
     });
     return () => cancelAnimationFrame(frame);
   }, []);
-  return <EmptyState title={title} body={body} />;
+  return <EmptyState sentence={sentence} />;
 }
 
 function focusLost() {

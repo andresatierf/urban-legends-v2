@@ -149,15 +149,17 @@ function ApprovedEntry({ row, timeZone }: { row: ApprovedRow; timeZone: string }
 function SignInPrompt() {
   const href = useLocation({ select: (location) => location.href });
   return (
-    <div className="flex flex-col items-start gap-3 rounded-lg bg-muted px-4 py-3">
-      <p className="text-body">{m["ledger.signInPrompt"]()}</p>
-      <Link
-        to="/sign-in"
-        search={{ redirect: href }}
-        className={buttonVariants({ variant: "outline" })}
-      >
-        {m["ledger.signIn"]()}
-      </Link>
-    </div>
+    <EmptyState
+      sentence={m["ledger.signInPrompt"]()}
+      action={
+        <Link
+          to="/sign-in"
+          search={{ redirect: href }}
+          className={buttonVariants({ variant: "secondary" })}
+        >
+          {m["ledger.signIn"]()}
+        </Link>
+      }
+    />
   );
 }

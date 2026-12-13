@@ -357,7 +357,7 @@ test.describe("review queues", () => {
     await expect(admin.getByRole("status").filter({ hasText: "Entry approved." })).toHaveText(
       "Entry approved. Nothing left to review.",
     );
-    await expect(admin.getByText("Nothing to review")).toBeVisible();
+    await expect(admin.getByText(/^Nothing to review\./)).toBeVisible();
     await expectFocusNotOnBody(admin);
     for (const page of [admin, player, teammate]) await page.context().close();
   });

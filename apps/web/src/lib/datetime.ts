@@ -1,4 +1,4 @@
-import { getLocale } from "@urban-legends/i18n";
+import { getLocale, type Locale, m } from "@urban-legends/i18n";
 
 /**
  * A scoring-relevant instant in the Competition's own zone, which the caller
@@ -71,6 +71,57 @@ export function wallTime(ms: number, timeZone: string): string {
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
+
+// The wall clock and calendar day `ms` reads as in `timeZone`.
+function zonedParts(ms: number, timeZone: string) {
+  const [day, clock] = wallTime(ms, timeZone).split("T") as [string, string];
+  return { day, year: day.slice(0, 4), clock };
+}
+
+/**
+ * A Mission's window in the Competition's zone, as a reader scans it: a window
+ * of whole days (00:00 to 23:59, or to the next midnight) drops its clock times,
+ * a window within one day names that day once, and an open window reads
+ * "until …" since its start no longer matters. The year shows only when it is
+ * not `now`'s.
+ */
+export function formatWindow(
+  startsAt: number,
+  endsAt: number,
+  timeZone: string,
+  now: number,
+  locale: Locale = getLocale(),
+): string {
+  const start = zonedParts(startsAt, timeZone);
+  const endClock = zonedParts(endsAt, timeZone).clock;
+  const wholeDays = start.clock === "00:00" && (endClock === "00:00" || endClock === "23:59");
+  // A whole-day window ending on a midnight ends, as a reader counts days, the day before.
+  const shownEnd = wholeDays && endClock === "00:00" ? endsAt - MINUTE : endsAt;
+  const end = zonedParts(shownEnd, timeZone);
+  const thisYear = zonedParts(now, timeZone).year;
+  const dated = (ms: number, year: string) => {
+    const day = new Intl.DateTimeFormat(locale, {
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      ...(year === thisYear ? {} : { year: "numeric" }),
+      timeZone,
+    }).format(ms);
+    return wholeDays ? day : `${day}, ${formatTime(ms, timeZone, locale)}`;
+  };
+  const endText = dated(shownEnd, end.year);
+
+  if (now >= startsAt && now < endsAt)
+    return m["mission.windowUntil"]({ end: endText }, { locale });
+  if (start.day !== end.day) {
+    return m["mission.window"]({ start: dated(startsAt, start.year), end: endText }, { locale });
+  }
+  if (wholeDays) return endText;
+  return m["mission.window"](
+    { start: dated(startsAt, start.year), end: formatTime(endsAt, timeZone, locale) },
+    { locale },
+  );
+}
 
 // Each unit applies below the next one's size; a week or more is a date.
 const RELATIVE_UNITS: [unit: Intl.RelativeTimeFormatUnit, size: number, below: number][] = [

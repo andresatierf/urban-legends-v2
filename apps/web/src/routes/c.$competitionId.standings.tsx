@@ -53,7 +53,7 @@ function StandingsBody({
     <>
       <StandingsLead rows={rows} teamId={teamId} />
       {rows.length === 0 ? (
-        <EmptyState title={m["standings.emptyTitle"]()} body={m["standings.emptyBody"]()} />
+        <EmptyState sentence={m["standings.none"]()} />
       ) : (
         <ol className="flex flex-col border-t border-border">
           {rows.map((row, index) => {

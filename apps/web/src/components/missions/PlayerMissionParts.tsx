@@ -1,11 +1,14 @@
-import { m } from "@urban-legends/i18n";
-import { formatInstant } from "~/lib/datetime";
+import { useState } from "react";
+import { formatWindow } from "~/lib/datetime";
 
 // The small pieces the public, manager and MissionClaim pages share. A Team's
 // claim state, a claim's client checks and refusal sentences are the domain's
 // `teamClaimStateText`, `claimIssue` and `claimRefusalText`, which mobile shares.
 
-/** A Mission's window, both ends in the Competition's zone, which the caller names nearby. */
+/**
+ * A Mission's window in the Competition's zone, which the caller names nearby.
+ * `now` stays the moment the window mounted: times do not tick (docs/layouts/web.md section 7).
+ */
 export function MissionWindow({
   startsAt,
   endsAt,
@@ -15,12 +18,6 @@ export function MissionWindow({
   endsAt: number;
   timeZone: string;
 }) {
-  return (
-    <span>
-      {m["mission.window"]({
-        start: formatInstant(startsAt, timeZone),
-        end: formatInstant(endsAt, timeZone),
-      })}
-    </span>
-  );
+  const [now] = useState(Date.now);
+  return <span>{formatWindow(startsAt, endsAt, timeZone, now)}</span>;
 }

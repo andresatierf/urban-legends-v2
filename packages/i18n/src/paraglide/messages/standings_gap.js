@@ -1,4 +1,5 @@
 /* eslint-disable */
+import * as registry from '../registry.js'
 import { getLocale, experimentalStaticLocale } from '../runtime.js';
 
 /** @typedef {import('../runtime.js').LocalizedString} LocalizedString */
@@ -6,17 +7,17 @@ import { getLocale, experimentalStaticLocale } from '../runtime.js';
 /** @typedef {{ gap: NonNullable<unknown>, rank: NonNullable<unknown> }} Standings_GapInputs */
 
 const en_standings_gap = /** @type {(inputs: Standings_GapInputs) => LocalizedString} */ (i) => {
-	return /** @type {LocalizedString} */ (`−${i?.gap} to #${i?.rank}`)
+	const gapText = registry.number("en", i?.gap, {});return /** @type {LocalizedString} */ (`−${gapText} to #${i?.rank}`)
 };
 
 const pt_standings_gap = /** @type {(inputs: Standings_GapInputs) => LocalizedString} */ (i) => {
-	return /** @type {LocalizedString} */ (`−${i?.gap} para o #${i?.rank}`)
+	const gapText = registry.number("pt", i?.gap, {});return /** @type {LocalizedString} */ (`−${gapText} para o #${i?.rank}`)
 };
 
 /**
-* | output |
-* | --- |
-* | "−{gap} to #{rank}" |
+* | gap | output |
+* | --- | --- |
+* | * | "−{gapText} to #{rank}" |
 *
 * @param {Standings_GapInputs} inputs
 * @param {{ locale?: "en" | "pt" }} options

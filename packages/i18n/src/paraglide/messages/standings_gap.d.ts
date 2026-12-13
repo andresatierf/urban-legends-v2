@@ -5,9 +5,9 @@ export type Standings_GapInputs = {
     rank: NonNullable<unknown>;
 };
 /**
-* | output |
-* | --- |
-* | "−{gap} to #{rank}" |
+* | gap | output |
+* | --- | --- |
+* | * | "−{gapText} to #{rank}" |
 *
 * @param {Standings_GapInputs} inputs
 * @param {{ locale?: "en" | "pt" }} options

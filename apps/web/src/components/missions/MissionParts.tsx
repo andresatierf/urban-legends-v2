@@ -23,6 +23,7 @@ export function MissionFacts({ mission, timeZone }: { mission: MissionDraft; tim
   );
 }
 
+// Why nothing here can change: a plain sentence where the actions would be, no box.
 export function MissionReadOnlyNote() {
-  return <p className="rounded-lg bg-muted px-4 py-3 text-body">{m["mission.manage.ended"]()}</p>;
+  return <p className="text-body text-muted-foreground">{m["mission.manage.ended"]()}</p>;
 }

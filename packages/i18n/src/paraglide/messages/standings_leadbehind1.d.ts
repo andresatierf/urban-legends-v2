@@ -7,8 +7,8 @@ export type Standings_Leadbehind1Inputs = {
 /**
 * | countPlural | output |
 * | --- | --- |
-* | "one" | ", {count} point behind {name}" |
-* | "other" | ", {count} points behind {name}" |
+* | "one" | ", {countText} point behind {name}" |
+* | "other" | ", {countText} points behind {name}" |
 *
 * @param {Standings_Leadbehind1Inputs} inputs
 * @param {{ locale?: "en" | "pt" }} options
