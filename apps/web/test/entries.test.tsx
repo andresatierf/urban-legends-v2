@@ -444,7 +444,7 @@ describe("the Entry detail", () => {
     expect(within(header).getByText("Incomplete")).toBeTruthy();
     expect(header.textContent).toContain("Alpha · Mar 12, 2026, 10:00 AM");
     // The one primary action: the viewer's own part.
-    expect(within(header).getByRole("button", { name: "Fulfil" })).toBeTruthy();
+    expect(within(header).getByRole("button", { name: "Confirm my part" })).toBeTruthy();
 
     const sections = main()
       .getAllByRole("heading", { level: 2 })
@@ -456,7 +456,7 @@ describe("the Entry detail", () => {
 
     const [lead, sam] = rosterRows();
     expect(within(lead!).getByText("Alpha Lead")).toBeTruthy();
-    expect(within(lead!).getByText(/^Fulfilled /)).toBeTruthy();
+    expect(within(lead!).getByText(/^Confirmed /)).toBeTruthy();
     expect(within(sam!).getByText("Sam")).toBeTruthy();
     expect(within(sam!).getByText("Waiting for their part")).toBeTruthy();
 
@@ -477,8 +477,8 @@ describe("the Entry detail", () => {
       { as: MEMBER, seed: seedEntries },
     );
     await mainHeading("Regular");
-    fireEvent.click(main().getByRole("button", { name: "Fulfil" }));
-    const dialog = within(await screen.findByRole("dialog", { name: "Fulfil your part" }));
+    fireEvent.click(main().getByRole("button", { name: "Confirm my part" }));
+    const dialog = within(await screen.findByRole("dialog", { name: "Confirm your part" }));
     fireEvent.click(dialog.getByRole("button", { name: "Submit evidence" }));
     expect(await dialog.findByText("Add 1 to 5 images.")).toBeTruthy();
 
@@ -490,7 +490,7 @@ describe("the Entry detail", () => {
     expect(await main().findByText("Pending review")).toBeTruthy();
     const entry = await t.run((ctx) => ctx.db.get("entries", seeded.withSam));
     expect(entry!.status).toBe("pending");
-    expect(main().queryByRole("button", { name: "Fulfil" })).toBeNull();
+    expect(main().queryByRole("button", { name: "Confirm my part" })).toBeNull();
     expect(main().getByRole("button", { name: "Replace evidence" })).toBeTruthy();
   });
 
@@ -513,7 +513,7 @@ describe("the Entry detail", () => {
         evidence.getAllByRole("button", { name: /^Evidence \d from Alpha Lead$/ }),
       ).toHaveLength(2),
     );
-    expect(within(rosterRows()[0]!).getByText(/^Fulfilled /)).toBeTruthy();
+    expect(within(rosterRows()[0]!).getByText(/^Confirmed /)).toBeTruthy();
     // Alpha Lead recorded two Entries with one image each; the solo one's image is replaced by two.
     expect(await evidenceBy(t, seeded.captainId)).toHaveLength(3);
     const entry = await t.run((ctx) => ctx.db.get("entries", seeded.solo));
@@ -535,7 +535,7 @@ describe("the Entry detail", () => {
 
     expect(await mainHeading("Regular")).toBeTruthy();
     expect(await main().findByRole("button", { name: "Evidence 1 from Alpha Lead" })).toBeTruthy();
-    expect(main().queryByRole("button", { name: "Fulfil" })).toBeNull();
+    expect(main().queryByRole("button", { name: "Confirm my part" })).toBeNull();
     expect(main().queryByRole("button", { name: "Replace evidence" })).toBeNull();
   });
 

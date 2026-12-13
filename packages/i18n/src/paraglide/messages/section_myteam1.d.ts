@@ -4,7 +4,7 @@ export type Section_Myteam1Inputs = {};
 /**
 * | output |
 * | --- |
-* | "My Team" |
+* | "My team" |
 *
 * @param {Section_Myteam1Inputs} inputs
 * @param {{ locale?: "en" | "pt" }} options

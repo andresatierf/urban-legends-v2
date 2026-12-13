@@ -6,17 +6,17 @@ import { getLocale, experimentalStaticLocale } from '../runtime.js';
 /** @typedef {{}} Entry_Nothingtofulfil2Inputs */
 
 const en_entry_nothingtofulfil2 = /** @type {(inputs: Entry_Nothingtofulfil2Inputs) => LocalizedString} */ () => {
-	return /** @type {LocalizedString} */ (`There is nothing for you to fulfil on this entry.`)
+	return /** @type {LocalizedString} */ (`There is nothing for you to confirm on this entry.`)
 };
 
 const pt_entry_nothingtofulfil2 = /** @type {(inputs: Entry_Nothingtofulfil2Inputs) => LocalizedString} */ () => {
-	return /** @type {LocalizedString} */ (`Não tens nada para completar neste registo.`)
+	return /** @type {LocalizedString} */ (`Não tens nada para confirmar neste registo.`)
 };
 
 /**
 * | output |
 * | --- |
-* | "There is nothing for you to fulfil on this entry." |
+* | "There is nothing for you to confirm on this entry." |
 *
 * @param {Entry_Nothingtofulfil2Inputs} inputs
 * @param {{ locale?: "en" | "pt" }} options

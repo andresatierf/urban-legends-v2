@@ -113,11 +113,11 @@ describe("the rail's sections", () => {
     expect(within(nav).queryByText("Your team")).toBeNull();
   });
 
-  test("a Player adds Your team, with My Team and Entries", async () => {
+  test("a Player adds Your team, with My team and Entries", async () => {
     const nav = await railAs("user_2026_member");
 
     expect(within(nav).getByText("Your team")).toBeTruthy();
-    expect(within(nav).getByRole("link", { name: "My Team" })).toBeTruthy();
+    expect(within(nav).getByRole("link", { name: "My team" })).toBeTruthy();
     expect(within(nav).getByRole("link", { name: "Entries" })).toBeTruthy();
     expect(within(nav).queryByRole("link", { name: "Review" })).toBeNull();
     expect(within(nav).queryByRole("link", { name: "Manage" })).toBeNull();
@@ -177,7 +177,7 @@ describe("the phone tabs", () => {
   test("a Player gets their own four, then More", async () => {
     const tabs = await tabsAs("user_2026_member");
 
-    expect(linkNames(tabs)).toEqual(["Overview", "Entries", "Missions", "My Team"]);
+    expect(linkNames(tabs)).toEqual(["Overview", "Entries", "Standings", "My team"]);
     expect(within(tabs).getByRole("button", { name: "More" })).toBeTruthy();
   });
 });

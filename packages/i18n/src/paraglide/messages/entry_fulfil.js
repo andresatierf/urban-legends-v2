@@ -6,17 +6,17 @@ import { getLocale, experimentalStaticLocale } from '../runtime.js';
 /** @typedef {{}} Entry_FulfilInputs */
 
 const en_entry_fulfil = /** @type {(inputs: Entry_FulfilInputs) => LocalizedString} */ () => {
-	return /** @type {LocalizedString} */ (`Fulfil`)
+	return /** @type {LocalizedString} */ (`Confirm my part`)
 };
 
 const pt_entry_fulfil = /** @type {(inputs: Entry_FulfilInputs) => LocalizedString} */ () => {
-	return /** @type {LocalizedString} */ (`Completar`)
+	return /** @type {LocalizedString} */ (`Confirmar a minha parte`)
 };
 
 /**
 * | output |
 * | --- |
-* | "Fulfil" |
+* | "Confirm my part" |
 *
 * @param {Entry_FulfilInputs} inputs
 * @param {{ locale?: "en" | "pt" }} options

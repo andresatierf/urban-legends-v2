@@ -151,7 +151,7 @@ export async function recordEntry(player: Page, competitionId: string): Promise<
 /** The Teammate fulfils their Participation in the Entry with their own Evidence. */
 export async function fulfil(teammate: Page, competitionId: string, entryId: string) {
   await teammate.goto(`/c/${competitionId}/entries/${entryId}`);
-  await teammate.getByRole("button", { name: "Fulfil", exact: true }).click();
+  await teammate.getByRole("button", { name: "Confirm my part", exact: true }).click();
   const dialog = teammate.getByRole("dialog");
   await dialog.getByLabel("Your evidence").setInputFiles(image("teammate.png"));
   await dialog.getByRole("button", { name: "Submit evidence" }).click();

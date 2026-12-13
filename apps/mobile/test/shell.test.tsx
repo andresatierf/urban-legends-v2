@@ -92,7 +92,7 @@ test("No competition open links to Profile", async () => {
   await waitFor(() => expect(screen.getPathname()).toBe("/profile"));
 });
 
-const PLAYER_TABS = ["Home", "Entries", "Missions", "My Team", "Standings"];
+const PLAYER_TABS = ["Home", "Entries", "Missions", "My team", "Standings"];
 const SPECTATOR_TABS = ["Home", "Missions", "Teams", "Standings"];
 
 test("a Spectator gets Teams but not Entries or My Team", async () => {

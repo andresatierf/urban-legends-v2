@@ -6,7 +6,7 @@ import { getLocale, experimentalStaticLocale } from '../runtime.js';
 /** @typedef {{}} Shell_Tabmyteam2Inputs */
 
 const en_shell_tabmyteam2 = /** @type {(inputs: Shell_Tabmyteam2Inputs) => LocalizedString} */ () => {
-	return /** @type {LocalizedString} */ (`My Team`)
+	return /** @type {LocalizedString} */ (`My team`)
 };
 
 const pt_shell_tabmyteam2 = /** @type {(inputs: Shell_Tabmyteam2Inputs) => LocalizedString} */ () => {
@@ -16,7 +16,7 @@ const pt_shell_tabmyteam2 = /** @type {(inputs: Shell_Tabmyteam2Inputs) => Local
 /**
 * | output |
 * | --- |
-* | "My Team" |
+* | "My team" |
 *
 * @param {Shell_Tabmyteam2Inputs} inputs
 * @param {{ locale?: "en" | "pt" }} options

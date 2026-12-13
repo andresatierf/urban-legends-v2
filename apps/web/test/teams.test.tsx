@@ -581,7 +581,7 @@ describe("Team page actions", () => {
     expect(await mainHeading("Alpha")).toBeTruthy();
     expect(await main().findByText("1 / 5")).toBeTruthy();
     await waitFor(() => expect(main().queryByRole("button", { name: "Leave team" })).toBeNull());
-    await waitFor(() => expect(screen.queryAllByRole("link", { name: "My Team" })).toHaveLength(0));
+    await waitFor(() => expect(screen.queryAllByRole("link", { name: "My team" })).toHaveLength(0));
     expect(screen.queryAllByRole("link", { name: "Entries" })).toHaveLength(0);
   });
 
@@ -829,7 +829,7 @@ describe("Team page actions", () => {
       const { t, router, seeded } = await openTeam("user_alpha_member", (s) => s.alpha);
       expect(main().getByRole("button", { name: "Leave team" })).toBeTruthy();
       expect(main().getByText(/Below the minimum/)).toBeTruthy();
-      expect(screen.queryAllByRole("link", { name: "My Team" }).length).toBeGreaterThan(0);
+      expect(screen.queryAllByRole("link", { name: "My team" }).length).toBeGreaterThan(0);
 
       await removeSam(t, seeded);
 
@@ -838,7 +838,7 @@ describe("Team page actions", () => {
       expect(await mainHeading("Alpha")).toBeTruthy();
       expect(main().queryByText(/Below the minimum/)).toBeNull();
       await waitFor(() =>
-        expect(screen.queryAllByRole("link", { name: "My Team" })).toHaveLength(0),
+        expect(screen.queryAllByRole("link", { name: "My team" })).toHaveLength(0),
       );
       expect(screen.queryAllByRole("link", { name: "Entries" })).toHaveLength(0);
     });

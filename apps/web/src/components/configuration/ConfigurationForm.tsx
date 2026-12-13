@@ -242,9 +242,6 @@ function TierRows({ value, change, issues, locked }: Editing) {
               )
             }
           >
-            <p className="text-body text-muted-foreground">
-              {m["configuration.tierKey"]({ key: tier.key })}
-            </p>
             <IssueAlert issue={issueAt(issues, `${path}.key`)} />
             <Field
               label={m["configuration.tierLabel"]()}

@@ -184,7 +184,7 @@ test.describe("forms", () => {
 
 // Detail pages (#280): the representative route is the Entry page.
 test.describe("detail", () => {
-  test("the Entry page: skip link, Fulfil's dialog returns focus, back link lands on the h1", async ({
+  test("the Entry page: skip link, Confirm my part's dialog returns focus, back link lands on the h1", async ({
     browser,
   }) => {
     test.setTimeout(240_000);
@@ -196,11 +196,13 @@ test.describe("detail", () => {
     );
     const entryPath = `/c/${competitionId}/entries/${entryId}`;
 
-    // The Teammate still owes their part: Fulfil is the header's one action.
+    // The Teammate still owes their part: Confirm my part is the header's one action.
     await teammate.goto(entryPath);
     await settle(teammate);
     await expectSkipLink(teammate);
-    const fulfil = teammate.locator("main").getByRole("button", { name: "Fulfil", exact: true });
+    const fulfil = teammate
+      .locator("main")
+      .getByRole("button", { name: "Confirm my part", exact: true });
     await fulfil.focus();
     await teammate.keyboard.press("Enter");
     const dialog = teammate.getByRole("dialog");

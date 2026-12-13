@@ -174,7 +174,7 @@ test("tapping a row marks it read and opens its target", async () => {
   expect((await t.run((ctx) => ctx.db.get(row._id)))?.readAt).toBeDefined();
 });
 
-test("a participation request opens Fulfil participation for its Entry", async () => {
+test("a participation request opens Confirm my part for its Entry", async () => {
   let entryId: Id<"entries"> | undefined;
   const { screen } = await renderAt("/inbox", {
     as: "user_2026_member",
