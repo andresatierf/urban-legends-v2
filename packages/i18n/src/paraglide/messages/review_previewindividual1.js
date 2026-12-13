@@ -7,22 +7,24 @@ import { getLocale, experimentalStaticLocale } from '../runtime.js';
 /** @typedef {{ count: NonNullable<unknown>, fulfilled: NonNullable<unknown>, teamSize: NonNullable<unknown> }} Review_Previewindividual1Inputs */
 
 const en_review_previewindividual1 = /** @type {(inputs: Review_Previewindividual1Inputs) => LocalizedString} */ (i) => {const countPlural = registry.plural("en", i?.count, {});
-	if (countPlural === "one") return /** @type {LocalizedString} */ (`Approving awards ${i?.count} point (individual: ${i?.fulfilled} of ${i?.teamSize}).`);
-	if (countPlural === "other") return /** @type {LocalizedString} */ (`Approving awards ${i?.count} points (individual: ${i?.fulfilled} of ${i?.teamSize}).`);
+	const countText = registry.number("en", i?.count, {});
+	if (countPlural === "one") return /** @type {LocalizedString} */ (`Approving awards ${countText} point (individual: ${i?.fulfilled} of ${i?.teamSize}).`);
+	if (countPlural === "other") return /** @type {LocalizedString} */ (`Approving awards ${countText} points (individual: ${i?.fulfilled} of ${i?.teamSize}).`);
 	return /** @type {LocalizedString} */ ("review.previewIndividual");
 };
 
 const pt_review_previewindividual1 = /** @type {(inputs: Review_Previewindividual1Inputs) => LocalizedString} */ (i) => {const countPlural = registry.plural("pt", i?.count, {});
-	if ((i?.count === 1 || i?.count === "1")) return /** @type {LocalizedString} */ (`Aprovar atribui ${i?.count} ponto (individual: ${i?.fulfilled} de ${i?.teamSize}).`);
-	return /** @type {LocalizedString} */ (`Aprovar atribui ${i?.count} pontos (individual: ${i?.fulfilled} de ${i?.teamSize}).`)
+	const countText = registry.number("pt", i?.count, {});
+	if ((i?.count === 1 || i?.count === "1")) return /** @type {LocalizedString} */ (`Aprovar atribui ${countText} ponto (individual: ${i?.fulfilled} de ${i?.teamSize}).`);
+	return /** @type {LocalizedString} */ (`Aprovar atribui ${countText} pontos (individual: ${i?.fulfilled} de ${i?.teamSize}).`)
 	
 };
 
 /**
 * | countPlural | output |
 * | --- | --- |
-* | "one" | "Approving awards {count} point (individual: {fulfilled} of {teamSize})." |
-* | "other" | "Approving awards {count} points (individual: {fulfilled} of {teamSize})." |
+* | "one" | "Approving awards {countText} point (individual: {fulfilled} of {teamSize})." |
+* | "other" | "Approving awards {countText} points (individual: {fulfilled} of {teamSize})." |
 *
 * @param {Review_Previewindividual1Inputs} inputs
 * @param {{ locale?: "en" | "pt" }} options

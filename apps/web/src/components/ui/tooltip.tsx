@@ -11,7 +11,7 @@ function Tooltip({ label, children }: { label: string; children: ReactElement })
       <TooltipPrimitive.Trigger render={children} />
       <TooltipPrimitive.Portal>
         <TooltipPrimitive.Positioner sideOffset={6} className="z-50">
-          <TooltipPrimitive.Popup className="rounded-sm bg-popover px-2 py-1 text-caption text-popover-foreground shadow-elevation transition-opacity duration-(--motion-fast) ease-motion data-ending-style:opacity-0 data-starting-style:opacity-0">
+          <TooltipPrimitive.Popup className="rounded-lg bg-popover px-2 py-1 text-caption text-popover-foreground shadow-elevation transition-opacity duration-(--motion-fast) ease-motion data-ending-style:opacity-0 data-starting-style:opacity-0">
             {label}
           </TooltipPrimitive.Popup>
         </TooltipPrimitive.Positioner>

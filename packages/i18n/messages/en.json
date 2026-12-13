@@ -640,26 +640,38 @@
   ],
   "standings.finalTitle": "Final standings",
   "standings.emptyTitle": "No standings yet",
+  "standings.none": "No standings yet. Teams appear here, ranked by points, once they are created.",
   "standings.emptyBody": "Teams appear here, ranked by points, once they are created.",
   "standings.rank": "#{rank}",
   "standings.points": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countText = count: number"
+      ],
       "selectors": ["countPlural"],
       "match": {
-        "countPlural=one": "{count} point",
-        "countPlural=other": "{count} points"
+        "countPlural=one": "{countText} point",
+        "countPlural=other": "{countText} points"
       }
     }
   ],
-  "standings.gap": "−{gap} to #{rank}",
+  "standings.gap": [
+    {
+      "declarations": ["input gap", "input rank", "local gapText = gap: number"],
+      "selectors": ["gap"],
+      "match": {
+        "gap=*": "−{gapText} to #{rank}"
+      }
+    }
+  ],
   "standings.yourTeam": "Your team",
   "teams.formerMembers": "Former members",
   "teams.teamAwards": "Team awards",
   "teams.ledgerLink": "Points history",
   "review.queueLabel": "Entries to review",
-  "review.emptyTitle": "Nothing to review",
-  "review.emptyBody": "Pending entries from the teams you review show up here, oldest first.",
+  "review.none": "Nothing to review. Pending entries from the teams you review show up here, oldest first.",
   "review.rosterSize": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],
@@ -692,12 +704,13 @@
         "input count",
         "input fulfilled",
         "input teamSize",
-        "local countPlural = count: plural"
+        "local countPlural = count: plural",
+        "local countText = count: number"
       ],
       "selectors": ["countPlural"],
       "match": {
-        "countPlural=one": "Approving awards {count} point (group: {fulfilled} of {teamSize}).",
-        "countPlural=other": "Approving awards {count} points (group: {fulfilled} of {teamSize})."
+        "countPlural=one": "Approving awards {countText} point (group: {fulfilled} of {teamSize}).",
+        "countPlural=other": "Approving awards {countText} points (group: {fulfilled} of {teamSize})."
       }
     }
   ],
@@ -707,12 +720,13 @@
         "input count",
         "input fulfilled",
         "input teamSize",
-        "local countPlural = count: plural"
+        "local countPlural = count: plural",
+        "local countText = count: number"
       ],
       "selectors": ["countPlural"],
       "match": {
-        "countPlural=one": "Approving awards {count} point (individual: {fulfilled} of {teamSize}).",
-        "countPlural=other": "Approving awards {count} points (individual: {fulfilled} of {teamSize})."
+        "countPlural=one": "Approving awards {countText} point (individual: {fulfilled} of {teamSize}).",
+        "countPlural=other": "Approving awards {countText} points (individual: {fulfilled} of {teamSize})."
       }
     }
   ],
@@ -824,6 +838,7 @@
   "ledger.source.adjustment": "Adjustment",
   "ledger.reversed": "Reversed",
   "ledger.emptyTitle": "No points yet",
+  "ledger.none": "No points yet. Points awarded or taken away appear here.",
   "ledger.emptyBody": "Points awarded or taken away appear here.",
   "ledger.signInPrompt": "Sign in to see this team's points history.",
   "ledger.signIn": "Sign in",
@@ -848,19 +863,23 @@
   "ledger.sourceMissions": "Missions",
   "ledger.sourceAdjustments": "Adjustments",
   "ledger.sourceReversals": "Reversals",
-  "ledger.noMatchTitle": "Nothing matches",
   "ledger.noMatchBody": "No Ledger rows match these filters.",
   "mission.points": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countText = count: number"
+      ],
       "selectors": ["countPlural"],
       "match": {
-        "countPlural=one": "{count} point",
-        "countPlural=other": "{count} points"
+        "countPlural=one": "{countText} point",
+        "countPlural=other": "{countText} points"
       }
     }
   ],
   "mission.window": "{start} – {end}",
+  "mission.windowUntil": "until {end}",
   "mission.criterion": "Criterion",
   "mission.completions": "Completions",
   "mission.meta": "{points} · {completed}",
@@ -1017,7 +1036,7 @@
   "missionClaim.nothingToEdit": "There is nothing for you to edit on this claim.",
   "missionClaim.joinTeamFirst": "Join a team to claim missions.",
   "missionClaim.reviewQueue": "Claims to review",
-  "missionClaim.reviewQueueEmpty": "Pending claims from the teams you review show up here, oldest first.",
+  "missionClaim.reviewNone": "Nothing to review. Pending claims from the teams you review show up here, oldest first.",
   "missionClaim.linkedCount": [
     {
       "declarations": ["input count", "local countPlural = count: plural"],
@@ -1032,11 +1051,15 @@
   "missionClaim.approveAgainTitle": "Approve this claim again?",
   "missionClaim.approvePreview": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countText = count: number"
+      ],
       "selectors": ["countPlural"],
       "match": {
-        "countPlural=one": "Approving awards {count} point.",
-        "countPlural=other": "Approving awards {count} points."
+        "countPlural=one": "Approving awards {countText} point.",
+        "countPlural=other": "Approving awards {countText} points."
       }
     }
   ],
@@ -1122,11 +1145,15 @@
   ],
   "standings.leadBehind": [
     {
-      "declarations": ["input count", "local countPlural = count: plural"],
+      "declarations": [
+        "input count",
+        "local countPlural = count: plural",
+        "local countText = count: number"
+      ],
       "selectors": ["countPlural"],
       "match": {
-        "countPlural=one": ", {count} point behind {name}",
-        "countPlural=other": ", {count} points behind {name}"
+        "countPlural=one": ", {countText} point behind {name}",
+        "countPlural=other": ", {countText} points behind {name}"
       }
     }
   ],

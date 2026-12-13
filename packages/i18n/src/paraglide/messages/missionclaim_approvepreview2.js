@@ -7,22 +7,24 @@ import { getLocale, experimentalStaticLocale } from '../runtime.js';
 /** @typedef {{ count: NonNullable<unknown> }} Missionclaim_Approvepreview2Inputs */
 
 const en_missionclaim_approvepreview2 = /** @type {(inputs: Missionclaim_Approvepreview2Inputs) => LocalizedString} */ (i) => {const countPlural = registry.plural("en", i?.count, {});
-	if (countPlural === "one") return /** @type {LocalizedString} */ (`Approving awards ${i?.count} point.`);
-	if (countPlural === "other") return /** @type {LocalizedString} */ (`Approving awards ${i?.count} points.`);
+	const countText = registry.number("en", i?.count, {});
+	if (countPlural === "one") return /** @type {LocalizedString} */ (`Approving awards ${countText} point.`);
+	if (countPlural === "other") return /** @type {LocalizedString} */ (`Approving awards ${countText} points.`);
 	return /** @type {LocalizedString} */ ("missionClaim.approvePreview");
 };
 
 const pt_missionclaim_approvepreview2 = /** @type {(inputs: Missionclaim_Approvepreview2Inputs) => LocalizedString} */ (i) => {const countPlural = registry.plural("pt", i?.count, {});
-	if ((i?.count === 1 || i?.count === "1")) return /** @type {LocalizedString} */ (`Aprovar atribui ${i?.count} ponto.`);
-	return /** @type {LocalizedString} */ (`Aprovar atribui ${i?.count} pontos.`)
+	const countText = registry.number("pt", i?.count, {});
+	if ((i?.count === 1 || i?.count === "1")) return /** @type {LocalizedString} */ (`Aprovar atribui ${countText} ponto.`);
+	return /** @type {LocalizedString} */ (`Aprovar atribui ${countText} pontos.`)
 	
 };
 
 /**
 * | countPlural | output |
 * | --- | --- |
-* | "one" | "Approving awards {count} point." |
-* | "other" | "Approving awards {count} points." |
+* | "one" | "Approving awards {countText} point." |
+* | "other" | "Approving awards {countText} points." |
 *
 * @param {Missionclaim_Approvepreview2Inputs} inputs
 * @param {{ locale?: "en" | "pt" }} options

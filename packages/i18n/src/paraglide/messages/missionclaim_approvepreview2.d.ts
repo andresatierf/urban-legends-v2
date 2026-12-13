@@ -6,8 +6,8 @@ export type Missionclaim_Approvepreview2Inputs = {
 /**
 * | countPlural | output |
 * | --- | --- |
-* | "one" | "Approving awards {count} point." |
-* | "other" | "Approving awards {count} points." |
+* | "one" | "Approving awards {countText} point." |
+* | "other" | "Approving awards {countText} points." |
 *
 * @param {Missionclaim_Approvepreview2Inputs} inputs
 * @param {{ locale?: "en" | "pt" }} options

@@ -7,22 +7,24 @@ import { getLocale, experimentalStaticLocale } from '../runtime.js';
 /** @typedef {{ count: NonNullable<unknown> }} Mission_PointsInputs */
 
 const en_mission_points = /** @type {(inputs: Mission_PointsInputs) => LocalizedString} */ (i) => {const countPlural = registry.plural("en", i?.count, {});
-	if (countPlural === "one") return /** @type {LocalizedString} */ (`${i?.count} point`);
-	if (countPlural === "other") return /** @type {LocalizedString} */ (`${i?.count} points`);
+	const countText = registry.number("en", i?.count, {});
+	if (countPlural === "one") return /** @type {LocalizedString} */ (`${countText} point`);
+	if (countPlural === "other") return /** @type {LocalizedString} */ (`${countText} points`);
 	return /** @type {LocalizedString} */ ("mission.points");
 };
 
 const pt_mission_points = /** @type {(inputs: Mission_PointsInputs) => LocalizedString} */ (i) => {const countPlural = registry.plural("pt", i?.count, {});
-	if ((i?.count === 1 || i?.count === "1")) return /** @type {LocalizedString} */ (`${i?.count} ponto`);
-	return /** @type {LocalizedString} */ (`${i?.count} pontos`)
+	const countText = registry.number("pt", i?.count, {});
+	if ((i?.count === 1 || i?.count === "1")) return /** @type {LocalizedString} */ (`${countText} ponto`);
+	return /** @type {LocalizedString} */ (`${countText} pontos`)
 	
 };
 
 /**
 * | countPlural | output |
 * | --- | --- |
-* | "one" | "{count} point" |
-* | "other" | "{count} points" |
+* | "one" | "{countText} point" |
+* | "other" | "{countText} points" |
 *
 * @param {Mission_PointsInputs} inputs
 * @param {{ locale?: "en" | "pt" }} options

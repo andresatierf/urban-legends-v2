@@ -622,26 +622,34 @@
   ],
   "standings.finalTitle": "Classificação final",
   "standings.emptyTitle": "Ainda sem classificação",
+  "standings.none": "Ainda sem classificação. As equipas aparecem aqui, ordenadas por pontos, assim que forem criadas.",
   "standings.emptyBody": "As equipas aparecem aqui, ordenadas por pontos, assim que forem criadas.",
   "standings.rank": "#{rank}",
   "standings.points": [
     {
-      "declarations": ["input count"],
+      "declarations": ["input count", "local countText = count: number"],
       "selectors": ["count"],
       "match": {
-        "count=1": "{count} ponto",
-        "count=*": "{count} pontos"
+        "count=1": "{countText} ponto",
+        "count=*": "{countText} pontos"
       }
     }
   ],
-  "standings.gap": "−{gap} para o #{rank}",
+  "standings.gap": [
+    {
+      "declarations": ["input gap", "input rank", "local gapText = gap: number"],
+      "selectors": ["gap"],
+      "match": {
+        "gap=*": "−{gapText} para o #{rank}"
+      }
+    }
+  ],
   "standings.yourTeam": "A tua equipa",
   "teams.formerMembers": "Antigos membros",
   "teams.teamAwards": "Prémios da equipa",
   "teams.ledgerLink": "Histórico de pontos",
   "review.queueLabel": "Registos por rever",
-  "review.emptyTitle": "Nada para rever",
-  "review.emptyBody": "Os registos pendentes das equipas que revês aparecem aqui, os mais antigos primeiro.",
+  "review.none": "Nada para rever. Os registos pendentes das equipas que revês aparecem aqui, os mais antigos primeiro.",
   "review.rosterSize": [
     {
       "declarations": ["input count"],
@@ -670,21 +678,31 @@
   "review.approveAgainTitle": "Aprovar este registo novamente?",
   "review.previewGroup": [
     {
-      "declarations": ["input count", "input fulfilled", "input teamSize"],
+      "declarations": [
+        "input count",
+        "input fulfilled",
+        "input teamSize",
+        "local countText = count: number"
+      ],
       "selectors": ["count"],
       "match": {
-        "count=1": "Aprovar atribui {count} ponto (grupo: {fulfilled} de {teamSize}).",
-        "count=*": "Aprovar atribui {count} pontos (grupo: {fulfilled} de {teamSize})."
+        "count=1": "Aprovar atribui {countText} ponto (grupo: {fulfilled} de {teamSize}).",
+        "count=*": "Aprovar atribui {countText} pontos (grupo: {fulfilled} de {teamSize})."
       }
     }
   ],
   "review.previewIndividual": [
     {
-      "declarations": ["input count", "input fulfilled", "input teamSize"],
+      "declarations": [
+        "input count",
+        "input fulfilled",
+        "input teamSize",
+        "local countText = count: number"
+      ],
       "selectors": ["count"],
       "match": {
-        "count=1": "Aprovar atribui {count} ponto (individual: {fulfilled} de {teamSize}).",
-        "count=*": "Aprovar atribui {count} pontos (individual: {fulfilled} de {teamSize})."
+        "count=1": "Aprovar atribui {countText} ponto (individual: {fulfilled} de {teamSize}).",
+        "count=*": "Aprovar atribui {countText} pontos (individual: {fulfilled} de {teamSize})."
       }
     }
   ],
@@ -796,6 +814,7 @@
   "ledger.source.adjustment": "Ajuste",
   "ledger.reversed": "Revertido",
   "ledger.emptyTitle": "Ainda sem pontos",
+  "ledger.none": "Ainda sem pontos. Os pontos atribuídos ou retirados aparecem aqui.",
   "ledger.emptyBody": "Os pontos atribuídos ou retirados aparecem aqui.",
   "ledger.signInPrompt": "Inicia sessão para ver o histórico de pontos desta equipa.",
   "ledger.signIn": "Iniciar sessão",
@@ -820,19 +839,19 @@
   "ledger.sourceMissions": "Missões",
   "ledger.sourceAdjustments": "Ajustes",
   "ledger.sourceReversals": "Reversões",
-  "ledger.noMatchTitle": "Nada corresponde",
   "ledger.noMatchBody": "Nenhuma linha do registo de pontos corresponde a estes filtros.",
   "mission.points": [
     {
-      "declarations": ["input count"],
+      "declarations": ["input count", "local countText = count: number"],
       "selectors": ["count"],
       "match": {
-        "count=1": "{count} ponto",
-        "count=*": "{count} pontos"
+        "count=1": "{countText} ponto",
+        "count=*": "{countText} pontos"
       }
     }
   ],
   "mission.window": "{start} – {end}",
+  "mission.windowUntil": "até {end}",
   "mission.criterion": "Critério",
   "mission.completions": "Conclusões",
   "mission.meta": "{points} · {completed}",
@@ -989,7 +1008,7 @@
   "missionClaim.nothingToEdit": "Não tens nada para editar neste pedido.",
   "missionClaim.joinTeamFirst": "Entra numa equipa para pedir missões.",
   "missionClaim.reviewQueue": "Pedidos por rever",
-  "missionClaim.reviewQueueEmpty": "Os pedidos pendentes das equipas que revês aparecem aqui, os mais antigos primeiro.",
+  "missionClaim.reviewNone": "Nada para rever. Os pedidos pendentes das equipas que revês aparecem aqui, os mais antigos primeiro.",
   "missionClaim.linkedCount": [
     {
       "declarations": ["input count"],
@@ -1004,11 +1023,11 @@
   "missionClaim.approveAgainTitle": "Aprovar este pedido de novo?",
   "missionClaim.approvePreview": [
     {
-      "declarations": ["input count"],
+      "declarations": ["input count", "local countText = count: number"],
       "selectors": ["count"],
       "match": {
-        "count=1": "Aprovar atribui {count} ponto.",
-        "count=*": "Aprovar atribui {count} pontos."
+        "count=1": "Aprovar atribui {countText} ponto.",
+        "count=*": "Aprovar atribui {countText} pontos."
       }
     }
   ],
@@ -1094,11 +1113,11 @@
   ],
   "standings.leadBehind": [
     {
-      "declarations": ["input count"],
+      "declarations": ["input count", "local countText = count: number"],
       "selectors": ["count"],
       "match": {
-        "count=1": ", a {count} ponto de {name}",
-        "count=*": ", a {count} pontos de {name}"
+        "count=1": ", a {countText} ponto de {name}",
+        "count=*": ", a {countText} pontos de {name}"
       }
     }
   ],

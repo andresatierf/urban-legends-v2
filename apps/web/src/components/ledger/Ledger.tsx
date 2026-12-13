@@ -137,18 +137,12 @@ export function LedgerList<Row extends LedgerRowView>({
   renderRow: (row: Row) => ReactNode;
   headingLevel?: 2 | 3;
   /** The empty state's sentence in place of the default one, e.g. under filters. */
-  empty?: { title: string; body: string };
+  empty?: string;
 }) {
   const { competition } = useCompetitionScope();
   // Today stays the day the page opened on, as render must stay pure.
   const [now] = useState(Date.now);
-  if (page.rows.length === 0)
-    return (
-      <EmptyState
-        title={empty?.title ?? m["ledger.emptyTitle"]()}
-        body={empty?.body ?? m["ledger.emptyBody"]()}
-      />
-    );
+  if (page.rows.length === 0) return <EmptyState sentence={empty ?? m["ledger.none"]()} />;
   return (
     <ShowMore shown={page.rows.length} hasMore={page.hasMore} onShowMore={onShowMore}>
       <div className="flex flex-col gap-8">

@@ -8,8 +8,8 @@ export type Review_Previewgroup1Inputs = {
 /**
 * | countPlural | output |
 * | --- | --- |
-* | "one" | "Approving awards {count} point (group: {fulfilled} of {teamSize})." |
-* | "other" | "Approving awards {count} points (group: {fulfilled} of {teamSize})." |
+* | "one" | "Approving awards {countText} point (group: {fulfilled} of {teamSize})." |
+* | "other" | "Approving awards {countText} points (group: {fulfilled} of {teamSize})." |
 *
 * @param {Review_Previewgroup1Inputs} inputs
 * @param {{ locale?: "en" | "pt" }} options

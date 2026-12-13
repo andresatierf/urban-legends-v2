@@ -188,7 +188,7 @@ describe("the review queue", () => {
       seed: seedWorld,
     });
 
-    expect(await (await mainSoon()).findByText("Nothing to review")).toBeTruthy();
+    expect(await (await mainSoon()).findByText(/^Nothing to review\./)).toBeTruthy();
   });
 
   test("Show more raises the limit", async () => {

@@ -1,5 +1,5 @@
-import { expect, test } from "bun:test";
-import { formatInstant, formatRelative, wallTime, zonedInstant } from "./datetime";
+import { describe, expect, test } from "bun:test";
+import { formatInstant, formatRelative, formatWindow, wallTime, zonedInstant } from "./datetime";
 
 const SEPT_1_UTC = Date.UTC(2026, 8, 1);
 
@@ -76,4 +76,50 @@ test("the date falls on the viewer's calendar day", () => {
 
   expect(formatRelative(nearMidnightUtc, later, "Pacific/Auckland", "en")).toBe("Sep 2, 2026");
   expect(formatRelative(nearMidnightUtc, later, "America/Los_Angeles", "en")).toBe("Sep 1, 2026");
+});
+
+describe("a Mission's window", () => {
+  const zone = "Europe/Lisbon";
+  const at = (wall: string) => zonedInstant(wall, zone);
+  const before = at("2026-12-01T12:00");
+
+  test("whole days drop their clock times", () => {
+    expect(formatWindow(at("2026-12-12T00:00"), at("2026-12-13T23:59"), zone, before, "en")).toBe(
+      "Sat, Dec 12 – Sun, Dec 13",
+    );
+  });
+
+  test("a window ending at midnight ends the day before", () => {
+    expect(formatWindow(at("2026-12-12T00:00"), at("2026-12-14T00:00"), zone, before, "en")).toBe(
+      "Sat, Dec 12 – Sun, Dec 13",
+    );
+  });
+
+  test("one whole day is named once", () => {
+    expect(formatWindow(at("2026-12-13T00:00"), at("2026-12-13T23:59"), zone, before, "en")).toBe(
+      "Sun, Dec 13",
+    );
+  });
+
+  test("a window within one day names the day once", () => {
+    expect(formatWindow(at("2026-12-13T09:00"), at("2026-12-13T17:30"), zone, before, "pt")).toBe(
+      "dom., 13 de dez., 09:00 – 17:30",
+    );
+  });
+
+  test("an open window reads until its end", () => {
+    const now = at("2026-12-13T10:00");
+    expect(formatWindow(at("2026-12-13T00:00"), at("2026-12-13T23:59"), zone, now, "en")).toBe(
+      "until Sun, Dec 13",
+    );
+    expect(formatWindow(at("2026-12-01T09:00"), at("2026-12-14T18:00"), zone, now, "pt")).toBe(
+      "até seg., 14 de dez., 18:00",
+    );
+  });
+
+  test("the year shows only when it is not this year's", () => {
+    expect(formatWindow(at("2025-12-31T00:00"), at("2026-01-01T23:59"), zone, before, "en")).toBe(
+      "Wed, Dec 31, 2025 – Thu, Jan 1",
+    );
+  });
 });

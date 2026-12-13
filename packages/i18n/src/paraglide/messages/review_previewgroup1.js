@@ -7,22 +7,24 @@ import { getLocale, experimentalStaticLocale } from '../runtime.js';
 /** @typedef {{ count: NonNullable<unknown>, fulfilled: NonNullable<unknown>, teamSize: NonNullable<unknown> }} Review_Previewgroup1Inputs */
 
 const en_review_previewgroup1 = /** @type {(inputs: Review_Previewgroup1Inputs) => LocalizedString} */ (i) => {const countPlural = registry.plural("en", i?.count, {});
-	if (countPlural === "one") return /** @type {LocalizedString} */ (`Approving awards ${i?.count} point (group: ${i?.fulfilled} of ${i?.teamSize}).`);
-	if (countPlural === "other") return /** @type {LocalizedString} */ (`Approving awards ${i?.count} points (group: ${i?.fulfilled} of ${i?.teamSize}).`);
+	const countText = registry.number("en", i?.count, {});
+	if (countPlural === "one") return /** @type {LocalizedString} */ (`Approving awards ${countText} point (group: ${i?.fulfilled} of ${i?.teamSize}).`);
+	if (countPlural === "other") return /** @type {LocalizedString} */ (`Approving awards ${countText} points (group: ${i?.fulfilled} of ${i?.teamSize}).`);
 	return /** @type {LocalizedString} */ ("review.previewGroup");
 };
 
 const pt_review_previewgroup1 = /** @type {(inputs: Review_Previewgroup1Inputs) => LocalizedString} */ (i) => {const countPlural = registry.plural("pt", i?.count, {});
-	if ((i?.count === 1 || i?.count === "1")) return /** @type {LocalizedString} */ (`Aprovar atribui ${i?.count} ponto (grupo: ${i?.fulfilled} de ${i?.teamSize}).`);
-	return /** @type {LocalizedString} */ (`Aprovar atribui ${i?.count} pontos (grupo: ${i?.fulfilled} de ${i?.teamSize}).`)
+	const countText = registry.number("pt", i?.count, {});
+	if ((i?.count === 1 || i?.count === "1")) return /** @type {LocalizedString} */ (`Aprovar atribui ${countText} ponto (grupo: ${i?.fulfilled} de ${i?.teamSize}).`);
+	return /** @type {LocalizedString} */ (`Aprovar atribui ${countText} pontos (grupo: ${i?.fulfilled} de ${i?.teamSize}).`)
 	
 };
 
 /**
 * | countPlural | output |
 * | --- | --- |
-* | "one" | "Approving awards {count} point (group: {fulfilled} of {teamSize})." |
-* | "other" | "Approving awards {count} points (group: {fulfilled} of {teamSize})." |
+* | "one" | "Approving awards {countText} point (group: {fulfilled} of {teamSize})." |
+* | "other" | "Approving awards {countText} points (group: {fulfilled} of {teamSize})." |
 *
 * @param {Review_Previewgroup1Inputs} inputs
 * @param {{ locale?: "en" | "pt" }} options

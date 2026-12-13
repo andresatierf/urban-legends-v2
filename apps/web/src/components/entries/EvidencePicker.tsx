@@ -7,6 +7,7 @@ import { m } from "@urban-legends/i18n";
 import { X } from "lucide-react";
 import { useCallback, useState } from "react";
 import { Field, useFieldControl } from "~/components/ui/field";
+import { IconButton } from "~/components/ui/icon-button";
 import { InlineAlert } from "~/components/ui/inline-alert";
 
 /** A picked image, keyed so the same file picked twice stays two thumbnails. */
@@ -53,16 +54,14 @@ export function EvidencePicker({
       {value.length > 0 && (
         <ul className="flex flex-wrap gap-2">
           {value.map(({ key, file }) => (
-            <li key={key} className="relative">
+            <li key={key} className="flex items-start gap-1">
               <Thumbnail file={file} />
-              <button
-                type="button"
-                aria-label={m["entry.removeImage"]({ name: file.name })}
+              <IconButton
+                size="icon-sm"
+                label={m["entry.removeImage"]({ name: file.name })}
+                icon={<X aria-hidden="true" />}
                 onClick={() => onChange((current) => current.filter((image) => image.key !== key))}
-                className="absolute -top-2 -right-2 inline-flex size-5 items-center justify-center rounded-full bg-foreground text-background"
-              >
-                <X className="size-3" aria-hidden="true" />
-              </button>
+              />
             </li>
           ))}
         </ul>

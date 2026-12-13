@@ -8,7 +8,7 @@ import { refusalMessage } from "~/lib/refusal";
 
 // The shared states a page's main column shows in place of its content.
 
-const heading = "text-heading font-semibold tracking-tight";
+const heading = "text-heading font-semibold";
 
 function Centred({ children, role }: { children: ReactNode; role?: "status" | "alert" }) {
   return (
@@ -27,27 +27,15 @@ export function LoadingView() {
 }
 
 /**
- * docs/design/components.md#patterns: an empty list. The spec's form is one
- * `sentence` and at most one action, under the list's h1 or filters; the older
- * `title` and `body` form is centred and goes as its screens are rebuilt.
+ * docs/design/components.md#patterns: an empty list, or content withheld, as
+ * one `sentence` and at most one action, inline where the content would be.
  */
-export function EmptyState(
-  props: { action?: ReactNode } & ({ sentence: string } | { title: string; body: string }),
-) {
-  if ("sentence" in props) {
-    return (
-      <div className="flex flex-col items-start gap-3">
-        <p className="text-body text-muted-foreground">{props.sentence}</p>
-        {props.action}
-      </div>
-    );
-  }
+export function EmptyState({ sentence, action }: { sentence: string; action?: ReactNode }) {
   return (
-    <Centred>
-      <h2 className="text-title font-semibold">{props.title}</h2>
-      <p className="text-muted-foreground">{props.body}</p>
-      {props.action}
-    </Centred>
+    <div className="flex flex-col items-start gap-3">
+      <p className="text-body text-muted-foreground">{sentence}</p>
+      {action}
+    </div>
   );
 }
 
