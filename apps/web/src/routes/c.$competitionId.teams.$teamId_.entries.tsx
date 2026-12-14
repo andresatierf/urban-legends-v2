@@ -15,6 +15,7 @@ import { TextLink } from "~/components/ui/text-link";
 import { UserIdentity } from "~/components/UserIdentity";
 import { useCompetitionScope } from "~/lib/competitionScope";
 import { formatInstant } from "~/lib/datetime";
+import { entryTitle } from "~/lib/points";
 import { useHeldPage } from "~/lib/heldPage";
 import { refusalCode } from "~/lib/refusal";
 import { useSession } from "~/lib/session";
@@ -87,7 +88,9 @@ function TeamLedger({ teamId, timeZone }: { teamId: Id<"teams">; timeZone: strin
     <LedgerList
       page={page}
       onShowMore={() => setLimit((current) => current + LEDGER_PAGE)}
-      renderRow={(row) => <LedgerRow key={row.ledgerId} row={row} timeZone={timeZone} />}
+      renderRow={(row, dated) => (
+        <LedgerRow key={row.ledgerId} row={row} dated={dated} timeZone={timeZone} />
+      )}
     />
   );
 }
@@ -117,7 +120,7 @@ function ApprovedEntries({ teamId, timeZone }: { teamId: Id<"teams">; timeZone: 
   );
 }
 
-// The Tier label links to the Entry's detail, which sends a signed-out visitor to sign in.
+// Its face ("+20 · Urban Sports") links to the Entry's detail, which sends a signed-out visitor to sign in.
 function ApprovedEntry({ row, timeZone }: { row: ApprovedRow; timeZone: string }) {
   const { competitionId } = Route.useParams();
   return (
@@ -128,7 +131,7 @@ function ApprovedEntry({ row, timeZone }: { row: ApprovedRow; timeZone: string }
           params={{ competitionId, entryId: row.entryId }}
           className={rowTitleLink}
         >
-          {row.tierLabel}
+          {entryTitle(row)}
         </Link>
       }
       meta={
@@ -136,7 +139,6 @@ function ApprovedEntry({ row, timeZone }: { row: ApprovedRow; timeZone: string }
           <time dateTime={new Date(row.occurredAt).toISOString()}>
             {formatInstant(row.occurredAt, timeZone)}
           </time>
-          <span className="tabular-nums">{m["standings.points"]({ count: row.points })}</span>
           {row.roster.map((member) => (
             <UserIdentity key={member.userId} user={member.user} />
           ))}

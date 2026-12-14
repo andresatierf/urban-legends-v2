@@ -20,7 +20,7 @@ import {
 } from "./_generated/server";
 import { type LoadedGrants, loadGrants } from "./authority";
 import { callerTeam, consumeUploads, purgePendingUploads } from "./evidence";
-import { awardEntry, reverseSource, validatedReason } from "./ledger";
+import { awardEntry, ledgerRowView, reverseSource, validatedReason } from "./ledger";
 import { notify } from "./notifications";
 import { clampLimit, takePage } from "./paging";
 import { refuse } from "./refusals";
@@ -866,6 +866,12 @@ export const get = query({
           }),
         })),
       ),
+      // Newest first: the points it earned and any Reversals of them, each linkable in the Ledger.
+      ledger: await Promise.all(
+        (await entryLedger(ctx.db, entryId))
+          .sort((a, b) => b._creationTime - a._creationTime)
+          .map((row) => ledgerRowView(ctx, row)),
+      ),
       ...entryAbilities(competition, caller, review),
       ...(review && {
         preview: {
@@ -908,6 +914,21 @@ function entryAbilities(competition: Doc<"competitions">, caller: Caller, review
 }
 
 export const ENTRY_LIST_MAX = 100;
+
+// An Entry's Ledger rows, its awards and any Reversals of them.
+function entryLedger(db: DatabaseReader, entryId: Id<"entries">) {
+  return db
+    .query("ledger")
+    .withIndex("by_entry", (q) => q.eq("source.entryId", entryId))
+    .collect();
+}
+
+// What an approved Entry earned now, net of Reversals; nothing for any other status.
+async function earnedPoints(db: DatabaseReader, entry: Doc<"entries">) {
+  if (entry.status !== "approved") return {};
+  const rows = await entryLedger(db, entry._id);
+  return { points: rows.reduce((sum, row) => sum + row.amount, 0) };
+}
 
 // A Team's Entries, newest `occurredAt` first.
 export function teamEntriesNewestFirst(db: DatabaseReader, teamId: Id<"teams">) {
@@ -971,6 +992,7 @@ export const listForTeam = query({
           tierLabel: tierLabel(competition, entry.tier),
           occurredAt: entry.occurredAt,
           status: entry.status,
+          ...(await earnedPoints(ctx.db, entry)),
           ...(entry.rejectionReason !== undefined && { rejectionReason: entry.rejectionReason }),
           roster: await rosterView(ctx.db, participations),
         })),
@@ -1148,10 +1170,7 @@ export const listApproved = query({
     return {
       rows: await Promise.all(
         page.map(async (entry) => {
-          const ledger = await ctx.db
-            .query("ledger")
-            .withIndex("by_entry", (q) => q.eq("source.entryId", entry._id))
-            .collect();
+          const ledger = await entryLedger(ctx.db, entry._id);
           return {
             entryId: entry._id,
             tier: entry.tier,

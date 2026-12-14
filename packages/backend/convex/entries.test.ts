@@ -2169,6 +2169,40 @@ describe("entries.listApproved", () => {
 });
 
 describe("Ledger rows of an Entry", () => {
+  test("Entry detail lists them newest first, each reversed one naming its Reversal, and a listed approved Entry carries its net points", async () => {
+    const t = testConvex(modules);
+    const { entryId, competitionId } = await seedPending(t);
+    const detail = () => as(t, "user_ana").query(api.entries.get, { entryId });
+    const listed = async () =>
+      (
+        await as(t, "user_ana").query(api.entries.listForTeam, {
+          competitionId,
+          filter: "all",
+          limit: 5,
+        })
+      ).rows[0]!;
+
+    expect((await detail()).ledger).toEqual([]);
+    expect(await listed()).not.toHaveProperty("points");
+
+    await approve(t, "user_reviewer", entryId, "pending");
+    const awards = (await detail()).ledger;
+    expect(awards).toHaveLength(2);
+    const earned = awards.reduce((sum, row) => sum + row.amount, 0);
+    expect((await listed()).points).toBe(earned);
+
+    await reject(t, "user_reviewer", entryId, "approved");
+    const rows = (await detail()).ledger;
+    expect(rows.map((row) => row.reversal)).toEqual([true, true, false, false]);
+    for (const award of rows.filter((row) => !row.reversal)) {
+      expect(rows.map((row) => row.ledgerId)).toContain(award.reversedBy);
+    }
+    expect(await listed()).not.toHaveProperty("points");
+
+    await approve(t, "user_reviewer", entryId, "rejected");
+    expect((await listed()).points).toBe(earned);
+  });
+
   test("carry the Entry's current Tier label and link to the Entry", async () => {
     const t = testConvex(modules);
     const { entryId, teamId, competitionId } = await seedPending(t);

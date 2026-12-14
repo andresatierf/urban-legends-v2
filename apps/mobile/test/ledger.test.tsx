@@ -80,7 +80,7 @@ const labelsOf = (rows: Awaited<ReturnType<typeof ledgerRows>>) =>
   rows.map((row) => (row.props.accessibilityLabel ?? row.props["aria-label"]) as string);
 // A count, not the rows: a failing poll would otherwise pretty-print the whole tree, for seconds.
 const rowCount = (screen: Screen) => screen.queryAllByLabelText(ROW).length;
-// Rows show the time only; their day is the heading above them.
+// Rows show the time only when they happened on the day they were posted, the heading above them.
 const WHEN = "\\d{1,2}:\\d{2}\\s[AP]M";
 
 test("My Team lists its Ledger newest first: a Reversal, a User's penalty, and the reversed original", async () => {
@@ -109,13 +109,14 @@ test("My Team lists its Ledger newest first: a Reversal, a User's penalty, and t
   expect(original!.getByText("Reversed").props.className).toContain("text-muted-foreground");
 });
 
-test("rows sit under day headings, newest first, each with a muted net for the day", async () => {
+test("rows sit under the day they were posted, each with a muted net, a row that happened on another day showing its date", async () => {
   const { screen } = await renderAt("/team", {
     as: "user_sam",
     seed: async (t) => {
       const { alpha } = await seedAlpha(t);
-      // An older day first (rows list in the order they were written), then two today.
-      // Noon UTC is the same calendar day in the Competition's zone, whichever it is.
+      // Posted first but recorded as happening on an older day, then two more today: one
+      // posted day, never the older day brought back. Noon UTC is the same calendar day in
+      // the Competition's zone, whichever it is.
       const old = await seedAdjustment(t, alpha, -3);
       await t.run((ctx) => ctx.db.patch(old._id, { occurredAt: Date.UTC(2025, 0, 6, 12) }));
       await seedAdjustment(t, alpha, 20);
@@ -130,16 +131,16 @@ test("rows sit under day headings, newest first, each with a muted net for the d
     .map((heading) => heading.props.children as string);
   expect(headings.slice(headings.indexOf("Points history"))).toEqual([
     "Points history",
-    "Today",
-    "Mon, Jan 6, 2025",
+    "Posted today",
   ]);
-  const net = screen.getByText("Net +15");
+  const net = screen.getByText("Net +12");
   expect(net.props.className).toContain("text-muted-foreground");
   expect(net.props.className).toContain("tabular-nums");
-  expect(screen.getByText("Net -3")).toBeTruthy();
-  // The older row reads its time alone, not its date.
+  // The row that happened on another day reads its date as well as its time.
   const [, , older] = labelsOf(screen.getAllByLabelText(ROW));
-  expect(older).toMatch(new RegExp(`^-3, Team, Adjustment, ${WHEN}, Seeded adjustment\\.$`));
+  expect(older).toMatch(
+    new RegExp(`^-3, Team, Adjustment, Jan 6, 2025,? (at )?${WHEN}, Seeded adjustment\\.$`),
+  );
 });
 
 test("the signed points use tabular figures", async () => {

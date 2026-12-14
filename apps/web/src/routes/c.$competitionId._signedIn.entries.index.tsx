@@ -14,6 +14,7 @@ import { Badge } from "~/components/ui/badge";
 import { buttonVariants } from "~/components/ui/button";
 import { useCompetitionScope } from "~/lib/competitionScope";
 import { formatInstant } from "~/lib/datetime";
+import { entryTitle } from "~/lib/points";
 import { useHeldPage } from "~/lib/heldPage";
 import { useSession } from "~/lib/session";
 import { statusBadge } from "~/lib/statusBadge";
@@ -141,7 +142,7 @@ function EntryRows({ rows, needsYou = false }: { rows: Row[]; needsYou?: boolean
   );
 }
 
-// One Entry: its Tier, when, and how many of its roster have confirmed while
+// One Entry: its face (points once approved, and Tier), when, and how many of its roster have confirmed while
 // it is open; once Done, its status Badge and any rejection reason.
 function EntryRow({ row, timeZone, needsYou }: { row: Row; timeZone: string; needsYou: boolean }) {
   const { competitionId } = Route.useParams();
@@ -156,7 +157,7 @@ function EntryRow({ row, timeZone, needsYou }: { row: Row; timeZone: string; nee
     <ListRow
       title={
         <Link {...detail} className={rowTitleLink}>
-          {row.tierLabel}
+          {entryTitle(row)}
         </Link>
       }
       status={done && <Badge {...statusBadge("entry", row.status)} />}

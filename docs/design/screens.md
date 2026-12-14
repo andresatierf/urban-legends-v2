@@ -37,6 +37,9 @@ Team, Entry, Mission, MissionClaim.
 - **Anatomy**: a back TextLink to the parent list; the PageHeader (`h1`, status Badge, a meta line "Team · when", the one `default` action, e.g. "Confirm my part"); then headed sections in order **Details**, **Roster**, **Evidence**, **History**. Details is a Facts list, two columns from `sm`. History is plain time-and-text rows.
 - **Evidence has its own section.** Roster rows show only the person and their confirmation ("Confirmed today, 08:02" / "Waiting for their part", muted text). All Evidence sits in one grid of EvidenceThumbnails, each captioned with its owner. A MissionClaim's own Evidence goes in the same section.
 - **Mobile**: the same order, with the one primary action in a **pinned footer** above the safe area. The scroll view pads its bottom by the footer's height; the footer's label wraps at large font scales and is not scale-capped; it comes after the content in focus order.
+- **Entry**: the PageHeader title is the Entry's face (below). Once it has Ledger rows, a **Points** section after Evidence leads with the net ("Net +20") and lists them as LedgerRows, newest first with their dates, each member's share and any Reversal marked VOID, then a TextLink to the Team's points history. Traceability runs both ways: Ledger → Entry, Entry → Ledger.
+- **Team**: the Details Facts show the total and, under it in muted caption and `tabular-nums`, the sum that makes it: "{members} from members + {awards} in Team awards = {total}". Members' points include former members'.
+- **Entry face**: an Entry's title, in its rows and its PageHeader, is "{points} · {Tier}" ("+20 · Urban Sports") once approved, its net points after any Reversals; the Tier alone before then.
 - An Entry the viewer still owes a part on is always `incomplete` (warning); it becomes `pending` only once every Participation is fulfilled. Detail pages and lists are built around that.
 
 ## Forms: sections with side labels; short forms in a dialog
@@ -64,8 +67,9 @@ Entries and MissionClaims share the anatomy.
 
 - PageHeader "Ledger" with "Post adjustment" (`default`, opens the dialog).
 - Team and Source filter Selects; Source is all, Entries, Missions, Adjustments or Reversals.
-- LedgerRows under **day headings** ("Today", "Yesterday", "Mon 14 Apr"), newest first, each heading with a muted "Net ±N" for the day. Rows show the time only. Then ShowMore.
-- **Reversals**: a Reversal row reads "Reversal of {source}" and has no Reverse action. The row it undid shows "Reversed" as muted text, linking to its Reversal. A negative Adjustment can still be reversed.
+- LedgerRows newest posted first, under the **day they were posted** ("Posted today", "Posted yesterday", "Posted Mon 14 Apr"), each heading with a muted "Net ±N" for the day. Rows are read in the order they were written, so **a date heading never repeats** and pagination is unchanged. A row shows the time it happened; one that happened on another day than it was posted (an Entry approved late, a Reversal, which keeps its original's time) shows its date too. Then ShowMore.
+- **Day headings are a step below the section `h2`**: `--type-lead` (16px) semibold, whether the day is an `h3` under a section (the Team's points history) or the page's `h2` (Ledger).
+- **Reversals**: a Reversal row reads "Reversal of {source}" beside the **VOID** mark and has no Reverse action. The row it undid carries the same VOID mark, linking to its Reversal, with its amount struck through. See [LedgerRow](components.md#domain-components). A negative Adjustment can still be reversed.
 
 ## Shell
 

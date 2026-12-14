@@ -135,7 +135,7 @@ async function seedApproved(t: TestBackend) {
 
 const main = () => within(screen.getByRole("main"));
 const mainSoon = async () => within(await screen.findByRole("main"));
-async function mainHeading(name: string) {
+async function mainHeading(name: string | RegExp) {
   await screen.findByRole("heading", { level: 1, name });
   return main().getByRole("heading", { level: 1, name });
 }
@@ -549,11 +549,51 @@ describe("the Entry detail", () => {
       },
     );
 
-    const heading = await mainHeading("Regular");
+    // Its face: the points it earned, then its Tier.
+    const heading = await mainHeading(/^\+\d+ · Regular$/);
     expect(within(heading.closest("header")!).getByText("Approved")).toBeTruthy();
     expect(main().getByText("Sunrise 5k along the river.")).toBeTruthy();
     expect(rosterRows().length).toBeGreaterThan(0);
     expect(main().queryByRole("button", { name: /^Evidence / })).toBeNull();
+  });
+
+  test("an approved Entry links to the Ledger rows it produced, and a rejected one shows them VOID", async () => {
+    const { t, seeded } = await renderAt(
+      ({ c2026, approved }: World & { approved: Id<"entries"> }) =>
+        `/c/${c2026}/entries/${approved}`,
+      {
+        // A Reviewer, who still reads it once rejected.
+        as: "user_reviewer",
+        seed: async (t) => {
+          const seeded = await seedApproved(t);
+          await seedReviewer(t, seeded.c2026);
+          return seeded;
+        },
+      },
+    );
+
+    const heading = await mainHeading(/^\+\d+ · Regular$/);
+    const earned = heading.textContent!.split(" · ")[0]!;
+    const points = within(main().getByRole("region", { name: "Points" }));
+    expect(points.getByText(`Net ${earned}`)).toBeTruthy();
+    const rows = within(points.getByRole("list", { name: "Points" })).getAllByRole("listitem");
+    expect(rows.length).toBeGreaterThan(0);
+    expect(points.queryByText("VOID")).toBeNull();
+    expect(
+      points.getByRole("link", { name: /^See it in .+'s points history$/ }).getAttribute("href"),
+    ).toMatch(new RegExp(`/teams/${seeded.team2026}/entries#team-ledger$`));
+
+    await t.withIdentity({ subject: "user_reviewer" }).mutation(api.entries.reject, {
+      entryId: seeded.approved,
+      from: "approved",
+      reason: "Wrong day",
+    });
+
+    await mainHeading("Regular");
+    await waitFor(() => expect(points.getByText("Net 0")).toBeTruthy());
+    const marks = points.getAllByText("VOID");
+    expect(marks).toHaveLength(rows.length * 2);
+    expect(points.getAllByText(/^Reversal of Regular$/)).toHaveLength(rows.length);
   });
 
   test("a stranger on an open Entry gets not-found", async () => {

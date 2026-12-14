@@ -31,6 +31,8 @@ import { Button } from "~/components/ui/button";
 import { UserIdentity, userName } from "~/components/UserIdentity";
 import { useCompetitionScope } from "~/lib/competitionScope";
 import { formatInstant } from "~/lib/datetime";
+import { entryTitle, signedAmount } from "~/lib/points";
+import { LedgerRow } from "~/components/ledger/Ledger";
 import { entryRefusalText, refusalCode } from "@urban-legends/domain";
 import { useSession } from "~/lib/session";
 import { useUploadImage } from "~/lib/uploadImage";
@@ -87,6 +89,7 @@ function EntryPage() {
       <EntryDetails entry={entry} />
       <EntryRoster entry={entry} viewerId={viewerId} />
       <EntryEvidence entry={entry} onView={setViewing} />
+      <EntryPoints entry={entry} />
 
       <Section title={m["detail.history"]()}>
         <History rows={historyOf(entry)} timeZone={entry.timezone} />
@@ -103,11 +106,11 @@ function EntryPage() {
   );
 }
 
-// The PageHeader: Tier, status, "Team · when", and the viewer's own part as
+// The PageHeader: its face (points once approved, and Tier), status, "Team · when", and the viewer's own part as
 // its one action.
 function entryHeader(entry: Entry, own: Participation | undefined, onFulfil: () => void) {
   return {
-    title: entry.tierLabel,
+    title: entryTitle({ tierLabel: entry.tierLabel, points: earned(entry) }),
     badge: entry.status !== "deleted" && <Badge {...statusBadge("entry", entry.status)} />,
     meta: (
       <>
@@ -123,6 +126,37 @@ function entryHeader(entry: Entry, own: Participation | undefined, onFulfil: () 
       </Button>
     ),
   };
+}
+
+// What an approved Entry earned now, net of any Reversals; nothing before it is approved.
+function earned(entry: Entry): number | undefined {
+  if (entry.status !== "approved") return undefined;
+  return entry.ledger.reduce((sum, row) => sum + row.amount, 0);
+}
+
+// The Ledger rows the Entry produced, newest first: each member's share and any Reversal,
+// marked VOID, so its points trace back to the Ledger. Then the way to the Team's history.
+function EntryPoints({ entry }: { entry: Entry }) {
+  const { competition } = useCompetitionScope();
+  if (entry.ledger.length === 0) return null;
+  const net = entry.ledger.reduce((sum, row) => sum + row.amount, 0);
+  return (
+    <Section title={m["detail.points"]()} lead={m["ledger.dayNet"]({ amount: signedAmount(net) })}>
+      <RowList label={m["detail.points"]()}>
+        {entry.ledger.map((row) => (
+          <LedgerRow key={row.ledgerId} row={row} dated timeZone={entry.timezone} />
+        ))}
+      </RowList>
+      <TextLink
+        to="/c/$competitionId/teams/$teamId/entries"
+        params={{ competitionId: competition._id, teamId: entry.teamId }}
+        hash="team-ledger"
+        className="self-start"
+      >
+        {m["entry.ledgerLink"]({ team: entry.teamName })}
+      </TextLink>
+    </Section>
+  );
 }
 
 function EntryDetails({ entry }: { entry: Entry }) {

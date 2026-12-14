@@ -69,11 +69,12 @@ function LedgerRows({ page, rows }: { page: Page | undefined; rows: ShownRows })
         <View key={day.key} className="gap-2">
           <DayHeading heading={day.heading} net={day.net} />
           <View role="list" className="border-t border-border">
-            {day.rows.map(({ row, index }) => (
+            {day.rows.map(({ row, index, dated }) => (
               <LedgerRow
                 key={row.ledgerId}
                 ref={rows.rowRef(index)}
                 row={row}
+                dated={dated}
                 timezone={competition.timezone}
               />
             ))}
@@ -84,7 +85,7 @@ function LedgerRows({ page, rows }: { page: Page | undefined; rows: ShownRows })
   );
 }
 
-// "Today", "Yesterday" or the date, with the day's net points muted beside it.
+// "Posted today", "Posted yesterday" or "Posted {date}", with the day's net points muted beside it.
 function DayHeading({ heading, net }: { heading: string; net: number }) {
   return (
     <View className="flex-row items-baseline justify-between gap-4">
