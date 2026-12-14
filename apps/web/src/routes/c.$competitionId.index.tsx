@@ -6,6 +6,7 @@ import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
 import { type ReactNode, useId } from "react";
 import { PageHeader } from "~/components/PageHeader";
+import { PointsOverTime } from "~/components/standings/PointsOverTime";
 import { CancelRequest, InviteAnswer } from "~/components/teams/JoinActions";
 import { buttonVariants } from "~/components/ui/button";
 import { type CompetitionScope, useCompetitionScope } from "~/lib/competitionScope";
@@ -18,11 +19,12 @@ export const Route = createFileRoute("/c/$competitionId/")({
 });
 
 // The scoring-relevant instants render in the Competition's zone, which is named
-// beside them (docs/layouts/web.md section 7). Its managers and Admin get the
-// next lifecycle step until it has ended.
+// beside them (docs/layouts/web.md section 7). Once play has started everyone
+// who can see the Standings gets the Points over time chart. Its managers and
+// Admin get the next lifecycle step until it has ended.
 function Overview() {
   const scope = useCompetitionScope();
-  const { competition, grants } = scope;
+  const { competition, grants, membership, teamId } = scope;
   const at = (ms: number) => formatInstant(ms, competition.timezone);
   const next = can(grants, "manageCompetition") ? nextLifecycleStep(competition.status) : null;
 
@@ -48,6 +50,15 @@ function Overview() {
         </p>
       </div>
       <Membership scope={scope} />
+      {(competition.status === "active" || competition.status === "ended") && (
+        <Section title={m["standings.history.title"]()}>
+          <PointsOverTime
+            competitionId={competition._id}
+            timeZone={competition.timezone}
+            myTeamId={membership === "spectator" ? undefined : teamId}
+          />
+        </Section>
+      )}
       {next !== null && next !== "draft" && (
         <Section title={m["overview.nextStep"]()}>
           <p className="text-body text-muted-foreground">{m[`overview.nextStepBody.${next}`]()}</p>

@@ -68,6 +68,7 @@ function seedCompetition(
   t: TestBackend,
   createdBy: Id<"users">,
   status: Doc<"competitions">["status"],
+  extra: Partial<Pick<Doc<"competitions">, "startsAt" | "endsAt" | "config">> = {},
 ) {
   return t.run((ctx) =>
     ctx.db.insert("competitions", {
@@ -82,6 +83,7 @@ function seedCompetition(
       configVersion: 1,
       createdBy,
       updatedAt: 1000,
+      ...extra,
     }),
   );
 }
@@ -156,14 +158,19 @@ async function seedCompetitionRole(
 
 // An approved Entry and one Participation per roster member, inserted in roster
 // order, so each recipient sits at its roster index.
-function seedEntry(t: TestBackend, teamId: Id<"teams">, roster: Id<"users">[]) {
+function seedEntry(
+  t: TestBackend,
+  teamId: Id<"teams">,
+  roster: Id<"users">[],
+  occurredAt = 1_700_100_000_000,
+) {
   return t.run(async (ctx) => {
     const team = (await ctx.db.get("teams", teamId))!;
     const entryId = await ctx.db.insert("entries", {
       teamId,
       competitionId: team.competitionId,
       tier: "t1",
-      occurredAt: 1_700_100_000_000,
+      occurredAt,
       status: "approved",
       createdBy: roster[0]!,
       updatedAt: 1000,
@@ -651,5 +658,205 @@ describe("standings.forTeam", () => {
     expect([before.total, before.teamAwards, miloTotal(before)]).toEqual([175, 65, 30]);
     expect([teamWide.total, teamWide.teamAwards, miloTotal(teamWide)]).toEqual([186, 76, 30]);
     expect([targeted.total, targeted.teamAwards, miloTotal(targeted)]).toEqual([190, 76, 34]);
+  });
+});
+
+// A Competition on Tokyo time (UTC+9, no daylight saving) from 10:00 on 1 March
+// to 23:00 on 10 March 2026, with its manager and the Teams Alpha and Bravo.
+async function seedTokyo(t: TestBackend, status: Doc<"competitions">["status"]) {
+  const managerId = await seedUser(t, "user_manager");
+  const competitionId = await seedCompetition(t, managerId, status, {
+    startsAt: Date.UTC(2026, 2, 1, 1),
+    endsAt: Date.UTC(2026, 2, 10, 14),
+    config: { ...PRESETS["2026"].config, timezone: "Asia/Tokyo" },
+  });
+  const alpha = await seedTeam(t, competitionId, managerId, "Alpha");
+  const bravo = await seedTeam(t, competitionId, managerId, "Bravo");
+  return { managerId, competitionId, alpha, bravo };
+}
+
+describe("standings.history", () => {
+  test("refuses a missing Competition and a draft to a caller who may not see it", async () => {
+    const t = testConvex(modules);
+    const managerId = await seedUser(t, "user_manager");
+    const competitionId = await seedCompetition(t, managerId, "draft");
+    const gone = await seedCompetition(t, managerId, "active");
+    await t.run((ctx) => ctx.db.delete(gone));
+    await seedUser(t, "user_player");
+
+    expect(
+      await refusalCode(t.query(api.standings.history, { competitionId, today: "2026-03-01" })),
+    ).toBe("notFound");
+    expect(
+      await refusalCode(
+        as(t, "user_player").query(api.standings.history, { competitionId, today: "2026-03-01" }),
+      ),
+    ).toBe("notFound");
+    expect(
+      await refusalCode(
+        t.query(api.standings.history, { competitionId: gone, today: "2026-03-01" }),
+      ),
+    ).toBe("notFound");
+  });
+
+  test("buckets rows by calendar day in the Competition's timezone, up to today", async () => {
+    const t = testConvex(modules);
+    const { competitionId, managerId: createdBy, alpha, bravo } = await seedTokyo(t, "active");
+
+    // 23:59 and 00:01 Tokyo time either side of 3 March: both 2 March in UTC.
+    vi.setSystemTime(Date.UTC(2026, 2, 2, 14, 59));
+    await adjust(t, alpha, 10, { createdBy });
+    vi.setSystemTime(Date.UTC(2026, 2, 2, 15, 1));
+    await adjust(t, alpha, 20, { createdBy });
+
+    expect(await t.query(api.standings.history, { competitionId, today: "2026-03-04" })).toEqual({
+      days: ["2026-03-01", "2026-03-02", "2026-03-03", "2026-03-04"],
+      series: [
+        { teamId: alpha, name: "Alpha", totals: [0, 10, 30, 30] },
+        { teamId: bravo, name: "Bravo", totals: [0, 0, 0, 0] },
+      ],
+      ledgerEmpty: false,
+    });
+  });
+
+  test("moves the last day on with the caller's today, with no Ledger write in between", async () => {
+    const t = testConvex(modules);
+    const { competitionId, managerId: createdBy, alpha } = await seedTokyo(t, "active");
+    vi.setSystemTime(Date.UTC(2026, 2, 1, 3));
+    await adjust(t, alpha, 10, { createdBy });
+
+    const before = await t.query(api.standings.history, { competitionId, today: "2026-03-02" });
+    const after = await t.query(api.standings.history, { competitionId, today: "2026-03-03" });
+
+    expect(before.days).toEqual(["2026-03-01", "2026-03-02"]);
+    expect(after.days).toEqual(["2026-03-01", "2026-03-02", "2026-03-03"]);
+    expect(after.series[0]!.totals).toEqual([10, 10, 10]);
+  });
+
+  test("ends the days at endsAt once the Competition has ended", async () => {
+    const t = testConvex(modules);
+    const { competitionId } = await seedTokyo(t, "ended");
+
+    const { days } = await t.query(api.standings.history, { competitionId, today: "2026-04-01" });
+
+    expect(days[0]).toBe("2026-03-01");
+    expect(days.at(-1)).toBe("2026-03-10");
+    expect(days).toHaveLength(10);
+  });
+
+  test("shows the first day alone before the Competition starts", async () => {
+    const t = testConvex(modules);
+    const { competitionId } = await seedTokyo(t, "active");
+
+    const { days, series } = await t.query(api.standings.history, {
+      competitionId,
+      today: "2026-02-20",
+    });
+
+    expect(days).toEqual(["2026-03-01"]);
+    expect(series.map((team) => team.totals)).toEqual([[0], [0]]);
+  });
+
+  test("places an Entry on the day it occurred, not the day it was awarded", async () => {
+    const t = testConvex(modules);
+    const { competitionId, managerId: createdBy, alpha } = await seedTokyo(t, "active");
+    const roster = [await seedUser(t, "user_a1"), await seedUser(t, "user_a2")];
+    // Occurred at 08:00 on 2 March in Tokyo, awarded on 4 March.
+    const entry = await seedEntry(t, alpha, roster, Date.UTC(2026, 2, 1, 23));
+    vi.setSystemTime(Date.UTC(2026, 2, 4, 3));
+    await t.run((ctx) => awardEntry(ctx, { ...entry, points: 40, basis: BASIS, createdBy }));
+
+    const { series } = await t.query(api.standings.history, { competitionId, today: "2026-03-04" });
+
+    expect(series[0]).toEqual({ teamId: alpha, name: "Alpha", totals: [0, 40, 40, 40] });
+  });
+
+  test("lowers the totals from the reversed row's day, not the Reversal's", async () => {
+    const t = testConvex(modules);
+    const { competitionId, managerId: createdBy, alpha, bravo } = await seedTokyo(t, "active");
+    const roster = [await seedUser(t, "user_b1")];
+    const entry = await seedEntry(t, bravo, roster, Date.UTC(2026, 2, 1, 5));
+    vi.setSystemTime(Date.UTC(2026, 2, 1, 6));
+    await t.run((ctx) => awardEntry(ctx, { ...entry, points: 60, basis: BASIS, createdBy }));
+    await adjust(t, alpha, 10, { createdBy });
+    vi.setSystemTime(Date.UTC(2026, 2, 3, 6));
+    await t.run((ctx) =>
+      reverseSource(
+        ctx,
+        { kind: "entry", entryId: entry.entry._id },
+        { reason: "Rejected on appeal.", createdBy },
+      ),
+    );
+
+    const { series } = await t.query(api.standings.history, { competitionId, today: "2026-03-03" });
+
+    expect(series).toEqual([
+      { teamId: alpha, name: "Alpha", totals: [10, 10, 10] },
+      { teamId: bravo, name: "Bravo", totals: [0, 0, 0] },
+    ]);
+  });
+
+  test("counts Mission awards and positive and negative Adjustments on their day", async () => {
+    const t = testConvex(modules);
+    const { competitionId, managerId: createdBy, alpha, bravo } = await seedTokyo(t, "active");
+    const claim = await seedClaim(t, alpha, createdBy);
+    vi.setSystemTime(Date.UTC(2026, 2, 1, 3));
+    await t.run((ctx) => awardMissionClaim(ctx, { claim, points: 50, createdBy }));
+    vi.setSystemTime(Date.UTC(2026, 2, 2, 3));
+    await adjust(t, alpha, -15, { createdBy });
+    await adjust(t, bravo, 25, { createdBy });
+    vi.setSystemTime(Date.UTC(2026, 2, 3, 3));
+    await adjust(t, bravo, -5, { createdBy });
+
+    const { series } = await t.query(api.standings.history, { competitionId, today: "2026-03-03" });
+
+    expect(series).toEqual([
+      { teamId: alpha, name: "Alpha", totals: [50, 35, 35] },
+      { teamId: bravo, name: "Bravo", totals: [0, 25, 20] },
+    ]);
+  });
+
+  test("ends every live Team's series on its Standings total, former members included", async () => {
+    const t = testConvex(modules);
+    const { competitionId, alpha, bravo } = await seedTeamHistory(t);
+
+    const history = await t.query(api.standings.history, { competitionId, today: "2023-11-18" });
+    const { rows } = await t.query(api.standings.forCompetition, { competitionId });
+
+    expect(history.series.map(({ teamId, totals }) => [teamId, totals.at(-1)])).toEqual(
+      rows.map(({ teamId, total }) => [teamId, total]),
+    );
+    // Finn left with 30 and Zoe with hers reversed: Alpha still totals 175.
+    expect(history.series.find((team) => team.teamId === alpha)!.totals.at(-1)).toBe(175);
+    expect(history.series.find((team) => team.teamId === bravo)!.totals.at(-1)).toBe(3);
+  });
+
+  test("leaves a soft-deleted Team out", async () => {
+    const t = testConvex(modules);
+    const { competitionId, managerId, alpha, bravo, charlie } = await seedMixedStandings(t);
+    await softDelete(t, alpha, managerId);
+
+    const { series } = await t.query(api.standings.history, { competitionId, today: "2026-03-01" });
+
+    expect(series.map((team) => team.teamId)).toEqual([bravo, charlie]);
+  });
+
+  test("reports an empty Ledger, and one whose rows net to zero as not empty", async () => {
+    const t = testConvex(modules);
+    const { competitionId, managerId: createdBy, alpha } = await seedTokyo(t, "active");
+    const today = "2026-03-02";
+
+    const before = await t.query(api.standings.history, { competitionId, today });
+    vi.setSystemTime(Date.UTC(2026, 2, 1, 3));
+    await adjust(t, alpha, 10, { createdBy });
+    await adjust(t, alpha, -10, { createdBy });
+    const after = await t.query(api.standings.history, { competitionId, today });
+
+    expect(before.ledgerEmpty).toBe(true);
+    expect(after.ledgerEmpty).toBe(false);
+    expect(after.series.map((team) => team.totals)).toEqual([
+      [0, 0],
+      [0, 0],
+    ]);
   });
 });
