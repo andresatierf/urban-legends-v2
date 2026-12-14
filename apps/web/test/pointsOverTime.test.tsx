@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { TestBackend } from "@urban-legends/backend/testing";
 import type { CompetitionStatus } from "@urban-legends/domain";
 import { describe, expect, test, vi } from "vitest";
@@ -147,6 +147,114 @@ describe("the Overview's Points over time section", () => {
         expect(within(chart).queryByText(/^Night Owls \d/)).toBeNull();
       });
     }
+  });
+});
+
+type Ranked = Ids & { owls: number };
+
+// Beside Night Owls, whose fixture rows give it some total `owls`, 'Alpha'
+// leads with `owls + 10`, 'bravo' trails with `owls - 3`, and a soft-deleted
+// 'Ghosts' outscores them all.
+function standings(tiedAtTop = false) {
+  return async (t: TestBackend): Promise<Ranked> => {
+    const ids = await seeding("active")(t);
+    const owls = await ledgerTotal(t, ids.team2026);
+    const alpha = await seedTeam(t, ids.c2026, "Alpha");
+    const bravo = await seedTeam(t, ids.c2026, "bravo");
+    const ghosts = await seedTeam(t, ids.c2026, "Ghosts", { deletedAt: 5000 });
+    await seedAdjustment(t, alpha, owls + 10);
+    await seedAdjustment(t, bravo, tiedAtTop ? owls + 10 : owls - 3);
+    await seedAdjustment(t, ghosts, Math.abs(owls) + 1000);
+    return { ...ids, owls };
+  };
+}
+
+const chartIn = async (as: string | null, seed: (t: TestBackend) => Promise<Ranked>) => {
+  const { seeded } = await renderAt(({ c2026 }: Ranked) => `/c/${c2026}`, { as, seed });
+  const section = await (await overview()).findByRole("region", { name: "Points over time" });
+  return { seeded, section, chart: await within(section).findByRole("img") };
+};
+
+describe("the Points over time chart's accessible label", () => {
+  test("names the leading Team and its total", async () => {
+    const { seeded, chart } = await chartIn("user_plain", standings());
+
+    expect(chart.getAttribute("aria-label")).toBe(
+      `Points over time. Alpha leads with ${seeded.owls + 10} points.`,
+    );
+  });
+
+  test("for a Player, also gives their Team's total", async () => {
+    const { seeded, chart } = await chartIn("user_2026_member", standings());
+
+    expect(chart.getAttribute("aria-label")).toBe(
+      `Points over time. Alpha leads with ${seeded.owls + 10} points. ` +
+        `Your team, Night Owls, has ${seeded.owls} points.`,
+    );
+  });
+
+  test("names every Team sharing the lead", async () => {
+    const { seeded, chart } = await chartIn(null, standings(true));
+
+    expect(chart.getAttribute("aria-label")).toBe(
+      `Points over time. Alpha and bravo share the lead with ${seeded.owls + 10} points.`,
+    );
+  });
+});
+
+describe("the Points over time chart's hidden table", () => {
+  test("lists every live Team's latest total, each equal to its Standings total", async () => {
+    const { seeded, section } = await chartIn("user_plain", standings());
+
+    const table = within(section).getByRole("table", { name: "Latest total per team" });
+    expect(table.className).toContain("sr-only");
+    const headers = within(table)
+      .getAllByRole("columnheader")
+      .map((cell) => cell.textContent);
+    expect(headers).toEqual(["Team", "Total points"]);
+    const rows = within(table)
+      .getAllByRole("row")
+      .slice(1)
+      .map((row) => [
+        within(row).getByRole("rowheader").textContent,
+        within(row).getByRole("cell").textContent,
+      ]);
+    expect(rows).toEqual([
+      ["Alpha", `${seeded.owls + 10}`],
+      ["Night Owls", `${seeded.owls}`],
+      ["bravo", `${seeded.owls - 3}`],
+    ]);
+    expect(within(table).queryByText("Ghosts")).toBeNull();
+  });
+});
+
+describe("the Points over time chart by keyboard", () => {
+  // The tooltip's active row, for the Team keyboard focus is on, as "Team" + total.
+  const activeRow = async (chart: HTMLElement, key: string) => {
+    await act(async () => {
+      fireEvent.keyDown(chart, { key });
+    });
+    const host = chart.closest(".ts-chart-host") as HTMLElement;
+    return waitFor(() => {
+      const row = host.querySelector('.ts-chart-tooltip [data-active="true"]');
+      expect(row).not.toBeNull();
+      return row!.textContent!;
+    });
+  };
+
+  test("reaches every live Team's line, the tooltip naming the Team and its total", async () => {
+    const { seeded, chart } = await chartIn("user_plain", standings());
+    act(() => chart.focus());
+
+    // Home/End jump to the ends; on the last day the arrows step through each Team's point.
+    const rows = [
+      await activeRow(chart, "End"),
+      await activeRow(chart, "ArrowLeft"),
+      await activeRow(chart, "ArrowLeft"),
+    ];
+    expect(rows.sort()).toEqual(
+      [`Alpha${seeded.owls + 10}`, `Night Owls${seeded.owls}`, `bravo${seeded.owls - 3}`].sort(),
+    );
   });
 });
 
