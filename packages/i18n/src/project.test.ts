@@ -62,13 +62,11 @@ describe("points", () => {
   // A total past a thousand reads grouped, in the locale's own separator.
   test("group their digits by locale", async () => {
     const { m } = await import("./index.js");
-    // A message returns a branded LocalizedString; widen it to compare against plain text.
-    const plain = (text: string): string => text;
-    expect(plain(m["standings.points"]({ count: 1206 }, { locale: "en" }))).toBe("1,206 points");
-    expect(plain(m["standings.points"]({ count: 1206 }, { locale: "pt" }))).toBe("1.206 pontos");
-    expect(plain(m["standings.gap"]({ gap: 1206, rank: 2 }, { locale: "en" }))).toBe(
+    expect<string>(m["standings.points"]({ count: 1206 }, { locale: "en" })).toBe("1,206 points");
+    expect<string>(m["standings.points"]({ count: 1206 }, { locale: "pt" })).toBe("1.206 pontos");
+    expect<string>(m["standings.gap"]({ gap: 1206, rank: 2 }, { locale: "en" })).toBe(
       "−1,206 to #2",
     );
-    expect(plain(m["mission.points"]({ count: 1 }, { locale: "pt" }))).toBe("1 ponto");
+    expect<string>(m["mission.points"]({ count: 1 }, { locale: "pt" })).toBe("1 ponto");
   });
 });
