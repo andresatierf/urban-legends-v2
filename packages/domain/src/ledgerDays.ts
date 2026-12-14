@@ -1,8 +1,6 @@
 import { getLocale, m } from "@urban-legends/i18n";
 
-import { dayKey, shiftDayKey } from "./calendarDays";
-
-type DatedRow = { occurredAt: number; amount: number };
+import { type DatedAmount, dayKey, shiftDayKey } from "./calendarDays";
 
 /**
  * One day of a Ledger: its heading, its net points, and its rows with their place in the whole
@@ -37,7 +35,7 @@ function dayHeading(ms: number, key: string, timeZone: string, now: number): str
  * share a day: rows come in the order they were written, so an Entry recorded late can bring an
  * earlier day back. Rendering stays each app's.
  */
-export function ledgerDays<R extends DatedRow>(
+export function ledgerDays<R extends DatedAmount>(
   rows: readonly R[],
   timeZone: string,
   now: number,
