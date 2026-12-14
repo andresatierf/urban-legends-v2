@@ -401,6 +401,8 @@ export const LEDGER_LIST_MAX = 100;
 // Entry or MissionClaim behind the row.
 type LedgerRowView = {
   ledgerId: Id<"ledger">;
+  /** When the row was written, which the Ledger groups by day. */
+  postedAt: number;
   occurredAt: number;
   sourceKind: Doc<"ledger">["source"]["kind"];
   amount: number;
@@ -443,12 +445,13 @@ async function sourceTarget(
   }
 }
 
-async function ledgerRowView(ctx: QueryCtx, row: Doc<"ledger">): Promise<LedgerRowView> {
+export async function ledgerRowView(ctx: QueryCtx, row: Doc<"ledger">): Promise<LedgerRowView> {
   const reason = reasonOf(row);
   const reversedBy = (await reversalsOf(ctx, row._id))[0]?._id;
   return {
     ...(await sourceTarget(ctx, row)),
     ledgerId: row._id,
+    postedAt: row._creationTime,
     occurredAt: row.occurredAt,
     sourceKind: row.source.kind,
     amount: row.amount,

@@ -3,7 +3,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
 import { can } from "@urban-legends/domain";
-import { m } from "@urban-legends/i18n";
+import { getLocale, m } from "@urban-legends/i18n";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { Ellipsis } from "lucide-react";
@@ -115,18 +115,7 @@ function TeamPage() {
               m["detail.rank"](),
               m["standings.rank"]({ rank: points.rank }),
             ],
-            [
-              m["detail.points"](),
-              <span key="total" className="tabular-nums">
-                {m["standings.points"]({ count: points.total })}
-              </span>,
-            ],
-            [
-              m["teams.teamAwards"](),
-              <span key="awards" className="tabular-nums">
-                {m["standings.points"]({ count: points.teamAwards })}
-              </span>,
-            ],
+            [m["detail.points"](), <PointsSum key="total" points={points} />],
           ]}
         />
         <TextLink
@@ -149,6 +138,25 @@ function TeamPage() {
     </DetailPage>
   );
 }
+
+// The Team's total and the sum that makes it, in tabular figures: what its members (former
+// ones included) earned plus its Team awards.
+function PointsSum({ points }: { points: TeamPoints }) {
+  return (
+    <span className="flex flex-col tabular-nums">
+      <span>{m["standings.points"]({ count: points.total })}</span>
+      <span className="text-caption text-muted-foreground">
+        {m["teams.pointsSum"]({
+          members: count(points.total - points.teamAwards),
+          awards: count(points.teamAwards),
+          total: count(points.total),
+        })}
+      </span>
+    </span>
+  );
+}
+
+const count = (n: number) => new Intl.NumberFormat(getLocale()).format(n);
 
 // The name, its deleted flag, its size and policy, and the Captain's way to
 // requests as the header's one action.

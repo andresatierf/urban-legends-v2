@@ -96,7 +96,7 @@ A Field-styled pressable for the Date and Time pickers and for list filters that
 
 ### Badge
 
-**Status only**: the lifecycle state of the page's subject or of a row. Tones `neutral`, `success`, `warning`, `danger`, `info`, each a `-subtle` background with text in the status colour (`neutral`: `--muted` with `--muted-foreground`). No filled or outline badges, no icon. Caption size, `--radius-sm`. Markers that are not statuses (Captain, Your team, Reversed, Deleted) are muted text, not badges.
+**Status only**: the lifecycle state of the page's subject or of a row. Tones `neutral`, `success`, `warning`, `danger`, `info`, each a `-subtle` background with text in the status colour (`neutral`: `--muted` with `--muted-foreground`). No filled or outline badges, no icon. Caption size, `--radius-sm`. Markers that are not statuses (Captain, Your team, Deleted) are muted text, not badges. The one exception is the **VOID** mark on the Ledger ([LedgerRow](#domain-components)): a marker, not a status, it takes the `danger` look (`--destructive` text on `--destructive-subtle`, caption, semibold, `--radius-sm`) because a cancelled point is the Ledger's signature state.
 
 Tone rule: **neutral** nothing to do or finished; **info** waiting on someone else; **warning** needs action from the viewer or owner; **success** approved or live; **danger** rejected.
 
@@ -159,9 +159,11 @@ Every overlay sits on `--scrim`; floating layers use `--popover`, `--elevation` 
 Only where the layout really differs from ListRow.
 
 - **StandingsRow**: rank, Team name link, "Your team" marker (muted text), points and gap, rank/points/gap in `tabular-nums`. In an `ol`, not a table. Ties share a rank and show "tied" instead of a gap.
-- **LedgerRow**: time, signed points (`tabular-nums`), Basis, a source link, and Reverse (`outline` `sm`, named by its subject).
-  - A **Reversal row** reads "Reversal of {source}" and has **no Reverse action**: a Reversal is not reversible.
-  - The row it undid shows "Reversed" as muted text, linking to its Reversal. A Reversal is named in text, never shown by muted colour alone.
+- **LedgerRow**: when it happened (the time alone under its posted day's heading; the date too when it happened on another day, or outside a day list), signed points (`tabular-nums`), Basis, a source link, and Reverse (`outline` `sm`, named by its subject).
+  - **VOID**: a Reversal and the row it cancels both carry a "VOID" mark ("ANULADO" in PT): `--destructive` text on `--destructive-subtle`, caption, semibold, `--radius-sm`, no icon. It is text, so the cancellation is never colour or strikethrough alone.
+  - A **Reversal row** reads "Reversal of {source}" beside VOID and has **no Reverse action**: a Reversal is not reversible.
+  - The row it undid has its amount **struck through** (`--destructive` line, 2px) and its VOID mark is a link to its Reversal, named "VOID, reversed: go to its Reversal".
+  - Rows are grouped by the day they were posted ([screens.md](screens.md#ledger-grouped-by-day-with-filters)); Entry detail lists an Entry's rows without day headings, each dated.
   - A negative (penalty) Adjustment is reversible like any other Award.
 - **EvidencePicker** (both): thumbnails and a count announced through StatusLine or `announce()`. Its remove ✕ is a close IconButton labelled "Remove evidence N", 24px target on web, 48pt on mobile.
 - **EvidenceThumbnail** (both): a labelled button or link with the contract focus ring, captioned with its owner on detail pages.

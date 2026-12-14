@@ -4,7 +4,7 @@ import type { FunctionReturnType } from "convex/server";
 import { type Href, Link } from "expo-router";
 import type { Ref } from "react";
 import { Pressable, Text, View } from "react-native";
-import { formatTime } from "../competition/format";
+import { formatInstant, formatTime } from "../competition/format";
 import { UserIdentity } from "./UserIdentity";
 
 type Row = FunctionReturnType<typeof api.ledger.listForTeam>["rows"][number];
@@ -37,15 +37,26 @@ function ledgerTarget(href: string | undefined): Href | undefined {
 /**
  * One Ledger row (docs/design/components.md#domain-components): its signed
  * points in tabular-nums, its User or "Team", its source (the label an Entry or
- * Mission gives it), its time (the day is the heading it sits under), and its Basis, the reason it was posted (authored,
+ * Mission gives it), when it happened (the time alone under its posted day's heading, the
+ * date too when `dated`), and its Basis, the reason it was posted (authored,
  * so never translated). A Reversal reads "Reversal of {source}" with its amount
  * muted; the original it undid shows a muted "Reversed". The row is one stop
  * with a summary label: a link into its source's screen when it has one. Mobile
  * has no Reverse: Adjustments are posted and reversed on web.
  */
-export function LedgerRow({ row, timezone, ref }: { row: Row; timezone: string; ref?: Ref<View> }) {
+export function LedgerRow({
+  row,
+  timezone,
+  dated = false,
+  ref,
+}: {
+  row: Row;
+  timezone: string;
+  dated?: boolean;
+  ref?: Ref<View>;
+}) {
   const href = ledgerTarget(row.href);
-  const parts = ledgerParts(row, timezone);
+  const parts = ledgerParts(row, timezone, dated);
   const label = [
     parts.amount,
     whoName(row.user),
@@ -82,12 +93,12 @@ export function LedgerRow({ row, timezone, ref }: { row: Row; timezone: string; 
 type Parts = { amount: string; source: string; when: string };
 
 // The texts a row shows and reads: its signed amount, its source (named as a Reversal of one), when.
-function ledgerParts(row: Row, timezone: string): Parts {
+function ledgerParts(row: Row, timezone: string, dated: boolean): Parts {
   const source = row.label ?? SOURCE_NAME[row.sourceKind]();
   return {
     amount: signedAmount(row.amount),
     source: row.reversal ? m["ledger.reversalOf"]({ source }) : source,
-    when: formatTime(row.occurredAt, timezone),
+    when: (dated ? formatInstant : formatTime)(row.occurredAt, timezone),
   };
 }
 

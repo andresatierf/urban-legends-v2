@@ -1204,6 +1204,7 @@ describe("listForTeam", () => {
       rows: [
         {
           ledgerId: reversalId,
+          postedAt: expect.any(Number),
           occurredAt: NOW,
           sourceKind: "adjustment",
           amount: 7,
@@ -1214,6 +1215,7 @@ describe("listForTeam", () => {
         },
         {
           ledgerId: reversedId,
+          postedAt: expect.any(Number),
           occurredAt: NOW,
           sourceKind: "adjustment",
           amount: -7,
@@ -1225,6 +1227,7 @@ describe("listForTeam", () => {
         },
         {
           ledgerId: teamWideId,
+          postedAt: expect.any(Number),
           occurredAt: NOW,
           sourceKind: "adjustment",
           amount: 5,
@@ -1235,6 +1238,9 @@ describe("listForTeam", () => {
       ],
       hasMore: false,
     });
+    // Newest posted first, which the Ledger's day headings group by.
+    const posted = page.rows.map((row) => row.postedAt);
+    expect(posted).toEqual([...posted].sort((a, b) => b - a));
   });
 
   test("a limit below the row count reports more", async () => {

@@ -394,23 +394,24 @@ describe("the Team page's points", () => {
     expect(within(rui!).getByText("7 points")).toBeTruthy();
     expect(main().queryByText("Zé")).toBeNull();
 
-    const awards = main().getByText("Team awards").parentElement!;
-    expect(within(awards).getByText("30 points")).toBeTruthy();
+    // The sum line explains the total: members' points (former ones included) plus Team awards.
+    const sum = main().getByText("32 from members + 30 in Team awards = 62");
+    expect(sum.className).toContain("text-muted-foreground");
+    expect(sum.closest(".tabular-nums")).not.toBeNull();
 
     const shown = [
       captain!.getByText(/points$/),
       member!.getByText(/points$/),
       within(rui!).getByText(/points$/),
-      within(awards).getByText(/points$/),
     ].map((node) => points(node.textContent));
-    expect(shown.reduce((total, amount) => total + amount, 0)).toBe(62);
+    expect(shown.reduce((total, amount) => total + amount, 0) + 30).toBe(62);
   });
 
   test("with no former member with points, has no Former members section", async () => {
     await renderAt(({ c2026, alpha }: Seeded) => `/c/${c2026}/teams/${alpha}`, { seed: seeding() });
 
     expect(await mainHeading("Alpha")).toBeTruthy();
-    await main().findByText("Team awards");
+    await main().findByText(/in Team awards =/);
     expect(main().queryByRole("heading", { name: "Former members" })).toBeNull();
   });
 

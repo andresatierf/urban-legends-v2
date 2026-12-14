@@ -412,7 +412,8 @@ describe("reviewing on the Entry detail", () => {
 
   test("rejecting an approved Entry reverses its points, and approving it again restores them", async () => {
     const { t, seeded } = await openAt("solo", seedApproved);
-    await mainHeading("Urban Sports");
+    // Its face carries what it earned while approved, and the Tier alone once rejected.
+    await mainHeading("+3 · Urban Sports");
     expect(await ledgerTotal(t, seeded.alpha)).toBe(3);
     expect(within(reviewActions()).queryByRole("button", { name: "Approve" })).toBeNull();
 
@@ -428,6 +429,7 @@ describe("reviewing on the Entry detail", () => {
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(await main().findByText("Rejected")).toBeTruthy();
+    expect(await mainHeading("Urban Sports")).toBeTruthy();
     expect(await ledgerTotal(t, seeded.alpha)).toBe(0);
 
     fireEvent.click(within(reviewActions()).getByRole("button", { name: "Approve again" }));
@@ -439,6 +441,7 @@ describe("reviewing on the Entry detail", () => {
 
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(await main().findByText("Approved")).toBeTruthy();
+    expect(await mainHeading("+3 · Urban Sports")).toBeTruthy();
     expect(main().queryByText(/^Reason:/)).toBeNull();
     expect(await ledgerTotal(t, seeded.alpha)).toBe(3);
   });

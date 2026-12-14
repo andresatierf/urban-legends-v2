@@ -43,7 +43,7 @@ const MANAGER = "user_2026_creator";
 const main = () => within(screen.getByRole("main"));
 // The Ledger's lists, one per day, each named by its day heading: Team names
 // also fill the filter's options.
-const DAY = /^(Today|Yesterday|[A-Z][a-z]{2}, [A-Z][a-z]{2} \d+)/;
+const DAY = /^Posted (today|yesterday|[A-Z][a-z]{2}, [A-Z][a-z]{2} \d+)/;
 const dayLists = () => main().queryAllByRole("list", { name: DAY });
 const listedAll = (text: string) => dayLists().flatMap((list) => within(list).queryAllByText(text));
 const listed = () => ({
@@ -135,7 +135,7 @@ const rowWith = (rows: HTMLElement[], text: string) => {
 };
 
 describe("a Team's Ledger", () => {
-  test("signed in, lists the rows newest first, a Reversal beside its Reversed original, which links to it", async () => {
+  test("signed in, lists the rows newest first, a Reversal and its original both marked VOID, the original's mark linking to it", async () => {
     const { t, seeded } = await renderAt(
       ({ c2026, alpha }: Seeded) => `/c/${c2026}/teams/${alpha}/entries`,
       {
@@ -152,17 +152,24 @@ describe("a Team's Ledger", () => {
     expect(reversal!.getByText("Wrong member")).toBeTruthy();
     expect(reversal!.getByText("Mia Costa")).toBeTruthy();
     expect(reversal!.getByText("Reversal of Adjustment")).toBeTruthy();
-    expect(reversal!.queryByText("Reversed")).toBeNull();
+    // VOID is text, so the cancellation never rests on colour or strikethrough alone.
+    expect(reversal!.getByText("VOID").className).toContain("text-destructive");
+    expect(reversal!.queryByRole("link", { name: /VOID/ })).toBeNull();
+    expect(reversal!.getByText("+7").className).not.toContain("line-through");
 
-    expect(penalty!.getByText("-7")).toBeTruthy();
+    expect(penalty!.getByText("-7").className).toContain("line-through");
     expect(penalty!.getByText("Penalty")).toBeTruthy();
-    const reversedLink = penalty!.getByRole("link", { name: "Reversed" });
+    const reversedLink = penalty!.getByRole("link", { name: "VOID, reversed: go to its Reversal" });
+    expect(reversedLink.className).toContain("bg-destructive-subtle");
     const target = document.getElementById(reversedLink.getAttribute("href")!.slice(1));
     expect(target).toBe(rows[0]);
     const occurredAt = await t.run(async (ctx) => (await ctx.db.get(seeded.penalty))!.occurredAt);
-    // Rows show the time only: the day is the heading above them.
+    // Rows show the time only: the day they were posted is the heading above them.
     expect(penalty!.queryByText(formatInstant(occurredAt, TIMEZONE))).toBeNull();
-    expect(main().getByRole("list", { name: "Today" }).contains(rows[1]!)).toBe(true);
+    expect(main().getByRole("list", { name: "Posted today" }).contains(rows[1]!)).toBe(true);
+    // A step below the section's h2.
+    const day = main().getByRole("heading", { level: 3, name: "Posted today" });
+    expect(day.className).toContain("text-lead");
 
     expect(second!.getByText("Filler 2")).toBeTruthy();
     expect(second!.getByText("+1")).toBeTruthy();
@@ -171,7 +178,7 @@ describe("a Team's Ledger", () => {
     expect(main().queryByRole("button", { name: "Show more" })).toBeNull();
   });
 
-  test("Show more brings in the older rows, under their own day, and focuses the first of them", async () => {
+  test("Show more brings in the older rows under the day they were posted, dated where they happened on another, and focuses the first of them", async () => {
     await renderAt(({ c2026, alpha }: Seeded) => `/c/${c2026}/teams/${alpha}/entries`, {
       as: "user_plain",
       seed: async (t: TestBackend) => {
@@ -192,10 +199,15 @@ describe("a Team's Ledger", () => {
 
     fireEvent.click(main().getByRole("button", { name: "Show more" }));
 
-    const older = within(await main().findByRole("list", { name: "Mon, Apr 14, 2025" }));
-    expect(older.getAllByRole("listitem")).toHaveLength(2);
-    expect(older.getByText("Filler 1")).toBeTruthy();
-    expect(document.activeElement).toBe(older.getAllByRole("listitem")[0]);
+    // Posted today like the rest, they join today's list: no earlier day comes back.
+    const today = within(main().getByRole("list", { name: "Posted today" }));
+    const filler2 = (await today.findByText("Filler 2")).closest("li")!;
+    expect(today.getByText("Filler 1")).toBeTruthy();
+    expect(main().getAllByRole("heading", { level: 3 })).toHaveLength(1);
+    expect(
+      within(filler2).getByText(formatInstant(Date.UTC(2025, 3, 14, 12), TIMEZONE)),
+    ).toBeTruthy();
+    expect(document.activeElement).toBe(filler2);
     expect(main().queryByRole("button", { name: "Show more" })).toBeNull();
   });
 
@@ -270,7 +282,7 @@ describe("manage/ledger", () => {
     expect(document.title).toBe("Ledger · Urban Legends 2026 · Urban Legends");
   });
 
-  test("groups the rows under day headings, newest first, each with the day's net, and each row shows its time only", async () => {
+  test("groups the rows under the day they were posted, each with the day's net, a row that happened on another day showing its date", async () => {
     const { t } = await openLedger();
     // Filler 1 on Mon 14 Apr 2025 at 12:00 UTC (13:00 in Lisbon), Filler 2 yesterday.
     await t.run(async (ctx) => {
@@ -285,14 +297,17 @@ describe("manage/ledger", () => {
     await filterTeam("Alpha");
     await waitFor(() => expect(listed().queryByText("Night Owls")).toBeNull());
 
+    // Every row was posted today, whenever it happened: one heading, never a day repeated.
     const days = main().getAllByRole("heading", { level: 2 });
-    expect(days.map((day) => day.textContent)).toEqual(["Today", "Yesterday", "Mon, Apr 14, 2025"]);
-    // The penalty and its Reversal cancel out today.
-    expect(within(days[0]!.parentElement!).getByText("Net 0")).toBeTruthy();
-    expect(within(days[1]!.parentElement!).getByText("Net +1")).toBeTruthy();
-    const old = within(main().getByRole("list", { name: "Mon, Apr 14, 2025" }));
-    expect(old.getByText("Filler 1")).toBeTruthy();
-    expect(old.getByText("1:00 PM")).toBeTruthy();
+    expect(days.map((day) => day.textContent)).toEqual(["Posted today"]);
+    expect(days[0]!.className).toContain("text-lead");
+    // The penalty and its Reversal cancel out; the two fillers remain.
+    expect(within(days[0]!.parentElement!).getByText("Net +2")).toBeTruthy();
+    const today = main().getByRole("list", { name: "Posted today" });
+    const old = rowWith(within(today).getAllByRole("listitem"), "Filler 1");
+    expect(old.getByText(formatInstant(Date.UTC(2025, 3, 14, 12), TIMEZONE))).toBeTruthy();
+    const penalty = rowWith(within(today).getAllByRole("listitem"), "Penalty");
+    expect(penalty.queryByText(/2025|2026/)).toBeNull();
   });
 
   test("the Reversals source lists only Reversals, none of them reversible", async () => {
@@ -458,7 +473,7 @@ describe("manage/ledger", () => {
     expect((await rowsOf(t, seeded.alpha)).some((row) => row.amount === 5)).toBe(false);
   });
 
-  test("a manager reverses an Adjustment, named by its subject, with a reason, and the row is marked Reversed", async () => {
+  test("a manager reverses an Adjustment, named by its subject, with a reason, and the row is marked VOID", async () => {
     const { t, seeded } = await openLedger();
     await filterTeam("Alpha");
     await waitFor(() => expect(listed().queryByText("Night Owls")).toBeNull());
@@ -480,7 +495,8 @@ describe("manage/ledger", () => {
     expect(within(rows[0]!).getByText("-1")).toBeTruthy();
     expect(within(rows[0]!).queryByRole("button", { name: /^Reverse / })).toBeNull();
     const reversed = rowWith(rows, "Filler 2");
-    expect(reversed.getByText("Reversed")).toBeTruthy();
+    expect(reversed.getByRole("link", { name: "VOID, reversed: go to its Reversal" })).toBeTruthy();
+    expect(reversed.getByText("+1").className).toContain("line-through");
     expect(reversed.queryByRole("button", { name: /^Reverse / })).toBeNull();
     expect(await main().findByText("1 point")).toBeTruthy();
     expect(
@@ -786,13 +802,13 @@ describe("a Team's approved Entries", () => {
     );
 
     const rows = await approvedRows();
-    expect(rows.map(titleOf)).toEqual(["Regular"]);
+    // Its face: the points it earned, then its Tier.
+    expect(rows.map(titleOf)).toEqual(["+20 · Regular"]);
     const row = within(rows[0]!);
     expect(row.getByText("Mar 10, 2026, 10:00 AM")).toBeTruthy();
     expect(row.getByText("Mia Costa")).toBeTruthy();
     expect(row.getByText("Alpha Lead")).toBeTruthy();
-    expect(row.getByText("20 points")).toBeTruthy();
-    expect(row.getByRole("link", { name: "Regular" }).getAttribute("href")).toBe(
+    expect(row.getByRole("link", { name: "+20 · Regular" }).getAttribute("href")).toBe(
       `/c/${seeded.c2026}/entries/${seeded.approved}`,
     );
     expect(main().queryByRole("img")).toBeNull();
@@ -809,7 +825,7 @@ describe("a Team's approved Entries", () => {
       },
     );
 
-    expect((await approvedRows()).map(titleOf)).toEqual(["Regular"]);
+    expect((await approvedRows()).map(titleOf)).toEqual(["+20 · Regular"]);
     const headings = main()
       .getAllByRole("heading", { level: 2 })
       .map((heading) => heading.textContent);

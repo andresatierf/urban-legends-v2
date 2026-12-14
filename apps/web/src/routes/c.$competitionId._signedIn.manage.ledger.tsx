@@ -117,10 +117,11 @@ function FilteredLedger({
         headingLevel={2}
         {...(filtered && { empty: m["ledger.noMatchBody"]() })}
         onShowMore={onShowMore}
-        renderRow={(row) => (
+        renderRow={(row, dated) => (
           <LedgerRow
             key={row.ledgerId}
             row={row}
+            dated={dated}
             team={row.team.name}
             timeZone={competition.timezone}
             onReverse={!ended && reversible(row) ? () => setReversing(row) : undefined}
