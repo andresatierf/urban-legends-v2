@@ -24,7 +24,7 @@ export const Route = createFileRoute("/c/$competitionId/")({
 // Admin get the next lifecycle step until it has ended.
 function Overview() {
   const scope = useCompetitionScope();
-  const { competition, grants } = scope;
+  const { competition, grants, membership, teamId } = scope;
   const at = (ms: number) => formatInstant(ms, competition.timezone);
   const next = can(grants, "manageCompetition") ? nextLifecycleStep(competition.status) : null;
 
@@ -52,7 +52,10 @@ function Overview() {
       <Membership scope={scope} />
       {(competition.status === "active" || competition.status === "ended") && (
         <Section title={m["overview.pointsOverTime"]()}>
-          <PointsOverTime competitionId={competition._id} />
+          <PointsOverTime
+            competitionId={competition._id}
+            myTeamId={membership === "spectator" ? undefined : teamId}
+          />
         </Section>
       )}
       {next !== null && next !== "draft" && (
