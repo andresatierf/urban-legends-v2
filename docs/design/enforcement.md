@@ -6,12 +6,13 @@ Starting point (2026-12-07): no CI and no linter. Web e2e is Playwright with one
 
 ## Where checks run
 
-| Check                                                                                      | Where                                                                  | When                                                                           |
-| ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
-| oxlint (with the contracts plugin), `oxfmt --check`, typecheck, unit tests, token contrast | **CI**: a new GitHub Actions workflow                                  | Every PR, blocking                                                             |
-| Playwright e2e: axe and `keyboard.e2e.ts`                                                  | **Local**, before merge (needs Clerk secrets and the local backend)    | Every build issue's definition of done                                         |
-| Web keyboard pass                                                                          | The agent implementing the build issue, through the Playwright browser | Every PR that changes a screen; the maintainer spot-checks before each release |
-| Mobile on-device pass                                                                      | The maintainer                                                         | When the mobile restyle lands, then before each release                        |
+| Check                                                                                                                           | Where                                                                  | When                                                                           |
+| ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| oxlint (with the contracts plugin), `oxfmt --check`, typecheck, unit tests, token contrast                                      | **CI**: a new GitHub Actions workflow                                  | Every PR, blocking                                                             |
+| Git hooks (`lefthook.yml`): oxfmt (fixes and re-stages), oxlint, Conventional Commits subject; typecheck and fallow before push | **Local**, installed by `bun install`                                  | Every commit and push; skip once with `LEFTHOOK=0`. CI stays the gate          |
+| Playwright e2e: axe and `keyboard.e2e.ts`                                                                                       | **Local**, before merge (needs Clerk secrets and the local backend)    | Every build issue's definition of done                                         |
+| Web keyboard pass                                                                                                               | The agent implementing the build issue, through the Playwright browser | Every PR that changes a screen; the maintainer spot-checks before each release |
+| Mobile on-device pass                                                                                                           | The maintainer                                                         | When the mobile restyle lands, then before each release                        |
 
 Running e2e in CI can be a later effort.
 
