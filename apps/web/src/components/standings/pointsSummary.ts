@@ -29,7 +29,7 @@ export function pointsChartLabel(history: PointsHistory, myTeamId: string | unde
   const parts = [`${m["overview.pointsOverTime"]()}.`, leaderSentence(rows)];
   if (mine !== undefined) {
     const points = m["standings.points"]({ count: mine.total });
-    parts.push(m["overview.chartYourTeam"]({ name: mine.name, points }));
+    parts.push(m["overview.chartYourTeamTotal"]({ name: mine.name, points }));
   }
   return parts.join(" ");
 }

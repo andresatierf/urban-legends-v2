@@ -37,6 +37,7 @@ export function PointsOverTime({
     <>
       <PointsChart
         history={history}
+        myTeamId={myTeamId}
         height={CHART_HEIGHT}
         ariaLabel={pointsChartLabel(history, myTeamId)}
       />

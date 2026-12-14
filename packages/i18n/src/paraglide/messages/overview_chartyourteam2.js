@@ -3,20 +3,20 @@ import { getLocale, experimentalStaticLocale } from '../runtime.js';
 
 /** @typedef {import('../runtime.js').LocalizedString} LocalizedString */
 
-/** @typedef {{ name: NonNullable<unknown>, points: NonNullable<unknown> }} Overview_Chartyourteam2Inputs */
+/** @typedef {{ team: NonNullable<unknown> }} Overview_Chartyourteam2Inputs */
 
 const en_overview_chartyourteam2 = /** @type {(inputs: Overview_Chartyourteam2Inputs) => LocalizedString} */ (i) => {
-	return /** @type {LocalizedString} */ (`Your team, ${i?.name}, has ${i?.points}.`)
+	return /** @type {LocalizedString} */ (`${i?.team} (your team)`)
 };
 
 const pt_overview_chartyourteam2 = /** @type {(inputs: Overview_Chartyourteam2Inputs) => LocalizedString} */ (i) => {
-	return /** @type {LocalizedString} */ (`A tua equipa, ${i?.name}, tem ${i?.points}.`)
+	return /** @type {LocalizedString} */ (`${i?.team} (a tua equipa)`)
 };
 
 /**
 * | output |
 * | --- |
-* | "Your team, {name}, has {points}." |
+* | "{team} (your team)" |
 *
 * @param {Overview_Chartyourteam2Inputs} inputs
 * @param {{ locale?: "en" | "pt" }} options

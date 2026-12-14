@@ -1,7 +1,7 @@
 import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { TestBackend } from "@urban-legends/backend/testing";
 import type { CompetitionStatus } from "@urban-legends/domain";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 import { renderAt } from "./renderAt";
 import { ledgerTotal, seedAdjustment, seedFixtures, seedTeam, seedUser, setStatus } from "./seed";
 
@@ -79,6 +79,74 @@ describe("the Overview's Points over time section", () => {
     const section = main().getByRole("region", { name: "Points over time" });
     expect(await within(section).findByText("No points yet")).toBeTruthy();
     expect(within(section).queryByRole("img")).toBeNull();
+  });
+
+  describe("emphasis", () => {
+    type Rivals = Ids & { owls: number; alpha: number };
+
+    // Night Owls plus Alpha, which outscores them by 10: the tooltip's order is
+    // then Alpha first.
+    const rivals = async (t: TestBackend): Promise<Rivals> => {
+      const ids = await seeding("active")(t);
+      const owls = await ledgerTotal(t, ids.team2026);
+      const alphaId = await seedTeam(t, ids.c2026, "Alpha");
+      await seedAdjustment(t, alphaId, owls + 10);
+      return { ...ids, owls, alpha: owls + 10 };
+    };
+
+    // The chart, focused from the keyboard on its first point, and its
+    // tooltip's announced text.
+    const focusChart = async () => {
+      const section = await (await overview()).findByRole("region", { name: "Points over time" });
+      const chart = await within(section).findByRole("img");
+      await act(async () => chart.focus());
+      await press(chart, "Home");
+      const tip = await within(section).findByRole("status");
+      return { chart, announced: () => tip.getAttribute("aria-label") ?? "" };
+    };
+
+    test("labels a Player's own Team line with its name and total, and marks it in the tooltip", async () => {
+      const { seeded } = await renderAt(({ c2026 }: Rivals) => `/c/${c2026}`, {
+        as: "user_2026_member",
+        seed: rivals,
+      });
+      const { owls, alpha } = seeded as Rivals;
+
+      const { chart, announced } = await focusChart();
+      expect(within(chart).getByText(`Night Owls ${owls}`)).toBeTruthy();
+      // The last day, where every Team's total is its Standings total.
+      await press(chart, "End");
+      await waitForTip(announced, "Night Owls");
+      const rows = announced().split("\n").slice(1);
+      expect(rows).toEqual([`Alpha: ${alpha}`, `Night Owls (your team): ${owls}`]);
+    });
+
+    test("names the focused Team in the tooltip", async () => {
+      await renderAt(({ c2026 }: Rivals) => `/c/${c2026}`, {
+        as: "user_2026_member",
+        seed: rivals,
+      });
+
+      const { chart, announced } = await focusChart();
+      await waitForTip(announced, "Alpha");
+      const first = announced().split("\n")[0]!;
+      await press(chart, "End");
+      const last = announced().split("\n")[0]!;
+      // Home and End land on different Teams' points; each heads the tooltip.
+      const teams = [first, last].map((title) => title.split(",")[0] ?? "");
+      expect(teams.sort((a, b) => a.localeCompare(b))).toEqual(["Alpha", "Night Owls"]);
+    });
+
+    for (const [who, as] of VIEWERS.slice(1)) {
+      test(`emphasises no Team for ${who}`, async () => {
+        await renderAt(({ c2026 }: Rivals) => `/c/${c2026}`, { as, seed: rivals });
+
+        const { chart, announced } = await focusChart();
+        await waitForTip(announced, "Night Owls");
+        expect(announced()).not.toContain("your team");
+        expect(within(chart).queryByText(/^Night Owls \d/)).toBeNull();
+      });
+    }
   });
 });
 
@@ -161,7 +229,7 @@ describe("the Points over time chart's hidden table", () => {
 });
 
 describe("the Points over time chart by keyboard", () => {
-  // The tooltip's row for the point keyboard focus is on, as "Team … total".
+  // The tooltip's active row, for the Team keyboard focus is on, as "Team" + total.
   const activeRow = async (chart: HTMLElement, key: string) => {
     await act(async () => {
       fireEvent.keyDown(chart, { key });
@@ -185,11 +253,19 @@ describe("the Points over time chart by keyboard", () => {
       await activeRow(chart, "ArrowLeft"),
     ];
     expect(rows.sort()).toEqual(
-      [
-        `Alpha${seeded.owls + 10} points`,
-        `Night Owls${seeded.owls} points`,
-        `bravo${seeded.owls - 3} points`,
-      ].sort(),
+      [`Alpha${seeded.owls + 10}`, `Night Owls${seeded.owls}`, `bravo${seeded.owls - 3}`].sort(),
     );
   });
 });
+
+async function press(chart: HTMLElement, key: string) {
+  await act(async () => {
+    fireEvent.keyDown(chart, { key });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  });
+}
+
+// The tooltip's label fills in once the focused point settles.
+async function waitForTip(announced: () => string, text: string) {
+  await vi.waitFor(() => expect(announced()).toContain(text));
+}

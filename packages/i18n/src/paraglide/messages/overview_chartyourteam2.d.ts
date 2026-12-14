@@ -1,13 +1,12 @@
 export { overview_chartyourteam2 as "overview.chartYourTeam" };
 export type LocalizedString = import("../runtime.js").LocalizedString;
 export type Overview_Chartyourteam2Inputs = {
-    name: NonNullable<unknown>;
-    points: NonNullable<unknown>;
+    team: NonNullable<unknown>;
 };
 /**
 * | output |
 * | --- |
-* | "Your team, {name}, has {points}." |
+* | "{team} (your team)" |
 *
 * @param {Overview_Chartyourteam2Inputs} inputs
 * @param {{ locale?: "en" | "pt" }} options
