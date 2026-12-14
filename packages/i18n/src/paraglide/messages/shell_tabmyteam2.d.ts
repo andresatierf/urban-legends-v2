@@ -4,7 +4,7 @@ export type Shell_Tabmyteam2Inputs = {};
 /**
 * | output |
 * | --- |
-* | "My Team" |
+* | "My team" |
 *
 * @param {Shell_Tabmyteam2Inputs} inputs
 * @param {{ locale?: "en" | "pt" }} options

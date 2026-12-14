@@ -1,6 +1,7 @@
+import { enUS, ptPT } from "@clerk/localizations";
 import { ClerkProvider, useAuth } from "@clerk/react";
 import { api } from "@urban-legends/backend/api";
-import { getLocale } from "@urban-legends/i18n";
+import { getLocale, type Locale } from "@urban-legends/i18n";
 import { ConvexReactClient, useMutation } from "convex/react";
 import { ConvexProviderWithClerk } from "convex/react-clerk";
 import { type ComponentProps, type ReactNode, useEffect, useRef, useState } from "react";
@@ -81,6 +82,10 @@ function createClient() {
   return new ConvexReactClient(url);
 }
 
+// Clerk's strings per app locale, PT being European Portuguese. A locale change
+// reloads the page (ADR-0010), so reading the locale on render is enough.
+const clerkLocalizations: Record<Locale, typeof enUS> = { en: enUS, pt: ptPT };
+
 /** Production's providers: Clerk, then the Convex client authenticated through it. */
 export function ClerkConvexProviders({ children }: { children: ReactNode }) {
   // One client per provider instance, created on first render rather than at module
@@ -91,6 +96,7 @@ export function ClerkConvexProviders({ children }: { children: ReactNode }) {
       publishableKey={publishableKey()}
       afterSignOutUrl="/"
       appearance={clerkAppearance}
+      localization={clerkLocalizations[getLocale()]}
     >
       <SessionProviders client={client} useAuth={useAuth}>
         {children}

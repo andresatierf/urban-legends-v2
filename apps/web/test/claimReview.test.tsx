@@ -197,7 +197,7 @@ describe("the claim review queue", () => {
   test("an empty queue says so", async () => {
     await renderAt((s: World) => `/c/${s.c2026}/review/claims`, { as: REVIEWER, seed: seedWorld });
 
-    expect(await (await mainSoon()).findByText("Nothing to review")).toBeTruthy();
+    expect(await (await mainSoon()).findByText(/^Nothing to review\./)).toBeTruthy();
   });
 
   test("Show more raises the limit", async () => {

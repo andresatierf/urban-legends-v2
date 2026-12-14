@@ -6,17 +6,17 @@ import { getLocale, experimentalStaticLocale } from '../runtime.js';
 /** @typedef {{}} Entry_Withdrawbody1Inputs */
 
 const en_entry_withdrawbody1 = /** @type {(inputs: Entry_Withdrawbody1Inputs) => LocalizedString} */ () => {
-	return /** @type {LocalizedString} */ (`You come off the roster and aren't asked to fulfil any more.`)
+	return /** @type {LocalizedString} */ (`You come off the roster and aren't asked to confirm your part any more.`)
 };
 
 const pt_entry_withdrawbody1 = /** @type {(inputs: Entry_Withdrawbody1Inputs) => LocalizedString} */ () => {
-	return /** @type {LocalizedString} */ (`Sais dos participantes e deixas de ter de cumprir a tua parte.`)
+	return /** @type {LocalizedString} */ (`Sais dos participantes e deixas de ter de confirmar a tua parte.`)
 };
 
 /**
 * | output |
 * | --- |
-* | "You come off the roster and aren't asked to fulfil any more." |
+* | "You come off the roster and aren't asked to confirm your part any more." |
 *
 * @param {Entry_Withdrawbody1Inputs} inputs
 * @param {{ locale?: "en" | "pt" }} options

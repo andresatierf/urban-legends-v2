@@ -4,7 +4,7 @@ export type Entry_FulfilledInputs = {};
 /**
 * | output |
 * | --- |
-* | "Fulfilled" |
+* | "Confirmed" |
 *
 * @param {Entry_FulfilledInputs} inputs
 * @param {{ locale?: "en" | "pt" }} options

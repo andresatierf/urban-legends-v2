@@ -8,7 +8,7 @@ import { focusRing } from "~/lib/focusRing";
 // Focus is the contract ring (docs/design/accessibility-web.md#focus-indicator): 2px, offset 2px,
 // `--ring`, or `--ring-danger` on the destructive variants and invalid controls.
 const buttonVariants = cva(
-  `group/button relative inline-flex shrink-0 items-center justify-center gap-2 rounded-sm border border-transparent bg-clip-padding text-center text-body font-semibold transition-colors duration-(--motion-fast) ease-motion select-none ${focusRing} disabled:cursor-default aria-disabled:cursor-not-allowed aria-disabled:border-transparent aria-disabled:bg-muted aria-disabled:text-muted-foreground aria-invalid:focus-visible:outline-ring-danger [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4`,
+  `group/button relative inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-transparent bg-clip-padding text-center text-body font-semibold transition-colors duration-(--motion-fast) ease-motion select-none ${focusRing} disabled:cursor-default aria-disabled:cursor-not-allowed aria-disabled:border-transparent aria-disabled:bg-muted aria-disabled:text-muted-foreground aria-invalid:focus-visible:outline-ring-danger [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4`,
   {
     variants: {
       variant: {

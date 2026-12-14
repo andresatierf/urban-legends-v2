@@ -6,17 +6,17 @@ import { getLocale, experimentalStaticLocale } from '../runtime.js';
 /** @typedef {{ count: NonNullable<unknown>, total: NonNullable<unknown> }} Entry_Fulfilledcount1Inputs */
 
 const en_entry_fulfilledcount1 = /** @type {(inputs: Entry_Fulfilledcount1Inputs) => LocalizedString} */ (i) => {
-	return /** @type {LocalizedString} */ (`${i?.count} of ${i?.total} fulfilled`)
+	return /** @type {LocalizedString} */ (`${i?.count} of ${i?.total} confirmed`)
 };
 
 const pt_entry_fulfilledcount1 = /** @type {(inputs: Entry_Fulfilledcount1Inputs) => LocalizedString} */ (i) => {
-	return /** @type {LocalizedString} */ (`${i?.count} de ${i?.total} completaram`)
+	return /** @type {LocalizedString} */ (`${i?.count} de ${i?.total} confirmaram`)
 };
 
 /**
 * | output |
 * | --- |
-* | "{count} of {total} fulfilled" |
+* | "{count} of {total} confirmed" |
 *
 * @param {Entry_Fulfilledcount1Inputs} inputs
 * @param {{ locale?: "en" | "pt" }} options

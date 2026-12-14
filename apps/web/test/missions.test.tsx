@@ -176,7 +176,7 @@ describe("the Missions list", () => {
     const claimable = await rowTitled("Claimable one");
     expect(claimable.getByRole("link", { name: "Claimable one" })).toBeTruthy();
     expect(claimable.getByText("30 points")).toBeTruthy();
-    expect(claimable.getByText("Mar 12, 2026, 10:00 AM – Mar 12, 2026, 6:00 PM")).toBeTruthy();
+    expect(claimable.getByText(/^Thu, Mar 12(, 2026)?, 10:00\sAM – 6:00\sPM$/)).toBeTruthy();
     expect(claimable.queryByText("Claimable")).toBeNull();
     expect((await rowTitled("Closed one")).getByText("Closed")).toBeTruthy();
     expect(main().getByText("Times in Europe/Lisbon")).toBeTruthy();

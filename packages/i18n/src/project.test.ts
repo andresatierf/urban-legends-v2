@@ -57,3 +57,14 @@ describe("the pt catalogue", () => {
     expect(competitions(2)).toBe("2 competições");
   });
 });
+
+describe("points", () => {
+  // A total past a thousand reads grouped, in the locale's own separator.
+  test("group their digits by locale", async () => {
+    const { m } = await import("./index.js");
+    expect(m["standings.points"]({ count: 1206 }, { locale: "en" })).toBe("1,206 points");
+    expect(m["standings.points"]({ count: 1206 }, { locale: "pt" })).toBe("1.206 pontos");
+    expect(m["standings.gap"]({ gap: 1206, rank: 2 }, { locale: "en" })).toBe("−1,206 to #2");
+    expect(m["mission.points"]({ count: 1 }, { locale: "pt" })).toBe("1 ponto");
+  });
+});

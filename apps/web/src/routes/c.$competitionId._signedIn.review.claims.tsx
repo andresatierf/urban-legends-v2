@@ -58,7 +58,7 @@ function ClaimQueue() {
     <ReviewQueue
       title={m["review.claimsTitle"]()}
       label={m["missionClaim.reviewQueue"]()}
-      empty={{ title: m["review.emptyTitle"](), body: m["missionClaim.reviewQueueEmpty"]() }}
+      empty={m["missionClaim.reviewNone"]()}
       page={page}
       onShowMore={() => setLimit((l) => l + PAGE)}
       idOf={(row) => row.claimId}

@@ -234,7 +234,7 @@ test("creating a Team makes the creator its Captain and opens My Team", async ()
   expect(screen.getByLabelText(/^Frankie, Captain, 0 points, Joined /)).toBeTruthy();
 
   await waitFor(() => expect(queryTab(screen, "Teams")).toBeNull());
-  expect(queryTab(screen, "My Team")).not.toBeNull();
+  expect(queryTab(screen, "My team")).not.toBeNull();
   expect(queryTab(screen, "Entries")).not.toBeNull();
   expect(screen.getPathname()).toBe("/team");
 });

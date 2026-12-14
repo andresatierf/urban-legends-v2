@@ -115,9 +115,7 @@ function FilteredLedger({
       <LedgerList
         page={page}
         headingLevel={2}
-        {...(filtered && {
-          empty: { title: m["ledger.noMatchTitle"](), body: m["ledger.noMatchBody"]() },
-        })}
+        {...(filtered && { empty: m["ledger.noMatchBody"]() })}
         onShowMore={onShowMore}
         renderRow={(row) => (
           <LedgerRow

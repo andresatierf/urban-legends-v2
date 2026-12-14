@@ -6,7 +6,7 @@ export type Entry_Fulfilledat1Inputs = {
 /**
 * | output |
 * | --- |
-* | "Fulfilled {date}" |
+* | "Confirmed {date}" |
 *
 * @param {Entry_Fulfilledat1Inputs} inputs
 * @param {{ locale?: "en" | "pt" }} options

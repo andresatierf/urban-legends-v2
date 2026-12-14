@@ -88,7 +88,7 @@ async function confirmSheet(screen: Screen, title: string, body: string, confirm
 async function expectHome(screen: Screen) {
   await waitFor(() => expect(screen.getPathname()).toBe("/"));
   expect(await screen.findByRole("heading", { name: "Urban Legends 2026" })).toBeTruthy();
-  await waitFor(() => expect(queryTab(screen, "My Team")).toBeNull());
+  await waitFor(() => expect(queryTab(screen, "My team")).toBeNull());
   expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
 }
 

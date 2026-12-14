@@ -220,7 +220,7 @@ test("a member sees an open Entry in one column: header, Details, Roster and Evi
   expect(screen.getByLabelText(/^When, Oct 1, 2026.*Times in Europe\/Lisbon$/)).toBeTruthy();
   expect(screen.getByLabelText("Description, Stair sprints at the cathedral.")).toBeTruthy();
 
-  expect(screen.getByLabelText("Casey, Fulfilled")).toBeTruthy();
+  expect(screen.getByLabelText("Casey, Confirmed")).toBeTruthy();
   expect(screen.getByLabelText("Morgan (you), Waiting for their part")).toBeTruthy();
 
   // All Evidence sits in one grid, each thumbnail captioned with its owner.
@@ -231,7 +231,7 @@ test("a member sees an open Entry in one column: header, Details, Roster and Evi
   expectTarget(thumbnail);
 
   // The one primary action is pinned after the content, so it comes last in focus order.
-  const fulfil = screen.getByRole("link", { name: "Fulfil" });
+  const fulfil = screen.getByRole("link", { name: "Confirm my part" });
   expectTarget(fulfil);
   expect(screen.getAllByRole("link").at(-1)).toBe(fulfil);
   fireEvent.press(fulfil);
@@ -247,7 +247,7 @@ test("a rejected Entry shows a danger Badge and its reason, and offers nothing t
   expect(await screen.findByLabelText("Reason, The photos are too blurry.")).toBeTruthy();
   expect(screen.getByText("Rejected").props.className).toMatch(/text-destructive/);
   expect(screen.queryByRole("link", { name: "Replace evidence" })).toBeNull();
-  expect(screen.queryByRole("link", { name: "Fulfil" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "Confirm my part" })).toBeNull();
 });
 
 test("an open Entry's fulfilled member can replace their Evidence", async () => {
@@ -257,7 +257,7 @@ test("an open Entry's fulfilled member can replace their Evidence", async () => 
   });
 
   expect(await screen.findByRole("link", { name: "Replace evidence" })).toBeTruthy();
-  expect(screen.queryByRole("link", { name: "Fulfil" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "Confirm my part" })).toBeNull();
 });
 
 test("a stranger sees an approved Entry's roster and status, but no Evidence section", async () => {
@@ -276,11 +276,11 @@ test("a stranger sees an approved Entry's roster and status, but no Evidence sec
   // History: the review, as a plain time-and-text row.
   expect(screen.getByRole("heading", { name: "History" })).toBeTruthy();
   expect(screen.getByText("Reviewed: Approved")).toBeTruthy();
-  expect(screen.getByLabelText("Casey, Fulfilled")).toBeTruthy();
-  expect(screen.getByLabelText("Morgan, Fulfilled")).toBeTruthy();
+  expect(screen.getByLabelText("Casey, Confirmed")).toBeTruthy();
+  expect(screen.getByLabelText("Morgan, Confirmed")).toBeTruthy();
   expect(screen.queryByRole("heading", { name: "Evidence" })).toBeNull();
   expect(screen.queryAllByRole("link", { name: /^Evidence / })).toHaveLength(0);
-  expect(screen.queryByRole("link", { name: "Fulfil" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "Confirm my part" })).toBeNull();
   expect(screen.queryByRole("link", { name: "Replace evidence" })).toBeNull();
 });
 

@@ -4,7 +4,7 @@ export type Entry_Fulfiltitle1Inputs = {};
 /**
 * | output |
 * | --- |
-* | "Fulfil your part" |
+* | "Confirm your part" |
 *
 * @param {Entry_Fulfiltitle1Inputs} inputs
 * @param {{ locale?: "en" | "pt" }} options

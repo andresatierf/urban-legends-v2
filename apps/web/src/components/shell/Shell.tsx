@@ -147,8 +147,9 @@ function SkipLink() {
   );
 }
 
-// The first four sections a phone gets as tabs: a Player's own, else the
-// public ones. Role sections live in the drawer only.
+// The four sections a phone gets as tabs: a Player's (Overview, Entries,
+// Standings, My team), else the public ones. Everything else, Missions and the
+// role sections included, lives in the drawer.
 function BottomTabs({
   competition,
   grants,
@@ -173,7 +174,7 @@ function BottomTabs({
       ? [
           tab("overview", m["section.overview"]()),
           tab("entries", m["section.entries"]()),
-          tab("missions", m["section.missions"]()),
+          tab("standings", m["section.standings"]()),
           {
             to: `${sectionHref(id, "teams")}/${teamId}`,
             label: m["section.myTeam"](),

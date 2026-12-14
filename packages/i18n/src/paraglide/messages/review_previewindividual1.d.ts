@@ -8,8 +8,8 @@ export type Review_Previewindividual1Inputs = {
 /**
 * | countPlural | output |
 * | --- | --- |
-* | "one" | "Approving awards {count} point (individual: {fulfilled} of {teamSize})." |
-* | "other" | "Approving awards {count} points (individual: {fulfilled} of {teamSize})." |
+* | "one" | "Approving awards {countText} point (individual: {fulfilled} of {teamSize})." |
+* | "other" | "Approving awards {countText} points (individual: {fulfilled} of {teamSize})." |
 *
 * @param {Review_Previewindividual1Inputs} inputs
 * @param {{ locale?: "en" | "pt" }} options

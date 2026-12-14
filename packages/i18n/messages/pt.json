@@ -334,7 +334,6 @@
   "configuration.timezoneLocked": "O fuso horário só pode mudar enquanto a competição é um rascunho.",
   "configuration.tier": "Escalão {n}",
   "configuration.tierLabel": "Nome",
-  "configuration.tierKey": "Chave: {key}",
   "configuration.individualPoints": "Pontos individuais",
   "configuration.groupPoints": "Pontos de grupo",
   "configuration.newTierLabel": "Nome do novo escalão",
@@ -447,7 +446,7 @@
   "shell.entry": "Registo",
   "shell.mission": "Missão",
   "shell.missionClaim": "Pedido de missão",
-  "shell.fulfilParticipation": "Completar participação",
+  "shell.fulfilParticipation": "Confirmar a minha parte",
   "shell.team": "Equipa",
   "inbox.justNow": "Agora mesmo",
   "inbox.minutesAgo": [
@@ -598,12 +597,12 @@
   "entry.status.approved": "Aprovado",
   "entry.status.rejected": "Rejeitado",
   "entry.status.deleted": "Eliminado",
-  "entry.fulfilled": "Completa",
-  "entry.waiting": "Por completar",
+  "entry.fulfilled": "Confirmada",
+  "entry.waiting": "Por confirmar",
   "entry.rejectionReason": "Motivo: {reason}",
   "entry.roster": "Participantes",
   "entry.reviewedOn": "Revisto a {date}",
-  "entry.fulfil": "Completar",
+  "entry.fulfil": "Confirmar a minha parte",
   "entry.replaceEvidence": "Substituir provas",
   "entry.openEvidence": "Abrir prova {index}",
   "entry.evidence": "Prova",
@@ -622,26 +621,34 @@
   ],
   "standings.finalTitle": "Classificação final",
   "standings.emptyTitle": "Ainda sem classificação",
+  "standings.none": "Ainda sem classificação. As equipas aparecem aqui, ordenadas por pontos, assim que forem criadas.",
   "standings.emptyBody": "As equipas aparecem aqui, ordenadas por pontos, assim que forem criadas.",
   "standings.rank": "#{rank}",
   "standings.points": [
     {
-      "declarations": ["input count"],
+      "declarations": ["input count", "local countText = count: number"],
       "selectors": ["count"],
       "match": {
-        "count=1": "{count} ponto",
-        "count=*": "{count} pontos"
+        "count=1": "{countText} ponto",
+        "count=*": "{countText} pontos"
       }
     }
   ],
-  "standings.gap": "−{gap} para o #{rank}",
+  "standings.gap": [
+    {
+      "declarations": ["input gap", "input rank", "local gapText = gap: number"],
+      "selectors": ["gap"],
+      "match": {
+        "gap=*": "−{gapText} para o #{rank}"
+      }
+    }
+  ],
   "standings.yourTeam": "A tua equipa",
   "teams.formerMembers": "Antigos membros",
   "teams.teamAwards": "Prémios da equipa",
   "teams.ledgerLink": "Histórico de pontos",
   "review.queueLabel": "Registos por rever",
-  "review.emptyTitle": "Nada para rever",
-  "review.emptyBody": "Os registos pendentes das equipas que revês aparecem aqui, os mais antigos primeiro.",
+  "review.none": "Nada para rever. Os registos pendentes das equipas que revês aparecem aqui, os mais antigos primeiro.",
   "review.evidenceCount": [
     {
       "declarations": ["input count"],
@@ -658,21 +665,31 @@
   "review.reject": "Rejeitar",
   "review.previewGroup": [
     {
-      "declarations": ["input count", "input fulfilled", "input teamSize"],
+      "declarations": [
+        "input count",
+        "input fulfilled",
+        "input teamSize",
+        "local countText = count: number"
+      ],
       "selectors": ["count"],
       "match": {
-        "count=1": "Aprovar atribui {count} ponto (grupo: {fulfilled} de {teamSize}).",
-        "count=*": "Aprovar atribui {count} pontos (grupo: {fulfilled} de {teamSize})."
+        "count=1": "Aprovar atribui {countText} ponto (grupo: {fulfilled} de {teamSize}).",
+        "count=*": "Aprovar atribui {countText} pontos (grupo: {fulfilled} de {teamSize})."
       }
     }
   ],
   "review.previewIndividual": [
     {
-      "declarations": ["input count", "input fulfilled", "input teamSize"],
+      "declarations": [
+        "input count",
+        "input fulfilled",
+        "input teamSize",
+        "local countText = count: number"
+      ],
       "selectors": ["count"],
       "match": {
-        "count=1": "Aprovar atribui {count} ponto (individual: {fulfilled} de {teamSize}).",
-        "count=*": "Aprovar atribui {count} pontos (individual: {fulfilled} de {teamSize})."
+        "count=1": "Aprovar atribui {countText} ponto (individual: {fulfilled} de {teamSize}).",
+        "count=*": "Aprovar atribui {countText} pontos (individual: {fulfilled} de {teamSize})."
       }
     }
   ],
@@ -722,7 +739,7 @@
   "review.keyApprove": "aprovar",
   "review.keyReject": "rejeitar",
   "entry.title": "Registos",
-  "entry.tier": "Nível",
+  "entry.tier": "Escalão",
   "entry.occurredAt": "Quando aconteceu",
   "entry.description": "Descrição (opcional)",
   "entry.descriptionTooLong": "A descrição pode ter até {max} caracteres.",
@@ -736,14 +753,14 @@
   "entry.add": "Adicionar",
   "entry.addMembersPick": "Escolhe pelo menos um colega de equipa.",
   "entry.youTakePart": "Fazes este registo, por isso participas nele.",
-  "entry.membersAdded": "Membros adicionados. Foi-lhes pedido que cumpram a sua parte.",
+  "entry.membersAdded": "Membros adicionados. Foi-lhes pedido que confirmem a sua parte.",
   "entry.removeMember": "Remover {name}",
   "entry.removeMemberTitle": "Remover {name} deste registo?",
   "entry.removeMemberBody": "A sua parte e as provas que adicionou são apagadas.",
   "entry.removeMemberConfirm": "Remover",
   "entry.withdraw": "Desistir",
   "entry.withdrawTitle": "Desistir deste registo?",
-  "entry.withdrawBody": "Sais dos participantes e deixas de ter de cumprir a tua parte.",
+  "entry.withdrawBody": "Sais dos participantes e deixas de ter de confirmar a tua parte.",
   "entry.delete": "Apagar registo",
   "entry.deleteTitle": "Apagar este registo?",
   "entry.deleteBody": "O registo e todas as suas provas são apagados. Não é possível desfazer.",
@@ -768,7 +785,7 @@
   "entry.waitingForPart": "À espera da sua parte",
   "entry.noEvidence": "Ainda sem provas.",
   "entry.evidenceFrom": "Provas de {name}",
-  "entry.fulfilTitle": "Completa a tua parte",
+  "entry.fulfilTitle": "Confirma a tua parte",
   "entry.replaceTitle": "Substitui as tuas provas",
   "entry.submitEvidence": "Enviar provas",
   "entry.evidenceSubmitted": "Provas enviadas.",
@@ -781,7 +798,7 @@
   "entry.evidenceCount": "{count} de {max} imagens",
   "entry.removeImageAt": "Remover imagem {index}",
   "entry.cameraDenied": "Permite o acesso à câmara nas Definições para tirar uma foto.",
-  "entry.nothingToFulfil": "Não tens nada para completar neste registo.",
+  "entry.nothingToFulfil": "Não tens nada para confirmar neste registo.",
   "entry.nothingToEdit": "Não tens nada para editar neste registo.",
   "entry.approvedTitle": "Registos aprovados",
   "entry.approvedNone": "Ainda sem registos aprovados. Os registos aparecem aqui quando um Revisor os aprova.",
@@ -792,6 +809,7 @@
   "ledger.source.adjustment": "Ajuste",
   "ledger.reversed": "Revertido",
   "ledger.emptyTitle": "Ainda sem pontos",
+  "ledger.none": "Ainda sem pontos. Os pontos atribuídos ou retirados aparecem aqui.",
   "ledger.emptyBody": "Os pontos atribuídos ou retirados aparecem aqui.",
   "ledger.signInPrompt": "Inicia sessão para ver o histórico de pontos desta equipa.",
   "ledger.signIn": "Iniciar sessão",
@@ -816,19 +834,19 @@
   "ledger.sourceMissions": "Missões",
   "ledger.sourceAdjustments": "Ajustes",
   "ledger.sourceReversals": "Reversões",
-  "ledger.noMatchTitle": "Nada corresponde",
   "ledger.noMatchBody": "Nenhuma linha do registo de pontos corresponde a estes filtros.",
   "mission.points": [
     {
-      "declarations": ["input count"],
+      "declarations": ["input count", "local countText = count: number"],
       "selectors": ["count"],
       "match": {
-        "count=1": "{count} ponto",
-        "count=*": "{count} pontos"
+        "count=1": "{countText} ponto",
+        "count=*": "{countText} pontos"
       }
     }
   ],
   "mission.window": "{start} – {end}",
+  "mission.windowUntil": "até {end}",
   "mission.criterion": "Critério",
   "mission.completions": "Conclusões",
   "mission.meta": "{points} · {completed}",
@@ -985,14 +1003,14 @@
   "missionClaim.nothingToEdit": "Não tens nada para editar neste pedido.",
   "missionClaim.joinTeamFirst": "Entra numa equipa para pedir missões.",
   "missionClaim.reviewQueue": "Pedidos por rever",
-  "missionClaim.reviewQueueEmpty": "Os pedidos pendentes das equipas que revês aparecem aqui, os mais antigos primeiro.",
+  "missionClaim.reviewNone": "Nada para rever. Os pedidos pendentes das equipas que revês aparecem aqui, os mais antigos primeiro.",
   "missionClaim.approvePreview": [
     {
-      "declarations": ["input count"],
+      "declarations": ["input count", "local countText = count: number"],
       "selectors": ["count"],
       "match": {
-        "count=1": "Aprovar atribui {count} ponto.",
-        "count=*": "Aprovar atribui {count} pontos."
+        "count=1": "Aprovar atribui {countText} ponto.",
+        "count=*": "Aprovar atribui {countText} pontos."
       }
     }
   ],
@@ -1056,11 +1074,11 @@
   "detail.historyRejected": "Rejeitado por um revisor",
   "detail.historyClaimed": "Pedido feito",
   "detail.historyRecordedByReviewer": "Registado por um revisor",
-  "entry.fulfilledAt": "Completou {date}",
+  "entry.fulfilledAt": "Confirmou {date}",
   "entry.historyRecorded": "{name} criou este registo",
-  "entry.historyFulfilled": "{name} completou a sua parte",
+  "entry.historyFulfilled": "{name} confirmou a sua parte",
   "detail.entry": "Registo",
-  "entry.fulfilledCount": "{count} de {total} completaram",
+  "entry.fulfilledCount": "{count} de {total} confirmaram",
   "ledger.today": "Hoje",
   "ledger.yesterday": "Ontem",
   "ledger.dayNet": "Saldo {amount}",
@@ -1078,11 +1096,11 @@
   ],
   "standings.leadBehind": [
     {
-      "declarations": ["input count"],
+      "declarations": ["input count", "local countText = count: number"],
       "selectors": ["count"],
       "match": {
-        "count=1": ", a {count} ponto de {name}",
-        "count=*": ", a {count} pontos de {name}"
+        "count=1": ", a {countText} ponto de {name}",
+        "count=*": ", a {countText} pontos de {name}"
       }
     }
   ],

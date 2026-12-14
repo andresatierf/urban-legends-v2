@@ -311,7 +311,7 @@ test("a roster member fulfils their part, and the Entry goes to review", async (
     seed: async (t) => (seeded = await seedOpenEntry(t)),
   });
 
-  expect(await screen.findByText("Fulfil your part")).toBeTruthy();
+  expect(await screen.findByText("Confirm your part")).toBeTruthy();
   expect(screen.getByRole("heading", { name: "Proof" })).toBeTruthy();
   await addFromLibrary(screen, 1);
   fireEvent.press(screen.getByRole("button", { name: "Submit evidence" }));
@@ -378,6 +378,8 @@ test("an Entry with nothing left for the viewer to fulfil says so", async () => 
     },
   );
 
-  expect(await screen.findByText("There is nothing for you to fulfil on this entry.")).toBeTruthy();
+  expect(
+    await screen.findByText("There is nothing for you to confirm on this entry."),
+  ).toBeTruthy();
   expect(screen.queryByRole("button", { name: "Submit evidence" })).toBeNull();
 });

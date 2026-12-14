@@ -6,8 +6,8 @@ export type Standings_PointsInputs = {
 /**
 * | countPlural | output |
 * | --- | --- |
-* | "one" | "{count} point" |
-* | "other" | "{count} points" |
+* | "one" | "{countText} point" |
+* | "other" | "{countText} points" |
 *
 * @param {Standings_PointsInputs} inputs
 * @param {{ locale?: "en" | "pt" }} options
