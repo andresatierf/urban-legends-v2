@@ -1,5 +1,7 @@
 import { getLocale, m } from "@urban-legends/i18n";
 
+import { dayKey, shiftDayKey } from "./calendarDays";
+
 type DatedRow = { occurredAt: number; amount: number };
 
 /**
@@ -14,28 +16,11 @@ export type LedgerDay<R> = {
   rows: Array<{ row: R; index: number }>;
 };
 
-const DAY_MS = 24 * 60 * 60 * 1000;
-
-// The calendar day an instant falls on in `timeZone`, as "YYYY-MM-DD".
-function dayKey(ms: number, timeZone: string): string {
-  return new Intl.DateTimeFormat("en-CA", {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    timeZone,
-  }).format(ms);
-}
-
-// The day before a "YYYY-MM-DD" key, on the calendar alone (no zone, so no DST skew).
-function previousDayKey(key: string): string {
-  return new Date(Date.parse(`${key}T00:00:00Z`) - DAY_MS).toISOString().slice(0, 10);
-}
-
 // "Today", "Yesterday", or the weekday and date ("Mon, Aug 10"), with the year once it is not this one.
 function dayHeading(ms: number, key: string, timeZone: string, now: number): string {
   const today = dayKey(now, timeZone);
   if (key === today) return m["ledger.today"]();
-  if (key === previousDayKey(today)) return m["ledger.yesterday"]();
+  if (key === shiftDayKey(today, -1)) return m["ledger.yesterday"]();
   return new Intl.DateTimeFormat(getLocale(), {
     weekday: "short",
     day: "numeric",
