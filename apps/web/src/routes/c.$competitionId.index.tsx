@@ -51,9 +51,10 @@ function Overview() {
       </div>
       <Membership scope={scope} />
       {(competition.status === "active" || competition.status === "ended") && (
-        <Section title={m["overview.pointsOverTime"]()}>
+        <Section title={m["standings.history.title"]()}>
           <PointsOverTime
             competitionId={competition._id}
+            timeZone={competition.timezone}
             myTeamId={membership === "spectator" ? undefined : teamId}
           />
         </Section>

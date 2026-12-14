@@ -81,6 +81,27 @@ describe("the Overview's Points over time section", () => {
     expect(within(section).queryByRole("img")).toBeNull();
   });
 
+  test("a Ledger whose rows net to zero is charted, not shown as No points yet", async () => {
+    await renderAt(({ quiet }: { quiet: string }) => `/c/${quiet}`, {
+      seed: async (t) => {
+        const { c2026 } = await seedFixtures(t);
+        const quiet = await t.run(async (ctx) => {
+          const { _id, _creationTime, ...fixture } = (await ctx.db.get(c2026))!;
+          return ctx.db.insert("competitions", { ...fixture, name: "Quiet Run" });
+        });
+        const alpha = await seedTeam(t, quiet, "Alpha");
+        await seedAdjustment(t, alpha, 10);
+        await seedAdjustment(t, alpha, -10);
+        return { quiet };
+      },
+    });
+
+    await screen.findByRole("heading", { level: 1, name: "Quiet Run" });
+    const section = main().getByRole("region", { name: "Points over time" });
+    expect(await within(section).findByRole("img")).toBeTruthy();
+    expect(within(section).queryByText("No points yet")).toBeNull();
+  });
+
   describe("emphasis", () => {
     type Rivals = Ids & { owls: number; alpha: number };
 
@@ -135,6 +156,32 @@ describe("the Overview's Points over time section", () => {
       // Home and End land on different Teams' points; each heads the tooltip.
       const teams = [first, last].map((title) => title.split(",")[0] ?? "");
       expect(teams.sort((a, b) => a.localeCompare(b))).toEqual(["Alpha", "Night Owls"]);
+    });
+
+    test("draws a raised rival's line in front of the Player's own", async () => {
+      await renderAt(({ c2026 }: Rivals) => `/c/${c2026}`, {
+        as: "user_2026_member",
+        seed: rivals,
+      });
+
+      // Lines are the paths painted with a theme colour. At rest Alpha's is
+      // the one muted line; once focused, the last line showing is on top.
+      const section = await (await overview()).findByRole("region", { name: "Points over time" });
+      const lines = () =>
+        [...within(section).getByRole("img").querySelectorAll("path")].filter((path) =>
+          path.getAttribute("stroke")?.startsWith("var(--"),
+        );
+      const alpha = lines()
+        .find((path) => path.getAttribute("stroke") === "var(--muted-foreground)")!
+        .getAttribute("d");
+
+      const { announced } = await focusChart();
+      await waitForTip(announced, "Alpha,");
+      expect(announced().split("\n")[0]).toMatch(/^Alpha,/);
+      await vi.waitFor(() => {
+        const front = lines().filter((path) => path.getAttribute("stroke-opacity") !== "0");
+        expect(front.at(-1)?.getAttribute("d")).toBe(alpha);
+      });
     });
 
     for (const [who, as] of VIEWERS.slice(1)) {

@@ -1,4 +1,5 @@
 import type { api } from "@urban-legends/backend/api";
+import type { Id } from "@urban-legends/backend/dataModel";
 import type { Grants, Membership } from "@urban-legends/domain";
 import type { FunctionReturnType } from "convex/server";
 import { createContext, useContext } from "react";
@@ -13,7 +14,7 @@ export type CompetitionScope = {
   competition: ScopedCompetition;
   grants: Grants;
   membership: Membership;
-  teamId?: string | undefined;
+  teamId?: Id<"teams"> | undefined;
 };
 
 export const CompetitionScopeContext = createContext<CompetitionScope | null>(null);

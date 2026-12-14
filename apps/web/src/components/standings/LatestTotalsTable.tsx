@@ -9,11 +9,11 @@ import type { LatestTotal } from "./pointsSummary";
 export function LatestTotalsTable({ rows }: { rows: readonly LatestTotal[] }) {
   return (
     <table className="sr-only">
-      <caption>{m["overview.latestTotals"]()}</caption>
+      <caption>{m["standings.history.latestTotals"]()}</caption>
       <thead>
         <tr>
-          <th scope="col">{m["overview.latestTotalsTeam"]()}</th>
-          <th scope="col">{m["overview.latestTotalsTotal"]()}</th>
+          <th scope="col">{m["standings.history.latestTotalsTeam"]()}</th>
+          <th scope="col">{m["standings.history.latestTotalsTotal"]()}</th>
         </tr>
       </thead>
       <tbody>
