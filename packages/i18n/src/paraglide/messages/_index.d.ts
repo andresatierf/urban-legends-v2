@@ -551,6 +551,8 @@ export * from "./notification_rolerevoked_body1.js";
 export * from "./notification_rolerevoked_title1.js";
 export * from "./notification_teamdeleted_body1.js";
 export * from "./notification_teamdeleted_title1.js";
+export * from "./overview_chartfocus1.js";
+export * from "./overview_chartyourteam2.js";
 export * from "./overview_invitesheading1.js";
 export * from "./overview_invitestitle1.js";
 export * from "./overview_joinbody1.js";
