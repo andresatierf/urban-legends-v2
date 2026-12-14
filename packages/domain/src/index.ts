@@ -27,6 +27,7 @@ export function nextLifecycleStep(status: CompetitionStatus): CompetitionStatus 
 }
 
 export * from "./authority";
+export * from "./calendarDays";
 export * from "./configuration";
 export * from "./entries";
 export * from "./ledger";

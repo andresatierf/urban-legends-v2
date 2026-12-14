@@ -1,4 +1,10 @@
-import { can, type DeletedUser, rankStandings } from "@urban-legends/domain";
+import {
+  calendarDays,
+  can,
+  cumulativeByDay,
+  type DeletedUser,
+  rankStandings,
+} from "@urban-legends/domain";
 import { v } from "convex/values";
 
 import type { Id } from "./_generated/dataModel";
@@ -34,16 +40,60 @@ export async function rankedTeams(ctx: QueryCtx, competitionId: Id<"competitions
   );
 }
 
+// A Competition whose Standings the caller may see: anyone, signed in or not,
+// once it is past draft; a draft only with `viewDraft`. Otherwise `notFound`.
+async function standingsCompetition(ctx: QueryCtx, competitionId: Id<"competitions">) {
+  const grants = await grantsFor(ctx, await viewerId(ctx), competitionId);
+  const competition = await ctx.db.get("competitions", competitionId);
+  if (competition === null) return refuse("notFound");
+  if (competition.status === "draft" && !can(grants, "viewDraft")) return refuse("notFound");
+  return competition;
+}
+
 // A Competition's Standings. `final` once it has ended.
 export const forCompetition = query({
   args: { competitionId: v.id("competitions") },
   handler: async (ctx, { competitionId }) => {
-    const grants = await grantsFor(ctx, await viewerId(ctx), competitionId);
-    const competition = await ctx.db.get("competitions", competitionId);
-    if (competition === null) return refuse("notFound");
-    if (competition.status === "draft" && !can(grants, "viewDraft")) return refuse("notFound");
-
+    const competition = await standingsCompetition(ctx, competitionId);
     return { final: competition.status === "ended", rows: await rankedTeams(ctx, competitionId) };
+  },
+});
+
+/**
+ * Each live Team's cumulative points at the end of every calendar day of the
+ * Competition, in its timezone: from the day of `startsAt` to the day of
+ * whichever comes first of now and `endsAt`. A row counts on the day of its
+ * `occurredAt`, so a Reversal lowers the line from the reversed row's day. A row
+ * outside those days counts from the first or on the last, so each series ends
+ * on its Team's Standings total. Series come in Standings order.
+ *
+ * Every live Team's rows are read in full through `by_competition_and_team`.
+ * Like `ledger.listForCompetition`, past ~16k rows this passes Convex's
+ * per-query limits; the planned fix is a second aggregate sorted by Team and
+ * `occurredAt`, answering one range sum per Team and day.
+ */
+export const history = query({
+  args: { competitionId: v.id("competitions") },
+  handler: async (ctx, { competitionId }) => {
+    const competition = await standingsCompetition(ctx, competitionId);
+    const { timezone } = competition.config;
+    const days = calendarDays(
+      competition.startsAt,
+      Math.min(Date.now(), competition.endsAt),
+      timezone,
+    );
+    const series = await Promise.all(
+      (await rankedTeams(ctx, competitionId)).map(async ({ teamId, name }) => {
+        const rows = await ctx.db
+          .query("ledger")
+          .withIndex("by_competition_and_team", (q) =>
+            q.eq("competitionId", competitionId).eq("teamId", teamId),
+          )
+          .collect();
+        return { teamId, name, totals: cumulativeByDay(rows, days, timezone) };
+      }),
+    );
+    return { days, series };
   },
 });
 
