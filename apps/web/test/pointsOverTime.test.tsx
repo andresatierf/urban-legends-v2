@@ -1,4 +1,4 @@
-import { screen, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { TestBackend } from "@urban-legends/backend/testing";
 import type { CompetitionStatus } from "@urban-legends/domain";
 import { describe, expect, test } from "vitest";
@@ -157,5 +157,39 @@ describe("the Points over time chart's hidden table", () => {
       ["bravo", `${seeded.owls - 3}`],
     ]);
     expect(within(table).queryByText("Ghosts")).toBeNull();
+  });
+});
+
+describe("the Points over time chart by keyboard", () => {
+  // The tooltip's row for the point keyboard focus is on, as "Team … total".
+  const activeRow = async (chart: HTMLElement, key: string) => {
+    await act(async () => {
+      fireEvent.keyDown(chart, { key });
+    });
+    const host = chart.closest(".ts-chart-host") as HTMLElement;
+    return waitFor(() => {
+      const row = host.querySelector('.ts-chart-tooltip [data-active="true"]');
+      expect(row).not.toBeNull();
+      return row!.textContent!;
+    });
+  };
+
+  test("reaches every live Team's line, the tooltip naming the Team and its total", async () => {
+    const { seeded, chart } = await chartIn("user_plain", standings());
+    act(() => chart.focus());
+
+    // Home/End jump to the ends; on the last day the arrows step through each Team's point.
+    const rows = [
+      await activeRow(chart, "End"),
+      await activeRow(chart, "ArrowLeft"),
+      await activeRow(chart, "ArrowLeft"),
+    ];
+    expect(rows.sort()).toEqual(
+      [
+        `Alpha${seeded.owls + 10} points`,
+        `Night Owls${seeded.owls} points`,
+        `bravo${seeded.owls - 3} points`,
+      ].sort(),
+    );
   });
 });

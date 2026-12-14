@@ -2,8 +2,10 @@ import { lineY } from "@tanstack/charts/line";
 import { Chart } from "@tanstack/charts/react";
 import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { defineChart } from "@tanstack/charts/scene";
+import { tooltip } from "@tanstack/charts/tooltip";
+import type { ChartPoint } from "@tanstack/charts/types";
 import type { api } from "@urban-legends/backend/api";
-import { getLocale } from "@urban-legends/i18n";
+import { getLocale, m } from "@urban-legends/i18n";
 import type { FunctionReturnType } from "convex/server";
 import { scaleUtc } from "d3-scale";
 import { useMemo } from "react";
@@ -33,6 +35,14 @@ function tickDates(days: readonly string[]): Date[] {
   const picked = days.filter((_, index) => index % step === 0);
   if (picked.at(-1) !== days.at(-1)) picked.push(days.at(-1)!);
   return picked.map(utcDay);
+}
+
+// The keyboard- or pointer-focused point: its day, and its Team with that day's total.
+function focusedPoint([point]: readonly ChartPoint<PointsDatum>[], dayLabel: Intl.DateTimeFormat) {
+  if (point === undefined) return { rows: [] };
+  const { name, date, total } = point.datum;
+  const value = m["standings.points"]({ count: total });
+  return { title: dayLabel.format(date), rows: [{ label: name, value, active: true }] };
 }
 
 /**
@@ -80,6 +90,10 @@ export function PointsChart({
         },
         y: { scale: scaleLinear, nice: true, grid: true },
       },
+      // Keyboard visits every Team's point (arrows, Home/End), not one stop per
+      // day, and the tooltip's live region announces it.
+      focus: "nearest-x",
+      tooltip: { use: tooltip, content: (points) => focusedPoint(points, dayLabel) },
     });
   }, [history, locale]);
 
