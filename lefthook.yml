@@ -1,0 +1,35 @@
+# Git hooks (https://lefthook.dev). `bun install` installs them. CI stays the gate that blocks a
+# merge; these catch the same problems before a push. Skip one run with LEFTHOOK=0.
+
+pre-commit:
+  # oxfmt fixes and re-stages; Lefthook sets unstaged edits aside while the hook runs, so only the
+  # staged content is formatted into the commit. oxlint only checks: its fixes can change behaviour
+  # (it rewrites `n == NaN` to `isNaN(n)`), which should not slip into a commit unseen.
+  piped: true
+  jobs:
+    - name: oxlint
+      glob: "*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}"
+      run: bunx oxlint --type-aware --no-error-on-unmatched-pattern {staged_files}
+    - name: oxfmt
+      run: bunx oxfmt --no-error-on-unmatched-pattern {staged_files}
+      stage_fixed: true
+
+commit-msg:
+  jobs:
+    - name: conventional commit
+      run: |
+        subject=$(head -n1 {1})
+        echo "$subject" | grep -qE '^((feat|fix|docs|chore|refactor|test|perf|build|ci|style|revert)(\([a-z0-9./-]+\))?!?: .+|(fixup|squash|amend)! .+|Merge .+|Revert ".+)' && exit 0
+        echo "Commit subject must follow Conventional Commits: type(scope): summary"
+        echo "  got: $subject"
+        exit 1
+
+pre-push:
+  # The `--only` forms CI runs: they skip Convex codegen, which needs a deployment. Unit tests are
+  # left to CI; the mobile suite alone runs for minutes.
+  parallel: true
+  jobs:
+    - name: typecheck
+      run: bunx turbo run typecheck --only
+    - name: fallow
+      run: bun run fallow
