@@ -561,6 +561,8 @@
   "overview.joinTitle": "Join the competition",
   "overview.joinBody": "Registration is open: create a Team and become its Captain, or find a Team to join.",
   "overview.spectatorReadOnly": "Registration is closed: you are following this competition.",
+  "overview.chartYourTeam": "{team} (your team)",
+  "overview.chartFocus": "{team}, {day}",
   "teams.request": "Request",
   "teams.requestTitle": "Ask to join {name}",
   "teams.message": "Message (optional)",
