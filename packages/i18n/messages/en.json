@@ -462,6 +462,8 @@
   "overview.nextStepBody.active": "Registration: start the competition when the Teams are set.",
   "overview.nextStepBody.ended": "Active: end the competition when scoring is over.",
   "overview.nextStepLink": "Go to Lifecycle",
+  "overview.pointsOverTime": "Points over time",
+  "overview.noPointsYet": "No points yet",
   "shell.entry": "Entry",
   "shell.mission": "Mission",
   "shell.missionClaim": "Mission claim",
