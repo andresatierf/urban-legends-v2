@@ -1,8 +1,8 @@
 import { getLocale, m } from "@urban-legends/i18n";
 
-import { dayKey, shiftDayKey } from "./calendarDays";
+import { type DatedAmount, dayKey, shiftDayKey } from "./calendarDays";
 
-type PostedRow = { postedAt: number; occurredAt: number; amount: number };
+type PostedRow = DatedAmount & { postedAt: number };
 
 /**
  * One day of a Ledger: its heading, its net points, and its rows with their place in the whole

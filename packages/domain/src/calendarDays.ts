@@ -1,7 +1,8 @@
 // Calendar days in a Competition's timezone, as "YYYY-MM-DD" keys. The keys sort as strings,
 // and stepping between them is calendar arithmetic alone (no zone, so no DST skew).
 
-type DatedAmount = { occurredAt: number; amount: number };
+/** A Ledger row's points and the instant they count from. */
+export type DatedAmount = { occurredAt: number; amount: number };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -23,19 +24,19 @@ export function dayKey(ms: number, timeZone: string): string {
   return format.format(ms);
 }
 
+// A day key as that day's UTC midnight: a zone-free stand-in for the calendar day, for
+// arithmetic and for charting days on a time axis.
+export const dayKeyDate = (key: string): Date => new Date(`${key}T00:00:00Z`);
+
 // The key `days` calendar days after (or, negative, before) `key`.
 export function shiftDayKey(key: string, days: number): string {
-  return new Date(Date.parse(`${key}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+  return new Date(dayKeyDate(key).getTime() + days * DAY_MS).toISOString().slice(0, 10);
 }
 
-/**
- * Every calendar day from the day `from` falls on to the day `to` falls on, in `timeZone`.
- * Always at least `from`'s day, even when `to` comes first.
- */
-export function calendarDays(from: number, to: number, timeZone: string): string[] {
-  const last = dayKey(to, timeZone);
-  const days = [dayKey(from, timeZone)];
-  for (let next = shiftDayKey(days[0]!, 1); next <= last; next = shiftDayKey(next, 1)) {
+/** Every day key from `first` to `last`, both included. Always at least `first`, even when `last` comes first. */
+export function dayKeysBetween(first: string, last: string): string[] {
+  const days = [first];
+  for (let next = shiftDayKey(first, 1); next <= last; next = shiftDayKey(next, 1)) {
     days.push(next);
   }
   return days;

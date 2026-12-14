@@ -5,45 +5,57 @@ import { scaleLinear } from "@tanstack/charts/scales/linear";
 import { defineChart } from "@tanstack/charts/scene";
 import { text } from "@tanstack/charts/text";
 import { tooltip } from "@tanstack/charts/tooltip";
-import type { api } from "@urban-legends/backend/api";
+import type { Id } from "@urban-legends/backend/dataModel";
+import { dayKeyDate } from "@urban-legends/domain";
 import { getLocale, m } from "@urban-legends/i18n";
-import type { FunctionReturnType } from "convex/server";
 import { scaleUtc } from "d3-scale";
 import { useMemo } from "react";
-
-export type PointsHistory = FunctionReturnType<typeof api.standings.history>;
+import type { PointsHistory } from "./pointsSummary";
 
 /** One Team's cumulative total at the end of one day: one point of its line. */
-type PointsDatum = { teamId: string; name: string; date: Date; total: number };
+type PointsDatum = { teamId: Id<"teams">; name: string; date: Date; total: number };
+
+// The chart's fixed height in px; its width follows the container.
+const HEIGHT = 240;
 
 // The most day labels the axis shows; a longer Competition gets evenly spaced ones.
 const MAX_TICKS = 6;
 
-// A "YYYY-MM-DD" day key as UTC midnight: the axis is calendar days, not instants.
-const utcDay = (key: string) => new Date(`${key}T00:00:00Z`);
-
 /** Every Team's points, each Team's in day order, so each line runs left to right. */
 function pointsData(history: PointsHistory): PointsDatum[] {
-  const dates = history.days.map(utcDay);
+  const dates = history.days.map(dayKeyDate);
   return history.series.flatMap(({ teamId, name, totals }) =>
     totals.map((total, index) => ({ teamId, name, date: dates[index]!, total })),
   );
 }
-
-// A hovered or focused line is raised: drawn darker and thicker while the
-// rest dim. Paint order stays put; the tooltip names its Team.
-const RAISE = [
-  { when: { focus: "series" as const }, style: { stroke: "var(--foreground)", strokeWidth: 3.5 } },
-  { when: { focus: "unmatched" as const }, style: { strokeOpacity: 0.35 } },
-];
 
 const LINE = {
   x: "date",
   y: "total",
   z: "teamId",
   key: (point: PointsDatum) => `${point.teamId}:${point.date.getTime()}`,
-  states: RAISE,
 } as const;
+
+// While a line is hovered or focused, every other line dims.
+const DIM = [{ when: { focus: "unmatched" as const }, style: { strokeOpacity: 0.35 } }];
+
+// The hovered or focused line is raised: redrawn darker and thicker in front of
+// every other, the viewer's own thick line included. Inline states restyle a
+// line but never change paint order, and moving the focused Team into a later
+// mark changes its point identity, which drops focus. So a decorative copy of
+// every line is painted last, each copy hidden unless its Team is focused:
+// decorative, it adds no keyboard stop or tooltip row. The tooltip names the Team.
+const raised = (points: PointsDatum[]) =>
+  decorative(
+    lineY(points, {
+      ...LINE,
+      id: "raised",
+      stroke: "var(--foreground)",
+      strokeWidth: 3.5,
+      strokeOpacity: 0,
+      states: [{ when: { focus: "series" }, style: { strokeOpacity: 1 } }],
+    }),
+  );
 
 type Formats = { day: Intl.DateTimeFormat; total: Intl.NumberFormat };
 
@@ -51,18 +63,18 @@ type Formats = { day: Intl.DateTimeFormat; total: Intl.NumberFormat };
  * The tooltip for the focused point's day: headed by the focused Team, then
  * every Team's total that day, highest first, the viewer's Team marked.
  */
-function dayTooltip(points: PointsDatum[], myTeamId: string | undefined, formats: Formats) {
+function dayTooltip(points: PointsDatum[], myTeamId: Id<"teams"> | undefined, formats: Formats) {
   return (focused: PointsDatum) => {
     const day = points
       .filter((point) => point.date.getTime() === focused.date.getTime())
       .sort((a, b) => b.total - a.total);
     return {
-      title: m["overview.chartFocus"]({
+      title: m["standings.history.focus"]({
         team: focused.name,
         day: formats.day.format(focused.date),
       }),
       rows: day.map(({ teamId, name, total }) => ({
-        label: teamId === myTeamId ? m["overview.chartYourTeam"]({ team: name }) : name,
+        label: teamId === myTeamId ? m["standings.history.yourTeam"]({ team: name }) : name,
         value: formats.total.format(total),
         active: teamId === focused.teamId,
       })),
@@ -70,15 +82,19 @@ function dayTooltip(points: PointsDatum[], myTeamId: string | undefined, formats
   };
 }
 
-/** The viewer's Team as a thick primary line labelled at its right end; everyone else muted. */
-function teamMarks(points: PointsDatum[], myTeamId: string | undefined, formats: Formats) {
+/**
+ * The viewer's Team as a thick primary line labelled at its right end, everyone
+ * else muted, and the raised line over them all.
+ */
+function teamMarks(points: PointsDatum[], myTeamId: Id<"teams"> | undefined, formats: Formats) {
   const mine = points.filter((point) => point.teamId === myTeamId);
   return [
     lineY(
       points.filter((point) => point.teamId !== myTeamId),
-      { ...LINE, id: "others", stroke: "var(--muted-foreground)", strokeWidth: 1.5 },
+      { ...LINE, id: "others", stroke: "var(--muted-foreground)", strokeWidth: 1.5, states: DIM },
     ),
-    lineY(mine, { ...LINE, id: "mine", stroke: "var(--primary)", strokeWidth: 3.5 }),
+    lineY(mine, { ...LINE, id: "mine", stroke: "var(--primary)", strokeWidth: 3.5, states: DIM }),
+    raised(points),
     decorative(
       text(mine.slice(-1), {
         id: "mine-label",
@@ -108,7 +124,7 @@ function tickDates(days: readonly string[]): Date[] {
   const step = Math.max(1, Math.ceil((days.length - 1) / (MAX_TICKS - 1)));
   const picked = days.filter((_, index) => index % step === 0);
   if (picked.at(-1) !== days.at(-1)) picked.push(days.at(-1)!);
-  return picked.map(utcDay);
+  return picked.map(dayKeyDate);
 }
 
 /**
@@ -118,18 +134,16 @@ function tickDates(days: readonly string[]): Date[] {
  * with no `myTeamId` (a Spectator or manager) every line is muted. Hovering or
  * keyboard focus raises a line and opens the day's tooltip, every Team's total
  * highest first. Width follows the container, height is fixed; give a flex or
- * grid parent `min-w-0` so it can shrink.
+ * grid parent `min-w-0` so it can shrink. Figures are `tabular-nums`.
  */
 export function PointsChart({
   history,
   myTeamId,
   ariaLabel,
-  height = 240,
 }: {
   history: PointsHistory;
-  myTeamId?: string | undefined;
+  myTeamId: Id<"teams"> | undefined;
   ariaLabel: string;
-  height?: number;
 }) {
   const locale = getLocale();
   const definition = useMemo(() => {
@@ -160,8 +174,13 @@ export function PointsChart({
   }, [history, myTeamId, locale]);
 
   return (
-    <div className={`min-w-0 text-muted-foreground ${TOOLTIP_THEME}`}>
-      <Chart definition={definition} height={height} ariaLabel={ariaLabel} />
+    <div className={`min-w-0 text-muted-foreground tabular-nums ${TOOLTIP_THEME}`}>
+      <Chart definition={definition} height={HEIGHT} ariaLabel={ariaLabel} />
     </div>
   );
+}
+
+/** Holds the chart's place at its height while its data loads, so the page does not jump. */
+export function PointsChartPlaceholder() {
+  return <div style={{ height: HEIGHT }} aria-busy="true" />;
 }

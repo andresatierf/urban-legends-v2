@@ -1,7 +1,8 @@
 import {
-  calendarDays,
   can,
   cumulativeByDay,
+  dayKey,
+  dayKeysBetween,
   type DeletedUser,
   rankStandings,
 } from "@urban-legends/domain";
@@ -61,11 +62,20 @@ export const forCompetition = query({
 
 /**
  * Each live Team's cumulative points at the end of every calendar day of the
- * Competition, in its timezone: from the day of `startsAt` to the day of
- * whichever comes first of now and `endsAt`. A row counts on the day of its
+ * Competition, in its timezone: from the day of `startsAt` to whichever comes
+ * first of `today` and the day of `endsAt`. A row counts on the day of its
  * `occurredAt`, so a Reversal lowers the line from the reversed row's day. A row
  * outside those days counts from the first or on the last, so each series ends
- * on its Team's Standings total. Series come in Standings order.
+ * on its Team's Standings total. Series come in Standings order. `ledgerEmpty`
+ * says the Competition's Ledger has no rows at all, which zero totals alone
+ * cannot tell apart from rows that net to zero.
+ *
+ * `today` is the caller's current day key ("YYYY-MM-DD") in the Competition's
+ * timezone. It is an argument, not `Date.now()`, because Convex re-runs a query
+ * when the data it read changes, not when time passes: the client moves it on
+ * at midnight and the axis follows with no Ledger write. It is only compared
+ * with day keys, so a bad value can shorten the axis but never stretch it past
+ * `endsAt` or change a total.
  *
  * Every live Team's rows are read in full through `by_competition_and_team`.
  * Like `ledger.listForCompetition`, past ~16k rows this passes Convex's
@@ -73,14 +83,14 @@ export const forCompetition = query({
  * `occurredAt`, answering one range sum per Team and day.
  */
 export const history = query({
-  args: { competitionId: v.id("competitions") },
-  handler: async (ctx, { competitionId }) => {
+  args: { competitionId: v.id("competitions"), today: v.string() },
+  handler: async (ctx, { competitionId, today }) => {
     const competition = await standingsCompetition(ctx, competitionId);
     const { timezone } = competition.config;
-    const days = calendarDays(
-      competition.startsAt,
-      Math.min(Date.now(), competition.endsAt),
-      timezone,
+    const lastDay = dayKey(competition.endsAt, timezone);
+    const days = dayKeysBetween(
+      dayKey(competition.startsAt, timezone),
+      today < lastDay ? today : lastDay,
     );
     const series = await Promise.all(
       (await rankedTeams(ctx, competitionId)).map(async ({ teamId, name }) => {
@@ -93,7 +103,11 @@ export const history = query({
         return { teamId, name, totals: cumulativeByDay(rows, days, timezone) };
       }),
     );
-    return { days, series };
+    const anyRow = await ctx.db
+      .query("ledger")
+      .withIndex("by_competition_and_team", (q) => q.eq("competitionId", competitionId))
+      .first();
+    return { days, series, ledgerEmpty: anyRow === null };
   },
 });
 

@@ -684,13 +684,19 @@ describe("standings.history", () => {
     await t.run((ctx) => ctx.db.delete(gone));
     await seedUser(t, "user_player");
 
-    expect(await refusalCode(t.query(api.standings.history, { competitionId }))).toBe("notFound");
     expect(
-      await refusalCode(as(t, "user_player").query(api.standings.history, { competitionId })),
+      await refusalCode(t.query(api.standings.history, { competitionId, today: "2026-03-01" })),
     ).toBe("notFound");
-    expect(await refusalCode(t.query(api.standings.history, { competitionId: gone }))).toBe(
-      "notFound",
-    );
+    expect(
+      await refusalCode(
+        as(t, "user_player").query(api.standings.history, { competitionId, today: "2026-03-01" }),
+      ),
+    ).toBe("notFound");
+    expect(
+      await refusalCode(
+        t.query(api.standings.history, { competitionId: gone, today: "2026-03-01" }),
+      ),
+    ).toBe("notFound");
   });
 
   test("buckets rows by calendar day in the Competition's timezone, up to today", async () => {
@@ -702,24 +708,36 @@ describe("standings.history", () => {
     await adjust(t, alpha, 10, { createdBy });
     vi.setSystemTime(Date.UTC(2026, 2, 2, 15, 1));
     await adjust(t, alpha, 20, { createdBy });
-    // 01:00 on 4 March in Tokyo, still 3 March in UTC.
-    vi.setSystemTime(Date.UTC(2026, 2, 3, 16));
 
-    expect(await t.query(api.standings.history, { competitionId })).toEqual({
+    expect(await t.query(api.standings.history, { competitionId, today: "2026-03-04" })).toEqual({
       days: ["2026-03-01", "2026-03-02", "2026-03-03", "2026-03-04"],
       series: [
         { teamId: alpha, name: "Alpha", totals: [0, 10, 30, 30] },
         { teamId: bravo, name: "Bravo", totals: [0, 0, 0, 0] },
       ],
+      ledgerEmpty: false,
     });
+  });
+
+  test("moves the last day on with the caller's today, with no Ledger write in between", async () => {
+    const t = testConvex(modules);
+    const { competitionId, managerId: createdBy, alpha } = await seedTokyo(t, "active");
+    vi.setSystemTime(Date.UTC(2026, 2, 1, 3));
+    await adjust(t, alpha, 10, { createdBy });
+
+    const before = await t.query(api.standings.history, { competitionId, today: "2026-03-02" });
+    const after = await t.query(api.standings.history, { competitionId, today: "2026-03-03" });
+
+    expect(before.days).toEqual(["2026-03-01", "2026-03-02"]);
+    expect(after.days).toEqual(["2026-03-01", "2026-03-02", "2026-03-03"]);
+    expect(after.series[0]!.totals).toEqual([10, 10, 10]);
   });
 
   test("ends the days at endsAt once the Competition has ended", async () => {
     const t = testConvex(modules);
     const { competitionId } = await seedTokyo(t, "ended");
-    vi.setSystemTime(Date.UTC(2026, 3, 1));
 
-    const { days } = await t.query(api.standings.history, { competitionId });
+    const { days } = await t.query(api.standings.history, { competitionId, today: "2026-04-01" });
 
     expect(days[0]).toBe("2026-03-01");
     expect(days.at(-1)).toBe("2026-03-10");
@@ -729,9 +747,11 @@ describe("standings.history", () => {
   test("shows the first day alone before the Competition starts", async () => {
     const t = testConvex(modules);
     const { competitionId } = await seedTokyo(t, "active");
-    vi.setSystemTime(Date.UTC(2026, 1, 20));
 
-    const { days, series } = await t.query(api.standings.history, { competitionId });
+    const { days, series } = await t.query(api.standings.history, {
+      competitionId,
+      today: "2026-02-20",
+    });
 
     expect(days).toEqual(["2026-03-01"]);
     expect(series.map((team) => team.totals)).toEqual([[0], [0]]);
@@ -746,7 +766,7 @@ describe("standings.history", () => {
     vi.setSystemTime(Date.UTC(2026, 2, 4, 3));
     await t.run((ctx) => awardEntry(ctx, { ...entry, points: 40, basis: BASIS, createdBy }));
 
-    const { series } = await t.query(api.standings.history, { competitionId });
+    const { series } = await t.query(api.standings.history, { competitionId, today: "2026-03-04" });
 
     expect(series[0]).toEqual({ teamId: alpha, name: "Alpha", totals: [0, 40, 40, 40] });
   });
@@ -768,7 +788,7 @@ describe("standings.history", () => {
       ),
     );
 
-    const { series } = await t.query(api.standings.history, { competitionId });
+    const { series } = await t.query(api.standings.history, { competitionId, today: "2026-03-03" });
 
     expect(series).toEqual([
       { teamId: alpha, name: "Alpha", totals: [10, 10, 10] },
@@ -788,7 +808,7 @@ describe("standings.history", () => {
     vi.setSystemTime(Date.UTC(2026, 2, 3, 3));
     await adjust(t, bravo, -5, { createdBy });
 
-    const { series } = await t.query(api.standings.history, { competitionId });
+    const { series } = await t.query(api.standings.history, { competitionId, today: "2026-03-03" });
 
     expect(series).toEqual([
       { teamId: alpha, name: "Alpha", totals: [50, 35, 35] },
@@ -799,9 +819,8 @@ describe("standings.history", () => {
   test("ends every live Team's series on its Standings total, former members included", async () => {
     const t = testConvex(modules);
     const { competitionId, alpha, bravo } = await seedTeamHistory(t);
-    vi.setSystemTime(1_700_300_000_000);
 
-    const history = await t.query(api.standings.history, { competitionId });
+    const history = await t.query(api.standings.history, { competitionId, today: "2023-11-18" });
     const { rows } = await t.query(api.standings.forCompetition, { competitionId });
 
     expect(history.series.map(({ teamId, totals }) => [teamId, totals.at(-1)])).toEqual(
@@ -816,10 +835,28 @@ describe("standings.history", () => {
     const t = testConvex(modules);
     const { competitionId, managerId, alpha, bravo, charlie } = await seedMixedStandings(t);
     await softDelete(t, alpha, managerId);
-    vi.setSystemTime(1_700_300_000_000);
 
-    const { series } = await t.query(api.standings.history, { competitionId });
+    const { series } = await t.query(api.standings.history, { competitionId, today: "2026-03-01" });
 
     expect(series.map((team) => team.teamId)).toEqual([bravo, charlie]);
+  });
+
+  test("reports an empty Ledger, and one whose rows net to zero as not empty", async () => {
+    const t = testConvex(modules);
+    const { competitionId, managerId: createdBy, alpha } = await seedTokyo(t, "active");
+    const today = "2026-03-02";
+
+    const before = await t.query(api.standings.history, { competitionId, today });
+    vi.setSystemTime(Date.UTC(2026, 2, 1, 3));
+    await adjust(t, alpha, 10, { createdBy });
+    await adjust(t, alpha, -10, { createdBy });
+    const after = await t.query(api.standings.history, { competitionId, today });
+
+    expect(before.ledgerEmpty).toBe(true);
+    expect(after.ledgerEmpty).toBe(false);
+    expect(after.series.map((team) => team.totals)).toEqual([
+      [0, 0],
+      [0, 0],
+    ]);
   });
 });
