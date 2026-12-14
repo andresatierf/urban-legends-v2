@@ -31,7 +31,7 @@ Rules:
 
 - **Status shape.** Each status has a mark colour (text and icons) and a `-subtle` background for Badges and InlineAlerts. Only danger is ever a solid fill (the confirm step), so only it has a `-foreground`. In dark, white on the VOID red is 2.66:1, so its label is the navy ground instead.
 - **Rings are aliases**, not values. A ring is always the control's own colour, and it stays AA when the palette moves.
-- **No other colours.** Teams are identified by name, never colour. `chart-*` and `sidebar-*` are dropped: nothing charts, and the rail is a flat in-page surface on `--background` / `--accent` / `--border`.
+- **No other colours.** Teams are identified by name, never colour. `chart-*` and `sidebar-*` are dropped. Charts use emphasis, not categorical colour: the viewer's Team is the one `--primary` line, every other Team `--muted-foreground`, a raised line `--foreground`, and the tooltip sits on `--popover` ([ADR-0012, amendment](../adr/0012-shared-tokens-beyond-colour.md#amendment-charts-use-emphasis-not-categorical-colour)). The rail is a flat in-page surface on `--background` / `--accent` / `--border`.
 
 ## Contrast
 
