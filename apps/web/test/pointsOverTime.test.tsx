@@ -133,9 +133,8 @@ describe("the Overview's Points over time section", () => {
       await press(chart, "End");
       const last = announced().split("\n")[0]!;
       // Home and End land on different Teams' points; each heads the tooltip.
-      expect(
-        [first, last].map((title) => title.split(",")[0]).toSorted((a, b) => a!.localeCompare(b!)),
-      ).toEqual(["Alpha", "Night Owls"]);
+      const teams = [first, last].map((title) => title.split(",")[0] ?? "");
+      expect(teams.sort((a, b) => a.localeCompare(b))).toEqual(["Alpha", "Night Owls"]);
     });
 
     for (const [who, as] of VIEWERS.slice(1)) {
