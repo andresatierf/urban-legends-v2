@@ -1,19 +1,27 @@
 import { m } from "@urban-legends/i18n";
-import { Fragment, type ReactNode, useEffect, useRef, useState } from "react";
+import { Fragment, type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { PageHeader } from "~/components/PageHeader";
+import type { Decision, Undo } from "~/components/review/ReviewButtons";
 import { ShowMore } from "~/components/ShowMore";
 import { useAnnounce } from "~/components/StatusLine";
 import { EmptyState, LoadingView } from "~/components/states";
+import { Button } from "~/components/ui/button";
+import { InlineAlert } from "~/components/ui/inline-alert";
+import { formatWaiting } from "~/lib/datetime";
+import { focusRing } from "~/lib/focusRing";
+import { useWrite } from "~/lib/refusal";
 import { useWide } from "~/lib/useWide";
 
 // docs/design/screens.md#review-queues-split-pane: Entries and MissionClaims
 // share the anatomy. From `lg` the queue sits on the left and the shown item
 // on the right; below it the queue is the page and each item opens on its own
 // page (the same route with the item's id in the search). Queue rows carry no
-// review actions: ReviewActions appear only in the item.
+// review actions: ReviewActions appear only in the item. The last decision
+// stays at the top of the pane, an approval with its Undo, and J/K/A/R work
+// while focus is anywhere on the page.
 
-/** Reports a decision on the shown item, e.g. "Entry approved.". */
-export type Decided = (message: string) => void;
+/** Reports a decision on the shown item. */
+export type Decided = (decision: Decision) => void;
 
 type Page<Row> = { rows: Row[]; hasMore: boolean };
 
@@ -27,6 +35,8 @@ type ReviewQueueProps<Row> = {
   page: Page<Row> | undefined;
   onShowMore: () => void;
   idOf: (row: Row) => string;
+  /** What a row is, for the last decision's line, e.g. "Bravo · Regular". */
+  subjectOf: (row: Row) => string;
   /** The item id the URL names, if any. */
   selected: string | undefined;
   /** Opens an item (or, with `undefined`, the bare queue), replacing the history entry. */
@@ -47,9 +57,18 @@ export const itemHeading = { id: ITEM_HEADING, tabIndex: -1 } as const;
 
 export function ReviewQueue<Row>(props: ReviewQueueProps<Row>) {
   const { title, meta, page } = props;
+  const [last, setLast] = useState<Last | null>(null);
+  const root = useRef<HTMLDivElement>(null);
   const count = page?.rows.length;
+  const decided = (next: Omit<Last, "n">) => setLast((was) => ({ ...next, n: (was?.n ?? 0) + 1 }));
+  const line = last === null ? null : <LastDecision key={last.n} last={last} />;
   return (
-    <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 p-6">
+    // Focusable, so a click anywhere on the page keeps its shortcuts in reach.
+    <div
+      ref={root}
+      tabIndex={-1}
+      className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 p-6"
+    >
       <PageHeader
         title={title}
         meta={
@@ -62,29 +81,54 @@ export function ReviewQueue<Row>(props: ReviewQueueProps<Row>) {
       {page === undefined ? (
         <LoadingView />
       ) : page.rows.length === 0 ? (
-        <EmptyQueue sentence={props.empty} />
+        <>
+          {line}
+          <EmptyQueue sentence={props.empty} />
+        </>
       ) : (
-        <Queue {...props} page={page} />
+        <Queue {...props} page={page} root={root} line={line} onDecided={decided} />
       )}
     </div>
   );
 }
 
-function Queue<Row>(props: ReviewQueueProps<Row> & { page: Page<Row> }) {
-  const { page, idOf, selected } = props;
+type QueueProps<Row> = ReviewQueueProps<Row> & {
+  page: Page<Row>;
+  root: RefObject<HTMLElement | null>;
+  /** The last decision's line, at the top of whatever is shown. */
+  line: ReactNode;
+  onDecided: (last: Omit<Last, "n">) => void;
+};
+
+function Queue<Row>(props: QueueProps<Row>) {
+  const { page, idOf, selected, line } = props;
   const wide = useWide();
   const shown = useShownIndex(page.rows, idOf, selected);
   const decided = useDecided(props, shown);
   const row = page.rows[shown]!;
+  const pane = useRef<HTMLDivElement>(null);
   // Below `lg` an item shows only once opened, on a page of its own.
   const showList = wide || selected === undefined;
   const showItem = wide || selected !== undefined;
   useKeptFocus(showItem ? idOf(row) : undefined, selected, wide);
+  useShortcuts(props.root, (action) => {
+    if (!showItem) return;
+    if (action === "approve" || action === "reject") {
+      pane.current?.querySelector<HTMLElement>(`[data-review-action="${action}"]`)?.click();
+      return;
+    }
+    const next = page.rows[shown + (action === "next" ? 1 : -1)];
+    if (next === undefined) return;
+    props.open(idOf(next));
+    // Beside the list, focus follows to the row; an item page focuses its heading.
+    if (wide) rowLink(idOf(next))?.focus();
+  });
 
   return (
     <div className="grid items-start gap-8 lg:grid-cols-[minmax(18rem,24rem)_1fr]">
       {showList && (
-        <div className="lg:border-r lg:border-border lg:pr-6">
+        <div className="flex flex-col gap-4 lg:border-r lg:border-border lg:pr-6">
+          {!showItem && line}
           <ShowMore shown={page.rows.length} hasMore={page.hasMore} onShowMore={props.onShowMore}>
             <ul
               aria-label={props.label}
@@ -93,11 +137,13 @@ function Queue<Row>(props: ReviewQueueProps<Row> & { page: Page<Row> }) {
               {page.rows.map((r, index) => props.row(r, wide && index === shown))}
             </ul>
           </ShowMore>
+          {wide && <ShortcutHint />}
         </div>
       )}
       {showItem && (
-        <div className="flex flex-col gap-4">
+        <div ref={pane} className="flex flex-col gap-4">
           {!wide && props.back}
+          {line}
           {/* Keyed by item: another item starts with its own dialogs and reads. */}
           <Fragment key={idOf(row)}>{props.item(row, decided)}</Fragment>
         </div>
@@ -119,21 +165,35 @@ function useShownIndex<Row>(rows: Row[], idOf: (row: Row) => string, selected?: 
   return index;
 }
 
-/** After a decision the next item opens and the number left is announced. */
-function useDecided<Row>(props: ReviewQueueProps<Row> & { page: Page<Row> }, shown: number) {
+/**
+ * After a decision the next item opens, the decision takes the top of the pane
+ * (an approval with its Undo), and the number left is announced.
+ */
+function useDecided<Row>(props: QueueProps<Row>, shown: number): Decided {
   const announce = useAnnounce();
   const latest = useRef({ props, shown });
   useEffect(() => {
     latest.current = { props, shown };
   });
-  const decidedId = props.idOf(props.page.rows[shown]!);
+  const decidedRow = props.page.rows[shown]!;
 
-  return (message: string) => {
+  return (decision) => {
     const { props: now, shown: index } = latest.current;
+    const decidedId = now.idOf(decidedRow);
     // The queue may already have dropped the decided item, or not yet.
     const rest = now.page.rows.filter((row) => now.idOf(row) !== decidedId);
     const next = rest[Math.min(index, rest.length - 1)];
     now.open(next === undefined ? undefined : now.idOf(next));
+    const subject = now.subjectOf(decidedRow);
+    const message =
+      decision.kind === "approved"
+        ? m["review.approvedItem"]({ subject })
+        : m["review.rejectedItem"]({ subject });
+    now.onDecided({
+      text: message,
+      subject,
+      ...(decision.kind === "approved" && { undo: decision.undo }),
+    });
     const count = rest.length;
     announce(
       count === 0 && !now.page.hasMore
@@ -141,6 +201,112 @@ function useDecided<Row>(props: ReviewQueueProps<Row> & { page: Page<Row> }, sho
         : m["review.left"]({ message, count }),
     );
   };
+}
+
+/** The last decision on this page; `n` counts them, so each starts afresh. */
+type Last = { n: number; text: string; subject: string; undo?: Undo };
+
+/**
+ * The last decision as a line at the top of the pane, until the next one. An
+ * approval offers Undo, which rejects it with a set reason (its Reversals); the
+ * line then says so and takes focus from the gone button. A refused Undo is an
+ * InlineAlert under it.
+ */
+function LastDecision({ last }: { last: Last }) {
+  const announce = useAnnounce();
+  const [undone, setUndone] = useState(false);
+  const { pending, refused, run } = useWrite(last.undo?.refusalText);
+  const line = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (undone) line.current?.focus();
+  }, [undone]);
+  const { undo, subject } = last;
+
+  return (
+    <div className="flex flex-col gap-2 border-b border-border pb-4">
+      <div className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-2">
+        <p ref={line} tabIndex={-1} className={`rounded-sm ${focusRing}`}>
+          {undone ? m["review.undone"]({ subject }) : last.text}
+        </p>
+        {undo !== undefined && !undone && (
+          <Button
+            variant="outline"
+            size="sm"
+            pending={pending}
+            onClick={() =>
+              run(undo.run, {
+                done: () => {
+                  setUndone(true);
+                  announce(m["review.undone"]({ subject }));
+                },
+              })
+            }
+          >
+            {m["review.undo"]()}
+          </Button>
+        )}
+      </div>
+      <InlineAlert focus={refused}>{refused?.text}</InlineAlert>
+    </div>
+  );
+}
+
+type Shortcut = "next" | "previous" | "approve" | "reject";
+const SHORTCUTS: Record<string, Shortcut> = { j: "next", k: "previous", a: "approve", r: "reject" };
+/** Where a letter is typed, never a shortcut. */
+const TYPING = "input, textarea, select, [contenteditable], [role=combobox], [role=textbox]";
+
+/**
+ * docs/design/accessibility-web.md#review-queue-shortcuts: J and K move to the
+ * next and previous item, A approves and R opens Reject, while focus is inside
+ * `root` (dialogs portal out of it). Not with a modifier, not held down, and
+ * never while typing in a field.
+ */
+function useShortcuts(root: RefObject<HTMLElement | null>, act: (action: Shortcut) => void) {
+  const latest = useRef(act);
+  useEffect(() => {
+    latest.current = act;
+  });
+  useEffect(() => {
+    const element = root.current;
+    if (element === null) return;
+    const onKey = (event: KeyboardEvent) => {
+      const action = SHORTCUTS[event.key.toLowerCase()];
+      if (action === undefined || event.altKey || event.ctrlKey || event.metaKey) return;
+      if (event.repeat || (event.target as Element).closest(TYPING) !== null) return;
+      event.preventDefault();
+      latest.current(action);
+    };
+    element.addEventListener("keydown", onKey);
+    return () => element.removeEventListener("keydown", onKey);
+  }, [root]);
+}
+
+/** The shortcuts, under the queue where a keyboard is likely. */
+function ShortcutHint() {
+  const keys: [string[], string][] = [
+    [["J", "K"], m["review.keyMove"]()],
+    [["A"], m["review.keyApprove"]()],
+    [["R"], m["review.keyReject"]()],
+  ];
+  return (
+    <p className="flex flex-wrap gap-x-4 gap-y-1 text-caption text-muted-foreground pointer-coarse:hidden">
+      <span className="sr-only">{m["review.shortcuts"]()}:</span>
+      {keys.map(([letters, label]) => (
+        <span key={label} className="inline-flex items-center gap-1">
+          {letters.map((letter) => (
+            <kbd
+              key={letter}
+              className="min-w-5 rounded-sm border border-border px-1 text-center font-sans text-foreground"
+            >
+              {letter}
+            </kbd>
+          ))}
+          {label}
+        </span>
+      ))}
+    </p>
+  );
 }
 
 /**
@@ -182,12 +348,43 @@ function focusLost() {
   return active === null || active === document.body || !active.isConnected;
 }
 
+/** An item's row link in the queue, if it is listed. */
+function rowLink(id: string) {
+  return document.querySelector<HTMLElement>(`main li a[href$="=${id}"]`);
+}
+
 // The shown item's heading, else the row of the item just left, else the page's h1.
 function focusTarget(left: string | undefined) {
-  const row =
-    left === undefined ? null : document.querySelector<HTMLElement>(`main li a[href$="=${left}"]`);
+  const row = left === undefined ? null : rowLink(left);
   return (
     document.getElementById(ITEM_HEADING) ?? row ?? document.querySelector<HTMLElement>("main h1")
+  );
+}
+
+/** A queue row's title: "{Team} · {Tier or Mission} · +{points}". */
+export function RowTitle({ subject, points }: { subject: string[]; points: number }) {
+  return (
+    <>
+      {subject.join(" · ")} · <span className="tabular-nums">+{points}</span>
+    </>
+  );
+}
+
+/** A queue row's meta line: how long it has waited, and its Evidence. */
+export function RowMeta({
+  waitingSince,
+  now,
+  evidence,
+}: {
+  waitingSince: number;
+  now: number;
+  evidence: number;
+}) {
+  return (
+    <>
+      <span>{m["review.waitingFor"]({ duration: formatWaiting(waitingSince, now) })}</span>
+      <span>{m["review.evidenceCount"]({ count: evidence })}</span>
+    </>
   );
 }
 

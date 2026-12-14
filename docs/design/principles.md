@@ -34,6 +34,7 @@ These principles apply to web and mobile alike; where a platform differs, the ru
 
 - **Rule**: a view has at most one filled primary button; others are secondary, outline or ghost. A dialog is its own view. Destructive actions are not filled by default; the danger colour appears on the confirm step.
 - **Why**: the eye should find the next step without searching.
+- **Note**: a confirm step is for writes that can't be taken back in place. A decision that can be undone where it was made acts in one step and offers Undo (Approve in the review queues), so the primary action is one press, not a press plus a dialog. Amended by [Speed up review: one-action Approve, informative queue rows and keyboard shortcuts](https://github.com/andresatierf/urban-legends-v2/issues/326).
 - **Check**: review question: count filled primaries per view and per dialog.
 
 ## 6. Icons: labels by default

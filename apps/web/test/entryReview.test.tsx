@@ -125,7 +125,7 @@ describe("the review queue", () => {
     return { ...world, first, second, alphas };
   }
 
-  test("lists pending Entries oldest recorded first, with Team, Tier, time, roster size and Evidence count", async () => {
+  test("lists pending Entries oldest recorded first, each by Team, Tier and points, with time waiting and Evidence count", async () => {
     const { seeded } = await renderAt(({ c2026 }: World) => `/c/${c2026}/review/entries`, {
       as: REVIEWER,
       seed: seedQueue,
@@ -137,20 +137,17 @@ describe("the review queue", () => {
     const rows = queueRows();
     expect(rows).toHaveLength(3);
     const [first, alphas, second] = rows.map((row) => within(row));
-    expect(first!.getByText("Bravo")).toBeTruthy();
     // Queue rows open the item; they carry no review actions.
-    expect(first!.getByRole("link", { name: "Regular" }).getAttribute("href")).toBe(
+    expect(first!.getByRole("link", { name: "Bravo · Regular · +2" }).getAttribute("href")).toBe(
       `/c/${seeded.c2026}/review/entries?entry=${seeded.first}`,
     );
     expect(first!.queryByRole("button")).toBeNull();
-    expect(first!.getByText("Mar 12, 2026, 10:00 AM")).toBeTruthy();
-    expect(first!.getByText("1 person")).toBeTruthy();
+    expect(first!.getByText("Waiting 1 min")).toBeTruthy();
     expect(first!.getByText("1 image")).toBeTruthy();
-    expect(alphas!.getByText("Alpha")).toBeTruthy();
-    expect(second!.getByRole("link", { name: "Urban Sports" }).getAttribute("href")).toBe(
-      `/c/${seeded.c2026}/review/entries?entry=${seeded.second}`,
-    );
-    expect(second!.getByText("Mar 10, 2026, 10:00 AM")).toBeTruthy();
+    expect(alphas!.getByRole("link", { name: "Alpha · Regular · +2" })).toBeTruthy();
+    expect(
+      second!.getByRole("link", { name: "Bravo · Urban Sports · +3" }).getAttribute("href"),
+    ).toBe(`/c/${seeded.c2026}/review/entries?entry=${seeded.second}`);
     expect(second!.getByText("2 images")).toBeTruthy();
   });
 
@@ -162,10 +159,10 @@ describe("the review queue", () => {
 
     await (await mainSoon()).findByRole("list", { name: "Entries to review" });
     expect(queueRows().map((row) => within(row).getByRole("link").textContent)).toEqual([
-      "Regular",
-      "Urban Sports",
+      "Bravo · Regular · +2",
+      "Bravo · Urban Sports · +3",
     ]);
-    expect(main().queryByText("Alpha")).toBeNull();
+    expect(main().queryByText(/Alpha/)).toBeNull();
   });
 
   test("an Admin sees every Team's", async () => {
@@ -237,20 +234,24 @@ describe("the review pane, from lg up", () => {
 
     await (await mainSoon()).findByRole("list", { name: "Entries to review" });
     const [first, second] = queueRows().map((row) => within(row));
-    expect(first!.getByRole("link", { name: "Regular" }).getAttribute("aria-current")).toBe("page");
-    expect(second!.getByRole("link", { name: "Urban Sports" }).hasAttribute("aria-current")).toBe(
+    expect(first!.getByRole("link", { name: /Regular/ }).getAttribute("aria-current")).toBe("page");
+    expect(second!.getByRole("link", { name: /Urban Sports/ }).hasAttribute("aria-current")).toBe(
       false,
     );
 
     expect(await pane().findByRole("button", { name: "Evidence 1 from Bravo Lead" })).toBeTruthy();
     expect(pane().getByRole("heading", { level: 2, name: "Regular" })).toBeTruthy();
-    const facts = pane();
-    expect(facts.getByText("Team").nextElementSibling?.textContent).toBe("Bravo");
-    expect(facts.getByText("Roster").nextElementSibling?.textContent).toBe("Bravo Lead");
-    expect(facts.getByText("Would award").nextElementSibling?.textContent).toBe("2 points");
+    // The Team shows once, under the heading; what approving awards sits above the actions.
+    expect(pane().getAllByText(/Bravo(?! Lead)/)).toHaveLength(1);
+    expect(pane().getByText("Roster").nextElementSibling?.textContent).toBe("Bravo Lead");
+    expect(pane().getByText("Approving awards 2 points (individual: 1 of 1).")).toBeTruthy();
     const actions = within(pane().getByRole("group", { name: "Review" }));
-    expect(actions.getByRole("button", { name: "Approve" })).toBeTruthy();
-    expect(actions.getByRole("button", { name: "Reject" })).toBeTruthy();
+    expect(actions.getByRole("button", { name: "Approve" }).getAttribute("aria-keyshortcuts")).toBe(
+      "A",
+    );
+    expect(actions.getByRole("button", { name: "Reject" }).getAttribute("aria-keyshortcuts")).toBe(
+      "R",
+    );
   });
 
   test("selecting a row shows that Entry", async () => {
@@ -260,14 +261,14 @@ describe("the review pane, from lg up", () => {
     });
 
     await (await mainSoon()).findByRole("list", { name: "Entries to review" });
-    const link = within(queueRows()[1]!).getByRole("link", { name: "Urban Sports" });
+    const link = within(queueRows()[1]!).getByRole("link", { name: /Urban Sports/ });
     fireEvent.click(link);
     expect(await main().findByRole("heading", { level: 2, name: "Urban Sports" })).toBeTruthy();
     await waitFor(() => expect(link.getAttribute("aria-current")).toBe("page"));
     expect(await pane().findByRole("button", { name: "Evidence 2 from Bravo Lead" })).toBeTruthy();
   });
 
-  test("after a decision the next Entry opens and the number left is announced", async () => {
+  test("Approve acts at once: the next Entry opens, the number left is announced, and Undo is offered", async () => {
     const { t, seeded } = await renderAt(({ c2026 }: World) => `/c/${c2026}/review/entries`, {
       as: REVIEWER,
       seed: seedTwo,
@@ -275,15 +276,75 @@ describe("the review pane, from lg up", () => {
 
     await (await mainSoon()).findByRole("list", { name: "Entries to review" });
     fireEvent.click(await pane().findByRole("button", { name: "Approve" }));
-    const dialog = within(await screen.findByRole("alertdialog", { name: "Approve this entry?" }));
-    fireEvent.click(dialog.getByRole("button", { name: "Approve" }));
 
-    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(await main().findByRole("heading", { level: 2, name: "Urban Sports" })).toBeTruthy();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
     await waitFor(() =>
-      expect(screen.getByRole("status").textContent).toBe("Entry approved. 1 left to review."),
+      expect(screen.getByRole("status").textContent).toBe(
+        "Approved Bravo · Regular. 1 left to review.",
+      ),
     );
+    expect(main().getByText("Approved Bravo · Regular.")).toBeTruthy();
+    expect(main().getByRole("button", { name: "Undo" })).toBeTruthy();
     expect(queueRows()).toHaveLength(1);
+    expect((await t.run((ctx) => ctx.db.get("entries", seeded.first)))!.status).toBe("approved");
+  });
+
+  test("Undo rejects the approval with a set reason, reversing its points", async () => {
+    const { t, seeded } = await renderAt(({ c2026 }: World) => `/c/${c2026}/review/entries`, {
+      as: REVIEWER,
+      seed: seedTwo,
+    });
+
+    await (await mainSoon()).findByRole("list", { name: "Entries to review" });
+    fireEvent.click(await pane().findByRole("button", { name: "Approve" }));
+    await waitFor(async () => expect(await ledgerTotal(t, seeded.bravo)).toBe(2));
+    fireEvent.click(await main().findByRole("button", { name: "Undo" }));
+
+    const undone = "Approval undone: Bravo · Regular is rejected and its points reversed.";
+    const line = await main().findByText(undone);
+    await waitFor(() => expect(document.activeElement).toBe(line));
+    expect(main().queryByRole("button", { name: "Undo" })).toBeNull();
+    expect(screen.getByRole("status").textContent).toBe(undone);
+    expect(await t.run((ctx) => ctx.db.get("entries", seeded.first))).toMatchObject({
+      status: "rejected",
+      rejectionReason: "Approval undone by the reviewer.",
+    });
+    expect(await ledgerTotal(t, seeded.bravo)).toBe(0);
+  });
+
+  test("J and K move between Entries, A approves and R opens Reject; the hint says so", async () => {
+    const { t, seeded } = await renderAt(({ c2026 }: World) => `/c/${c2026}/review/entries`, {
+      as: REVIEWER,
+      seed: seedTwo,
+    });
+
+    await (await mainSoon()).findByRole("list", { name: "Entries to review" });
+    expect(main().getByText("next, previous")).toBeTruthy();
+    const h1 = main().getByRole("heading", { level: 1 });
+    h1.focus();
+
+    fireEvent.keyDown(h1, { key: "j" });
+    expect(await main().findByRole("heading", { level: 2, name: "Urban Sports" })).toBeTruthy();
+    const second = within(queueRows()[1]!).getByRole("link");
+    await waitFor(() => expect(document.activeElement).toBe(second));
+    fireEvent.keyDown(second, { key: "k" });
+    expect(await main().findByRole("heading", { level: 2, name: "Regular" })).toBeTruthy();
+
+    // Not with a modifier: Ctrl+R stays the browser's.
+    fireEvent.keyDown(h1, { key: "r", ctrlKey: true });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    fireEvent.keyDown(h1, { key: "r" });
+    const dialog = await screen.findByRole("dialog", { name: "Reject this entry" });
+    // Typing in the reason is never a shortcut.
+    fireEvent.keyDown(within(dialog).getByLabelText("Reason"), { key: "a" });
+    fireEvent.keyDown(within(dialog).getByLabelText("Reason"), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect((await t.run((ctx) => ctx.db.get("entries", seeded.first)))!.status).toBe("pending");
+
+    await pane().findByRole("button", { name: "Approve" });
+    fireEvent.keyDown(h1, { key: "a" });
+    expect(await main().findByText("Approved Bravo · Regular.")).toBeTruthy();
     expect((await t.run((ctx) => ctx.db.get("entries", seeded.first)))!.status).toBe("approved");
   });
 });
@@ -303,7 +364,7 @@ describe("the review queue on a phone", () => {
     // The list is the page: no item beside it.
     expect(main().queryByRole("group", { name: "Review" })).toBeNull();
 
-    fireEvent.click(within(queueRows()[0]!).getByRole("link", { name: "Regular" }));
+    fireEvent.click(within(queueRows()[0]!).getByRole("link", { name: /Regular/ }));
     const heading = await main().findByRole("heading", { level: 2, name: "Regular" });
     expect(main().queryByRole("list", { name: "Entries to review" })).toBeNull();
     await waitFor(() => expect(document.activeElement).toBe(heading));
@@ -362,16 +423,18 @@ describe("reviewing on the Entry detail", () => {
     t.run((ctx) => ctx.db.get("entries", entryId));
   const reviewActions = () => main().getByRole("group", { name: "Review" });
 
-  test("approving shows what it awards, then lands the points", async () => {
+  test("approving shows what it awards, then lands the points in one action", async () => {
     const { t, seeded } = await openAt("withSam", seedPending);
     await mainHeading("Regular");
 
-    fireEvent.click(within(reviewActions()).getByRole("button", { name: "Approve" }));
-    const dialog = within(await screen.findByRole("alertdialog", { name: "Approve this entry?" }));
-    expect(dialog.getByText("Approving awards 20 points (group: 2 of 2).")).toBeTruthy();
-    fireEvent.click(dialog.getByRole("button", { name: "Approve" }));
+    expect(main().getByText("Approving awards 20 points (group: 2 of 2).")).toBeTruthy();
+    // Outside a review queue there are no shortcuts to announce.
+    const approve = within(reviewActions()).getByRole("button", { name: "Approve" });
+    expect(approve.hasAttribute("aria-keyshortcuts")).toBe(false);
+    fireEvent.click(approve);
 
-    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+    expect(await screen.findByText("Entry approved.")).toBeTruthy();
+    expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(await main().findByText("Approved")).toBeTruthy();
     expect((await entryOf(t, seeded.withSam))!.status).toBe("approved");
     expect(await ledgerTotal(t, seeded.alpha)).toBe(20);
@@ -381,9 +444,7 @@ describe("reviewing on the Entry detail", () => {
     await openAt("solo", seedPending);
     await mainHeading("Urban Sports");
 
-    fireEvent.click(within(reviewActions()).getByRole("button", { name: "Approve" }));
-    const dialog = within(await screen.findByRole("alertdialog", { name: "Approve this entry?" }));
-    expect(dialog.getByText("Approving awards 3 points (individual: 1 of 2).")).toBeTruthy();
+    expect(main().getByText("Approving awards 3 points (individual: 1 of 2).")).toBeTruthy();
   });
 
   test("rejecting needs a reason, which the Entry then shows", async () => {
@@ -432,14 +493,9 @@ describe("reviewing on the Entry detail", () => {
     expect(await mainHeading("Urban Sports")).toBeTruthy();
     expect(await ledgerTotal(t, seeded.alpha)).toBe(0);
 
+    expect(main().getByText("Approving awards 3 points (individual: 1 of 2).")).toBeTruthy();
     fireEvent.click(within(reviewActions()).getByRole("button", { name: "Approve again" }));
-    const confirm = within(
-      await screen.findByRole("alertdialog", { name: "Approve this entry again?" }),
-    );
-    expect(confirm.getByText("Approving awards 3 points (individual: 1 of 2).")).toBeTruthy();
-    fireEvent.click(confirm.getByRole("button", { name: "Approve again" }));
 
-    await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(await main().findByText("Approved")).toBeTruthy();
     expect(await mainHeading("+3 · Urban Sports")).toBeTruthy();
     expect(main().queryByText(/^Reason:/)).toBeNull();
@@ -453,8 +509,6 @@ describe("reviewing on the Entry detail", () => {
       return seeded;
     });
     await mainHeading("Urban Sports");
-    fireEvent.click(within(reviewActions()).getByRole("button", { name: "Approve" }));
-    const dialog = within(await screen.findByRole("alertdialog", { name: "Approve this entry?" }));
 
     // An Admin rejects it just before this Reviewer's approval reaches the server.
     const send = mutation.getMockImplementation()!;
@@ -466,13 +520,13 @@ describe("reviewing on the Entry detail", () => {
       });
       return send(...args);
     });
-    fireEvent.click(dialog.getByRole("button", { name: "Approve" }));
+    fireEvent.click(within(reviewActions()).getByRole("button", { name: "Approve" }));
 
-    expect(
-      await screen.findByText("This entry changed in the meantime. Check it and try again.", {
-        selector: ALERT,
-      }),
-    ).toBeTruthy();
+    const alert = await screen.findByText(
+      "This entry changed in the meantime. Check it and try again.",
+      { selector: ALERT },
+    );
+    await waitFor(() => expect(document.activeElement).toBe(alert));
     expect(mutation.mock.calls.map(([, args]) => args)).toContainEqual({
       entryId: seeded.solo,
       from: "pending",
@@ -495,10 +549,6 @@ describe("reviewing on the Entry detail", () => {
     await mainHeading("Urban Sports");
 
     fireEvent.click(within(reviewActions()).getByRole("button", { name: "Approve again" }));
-    const confirm = within(
-      await screen.findByRole("alertdialog", { name: "Approve this entry again?" }),
-    );
-    fireEvent.click(confirm.getByRole("button", { name: "Approve again" }));
 
     expect(
       await screen.findByText(

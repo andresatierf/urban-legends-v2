@@ -81,7 +81,7 @@ export function ConfirmDialog({
             <Button
               variant={destructive ? "destructive" : "default"}
               onClick={confirm}
-              disabled={pending}
+              pending={pending}
             >
               {confirmLabel}
             </Button>

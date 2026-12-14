@@ -65,7 +65,17 @@ The control that removed itself hands focus forward, never to `<body>`:
 
 ## No global shortcuts
 
-No application-defined shortcuts: no single-character keys, no Alt or Ctrl combinations. The only keys are each widget's standard ones: Tab, Shift+Tab, Enter and Space, arrow keys and Home/End inside composite widgets, Esc to close an overlay.
+No application-defined shortcuts: no single-character keys, no Alt or Ctrl combinations. The only keys are each widget's standard ones: Tab, Shift+Tab, Enter and Space, arrow keys and Home/End inside composite widgets, Esc to close an overlay. The one exception is the review queues, below.
+
+### Review queue shortcuts
+
+Amended by [Speed up review: one-action Approve, informative queue rows and keyboard shortcuts](https://github.com/andresatierf/urban-legends-v2/issues/326). On a review queue page (Entries and MissionClaims):
+
+- **J** and **K** move to the next and previous item; **A** approves the shown item; **R** opens its Reject dialog.
+- They work **only while focus is inside the page** (WCAG 2.1.4: active only when the component has focus). The page's container takes focus on a click anywhere in it, so the shortcuts stay in reach after a click. Dialogs portal outside it, so keys in a dialog never trigger them.
+- They never fire while typing in a field, with Alt, Ctrl or Meta held, or on key repeat.
+- **Announced and discoverable**: Approve and Reject carry `aria-keyshortcuts`; a visible hint line under the queue lists all four (hidden on coarse pointers). Each outcome is announced through the StatusLine.
+- After J or K beside the list, focus follows to the new item's row; on a phone item page the item's heading takes focus.
 
 ## Also required
 

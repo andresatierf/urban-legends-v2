@@ -5,21 +5,19 @@ import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
-import { ConfirmDialog } from "~/components/ConfirmDialog";
 import { ReasonField, reasonIssue } from "~/components/ReasonField";
-import { Button } from "~/components/ui/button";
+import {
+  approveLabel,
+  type Decision,
+  ReviewButtons,
+  type Undo,
+} from "~/components/review/ReviewButtons";
 import { Dialog, DialogActions } from "~/components/ui/dialog";
 import { InlineAlert } from "~/components/ui/inline-alert";
 import { useFieldRefusal } from "~/lib/invalidFocus";
 import { useWrite } from "~/lib/refusal";
 
 type Claim = FunctionReturnType<typeof api.missionClaims.get>;
-
-// Each action carries the status the page showed when it was opened, so a
-// review of a claim that changed meanwhile is refused rather than misapplied.
-type Opened =
-  | { kind: "approve"; from: "pending" | "rejected" }
-  | { kind: "reject"; from: "pending" | "approved" };
 
 /** A refused review as a sentence; a stale `from` reads as the claim having changed. */
 function claimReviewRefusalText(error: unknown): string {
@@ -28,80 +26,84 @@ function claimReviewRefusalText(error: unknown): string {
     : refusalMessage(error);
 }
 
+/** Outside a review queue a decision is a toast. */
+function toastDecision({ kind }: Decision) {
+  toast.success(kind === "approved" ? m["missionClaim.approved"]() : m["missionClaim.rejected"]());
+}
+
+type RejectFrom = "pending" | "approved";
+
 /**
  * Approve and Reject for a viewer `missionClaims.get` lets review
  * (`canReview`): both on a pending claim, Reject on an approved one (which
- * reverses its points) and Approve again on a rejected one. The outcome is a
- * toast, or goes to `onDecided` (a review queue moving to the next item).
+ * reverses its points) and Approve again on a rejected one. Approve acts at
+ * once and hands `onDecided` its Undo; each action sends the status the page
+ * showed, so a review of a claim that changed meanwhile is refused rather than
+ * misapplied. The outcome is a toast, or goes to `onDecided` (a review queue
+ * moving to the next item).
  */
 export function ClaimReviewActions({
   claim,
-  onDecided = toast.success,
+  onDecided = toastDecision,
+  keyed = false,
 }: {
   claim: Claim;
-  onDecided?: (message: string) => void;
+  onDecided?: (decision: Decision) => void;
+  /** In a review queue, whose A and R shortcuts the buttons announce. */
+  keyed?: boolean;
 }) {
-  const [opened, setOpened] = useState<Opened | null>(null);
+  const [rejecting, setRejecting] = useState<RejectFrom | null>(null);
   const approve = useMutation(api.missionClaims.approve);
+  const reject = useMutation(api.missionClaims.reject);
+  const { pending, refused, run } = useWrite(claimReviewRefusalText);
 
   if (!claim.canReview || claim.status === "withdrawn") return null;
-  const close = () => setOpened(null);
-  const { status } = claim;
-  const again = opened?.kind === "approve" && opened.from === "rejected";
+  const { claimId, status } = claim;
+  const close = () => setRejecting(null);
+  const undo: Undo = {
+    run: () => reject({ claimId, from: "approved", reason: m["review.undoReason"]() }),
+    refusalText: claimReviewRefusalText,
+  };
 
   return (
-    <fieldset aria-label={m["review.actions"]()} className="flex min-w-0 flex-wrap gap-2">
-      {status !== "approved" && (
-        <Button onClick={() => setOpened({ kind: "approve", from: status })}>
-          {status === "rejected" ? m["review.approveAgain"]() : m["review.approve"]()}
-        </Button>
-      )}
-      {status !== "rejected" && (
-        <Button
-          variant="destructive-outline"
-          onClick={() => setOpened({ kind: "reject", from: status })}
-        >
-          {m["review.reject"]()}
-        </Button>
-      )}
-
-      <ConfirmDialog
-        open={opened?.kind === "approve"}
-        title={again ? m["missionClaim.approveAgainTitle"]() : m["missionClaim.approveTitle"]()}
-        body={
-          claim.points === undefined
-            ? ""
-            : m["missionClaim.approvePreview"]({ count: claim.points })
-        }
-        confirmLabel={again ? m["review.approveAgain"]() : m["review.approve"]()}
-        onConfirm={async () => {
-          if (opened?.kind !== "approve") return;
-          await approve({ claimId: claim.claimId, from: opened.from });
-          onDecided(m["missionClaim.approved"]());
-        }}
-        refusalText={claimReviewRefusalText}
-        onClose={close}
-      />
+    <ReviewButtons
+      preview={
+        claim.points === undefined
+          ? undefined
+          : m["missionClaim.approvePreview"]({ count: claim.points })
+      }
+      approve={status === "approved" ? null : approveLabel(status)}
+      onApprove={() => {
+        if (status === "approved") return;
+        run(() => approve({ claimId, from: status }), {
+          done: () => onDecided({ kind: "approved", undo }),
+        });
+      }}
+      onReject={status === "rejected" ? null : () => setRejecting(status)}
+      pending={pending}
+      refused={refused}
+      keyed={keyed}
+    >
       <Dialog
-        open={opened?.kind === "reject"}
+        open={rejecting !== null}
         onOpenChange={(next) => !next && close()}
         title={m["missionClaim.rejectTitle"]()}
         description={
-          opened?.from === "approved" ? m["review.rejectApprovedBody"]() : m["review.rejectBody"]()
+          rejecting === "approved" ? m["review.rejectApprovedBody"]() : m["review.rejectBody"]()
         }
       >
-        {opened?.kind === "reject" && (
+        {rejecting !== null && (
           <RejectForm
             claim={claim}
-            from={opened.from}
+            from={rejecting}
             onDone={() => {
               close();
-              onDecided(m["missionClaim.rejected"]());
+              onDecided({ kind: "rejected" });
             }}
           />
         )}
       </Dialog>
-    </fieldset>
+    </ReviewButtons>
   );
 }
 

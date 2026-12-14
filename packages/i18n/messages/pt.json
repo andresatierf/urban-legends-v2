@@ -649,16 +649,6 @@
   "teams.ledgerLink": "Histórico de pontos",
   "review.queueLabel": "Registos por rever",
   "review.none": "Nada para rever. Os registos pendentes das equipas que revês aparecem aqui, os mais antigos primeiro.",
-  "review.rosterSize": [
-    {
-      "declarations": ["input count"],
-      "selectors": ["count"],
-      "match": {
-        "count=1": "{count} pessoa",
-        "count=*": "{count} pessoas"
-      }
-    }
-  ],
   "review.evidenceCount": [
     {
       "declarations": ["input count"],
@@ -673,8 +663,6 @@
   "review.approve": "Aprovar",
   "review.approveAgain": "Aprovar novamente",
   "review.reject": "Rejeitar",
-  "review.approveTitle": "Aprovar este registo?",
-  "review.approveAgainTitle": "Aprovar este registo novamente?",
   "review.previewGroup": [
     {
       "declarations": [
@@ -735,13 +723,21 @@
   ],
   "review.noneLeft": "{message} Não falta nada por rever.",
   "review.backToQueue": "Voltar à fila",
-  "review.factTeam": "Equipa",
-  "review.factAward": "Atribuiria",
   "review.factMission": "Missão",
   "review.factClaimed": "Pedido",
   "review.factLinked": "Registos ligados",
   "review.noEvidence": "Sem provas.",
   "review.noLinked": "Nenhum",
+  "review.waitingFor": "À espera há {duration}",
+  "review.approvedItem": "Aprovado: {subject}.",
+  "review.rejectedItem": "Rejeitado: {subject}.",
+  "review.undo": "Desfazer",
+  "review.undone": "Aprovação desfeita: {subject} fica rejeitado e os pontos são revertidos.",
+  "review.undoReason": "Aprovação desfeita pelo Revisor.",
+  "review.shortcuts": "Atalhos de teclado",
+  "review.keyMove": "seguinte, anterior",
+  "review.keyApprove": "aprovar",
+  "review.keyReject": "rejeitar",
   "entry.title": "Registos",
   "entry.tier": "Escalão",
   "entry.occurredAt": "Quando aconteceu",
@@ -1008,18 +1004,6 @@
   "missionClaim.joinTeamFirst": "Entra numa equipa para pedir missões.",
   "missionClaim.reviewQueue": "Pedidos por rever",
   "missionClaim.reviewNone": "Nada para rever. Os pedidos pendentes das equipas que revês aparecem aqui, os mais antigos primeiro.",
-  "missionClaim.linkedCount": [
-    {
-      "declarations": ["input count"],
-      "selectors": ["count"],
-      "match": {
-        "count=1": "{count} registo associado",
-        "count=*": "{count} registos associados"
-      }
-    }
-  ],
-  "missionClaim.approveTitle": "Aprovar este pedido?",
-  "missionClaim.approveAgainTitle": "Aprovar este pedido de novo?",
   "missionClaim.approvePreview": [
     {
       "declarations": ["input count", "local countText = count: number"],
