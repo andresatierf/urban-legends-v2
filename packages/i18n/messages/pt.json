@@ -543,6 +543,8 @@
   "overview.joinTitle": "Participa na competição",
   "overview.joinBody": "As inscrições estão abertas: cria uma Equipa e torna-te o seu Capitão, ou encontra uma Equipa para entrar.",
   "overview.spectatorReadOnly": "As inscrições estão fechadas: estás a acompanhar esta competição.",
+  "overview.chartYourTeam": "{team} (a tua equipa)",
+  "overview.chartFocus": "{team}, {day}",
   "teams.request": "Pedir",
   "teams.requestTitle": "Pedir para entrar em {name}",
   "teams.message": "Mensagem (opcional)",

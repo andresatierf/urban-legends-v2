@@ -2,6 +2,7 @@ import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
 import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
+import { useCompetitionScope } from "~/lib/competitionScope";
 import { PointsChart, type PointsHistory } from "./PointsChart";
 
 // The chart and its placeholder share one height: h-60 is 240px.
@@ -18,6 +19,7 @@ const isEmpty = (history: PointsHistory) =>
  */
 export function PointsOverTime({ competitionId }: { competitionId: Id<"competitions"> }) {
   const history = useQuery(api.standings.history, { competitionId });
+  const { membership, teamId } = useCompetitionScope();
   if (history === undefined) {
     return <div className="h-60" aria-busy="true" />;
   }
@@ -27,6 +29,7 @@ export function PointsOverTime({ competitionId }: { competitionId: Id<"competiti
   return (
     <PointsChart
       history={history}
+      myTeamId={membership === "spectator" ? undefined : teamId}
       height={CHART_HEIGHT}
       ariaLabel={m["overview.pointsOverTime"]()}
     />
