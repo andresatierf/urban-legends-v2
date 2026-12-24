@@ -61,7 +61,7 @@ export function Provisioning() {
   useEffect(() => {
     if (called.current) return;
     called.current = true;
-    ensureCurrent().catch((error: unknown) => console.error("ensureCurrent failed", error));
+    ensureCurrent({}).catch((error: unknown) => console.error("ensureCurrent failed", error));
   }, [ensureCurrent]);
 
   return <FullPageStatus>{m["session.settingUp"]()}</FullPageStatus>;

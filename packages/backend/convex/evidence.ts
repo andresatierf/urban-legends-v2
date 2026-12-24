@@ -3,13 +3,9 @@ import { v } from "convex/values";
 
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import {
-  internalMutation as rawInternalMutation,
-  type MutationCtx,
-  query,
-} from "./_generated/server";
+import type { MutationCtx } from "./_generated/server";
 import { callerGrants, require } from "./authority";
-import { action, internalMutation, type MaybeEvent, mutation } from "./functions";
+import { action, internalMutation, type MaybeEvent, mutation, query } from "./functions";
 import { refuse } from "./refusals";
 import { requireUser } from "./users";
 
@@ -135,7 +131,7 @@ const SWEEP_BATCH = 100;
 // The hourly orphan sweep (crons.ts): deletes registrations older than the TTL
 // together with their objects, oldest first, a batch per transaction, and
 // schedules itself again while a full batch came back.
-export const sweepPendingUploads = rawInternalMutation({
+export const sweepPendingUploads = internalMutation({
   args: {},
   handler: async (ctx): Promise<null> => {
     const cutoff = Date.now() - PENDING_UPLOAD_TTL_MS;

@@ -10,14 +10,9 @@ import { v } from "convex/values";
 
 import { components, internal } from "./_generated/api";
 import type { DataModel, Doc, Id } from "./_generated/dataModel";
-import {
-  internalMutation,
-  mutation,
-  type MutationCtx,
-  query,
-  type QueryCtx,
-} from "./_generated/server";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { require } from "./authority";
+import { internalMutation, mutation, query } from "./functions";
 import { visibleTeam } from "./visibleTeam";
 import { notify } from "./notifications";
 import { refuse } from "./refusals";

@@ -62,7 +62,7 @@ function Provisioning() {
   useEffect(() => {
     if (called.current) return;
     called.current = true;
-    ensureCurrent().catch((error: unknown) => setError(error));
+    ensureCurrent({}).catch((error: unknown) => setError(error));
   }, [ensureCurrent]);
 
   return (
