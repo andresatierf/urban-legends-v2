@@ -41,6 +41,7 @@ export * from "./release";
 export * from "./standings";
 export * from "./statuses";
 export * from "./teams";
+export * from "./telemetry";
 export * from "./timezones";
 
 export const UNNAMED_USER_NAME = "Unnamed user";

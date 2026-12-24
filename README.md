@@ -73,6 +73,14 @@ Web, mobile and the backend each expose their build's `release` and `environment
 
 `environment` is `prod` when the build points at the deployment named by `PRODUCTION_DEPLOYMENT` in `packages/domain/src/release.ts`, and `dev` otherwise. The constant is `null` until the production deployment exists, so **set it to that deployment's name before the first production deploy**: the deploy command refuses a production deploy key for any other name. Builds must use the deployment's `*.convex.cloud` URL, since a custom domain doesn't contain the name.
 
+## Web telemetry
+
+The web app reports errors to Sentry EU and page views to PostHog EU, each only when its key is set: `VITE_SENTRY_DSN` and `VITE_POSTHOG_KEY` in `apps/web/.env.example`. Leave both empty locally. Vite bakes them in, so a deployed build needs them set when it runs `bun run build`.
+
+App code reaches both through the `Telemetry` port (`packages/domain/src/telemetry.ts`), in the router's context: `useRouter().options.context.telemetry`. The real one is `apps/web/src/lib/telemetry.ts`; screen tests get a recording one back from `renderAt`.
+
+The person is only ever their Clerk user id. Two project settings finish the job and can't be set from code: turn on "Prevent Storing of IP Addresses" in Sentry and "Discard client IP data" in PostHog.
+
 ## Commands
 
 ```sh
