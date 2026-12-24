@@ -141,6 +141,35 @@ test("without a key nothing is scheduled or sent", async () => {
   expect(fetchStub).not.toHaveBeenCalled();
 });
 
+describe("when PostHog is down", () => {
+  test.each([
+    ["answers 503", async () => new Response(null, { status: 503 })],
+    ["cannot be reached", () => Promise.reject(new TypeError("fetch failed"))],
+    ["never answers", () => new Promise<Response>(() => {})],
+  ])("and %s, no caller notices and the retries end", async (_how, respond) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    fetchStub.mockImplementation(respond);
+    const t = connected();
+
+    expect(await t.mutation(write, { end: "return" })).toBeNull();
+    expect(await t.action(run, { end: "return" })).toBeNull();
+    await expect(t.action(run, { end: "throw" })).rejects.toThrow("broken");
+    // The calls are answered before anything is sent.
+    expect(fetchStub).not.toHaveBeenCalled();
+
+    // Long past the SDK's last retry: each of the 3 events was tried 4 times at most.
+    for (let step = 0; step < 60; step++) await vi.advanceTimersByTimeAsync(5000);
+    const attempts = fetchStub.mock.calls.length;
+    expect(attempts).toBeGreaterThanOrEqual(3);
+    expect(attempts).toBeLessThanOrEqual(12);
+    await vi.advanceTimersByTimeAsync(3_600_000);
+    expect(fetchStub).toHaveBeenCalledTimes(attempts);
+    // No send was scheduled again.
+    expect(await scheduled(t)).toHaveLength(3);
+  });
+});
+
 // The accepted free-plan gap: the rollback takes the send with it, and the client reports the failure.
 test.each(["refuse", "throw"] as const)("a mutation that ends in %s sends nothing", async (end) => {
   const t = connected();
