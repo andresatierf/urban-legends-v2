@@ -85,29 +85,42 @@ test.each([
   {
     stage: "upload_url",
     error_kind: "unexpected",
+    calls: [{ function: "evidence:generateUploadUrl", outcome: "error" }],
     fail: ({ mutation }: Rendered) => void mutation.mockRejectedValueOnce(new Error("Lia's")),
   },
   {
     stage: "upload",
     error_kind: "http_500",
+    // No Convex call failed.
+    calls: [],
     fail: () =>
       void vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("no", { status: 500 })),
   },
   {
     stage: "admit",
     error_kind: "invalidUpload",
+    calls: [
+      { function: "evidence:registerUpload", outcome: "refused", refusal_code: "invalidUpload" },
+    ],
     fail: ({ t }: Rendered) => storeUploads(t, "text/plain"),
   },
-])("an upload failing at $stage is sent, without the file's name", async (failure) => {
-  const { fail, ...reported } = failure;
-  const rendered = await openForm();
-  fail(rendered);
-  pick(image("Lia.webp", "image/webp"));
-  record();
+])(
+  "an upload failing at $stage is sent once, without the file's name, besides the failed call",
+  async (failure) => {
+    const { fail, calls, ...reported } = failure;
+    const rendered = await openForm();
+    fail(rendered);
+    pick(image("Lia.webp", "image/webp"));
+    record();
 
-  expect(await main().findByRole("alert")).toBeTruthy();
-  expect(formEvents(rendered).at(-1)).toEqual([
-    "evidence_upload_failed",
-    { ...reported, mime: "image/webp" },
-  ]);
-});
+    expect(await main().findByRole("alert")).toBeTruthy();
+    expect(sentEvents(rendered.telemetry, "evidence_upload_failed")).toEqual([
+      ["evidence_upload_failed", { ...reported, mime: "image/webp" }],
+    ]);
+    expect(sentEvents(rendered.telemetry, "function_failed")).toEqual(
+      calls.map((call) => ["function_failed", expect.objectContaining(call)]),
+    );
+    // Picking and submitting rendered the form again, which is no second opening.
+    expect(sentEvents(rendered.telemetry, "entry_form_opened")).toHaveLength(1);
+  },
+);

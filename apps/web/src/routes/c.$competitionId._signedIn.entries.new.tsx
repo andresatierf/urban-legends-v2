@@ -3,7 +3,7 @@ import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
 import { entryRefusalText } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
-import { useMutation, useQuery } from "convex/react";
+import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { type ComponentProps, type FormEvent, useEffect, useState } from "react";
 import {
@@ -22,6 +22,7 @@ import { Checkbox, CheckboxGroup } from "~/components/ui/checkbox";
 import { Field } from "~/components/ui/field";
 import { InlineAlert } from "~/components/ui/inline-alert";
 import { userName } from "~/components/UserIdentity";
+import { useMutation } from "~/lib/calls";
 import { type ScopedCompetition, useCompetitionScope } from "~/lib/competitionScope";
 import { wallTime, zonedInstant } from "~/lib/datetime";
 import { useInvalidFocus } from "~/lib/invalidFocus";

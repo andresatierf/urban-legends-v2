@@ -10,7 +10,8 @@
     "ios": "expo start --ios",
     "web": "expo start --web",
     "typecheck": "expo customize tsconfig.json && tsc --noEmit",
-    "test": "bun test --path-ignore-patterns='test/**' && jest"
+    "test": "bun test --path-ignore-patterns='test/**' && jest",
+    "eas-build-post-install": "bun run --cwd ../.. --filter @urban-legends/i18n codegen && bun scripts/eas-sentry-env.ts"
   },
   "dependencies": {
     "@clerk/expo": "^4.7.1",
@@ -51,6 +52,7 @@
   "devDependencies": {
     "@babel/runtime": "^7.29.7",
     "@jest/globals": "^29.7.0",
+    "@sentry/cli": "2.58.4",
     "@testing-library/react-native": "13.3.3",
     "@types/bun": "^1.4.0",
     "@types/react": "catalog:",

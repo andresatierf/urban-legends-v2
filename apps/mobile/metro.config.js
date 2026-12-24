@@ -1,11 +1,12 @@
-const { getDefaultConfig } = require("expo/metro-config");
+const { getSentryExpoConfig } = require("@sentry/react-native/metro");
 const { withUniwindConfig } = require("uniwind/metro");
 const path = require("path");
 
 const projectRoot = __dirname;
 const workspaceRoot = path.resolve(projectRoot, "../..");
 
-const config = getDefaultConfig(projectRoot);
+// Expo's default config, plus the Debug IDs that match a bundle to its source map in Sentry.
+const config = getSentryExpoConfig(projectRoot);
 
 // Watch the whole monorepo so edits in packages/* hot-reload.
 config.watchFolders = [workspaceRoot];

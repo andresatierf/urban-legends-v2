@@ -12,7 +12,7 @@ import type { RefusalCode, RefusalKind } from "../refusals";
 /** Which deployment a signal comes from. */
 export type Environment = "dev" | "prod";
 
-type ClientPlatform = "web" | "ios" | "android";
+export type ClientPlatform = "web" | "ios" | "android";
 
 /** What every product event and `function_failed` carry besides their own properties. */
 export type EventContext = {
@@ -43,14 +43,19 @@ type MissionClaimOpened = MissionClaimRef & {
 type NoProperties = Record<never, never>;
 
 /** Domain transitions, each sent by the mutation that makes it and never sampled. */
-type BackendEvents = {
+export type BackendEvents = {
   team_created: { team_id: string; join_policy: "open" | "closed" };
   join_request_created: JoinRequestKind;
   join_request_accepted: JoinRequestResolved;
   join_request_rejected: JoinRequestResolved;
   join_request_cancelled: JoinRequestResolved;
   join_request_expired: JoinRequestResolved;
-  team_member_left: { team_id: string; cause: "left" | "removed" | "team_deleted" };
+  team_member_left: {
+    team_id: string;
+    // The act that ended the stint: a Captain alone on the Team who leaves, or whose account is deleted,
+    // takes the Team with them, and that is still `left` or `user_deleted`.
+    cause: "left" | "removed" | "team_deleted" | "user_deleted";
+  };
   entry_created: EntryRef & {
     team_id: string;
     // The Tier's key, never its label.

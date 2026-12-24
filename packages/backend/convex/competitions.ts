@@ -19,6 +19,7 @@ import { PRESETS } from "./presets";
 import { refuse } from "./refusals";
 import { sameValue } from "./sameValue";
 import { rankedTeams } from "./standings";
+import { resolveJoinRequest } from "./teamTransitions";
 import { getSession } from "./users";
 
 // The Competition reads and writes. The reads never refuse: a caller who is not
@@ -390,10 +391,9 @@ export const start = mutation({
       .collect();
     // `respondedAt` and `respondedBy` stay absent on a system resolution.
     for (const row of pending) {
-      await ctx.db.patch(row._id, {
+      await resolveJoinRequest(ctx, row, now, {
         status: "cancelled",
         resolutionReason: "registrationClosed",
-        updatedAt: now,
       });
     }
 
