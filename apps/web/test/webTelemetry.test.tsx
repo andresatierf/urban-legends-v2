@@ -47,12 +47,17 @@ async function sentryEvents() {
   });
 }
 
-// PostHog batches for a few seconds, and gzips what it sends.
+// PostHog gzips what it sends, or sends plain JSON when it distrusts the runtime's gzip, as it does
+// under jsdom on Node 22.
+const decoded = (body: unknown) =>
+  JSON.parse(
+    typeof body === "string" ? body : gunzipSync(new Uint8Array(body as ArrayBuffer)).toString(),
+  );
+
+// PostHog batches for a few seconds.
 async function postHogEvents() {
   await vi.waitFor(() => expect(sentTo("eu.i.posthog.com")).not.toEqual([]), 8000);
-  return sentTo("eu.i.posthog.com").flatMap(
-    ({ body }) => JSON.parse(gunzipSync(new Uint8Array(body as ArrayBuffer)).toString()).batch,
-  );
+  return sentTo("eu.i.posthog.com").flatMap(({ body }) => decoded(body).batch);
 }
 
 test("without a DSN or a key nothing starts, and the port answers with nothing", () => {
