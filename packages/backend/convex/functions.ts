@@ -2,6 +2,7 @@ import {
   type BusinessFields,
   type CallRecord,
   type CallResult,
+  type CapBreach,
   type FunctionType,
   type Refusal,
   refusalCode,
@@ -35,6 +36,11 @@ type CallEvent = {
   /** Adds fields to the call's wide event. A later value replaces an earlier one. */
   set(fields: BusinessFields): void;
   /**
+   * Adds to fields the call builds up row by row: a number is summed, and a string joins a list, so it
+   * takes a plural name such as `entry_ids`.
+   */
+  add(fields: Record<string, number | string>): void;
+  /**
    * Queues a product event, for the mutation that makes the transition. It is sent with the call's wide
    * event, never sampled, and only if the mutation succeeds. The call fills in what the events share.
    */
@@ -46,6 +52,15 @@ export type ObservedMutationCtx = MutationCtx & { event: CallEvent };
 
 /** For helpers that queries call too: only a mutation's or an action's `ctx` has an `event`. */
 export type MaybeEvent = { event?: CallEvent };
+
+/**
+ * The `ctx` for one row of many, in a loop over rows that each make their own transition. What it `set`s is
+ * dropped, since the last row's `from` and `to` would pass for the whole call's. Product events and `add`
+ * still count.
+ */
+export function oneOfMany(ctx: ObservedMutationCtx): ObservedMutationCtx {
+  return { ...ctx, event: { ...ctx.event, set: () => {} } };
+}
 
 // What the shared client hook sends beside a call's own arguments (packages/domain, `FunctionCalled`).
 const clientContext = v.object({
@@ -100,18 +115,30 @@ async function describeCall(
   } as const;
 }
 
-// The payload a Refusal carries, flattened. Written out code by code: a Cap's member is another User, so
-// they stay out of the event.
+/** Which Cap a rule check came down to. Its member is another User, so they stay out of the event. */
+export function capFields({ cap, windowStart }: CapBreach): BusinessFields {
+  return {
+    cap_key: `${cap.scope}_${cap.window}_${cap.counts}`,
+    cap_max: cap.max,
+    window_start: windowStart,
+  };
+}
+
+function addFields(fields: BusinessFields, more: Record<string, number | string>) {
+  for (const [key, value] of Object.entries(more)) {
+    const held = fields[key];
+    fields[key] =
+      typeof value === "number"
+        ? value + (typeof held === "number" ? held : 0)
+        : [...(Array.isArray(held) ? held : []), value];
+  }
+}
+
+// The payload a Refusal carries, flattened. Written out code by code, so nothing about a person slips in.
 function refusalDetail(refusal: Refusal): BusinessFields {
   switch (refusal.code) {
-    case "capReached": {
-      const { scope, window, counts, max } = refusal.cap;
-      return {
-        cap_key: `${scope}_${window}_${counts}`,
-        cap_max: max,
-        window_start: refusal.windowStart,
-      };
-    }
+    case "capReached":
+      return capFields(refusal);
     case "invalidEvidenceCount":
       return { evidence_min: refusal.min, evidence_max: refusal.max };
     case "configurationConflict":
@@ -182,6 +209,7 @@ function observed(functionType: FunctionType, handler: AnyHandler, kind = functi
     const productEvents: ProductEvent[] = [];
     const event: CallEvent = {
       set: (more) => Object.assign(fields, more),
+      add: (more) => addFields(fields, more),
       queue: (name, properties) => productEvents.push({ name, properties }),
     };
     let result: CallResult & BusinessFields = { outcome: "success" };
