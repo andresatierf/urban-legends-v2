@@ -42,7 +42,7 @@ type MissionClaimOpened = MissionClaimRef & {
 type NoProperties = Record<never, never>;
 
 /** Domain transitions, each sent by the mutation that makes it and never sampled. */
-type BackendEvents = {
+export type BackendEvents = {
   team_created: { team_id: string; join_policy: "open" | "closed" };
   join_request_created: JoinRequestKind;
   join_request_accepted: JoinRequestResolved;
