@@ -14,7 +14,7 @@ import { seedFixtures, seedTeam, seedUser } from "./seed";
 // registers it through the real `registerUpload`, as the caller.
 const backend = vi.hoisted(() => ({ t: null as TestBackend | null }));
 vi.mock("~/lib/uploadImage", async () => {
-  const { useAction } = await import("convex/react");
+  const { useAction } = await import("~/lib/calls");
   const { api } = await import("@urban-legends/backend/api");
   return {
     useUploadImage: () => {

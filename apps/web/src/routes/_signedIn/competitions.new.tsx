@@ -9,7 +9,6 @@ import {
   type PresetKey,
 } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
-import { useMutation } from "convex/react";
 import { type FormEvent, useState } from "react";
 import {
   CompetitionDetailsFields,
@@ -24,6 +23,7 @@ import { Shell } from "~/components/shell/Shell";
 import { Forbidden } from "~/components/states";
 import { Field } from "~/components/ui/field";
 import { Radio, RadioGroup } from "~/components/ui/radio-group";
+import { useMutation } from "~/lib/calls";
 import { useInvalidFocus } from "~/lib/invalidFocus";
 import { useSession } from "~/lib/session";
 import { useRefusal } from "~/lib/refusal";
