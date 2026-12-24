@@ -11,10 +11,11 @@ import { type FunctionReference, getFunctionName } from "convex/server";
 // (expo/expo#47444). package.json pins it until SDK 58.
 import { renderRouter } from "expo-router/testing-library";
 import path from "path";
-import type { ReactNode } from "react";
+import { type ReactNode, useSyncExternalStore } from "react";
 import { RootLayout } from "../src/session/RootLayout";
 import type { SessionAuth } from "../src/session/session";
 import { SessionProviders } from "../src/session/SessionProviders";
+import { recordingTelemetry } from "./recordingTelemetry";
 
 type SendMutation = (
   reference: FunctionReference<"mutation">,
@@ -98,10 +99,26 @@ export async function renderAt<Seeded = unknown>(
     client.watchQuery = held as unknown as typeof client.watchQuery;
   }
 
-  const signOut = jest.fn(async () => {});
-  // One object for every call: a fresh one per render loops the provider's effects.
-  const auth: SessionAuth = { ...fakeUseAuth(as)(), signOut };
-  const useAuth = () => auth;
+  // Signing out signs every reader out, as Clerk does. One object per state: a fresh one per render
+  // loops the provider's effects.
+  const authListeners = new Set<() => void>();
+  const signOut = jest.fn(async () => {
+    auth = authAs(null);
+    for (const listener of authListeners) listener();
+  });
+  const authAs = (subject: string | null): SessionAuth => ({
+    ...fakeUseAuth(subject)(),
+    userId: subject,
+    signOut,
+  });
+  let auth = authAs(as);
+  const subscribe = (listener: () => void) => {
+    authListeners.add(listener);
+    return () => authListeners.delete(listener);
+  };
+  const useAuth = () => useSyncExternalStore(subscribe, () => auth);
+
+  const telemetry = recordingTelemetry();
 
   function TestProviders({ children }: { children: ReactNode }) {
     return (
@@ -114,10 +131,12 @@ export async function renderAt<Seeded = unknown>(
   const screen = renderRouter(
     {
       appDir: path.resolve(__dirname, "../src/app"),
-      overrides: { _layout: () => <RootLayout Providers={TestProviders} /> },
+      overrides: {
+        _layout: () => <RootLayout Providers={TestProviders} telemetry={telemetry.telemetry} />,
+      },
     },
     { initialUrl: typeof url === "string" ? url : url(seeded) },
   );
 
-  return { screen, t, signOut, mutation, releaseMutations, releaseQueries };
+  return { screen, t, signOut, telemetry, mutation, releaseMutations, releaseQueries };
 }
