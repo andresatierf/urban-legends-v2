@@ -10,6 +10,9 @@ type Captured = {
   };
 }[keyof ClientEvents];
 
+/** The `_client` a call carries in a screen test: this port's session, and an unreleased iOS build. */
+export const sentClient = { platform: "ios", release: "local", session_id: "session-1" };
+
 /** The telemetry port with nothing behind it: records what would have left the app. */
 export function recordingTelemetry() {
   const captured: Captured[] = [];

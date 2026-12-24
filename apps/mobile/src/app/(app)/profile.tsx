@@ -1,7 +1,6 @@
 import { api } from "@urban-legends/backend/api";
 import { TIMEZONES } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
-import { useMutation } from "convex/react";
 import { getCalendars } from "expo-localization";
 import { useRef, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
@@ -12,6 +11,7 @@ import { Field } from "../../components/Field";
 import { InlineAlert, useInlineRefusal } from "../../components/InlineAlert";
 import { Loading } from "../../components/Loading";
 import { UserIdentity } from "../../components/UserIdentity";
+import { useMutation } from "../../lib/calls";
 import { useSession, useSessionAuth } from "../../session/session";
 
 const MAX_MATCHES = 20;

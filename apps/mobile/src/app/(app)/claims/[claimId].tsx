@@ -2,7 +2,7 @@ import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
 import { refusalCode, refusalMessage, statusBadge } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
-import { useMutation, useQuery } from "convex/react";
+import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useRef, useState } from "react";
@@ -16,6 +16,7 @@ import { ListRow, RowList } from "../../../components/ListRow";
 import { Loading } from "../../../components/Loading";
 import { TextLink } from "../../../components/TextLink";
 import { EvidenceGrid } from "../../../entries/EvidenceThumbnail";
+import { useMutation } from "../../../lib/calls";
 
 type Claim = FunctionReturnType<typeof api.missionClaims.get>;
 

@@ -2,11 +2,12 @@ import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
 import { type ClaimBlock, claimBlockedText } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
-import { useMutation, useQuery } from "convex/react";
+import { useQuery } from "convex/react";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { EmptyState } from "../../../../components/EmptyState";
 import { Loading } from "../../../../components/Loading";
 import { useStaysOpen } from "../../../../forms/Form";
+import { useMutation } from "../../../../lib/calls";
 import { ClaimForm } from "../../../../missions/ClaimForm";
 
 // Claim Mission: the caller's Team claims an open Mission with a note, linked

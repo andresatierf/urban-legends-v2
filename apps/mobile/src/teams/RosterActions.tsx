@@ -1,13 +1,13 @@
 import { api } from "@urban-legends/backend/api";
 import { leaveOutcome, type Membership, membersNeeded } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
-import { useMutation } from "convex/react";
 import { type RefObject, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import { useCompetition } from "../competition/SelectedCompetitionProvider";
 import { Button, ButtonLink } from "../components/Button";
 import { ConfirmSheet } from "../components/ConfirmSheet";
 import { displayName } from "../entries/EntryFields";
+import { useMutation } from "../lib/calls";
 import { canManageMember } from "./roster";
 import type { RosterMember, Team } from "./TeamDetails";
 

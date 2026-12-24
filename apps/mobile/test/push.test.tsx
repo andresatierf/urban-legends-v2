@@ -9,6 +9,7 @@ import * as Notifications from "expo-notifications";
 import { act, fireEvent, waitFor } from "expo-router/testing-library";
 import "../src/notifications/push";
 import { renderAt } from "./renderAt";
+import { sentClient } from "./recordingTelemetry";
 import { seedNotifications, seedSeason, seedUser, userIdOf } from "./seed";
 import { findTab } from "./shell";
 
@@ -133,7 +134,7 @@ test("a granted permission registers the device's token for the signed-in User",
     seed: async (t) => (userId = await seedLia(t)),
   });
 
-  expect(await registered(mutation)).toEqual({ token: TOKEN });
+  expect(await registered(mutation)).toEqual({ token: TOKEN, _client: sentClient });
   expect(mocked.getExpoPushTokenAsync).toHaveBeenCalledWith({ projectId: "test-project" });
   expect(await tokenStatus(t, userId!)).toEqual({ hasToken: true, paused: false });
 });
@@ -234,8 +235,8 @@ test("signing out removes the device's token first", async () => {
   );
 });
 
-test("signing out still signs out when the token cannot be removed", async () => {
-  const { screen, signOut, mutation } = await renderAt("/profile", {
+test("signing out when the token cannot be removed reports it as the User's, and still signs out", async () => {
+  const { screen, signOut, mutation, telemetry } = await renderAt("/profile", {
     as: "user_lia",
     seed: seedLia,
   });
@@ -245,6 +246,20 @@ test("signing out still signs out when the token cannot be removed", async () =>
   await confirmSignOut(screen);
 
   await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1));
+  await waitFor(() => expect(telemetry.currentUser()).toBeNull());
+  expect(telemetry.exceptions).toMatchObject([
+    {
+      user: "user_lia",
+      error: { message: "offline" },
+      context: { tags: { convex_function: "notifications:removePushToken" } },
+    },
+  ]);
+  expect(telemetry.sent("function_failed")).toMatchObject([
+    {
+      user: "user_lia",
+      properties: { function: "notifications:removePushToken", outcome: "error" },
+    },
+  ]);
 });
 
 // ——— Tapping a push ———
@@ -411,9 +426,9 @@ test("a push of a kind this build does not know opens the Inbox and is not sent"
   expect(telemetry.sent("push_opened")).toEqual([]);
 });
 
-test("a push whose row markRead refuses still opens its target", async () => {
+test("a push whose row markRead refuses still opens its target, and the refusal is reported", async () => {
   let tapped: Tapped | undefined;
-  const { screen, t } = await renderAt("/", {
+  const { screen, t, telemetry } = await renderAt("/", {
     as: "user_2026_member",
     seed: async (t) => {
       tapped = await seedEnded(t, { inbox: "user_2026_captain" });
@@ -424,6 +439,9 @@ test("a push whose row markRead refuses still opens its target", async () => {
   await waitFor(() => expect(screen.getPathname()).toBe("/standings"));
   await waitFor(() => expect(mocked.clearLastNotificationResponseAsync).toHaveBeenCalled());
   expect(await readAtOf(t, tapped!.notificationId)).toBeUndefined();
+  expect(telemetry.sent("function_failed")).toMatchObject([
+    { properties: { function: "notifications:markRead", outcome: "refused" } },
+  ]);
 });
 
 test("a signed-out cold start leaves the tapped push alone", async () => {
