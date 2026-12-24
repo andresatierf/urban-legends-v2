@@ -1,8 +1,8 @@
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
 import { postUpload } from "@urban-legends/domain";
-import { useAction, useMutation } from "convex/react";
 import { useCallback } from "react";
+import { useAction, useMutation } from "./calls";
 
 /**
  * Uploads one image as Evidence-to-be and returns its storage id, ready for
