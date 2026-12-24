@@ -4,7 +4,13 @@ import { type Infer, v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { DatabaseReader, MutationCtx, QueryCtx } from "./_generated/server";
 import { loadGrants } from "./authority";
-import { internalMutation, type MaybeEvent, mutation, query } from "./functions";
+import {
+  internalMutation,
+  type MaybeEvent,
+  mutation,
+  type ObservedMutationCtx,
+  query,
+} from "./functions";
 import { deleteNotificationData } from "./notifications";
 import { refuse } from "./refusals";
 import { leaveEntriesOnDeletion } from "./entries";
@@ -197,7 +203,7 @@ async function revokeRoles(ctx: MutationCtx, userId: Id<"users">, at: number) {
 // JoinRequest cancellation), Entries (open Participations dropped, open Entries
 // they created deleted, `pendingUploads` purged), then Notifications (delivery
 // log, push token, preferences).
-export async function onUserDeleted(ctx: MutationCtx, userId: Id<"users">, at: number) {
+export async function onUserDeleted(ctx: ObservedMutationCtx, userId: Id<"users">, at: number) {
   await revokeRoles(ctx, userId, at);
   await leaveTeamsOnDeletion(ctx, userId, at);
   await leaveEntriesOnDeletion(ctx, userId);

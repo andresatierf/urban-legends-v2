@@ -255,7 +255,14 @@ function handSum(rows: Doc<"ledger">[], keep: (row: Doc<"ledger">) => boolean) {
 // The real soft-delete, which also ends every live stint on the Team.
 function softDelete(t: TestBackend, teamId: Id<"teams">, deletedBy: Id<"users">) {
   return t.run(async (ctx) =>
-    softDeleteTeam(ctx, (await ctx.db.get("teams", teamId))!, deletedBy, 2000),
+    softDeleteTeam(
+      // `run` gives no `event`, which only the builders add.
+      { ...ctx, event: { set: () => {}, queue: () => {} } },
+      (await ctx.db.get("teams", teamId))!,
+      deletedBy,
+      2000,
+      "team_deleted",
+    ),
   );
 }
 
