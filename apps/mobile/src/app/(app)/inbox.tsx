@@ -41,9 +41,9 @@ export default function Inbox() {
 
   const { timezone } = session.viewer.user;
 
-  // A refused markRead still navigates, as a push tap does: a tap always lands.
-  const open = async (item: Item) => {
-    await markRead({ notificationId: item._id }).catch(() => {});
+  // A tap always lands, as a push tap does: it never waits for markRead, which stays pending while offline.
+  const open = (item: Item) => {
+    markRead({ notificationId: item._id }).catch(() => {});
     navigate(notificationHref({ ...item.event, competitionId: item.competitionId }));
   };
 
@@ -61,7 +61,7 @@ export default function Inbox() {
                 ref={rows.rowRef(index)}
                 item={item}
                 when={relativeTime(item._creationTime, now, timezone)}
-                onPress={() => void open(item)}
+                onPress={() => open(item)}
               />
             ))}
           </RowList>

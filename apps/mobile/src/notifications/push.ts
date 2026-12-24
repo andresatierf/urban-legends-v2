@@ -76,7 +76,7 @@ export function usePushBridge(): void {
   const markRead = useMutation(api.notifications.markRead);
   // An effect event reads the latest of each, so the effect below subscribes
   // once: `navigate` changes with the selected Competition.
-  const open = useEffectEvent(async (data: Record<string, unknown>) => {
+  const open = useEffectEvent((data: Record<string, unknown>) => {
     const { kind, competitionId } = data;
     // Never a kind this build does not know: it would be sent as is.
     if (isNotificationKind(kind)) {
@@ -85,11 +85,9 @@ export function usePushBridge(): void {
         ...(typeof competitionId === "string" && { competition_id: competitionId }),
       });
     }
-    // A refused markRead still navigates: a tap always lands.
+    // A tap always lands: it never waits for markRead, which stays pending while offline.
     if (typeof data.notificationId === "string") {
-      await markRead({ notificationId: data.notificationId as Id<"notifications"> }).catch(
-        () => {},
-      );
+      markRead({ notificationId: data.notificationId as Id<"notifications"> }).catch(() => {});
     }
     navigate(notificationHref(data));
   });
@@ -106,7 +104,7 @@ export function usePushBridge(): void {
       if (handled.current.has(identifier)) return;
       handled.current.add(identifier);
 
-      await open(content.data ?? {});
+      open(content.data ?? {});
       await Notifications.clearLastNotificationResponseAsync().catch(() => {});
     };
 

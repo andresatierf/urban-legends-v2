@@ -408,6 +408,22 @@ test("a push tapped while the app is open opens its target and marks it read", a
   expect(telemetry.sent("push_opened")).toEqual([opened(tapped!)]);
 });
 
+test("a push opens its target while markRead is still pending, as it is offline", async () => {
+  let tapped: Tapped | undefined;
+  const { screen, mutation } = await renderAt("/", {
+    as: "user_2026_member",
+    seed: async (t) => (tapped = await seedEnded(t)),
+  });
+
+  expect(await screen.findByRole("heading", { name: "Urban Legends 2026" })).toBeTruthy();
+  mutation.mockImplementation(() => new Promise(() => {}));
+  const [listener] = mocked.addNotificationResponseReceivedListener.mock.calls.at(-1)!;
+  await act(async () => listener(tapped!.response));
+
+  await waitFor(() => expect(screen.getPathname()).toBe("/standings"));
+  await waitFor(() => expect(mocked.clearLastNotificationResponseAsync).toHaveBeenCalled());
+});
+
 test("a push's custom action neither navigates nor marks it read", async () => {
   let tapped: Tapped | undefined;
   const { screen, t, telemetry } = await renderAt("/", {
