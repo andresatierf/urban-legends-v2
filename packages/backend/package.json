@@ -14,7 +14,7 @@
     "dev": "convex dev",
     "codegen": "convex codegen && bun run codegen:jest-modules",
     "codegen:jest-modules": "bun scripts/generate-jest-modules.ts",
-    "deploy": "convex deploy",
+    "deploy": "bun scripts/write-release.ts && convex deploy",
     "seed": "convex run devTools:seed",
     "typecheck": "tsc --noEmit -p convex && tsc --noEmit -p testing",
     "test": "vitest run"

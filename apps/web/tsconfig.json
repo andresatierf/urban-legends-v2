@@ -15,6 +15,7 @@
     "vite.config.ts",
     "vitest.config.ts",
     "build.test.ts",
+    "buildInfo.test.ts",
     "preview.ts"
   ]
 }
