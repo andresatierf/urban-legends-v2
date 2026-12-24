@@ -35,6 +35,13 @@
     "@babel/runtime",
     // Loaded by path from packages/i18n/project.inlang/settings.json `modules`, never imported.
     "@inlang/plugin-message-format",
+    // The native build steps of @sentry/react-native resolve it from apps/mobile, where Bun's isolated
+    // installs put only direct dependencies.
+    "@sentry/cli",
+  ],
+  "ignoreBinaries": [
+    // On the PATH of EAS build workers (apps/mobile/scripts/eas-sentry-env.ts).
+    "set-env",
   ],
   "ignoreExports": [
     // The Jest stand-in for src/entries/uploadImage.ts, swapped in by `jest.mock(..., () =>
