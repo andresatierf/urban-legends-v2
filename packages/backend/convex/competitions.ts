@@ -10,10 +10,10 @@ import {
 import { v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
-import type { DatabaseReader, MutationCtx, QueryCtx } from "./_generated/server";
+import type { DatabaseReader, QueryCtx } from "./_generated/server";
 import { type LoadedGrants, loadGrants, require } from "./authority";
 import { configValidator } from "./competitionConfig";
-import { mutation, query } from "./functions";
+import { mutation, type ObservedMutationCtx, oneOfMany, query } from "./functions";
 import { notify } from "./notifications";
 import { PRESETS } from "./presets";
 import { refuse } from "./refusals";
@@ -355,7 +355,7 @@ const transitionArgs = {
 // One step up the lifecycle: `from` must be the stored status and `to` its
 // only next step. The lifecycle never moves backwards.
 async function transition(
-  ctx: MutationCtx,
+  ctx: ObservedMutationCtx,
   { competitionId, from }: { competitionId: Id<"competitions">; from: Status },
   to: Status,
 ) {
@@ -365,6 +365,7 @@ async function transition(
   }
   const now = Date.now();
   await ctx.db.patch(competitionId, { status: to, updatedAt: now });
+  ctx.event.set({ from, to });
   return { user, now };
 }
 
@@ -391,7 +392,7 @@ export const start = mutation({
       .collect();
     // `respondedAt` and `respondedBy` stay absent on a system resolution.
     for (const row of pending) {
-      await resolveJoinRequest(ctx, row, now, {
+      await resolveJoinRequest(oneOfMany(ctx), row, now, {
         status: "cancelled",
         resolutionReason: "registrationClosed",
       });

@@ -2296,6 +2296,19 @@ describe("wide events", () => {
     ]);
   });
 
+  test("an upload's admission names its User on the action too", async () => {
+    const t = testConvex(modules);
+    await seedWorld(t);
+    printedEvents();
+
+    await upload(t, "user_ana");
+
+    const events = printedEvents().filter(({ function: name }) => String(name).includes("pload"));
+    expect(events).toContainEqual(
+      expect.objectContaining({ function: "evidence:registerUpload", user_id: "user_ana" }),
+    );
+  });
+
   test("a reviewer's call carries their roles and the Entry's Team, not their own", async () => {
     const t = testConvex(modules);
     const { competitionId, teamId, danId } = await seedWorld(t);

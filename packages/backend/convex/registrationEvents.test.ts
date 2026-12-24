@@ -386,7 +386,7 @@ describe("a TeamMember", () => {
   test.each([
     ["a member", "user_member"],
     ["a Captain with a successor", "user_captain"],
-  ])("ends with the account of %s", async (_who, clerkUserId) => {
+  ])("ends with the deletion of %s", async (_who, clerkUserId) => {
     const t = connected();
     const { teamId } = await seedRoster(t);
 
@@ -395,7 +395,7 @@ describe("a TeamMember", () => {
     expect(await transitions(t)).toEqual([left(teamId, "user_deleted")]);
   });
 
-  test("ends with the account of a Captain alone on the Team", async () => {
+  test("ends with the deletion of a Captain alone on the Team", async () => {
     const t = connected();
     const { teamId } = await seed(t);
 
@@ -460,7 +460,7 @@ describe("a push token", () => {
     expect(await transitions(t)).toEqual([{ event: "push_token_removed" }]);
   });
 
-  test("is removed with its User's account", async () => {
+  test("is removed when its User is deleted", async () => {
     const t = connected();
     await seedUser(t, "user_player");
     await register(t, "ExponentPushToken[a]");
@@ -469,5 +469,152 @@ describe("a push token", () => {
     await t.mutation(internal.users.deleteFromClerk, { clerkUserId: "user_player" });
 
     expect(await transitions(t)).toEqual([{ event: "push_token_removed" }]);
+  });
+});
+
+describe("the wide event", () => {
+  /** The one line `call` printed, parsed. */
+  async function wideEvent(call: () => Promise<unknown>) {
+    const log = vi.mocked(console.log);
+    log.mockClear();
+    await call().catch(() => {});
+    expect(log).toHaveBeenCalledTimes(1);
+    return JSON.parse(log.mock.calls[0]![0] as string) as Record<string, unknown>;
+  }
+
+  test("of a Team's creation names the Team, not the JoinRequests it cancels", async () => {
+    const t = testConvex(modules);
+    const { competitionId, teamId } = await seed(t);
+    await request(t, teamId);
+    let created: Id<"teams"> | undefined;
+
+    const event = await wideEvent(async () => {
+      created = await as(t, "user_player").mutation(api.teams.create, {
+        competitionId,
+        name: "Night Owls",
+        joinPolicy: "closed",
+      });
+    });
+
+    expect(event).toMatchObject({
+      user_id: "user_player",
+      competition_id: competitionId,
+      team_id: created,
+      join_policy: "closed",
+    });
+    expect(event).not.toHaveProperty("join_request_id");
+  });
+
+  test("of a member leaving carries their scope and roles", async () => {
+    const t = testConvex(modules);
+    const { competitionId, teamId } = await seed(t);
+    await seedMember(t, teamId, await seedUser(t, "user_member"));
+
+    expect(
+      await wideEvent(() => as(t, "user_member").mutation(api.teams.leave, { teamId })),
+    ).toMatchObject({
+      competition_id: competitionId,
+      team_id: teamId,
+      membership: "player",
+      system_roles: [],
+      cause: "left",
+    });
+  });
+
+  test("of a refused leave still says whose Team it was", async () => {
+    const t = testConvex(modules);
+    const { competitionId, teamId } = await seed(t);
+    await seedMember(t, teamId, await seedUser(t, "user_member"));
+
+    expect(
+      await wideEvent(() => as(t, "user_captain").mutation(api.teams.leave, { teamId })),
+    ).toMatchObject({
+      refusal_code: "captainMustTransfer",
+      competition_id: competitionId,
+      team_id: teamId,
+      membership: "captain",
+    });
+  });
+
+  test("of a manager's Team deletion names the Team and why its members left", async () => {
+    const t = testConvex(modules);
+    const { teamId } = await seed(t);
+
+    expect(
+      await wideEvent(() => as(t, "user_manager").mutation(api.teams.softDelete, { teamId })),
+    ).toMatchObject({ team_id: teamId, cause: "team_deleted", team_deleted: true });
+  });
+
+  test.each([
+    ["accept", "accepted"],
+    ["reject", "rejected"],
+  ] as const)("of a User's %s carries the invite, its Team and their roles", async (action, to) => {
+    const t = testConvex(modules);
+    const { competitionId, playerId, teamId } = await seed(t);
+    const joinRequestId = await invite(t, teamId, playerId);
+    vi.setSystemTime(NOW + HOUR);
+
+    expect(
+      await wideEvent(() =>
+        as(t, "user_player").mutation(api.joinRequests[action], { joinRequestId }),
+      ),
+    ).toMatchObject({
+      join_request_id: joinRequestId,
+      competition_id: competitionId,
+      team_id: teamId,
+      membership: "spectator",
+      system_roles: [],
+      kind: "invite",
+      from: "pending",
+      to,
+      open_ms: HOUR,
+    });
+  });
+
+  test("of a User's own cancel carries the same", async () => {
+    const t = testConvex(modules);
+    const { competitionId, teamId } = await seed(t);
+    const joinRequestId = await request(t, teamId);
+
+    expect(
+      await wideEvent(() =>
+        as(t, "user_player").mutation(api.joinRequests.cancel, { joinRequestId }),
+      ),
+    ).toMatchObject({
+      join_request_id: joinRequestId,
+      competition_id: competitionId,
+      team_id: teamId,
+      membership: "spectator",
+      kind: "request",
+      from: "pending",
+      to: "cancelled",
+    });
+  });
+
+  test("of a Competition's start records the step, not the JoinRequests it cancels", async () => {
+    const t = testConvex(modules);
+    const { competitionId, teamId } = await seed(t);
+    await request(t, teamId);
+
+    const event = await wideEvent(() =>
+      as(t, "user_manager").mutation(api.competitions.start, {
+        competitionId,
+        from: "registration",
+      }),
+    );
+
+    expect(event).toMatchObject({ from: "registration", to: "active" });
+    expect(event).not.toHaveProperty("join_request_id");
+  });
+
+  test("of a JoinRequest's creation names the job that will expire it", async () => {
+    const t = testConvex(modules);
+    const { teamId } = await seed(t);
+
+    const parent = await wideEvent(() => request(t, teamId));
+    const expiry = await wideEvent(() => t.finishAllScheduledFunctions(vi.runAllTimers));
+
+    expect(expiry).toMatchObject({ function: "joinRequests:expire", trigger: "scheduler" });
+    expect(parent["scheduled_job_ids"]).toContain(expiry["scheduled_job_id"]);
   });
 });

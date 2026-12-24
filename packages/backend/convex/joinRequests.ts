@@ -3,13 +3,13 @@ import { v } from "convex/values";
 
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import type { DatabaseReader, MutationCtx } from "./_generated/server";
-import { loadGrants, require } from "./authority";
+import type { DatabaseReader } from "./_generated/server";
+import { callerGrants, loadGrants, require } from "./authority";
 import { internalMutation, mutation, type ObservedMutationCtx } from "./functions";
 import { notify } from "./notifications";
 import { refuse } from "./refusals";
 import { cancelOtherPending, liveRoster, requireJoinable } from "./teams";
-import { joinRequestCreated, resolveJoinRequest } from "./teamTransitions";
+import { joinRequestCreated, joinRequestFields, resolveJoinRequest } from "./teamTransitions";
 import { requireUser } from "./users";
 
 // The JoinRequest lifecycle: a User's request to join a Team, a Team's invite
@@ -88,7 +88,12 @@ async function open(
     updatedAt: now,
   });
   await ctx.scheduler.runAt(expiresAt, internal.joinRequests.expire, { joinRequestId });
-  joinRequestCreated(ctx, { initiator, competitionId: competition._id });
+  joinRequestCreated(ctx, {
+    _id: joinRequestId,
+    teamId: team._id,
+    initiator,
+    competitionId: competition._id,
+  });
   return { joinRequestId, roster };
 }
 
@@ -97,6 +102,7 @@ export const request = mutation({
   args: { teamId: v.id("teams"), message: v.optional(v.string()) },
   handler: async (ctx, { teamId, message }): Promise<Id<"joinRequests">> => {
     const user = await requireUser(ctx);
+    ctx.event.set({ team_id: teamId });
     const { team, competition } = await liveTeam(ctx.db, teamId);
     await requireJoinable(ctx, user._id, competition);
     if (team.joinPolicy === "closed") refuse("teamClosed");
@@ -166,12 +172,13 @@ export const invite = mutation({
 // `captainTeam` on its Team (the live Captain, whoever sent it, or an Admin);
 // the User side is the prospective member alone, with no pass for an Admin.
 async function actingFor(
-  ctx: MutationCtx,
+  ctx: ObservedMutationCtx,
   row: Doc<"joinRequests">,
   side: Doc<"joinRequests">["initiator"],
 ): Promise<Doc<"users">> {
   if (side === "team") return require(ctx, "captainTeam", { teamId: row.teamId });
   const user = await requireUser(ctx);
+  await callerGrants(ctx, user._id, row.competitionId);
   if (user._id !== row.userId) refuse("forbidden");
   return user;
 }
@@ -179,12 +186,13 @@ async function actingFor(
 // The pending row the caller may act on for `side`, in refusal order:
 // `notFound`, then who may act, then `requestResolved`.
 async function pendingRow(
-  ctx: MutationCtx,
+  ctx: ObservedMutationCtx,
   joinRequestId: Id<"joinRequests">,
   side: (row: Doc<"joinRequests">) => Doc<"joinRequests">["initiator"],
 ) {
   const row = await ctx.db.get("joinRequests", joinRequestId);
   if (row === null) return refuse("notFound");
+  ctx.event.set(joinRequestFields(row));
   const actor = await actingFor(ctx, row, side(row));
   if (row.status !== "pending") refuse("requestResolved");
   return { row, actor };
@@ -306,7 +314,9 @@ export const expire = internalMutation({
   args: { joinRequestId: v.id("joinRequests") },
   handler: async (ctx, { joinRequestId }): Promise<null> => {
     const row = await ctx.db.get("joinRequests", joinRequestId);
-    if (row === null || row.status !== "pending") return null;
+    if (row === null) return null;
+    ctx.event.set(joinRequestFields(row));
+    if (row.status !== "pending") return null;
     const now = Date.now();
     await resolveJoinRequest(ctx, row, now, { status: "expired", respondedAt: now });
     return null;

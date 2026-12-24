@@ -28,6 +28,16 @@ const probe = {
       throw new Error('Document does not match the schema: Path: .name\nValue: "Ana Silva"');
     },
   }),
+  schedule: mutation({
+    args: {},
+    handler: async (ctx) => {
+      const slow = makeFunctionReference<"action">("probe:slow");
+      return [
+        await ctx.scheduler.runAfter(0, slow, {}),
+        await ctx.scheduler.runAt(Date.now() + 1000, slow, {}),
+      ];
+    },
+  }),
   slow: internalAction({
     args: {},
     handler: async () => {
@@ -113,6 +123,16 @@ test("a scheduled call names its job", async () => {
   expect(printed()).toEqual([
     expect.objectContaining({ trigger: "scheduler", scheduled_job_id: jobId }),
   ]);
+});
+
+test("a call names the jobs it schedules, as each of them names itself", async () => {
+  const t = testConvex(modules);
+  const jobIds = await t.mutation(makeFunctionReference<"mutation">("probe:schedule"), {});
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+
+  const [parent, ...jobs] = printed();
+  expect(parent).toMatchObject({ function: "probe:schedule", scheduled_job_ids: jobIds });
+  expect(jobs.map((job) => job.scheduled_job_id)).toEqual(jobIds);
 });
 
 test("a client cannot claim a trigger", async () => {
