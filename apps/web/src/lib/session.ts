@@ -7,10 +7,11 @@ import { type ComponentProps, createContext, useContext } from "react";
 
 /**
  * What the app reads from Clerk's `useAuth`: the fields `ConvexProviderWithClerk`
- * needs, plus `signOut`. Screens read it through `useSessionAuth()`, never from
+ * needs, plus `signOut` and the Clerk user id. Screens read it through `useSessionAuth()`, never from
  * Clerk directly, so screen tests can hand in a fake without a ClerkProvider.
  */
 export type SessionAuth = ReturnType<ComponentProps<typeof ConvexProviderWithClerk>["useAuth"]> & {
+  userId: string | null | undefined;
   signOut: (options?: { redirectUrl?: string }) => Promise<unknown>;
 };
 

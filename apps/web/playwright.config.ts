@@ -38,7 +38,13 @@ export default defineConfig({
       command: "bunx vite dev --port 3100 --strictPort --force",
       url: "http://localhost:3100",
       // Process env beats .env.local in Vite, so the app never sees the cloud URL.
-      env: { VITE_CONVEX_URL: LOCAL_CONVEX_URL, E2E_PREBUNDLE_I18N: "1" },
+      // Nor telemetry keys: e2e runs never send any.
+      env: {
+        VITE_CONVEX_URL: LOCAL_CONVEX_URL,
+        VITE_SENTRY_DSN: "",
+        VITE_POSTHOG_KEY: "",
+        E2E_PREBUNDLE_I18N: "1",
+      },
       reuseExistingServer: false,
     },
   ],
