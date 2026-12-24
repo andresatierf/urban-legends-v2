@@ -12,7 +12,7 @@ import {
   tierLabel,
 } from "./entries";
 import { consumeUploads } from "./evidence";
-import { type MaybeEvent, mutation, oneOfMany, query } from "./functions";
+import { type MaybeEvent, mutation, type ObservedMutationCtx, oneOfMany, query } from "./functions";
 import { awardMissionClaim, reverseSource, validatedReason } from "./ledger";
 import { notify } from "./notifications";
 import { clampLimit, takePage } from "./paging";
@@ -155,7 +155,7 @@ function claimRef(claim: Doc<"missionClaims">) {
  * absent, and `createdBy` is the claimant.
  */
 export async function approveMissionClaim(
-  ctx: MutationCtx & MaybeEvent,
+  ctx: ObservedMutationCtx,
   claim: Doc<"missionClaims">,
   { reviewedBy, createdBy }: { reviewedBy?: Id<"users">; createdBy: Id<"users"> },
 ): Promise<void> {
@@ -174,8 +174,8 @@ export async function approveMissionClaim(
   if (claim.status !== "approved") {
     const from = claim.status === "rejected" ? "rejected" : "pending";
     const review = reviewFields(from, claim, claim._creationTime, reviewedBy);
-    ctx.event?.queue("mission_claim_approved", { ...claimRef(claim), ...review });
-    ctx.event?.set({ ...review, to: "approved" });
+    ctx.event.queue("mission_claim_approved", { ...claimRef(claim), ...review });
+    ctx.event.set({ ...review, to: "approved" });
   }
 
   await notify(ctx, {
@@ -211,7 +211,7 @@ async function requireMission(ctx: MutationCtx, missionId: Id<"missions">) {
 // Inserts a claim with its Evidence: `pending` as a Team makes it, or `approved`
 // as a Reviewer records it.
 async function insertClaim(
-  ctx: MutationCtx & MaybeEvent,
+  ctx: ObservedMutationCtx,
   mission: Doc<"missions">,
   fields: Pick<Doc<"missionClaims">, "teamId" | "initiator" | "linkedEntryIds" | "createdBy"> & {
     note: string | undefined;
@@ -238,8 +238,8 @@ async function insertClaim(
     linked_entry_count: fields.linkedEntryIds.length,
     evidence_count: storageIds.length,
   };
-  ctx.event?.queue(recorded ? "mission_claim_recorded" : "mission_claim_created", opened);
-  ctx.event?.set({ ...opened, team_id: fields.teamId, to: status });
+  ctx.event.queue(recorded ? "mission_claim_recorded" : "mission_claim_created", opened);
+  ctx.event.set({ ...opened, team_id: fields.teamId, to: status });
   return claim;
 }
 
@@ -379,11 +379,11 @@ export const update = mutation({
   },
 });
 
-async function withdrawClaim(ctx: MutationCtx & MaybeEvent, claim: Doc<"missionClaims">) {
+async function withdrawClaim(ctx: ObservedMutationCtx, claim: Doc<"missionClaims">) {
   await deleteEvidence(ctx, await evidenceOf(ctx.db, claim._id));
   await ctx.db.patch("missionClaims", claim._id, { status: "withdrawn", updatedAt: Date.now() });
-  ctx.event?.queue("mission_claim_withdrawn", claimRef(claim));
-  ctx.event?.set({ from: claim.status, to: "withdrawn" });
+  ctx.event.queue("mission_claim_withdrawn", claimRef(claim));
+  ctx.event.set({ from: claim.status, to: "withdrawn" });
 }
 
 /** Withdraws a pending claim, deleting its Evidence and objects. Silent. */
@@ -709,7 +709,7 @@ export const linkableEntries = query({
  * Evidence and objects deleted. Silent. Reviewed claims stay as they are.
  */
 export async function withdrawTeamClaims(
-  ctx: MutationCtx & MaybeEvent,
+  ctx: ObservedMutationCtx,
   teamId: Id<"teams">,
 ): Promise<void> {
   const row = oneOfMany(ctx);
@@ -719,7 +719,7 @@ export async function withdrawTeamClaims(
     .collect();
   for (const claim of claims) {
     if (claim.status !== "pending") continue;
-    row.event?.add({ mission_claim_ids: claim._id });
+    row.event.add({ mission_claim_ids: claim._id });
     await withdrawClaim(row, claim);
   }
 }

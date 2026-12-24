@@ -58,8 +58,8 @@ export type MaybeEvent = { event?: CallEvent };
  * dropped, since the last row's `from` and `to` would pass for the whole call's. Product events and `add`
  * still count.
  */
-export function oneOfMany<Ctx extends MaybeEvent>(ctx: Ctx): Ctx {
-  return ctx.event === undefined ? ctx : { ...ctx, event: { ...ctx.event, set: () => {} } };
+export function oneOfMany(ctx: ObservedMutationCtx): ObservedMutationCtx {
+  return { ...ctx, event: { ...ctx.event, set: () => {} } };
 }
 
 // What the shared client hook sends beside a call's own arguments (packages/domain, `FunctionCalled`).

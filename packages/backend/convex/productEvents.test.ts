@@ -190,10 +190,10 @@ const SHARED = [
   "sample_rate",
 ];
 
-/** The product events as `[name, own properties]`, by instant and then by name. */
+/** This file's product events as `[name, own properties]`, by instant and then by name. */
 function transitions(events: Sent) {
   return events
-    .filter(({ event }) => event !== "function_called")
+    .filter(({ event }) => /^(entry|participation|mission_claim)_/.test(event))
     .sort((a, b) => a.timestamp.localeCompare(b.timestamp) || a.event.localeCompare(b.event))
     .map(({ event, properties }) => [
       event,
