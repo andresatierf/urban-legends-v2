@@ -4,6 +4,7 @@ import type { Id } from "@urban-legends/backend/dataModel";
 import type { TestBackend } from "@urban-legends/backend/testing";
 import { toast } from "sonner";
 import { afterEach, describe, expect, test } from "vitest";
+import { sentClient } from "./recordingTelemetry";
 import { renderAt } from "./renderAt";
 import { sentEvents } from "./sentEvents";
 import { wideViewport } from "./viewport";
@@ -564,6 +565,7 @@ describe("reviewing on the Entry detail", () => {
     );
     await waitFor(() => expect(document.activeElement).toBe(alert));
     expect(mutation.mock.calls.map(([, args]) => args)).toContainEqual({
+      _client: sentClient,
       entryId: seeded.solo,
       from: "pending",
     });

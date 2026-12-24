@@ -5,6 +5,7 @@ import type { TestBackend } from "@urban-legends/backend/testing";
 import { toast } from "sonner";
 import { afterEach, describe, expect, test } from "vitest";
 import { chooseOption, expectInvalidFocus, optionNamesOf } from "./controls";
+import { sentClient } from "./recordingTelemetry";
 import { renderAt } from "./renderAt";
 import { sentEvents } from "./sentEvents";
 import { wideViewport } from "./viewport";
@@ -340,6 +341,7 @@ describe("reviewing on the claim detail", () => {
 
     expect(await screen.findByText("Claim approved.")).toBeTruthy();
     expect(mutation.mock.calls.map(([, args]) => args)).toContainEqual({
+      _client: sentClient,
       claimId: seeded.claimId,
       from: "pending",
     });
@@ -413,6 +415,7 @@ describe("reviewing on the claim detail", () => {
 
     expect(await screen.findByText("Claim approved.")).toBeTruthy();
     expect(mutation.mock.calls.map(([, args]) => args)).toContainEqual({
+      _client: sentClient,
       claimId: seeded.claimId,
       from: "rejected",
     });
