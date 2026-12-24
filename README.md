@@ -79,6 +79,8 @@ The web app reports errors to Sentry EU and page views to PostHog EU, each only 
 
 App code reaches both through the `Telemetry` port (`packages/domain/src/telemetry.ts`), in the router's context: `useRouter().options.context.telemetry`. The real one is `apps/web/src/lib/telemetry.ts`; screen tests get a recording one back from `renderAt`.
 
+Convex mutations and actions go through `useMutation` and `useAction` from `~/lib/calls`, not `convex/react`: they send the PostHog session with each call and report a failed one before rethrowing it. The part both apps share is `observedCall` (`packages/domain/src/observability/observedCall.ts`).
+
 The person is only ever their Clerk user id. Two project settings finish the job and can't be set from code: turn on "Prevent Storing of IP Addresses" in Sentry and "Discard client IP data" in PostHog.
 
 ## Mobile telemetry
