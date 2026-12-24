@@ -47,6 +47,9 @@ type CallEvent = {
   queue: QueueProductEvent;
 };
 
+/** For helpers that emit: a mutation's `ctx` as the builders below hand it over. */
+export type ObservedMutationCtx = MutationCtx & { event: CallEvent };
+
 /** For helpers that queries call too: only a mutation's or an action's `ctx` has an `event`. */
 export type MaybeEvent = { event?: CallEvent };
 

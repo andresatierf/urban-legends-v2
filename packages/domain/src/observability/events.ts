@@ -49,7 +49,12 @@ export type BackendEvents = {
   join_request_rejected: JoinRequestResolved;
   join_request_cancelled: JoinRequestResolved;
   join_request_expired: JoinRequestResolved;
-  team_member_left: { team_id: string; cause: "left" | "removed" | "team_deleted" };
+  team_member_left: {
+    team_id: string;
+    // The act that ended the stint: a Captain alone on the Team who leaves, or whose account is deleted,
+    // takes the Team with them, and that is still `left` or `user_deleted`.
+    cause: "left" | "removed" | "team_deleted" | "user_deleted";
+  };
   entry_created: EntryRef & {
     team_id: string;
     // The Tier's key, never its label.
