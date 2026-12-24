@@ -1,0 +1,177 @@
+import { afterEach, beforeEach, expect, jest, test } from "@jest/globals";
+import type { Telemetry } from "@urban-legends/domain";
+import { gunzipSync } from "node:zlib";
+// Each test loads a fresh copy; loading it here first keeps the SDKs' slow first transform out of a test.
+import "../src/telemetry/telemetry";
+
+// The real Sentry and PostHog SDKs over a stubbed fetch: these assert on what would leave the device.
+
+const SENTRY_DSN = "https://key@o1.ingest.de.sentry.io/1";
+const POSTHOG_KEY = "phc_test";
+
+type Request = { url: string; body: string };
+type PostHogEvent = {
+  event: string;
+  distinct_id: string;
+  session_id: string;
+  properties: Record<string, unknown>;
+};
+
+const env = process.env;
+const realFetch = globalThis.fetch;
+let requests: Request[] = [];
+
+beforeEach(() => {
+  // Both SDKs keep timers running, which would hold Jest open. Their I/O needs the rest of the clock.
+  jest.useFakeTimers({ doNotFake: ["setImmediate", "nextTick", "queueMicrotask", "Date"] });
+  requests = [];
+  globalThis.fetch = jest.fn(async (url: unknown, init?: { body?: unknown }) => {
+    const { body = "" } = init ?? {};
+    requests.push({
+      url: String(url),
+      body: textOf(body),
+    });
+    return new Response("{}", { status: 200 });
+  }) as unknown as typeof fetch;
+});
+afterEach(() => {
+  jest.useRealTimers();
+  process.env = env;
+  globalThis.fetch = realFetch;
+});
+
+// PostHog compresses some bodies and not others; gzip starts with 1f 8b.
+function textOf(body: unknown): string {
+  if (typeof body === "string") return body;
+  const bytes = Buffer.from(body as Uint8Array);
+  return (bytes[0] === 0x1f && bytes[1] === 0x8b ? gunzipSync(bytes) : bytes).toString();
+}
+
+/** The app's telemetry in a build with these keys. */
+function telemetryWith(keys: Record<string, string>): Telemetry {
+  process.env = { ...env, ...keys };
+  let telemetry: Telemetry | undefined;
+  jest.isolateModules(() => {
+    jest.doMock("expo-application", () => ({
+      nativeBuildVersion: "42",
+      nativeApplicationVersion: "1.2.0",
+    }));
+    telemetry = jest
+      .requireActual<typeof import("../src/telemetry/telemetry")>("../src/telemetry/telemetry")
+      .createTelemetry();
+  });
+  return telemetry!;
+}
+
+/** Lets a minute of timers run, longer than PostHog's 30-second batches. */
+async function aMinute() {
+  for (let second = 0; second < 60; second++) {
+    await jest.advanceTimersByTimeAsync(1_000);
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+}
+
+const sentTo = (host: string) => requests.filter(({ url }) => new URL(url).host.endsWith(host));
+
+// An envelope is lines of JSON: its header, then a header and a payload for each item.
+const sentryEvents = () =>
+  sentTo("ingest.de.sentry.io")
+    .map(({ body }) => body.split("\n").map((line) => JSON.parse(line)))
+    .filter(([, item]) => item.type === "event")
+    .map(([, , event]) => event);
+
+const postHogEvents = (): PostHogEvent[] =>
+  sentTo("eu.i.posthog.com").flatMap(({ body }) => JSON.parse(body || "{}").batch ?? []);
+
+test("without a DSN or a key nothing starts and nothing is sent", async () => {
+  const telemetry = telemetryWith({});
+
+  telemetry.identify("user_lia");
+  telemetry.capture("$screen", { route: "/entries" });
+  expect(telemetry.captureException(new Error("boom"))).toBeUndefined();
+  expect(telemetry.sessionId()).toBeUndefined();
+  telemetry.reset();
+
+  await aMinute();
+  expect(requests).toEqual([]);
+});
+
+test("an error goes to Sentry EU with the build, the User's id only and the shared filter applied", async () => {
+  const telemetry = telemetryWith({ EXPO_PUBLIC_SENTRY_DSN: SENTRY_DSN });
+  telemetry.identify("user_lia");
+
+  const eventId = telemetry.captureException(
+    new Error("[CONVEX M(entries:create)] [Request ID: 1f2e] Server Error"),
+    { tags: { competition_id: "c1" } },
+  );
+
+  await aMinute();
+  expect(sentryEvents()).toHaveLength(1);
+  expect(sentryEvents()[0]).toMatchObject({
+    event_id: eventId,
+    environment: "dev",
+    release: "local",
+    dist: "42",
+    user: { id: "user_lia" },
+    tags: {
+      app_version: "1.2.0",
+      platform: "ios",
+      competition_id: "c1",
+      convex_function: "entries:create",
+      request_id: "1f2e",
+    },
+    fingerprint: ["convex", "entries:create"],
+  });
+  expect(Object.keys(sentryEvents()[0].user)).toEqual(["id"]);
+});
+
+test("a refusal the app expects has no Sentry event, and sign-out drops the User from later ones", async () => {
+  const telemetry = telemetryWith({ EXPO_PUBLIC_SENTRY_DSN: SENTRY_DSN });
+  const { ConvexError } = jest.requireActual<typeof import("convex/values")>("convex/values");
+  telemetry.identify("user_lia");
+
+  expect(telemetry.captureException(new ConvexError({ code: "notFound" }))).toBeUndefined();
+  telemetry.reset();
+  telemetry.captureException(new Error("boom"));
+
+  await aMinute();
+  expect(sentryEvents()).toHaveLength(1);
+  expect(sentryEvents()[0].exception.values[0].value).toBe("boom");
+  expect(sentryEvents()[0].user?.id).toBeUndefined();
+});
+
+test("a screen view goes to PostHog EU under the Clerk id, with the build and nothing autocaptured", async () => {
+  const telemetry = telemetryWith({ EXPO_PUBLIC_POSTHOG_KEY: POSTHOG_KEY });
+
+  // Nobody is signed in yet: nothing to send, and no session to name.
+  telemetry.capture("$screen", { route: "/sign-in" });
+  expect(telemetry.sessionId()).toBeUndefined();
+  await aMinute();
+  expect(postHogEvents()).toEqual([]);
+
+  telemetry.identify("user_lia");
+  telemetry.capture("$screen", { route: "/entries/[entryId]", entry_id: "e1" });
+
+  await aMinute();
+
+  const [identify, screen, ...rest] = postHogEvents();
+  expect(rest).toEqual([]);
+  expect(identify).toMatchObject({ event: "$identify", distinct_id: "user_lia" });
+  expect(identify!.properties).not.toHaveProperty("$set");
+  // PostHog copies what it knows of the device onto the person, whose profile stays empty.
+  for (const { properties } of [identify!, screen!])
+    for (const name of ["$locale", "$timezone", "$os_name", "$device_type", "$app_version"])
+      expect(properties).not.toHaveProperty(name);
+  expect(screen).toMatchObject({
+    distinct_id: "user_lia",
+    session_id: telemetry.sessionId(),
+    properties: {
+      route: "/entries/[entryId]",
+      $screen_name: "/entries/[entryId]",
+      entry_id: "e1",
+      platform: "ios",
+      environment: "dev",
+      release: "local",
+    },
+  });
+});

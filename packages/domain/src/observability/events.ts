@@ -82,7 +82,7 @@ type RouteViewed = {
 };
 
 /** Intent the backend never sees, and calls that failed, which a rolled-back mutation cannot send. */
-type ClientEvents = {
+export type ClientEvents = {
   $pageview: RouteViewed;
   $screen: RouteViewed;
   entry_form_opened: { team_id: string };

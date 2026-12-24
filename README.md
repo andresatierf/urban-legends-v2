@@ -73,6 +73,14 @@ Web, mobile and the backend each expose their build's `release` and `environment
 
 `environment` is `prod` when the build points at the deployment named by `PRODUCTION_DEPLOYMENT` in `packages/domain/src/release.ts`, and `dev` otherwise. The constant is `null` until the production deployment exists, so **set it to that deployment's name before the first production deploy**: the deploy command refuses a production deploy key for any other name. Builds must use the deployment's `*.convex.cloud` URL, since a custom domain doesn't contain the name.
 
+## Mobile telemetry
+
+The mobile app reports errors to Sentry EU and screen views to PostHog EU (`apps/mobile/src/telemetry`). Each starts only when its key in `apps/mobile/.env.example` is set. App code reaches both through `useTelemetry()`; screen tests get a recording one back from `renderAt`.
+
+Native crash capture needs a **development or release build**: Expo Go doesn't contain Sentry's native SDK, so it reports JavaScript errors only. After changing `app.json`'s plugins, rebuild the dev build.
+
+`@sentry/react-native/expo` adds a source map upload to release builds, which fails without `SENTRY_AUTH_TOKEN`. For a release build on your own machine, set `SENTRY_DISABLE_AUTO_UPLOAD=true`; nothing uploads from laptops.
+
 ## Commands
 
 ```sh
