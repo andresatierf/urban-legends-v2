@@ -1,9 +1,9 @@
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
 import type { TestBackend } from "@urban-legends/backend/testing";
-import { useAction, useMutation } from "convex/react";
 import { useCallback } from "react";
 import type { PickedImage } from "../src/entries/uploadImage";
+import { useAction, useMutation } from "../src/lib/calls";
 
 // Stands in for src/entries/uploadImage under Jest: nothing is resized or
 // posted. The picked image is stored straight into the test backend as a blob
