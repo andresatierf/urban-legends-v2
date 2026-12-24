@@ -89,7 +89,25 @@ The mobile app reports errors to Sentry EU and screen views to PostHog EU (`apps
 
 Native crash capture needs a **development or release build**: Expo Go doesn't contain Sentry's native SDK, so it reports JavaScript errors only. After changing `app.json`'s plugins, rebuild the dev build.
 
-`@sentry/react-native/expo` adds a source map upload to release builds, which fails without `SENTRY_AUTH_TOKEN`. For a release build on your own machine, set `SENTRY_DISABLE_AUTO_UPLOAD=true`; nothing uploads from laptops.
+## Source maps and hosting
+
+Only trusted builds upload to Sentry, and only when they have both `SENTRY_AUTH_TOKEN` and `SENTRY_ORG`. Every other build skips the upload and still succeeds, so local release builds need no setting. Never put the token in a `.env` file.
+
+| Name                | Kind                                     | GitHub (Settings → Secrets and variables → Actions) | EAS (`preview` and `production` environments) |
+| ------------------- | ---------------------------------------- | --------------------------------------------------- | --------------------------------------------- |
+| `SENTRY_AUTH_TOKEN` | Sentry organization auth token           | Repository secret                                   | Environment variable, visibility Secret       |
+| `SENTRY_ORG`        | The organization's slug in Sentry's URLs | Repository variable                                 | Environment variable, plain text              |
+
+The Sentry projects must be named `web` and `mobile`. EAS also needs the `EXPO_PUBLIC_*` values from `apps/mobile/.env.example` in both environments.
+
+- **Web**: CI builds emit source maps. `bun run --filter @urban-legends/web source-maps` uploads them under the 12-character release, then deletes them from `apps/web/dist`. CI runs it on every build, but only pushes to `main` get the token, and then fails if a `.map` file is left.
+- **Mobile**: `apps/mobile/eas.json` has the `preview` and `production` profiles. On EAS cloud builds with both variables, `app.config.ts` adds `@sentry/react-native/expo`, which uploads JavaScript source maps, iOS dSYMs and Android mapping files. The post-install hook sets the release and `dist` (the build number) to what the app reports. Android writes a mapping file only once R8 minification is on, which it isn't today.
+
+The web host is not chosen yet. Whichever it is, its deploy must:
+
+- **Expose the release id**: set `CI` and `RELEASE_SHA` (the full commit) when it runs `bun run build`.
+- **Never serve `.map` files**: run the `source-maps` command and CI's "No source maps" check between the build and the deploy.
+- **Deploy the files it uploaded maps for.** The upload stamps an id into each script, so maps uploaded for another build, even of the same commit, don't match. CI's own build uses placeholder settings and is never deployed, so its maps don't cover a deployed build.
 
 ## Commands
 

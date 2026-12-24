@@ -34,10 +34,14 @@ function dropPrerenderServer(): Plugin {
 const prebundleMessages = process.env["E2E_PREBUNDLE_I18N"] === "1";
 
 // The commit CI built, read by src/lib/buildInfo.ts. Any other build bakes in none and reports `local`.
-const releaseSha = process.env["CI"] ? process.env["RELEASE_SHA"] : undefined;
+const inCi = Boolean(process.env["CI"]);
+const releaseSha = inCi ? process.env["RELEASE_SHA"] : undefined;
 
 export default defineConfig({
   define: { "import.meta.env.RELEASE_SHA": JSON.stringify(releaseSha ?? "") },
+  // For Sentry only: scripts/source-maps.ts uploads and deletes them before a deploy. "hidden" leaves no
+  // reference to them in the scripts.
+  build: { sourcemap: inCi && "hidden" },
   ...(prebundleMessages && { optimizeDeps: { include: ["@urban-legends/i18n"] } }),
   resolve: {
     alias: { "~": fileURLToPath(new URL("./src", import.meta.url)) },
