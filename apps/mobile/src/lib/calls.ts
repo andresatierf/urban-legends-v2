@@ -27,6 +27,28 @@ export function useMutation<F extends FunctionReference<"mutation">>(mutation: F
   return useObservedCall<F>(mutation, useConvexMutation(mutation));
 }
 
+export function useAction<F extends FunctionReference<"action">>(action: F): Call<F> {
+  return useObservedCall<F>(action, useConvexAction(action));
+}
+
+// Stable across renders, as Convex's own are: `api.x.y` is a new object on every read, its name is not.
+function useObservedCall<F extends Callable>(
+  reference: F,
+  send: (args: FunctionArgs<F>) => Promise<FunctionReturnType<F>>,
+): Call<F> {
+  const telemetry = useTelemetry();
+  const path = getFunctionName(reference);
+  return useMemo(
+    () =>
+      observedCall(path, send, {
+        telemetry,
+        platform: Platform.OS === "android" ? "android" : "ios",
+        release: mobileBuildInfo.release,
+      }),
+    [path, send, telemetry],
+  );
+}
+
 /**
  * `useMutation` for a call that must not hold the User up. Convex queues a mutation while offline and
  * its promise stays pending; this one fails at once with no connection, unsent, and after
@@ -60,26 +82,4 @@ async function settleWithin<T>(
   } finally {
     clearTimeout(timer);
   }
-}
-
-export function useAction<F extends FunctionReference<"action">>(action: F): Call<F> {
-  return useObservedCall<F>(action, useConvexAction(action));
-}
-
-// Stable across renders, as Convex's own are: `api.x.y` is a new object on every read, its name is not.
-function useObservedCall<F extends Callable>(
-  reference: F,
-  send: (args: FunctionArgs<F>) => Promise<FunctionReturnType<F>>,
-): Call<F> {
-  const telemetry = useTelemetry();
-  const path = getFunctionName(reference);
-  return useMemo(
-    () =>
-      observedCall(path, send, {
-        telemetry,
-        platform: Platform.OS === "android" ? "android" : "ios",
-        release: mobileBuildInfo.release,
-      }),
-    [path, send, telemetry],
-  );
 }
