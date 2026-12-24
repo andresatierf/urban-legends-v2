@@ -98,4 +98,49 @@ describe("observedCall", () => {
     await call({ name: "Alpha" }).catch(() => {});
     expect(reports.map(([method]) => method)).toEqual(["captureException", "capture"]);
   });
+
+  describe("when telemetry itself throws", () => {
+    const broken = () => {
+      throw new Error("telemetry is down");
+    };
+    const observe = (send: (args: Args) => Promise<string>, telemetry: Partial<Telemetry>) =>
+      observedCall<Args, string>("teams:create", send, {
+        telemetry: {
+          capture: broken,
+          captureException: broken,
+          sessionId: broken,
+          identify: broken,
+          reset: broken,
+          ...telemetry,
+        },
+        platform: "web",
+        release: "local",
+      });
+
+    test("the call still goes out, without a session", async () => {
+      const call = observe(async (args) => JSON.stringify(args), {});
+      expect(JSON.parse(await call({ name: "Alpha" }))).toEqual({
+        name: "Alpha",
+        _client: { platform: "web", release: "local" },
+      });
+    });
+
+    test("a failed call still rejects with its own error", async () => {
+      for (const failure of [new Error("Server Error"), { data: { code: "nameTaken" } }]) {
+        const call = observe(() => Promise.reject(failure), {});
+        expect(await call({ name: "Alpha" }).catch((error: unknown) => error)).toBe(failure);
+      }
+    });
+
+    test("PostHog still hears of a failure Sentry could not take", async () => {
+      const events: unknown[] = [];
+      const call = observe(() => Promise.reject(new Error("Server Error")), {
+        capture: (_name, properties) => void events.push(properties),
+      });
+      await call({ name: "Alpha" }).catch(() => {});
+      expect(events).toStrictEqual([
+        { function: "teams:create", outcome: "error", error_type: "Error" },
+      ]);
+    });
+  });
 });

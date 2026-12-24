@@ -23,7 +23,8 @@ export type ObservedCall<Args, Result> = (
 /**
  * Wraps `send`, which calls the Convex function at `path` (such as `entries:create`). Each call tells
  * the backend which session, platform and release it comes from. A failed one is reported, as
- * `function_failed` and, unless it is a Refusal the apps know, to Sentry; then it is rethrown.
+ * `function_failed` and, unless it is a Refusal the apps know, to Sentry; then it is rethrown. Telemetry
+ * that throws changes neither the call nor its error.
  */
 export function observedCall<Args, Result>(
   path: string,
@@ -32,15 +33,24 @@ export function observedCall<Args, Result>(
 ): ObservedCall<Args, Result> {
   return async (...[args]) => {
     // Read on every call: PostHog starts a new session after a while idle, and has none before it starts.
-    const sessionId = telemetry.sessionId();
+    const sessionId = attempt(() => telemetry.sessionId());
     const session = sessionId ? { session_id: sessionId } : {};
     try {
       return await send({ ...args, _client: { ...session, platform, release } } as Args);
     } catch (error) {
-      reportFailure(telemetry, error, { function: path, ...session });
+      attempt(() => reportFailure(telemetry, error, { function: path, ...session }));
       throw error;
     }
   };
+}
+
+// Undefined when `report` throws: the User's call matters more than what is said about it.
+function attempt<T>(report: () => T): T | undefined {
+  try {
+    return report();
+  } catch {
+    return undefined;
+  }
 }
 
 function reportFailure(
@@ -60,7 +70,9 @@ function reportFailure(
   }
   // The tag covers failures whose message does not name the function, such as one Convex's own client
   // threw; the Sentry filter reads it from a server error's message.
-  const eventId = telemetry.captureException(error, { tags: { convex_function: call.function } });
+  const eventId = attempt(() =>
+    telemetry.captureException(error, { tags: { convex_function: call.function } }),
+  );
   telemetry.capture("function_failed", {
     ...call,
     ...(eventId !== undefined && { sentry_event_id: eventId }),
