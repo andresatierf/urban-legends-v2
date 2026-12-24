@@ -262,6 +262,44 @@ test("signing out when the token cannot be removed reports it as the User's, and
   ]);
 });
 
+test.each([
+  { network: "down", offline: true },
+  { network: "connected but silent", offline: false },
+])(
+  "signing out with the network $network does not wait for the token's removal",
+  async ({ offline }) => {
+    const { screen, signOut, mutation, telemetry } = await renderAt("/profile", {
+      as: "user_lia",
+      seed: seedLia,
+      offline,
+    });
+
+    expect(await screen.findByRole("button", { name: "Sign out" })).toBeTruthy();
+    mutation.mockImplementation(() => new Promise(() => {}));
+    await confirmSignOut(screen);
+
+    // Offline signs out at once; a silent connection gets the two seconds first.
+    await waitFor(() => expect(signOut).toHaveBeenCalledTimes(1), {
+      timeout: offline ? 1000 : 4000,
+    });
+    // Never queued: it would be sent on reconnecting, by then as nobody or as the next User.
+    if (offline) expect(callsTo(mutation, api.notifications.removePushToken)).toEqual([]);
+    await waitFor(() => expect(telemetry.currentUser()).toBeNull());
+    expect(telemetry.exceptions).toMatchObject([
+      {
+        user: "user_lia",
+        context: { tags: { convex_function: "notifications:removePushToken" } },
+      },
+    ]);
+    expect(telemetry.sent("function_failed")).toMatchObject([
+      {
+        user: "user_lia",
+        properties: { function: "notifications:removePushToken", outcome: "error" },
+      },
+    ]);
+  },
+);
+
 // ——— Tapping a push ———
 
 type Response = Notifications.NotificationResponse;

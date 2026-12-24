@@ -67,8 +67,8 @@
     // PostHog session and report a failed call. `useConvex` hands out the client, whose `mutation` and
     // `action` skip them. An app joins by adding its folder to `files` and its hook to `excludeFiles`.
     {
-      "files": ["apps/web/**"],
-      "excludeFiles": ["apps/web/src/lib/calls.ts"],
+      "files": ["apps/web/**", "apps/mobile/**"],
+      "excludeFiles": ["apps/web/src/lib/calls.ts", "apps/mobile/src/lib/calls.ts"],
       "rules": {
         "no-restricted-imports": [
           "error",

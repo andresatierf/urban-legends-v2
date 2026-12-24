@@ -34,6 +34,8 @@ type RenderAtOptions<Seeded> = {
    * (such as provisioning) is otherwise gone before the first look.
    */
   holdMutations?: boolean;
+  /** The client has no connection. */
+  offline?: boolean;
   /**
    * Keeps every live query this picks (by function name, such as "users:viewer",
    * and args) loading until `releaseQueries()`, so a test can see a screen
@@ -56,7 +58,13 @@ type WatchQuery = (
  */
 export async function renderAt<Seeded = unknown>(
   url: string | ((seeded: Seeded | undefined) => string),
-  { as = null, seed, holdMutations = false, holdQueries }: RenderAtOptions<Seeded> = {},
+  {
+    as = null,
+    seed,
+    holdMutations = false,
+    offline = false,
+    holdQueries,
+  }: RenderAtOptions<Seeded> = {},
 ) {
   const { client, t } = createTestClient(testConvex(modules));
   const seeded = await seed?.(t);
@@ -71,6 +79,11 @@ export async function renderAt<Seeded = unknown>(
     return send(...args);
   });
   client.mutation = mutation as unknown as typeof client.mutation;
+
+  if (offline) {
+    client.connectionState = () =>
+      ({ isWebSocketConnected: false }) as ReturnType<typeof client.connectionState>;
+  }
 
   let queriesHeld = holdQueries !== undefined;
   const heldListeners = new Set<() => void>();

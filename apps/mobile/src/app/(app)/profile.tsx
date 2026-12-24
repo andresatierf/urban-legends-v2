@@ -11,10 +11,12 @@ import { Field } from "../../components/Field";
 import { InlineAlert, useInlineRefusal } from "../../components/InlineAlert";
 import { Loading } from "../../components/Loading";
 import { UserIdentity } from "../../components/UserIdentity";
-import { useMutation } from "../../lib/calls";
+import { useBoundedMutation, useMutation } from "../../lib/calls";
 import { useSession, useSessionAuth } from "../../session/session";
 
 const MAX_MATCHES = 20;
+// How long signing out waits for the push token to go on a connection that does not answer.
+const TOKEN_REMOVAL_TIMEOUT_MS = 2000;
 // The device zone's option; the stored zone is `null` while it is chosen.
 const DEVICE = "device";
 
@@ -108,10 +110,13 @@ function matchingTimezones(query: string): string[] {
 }
 
 // Asks first in a ConfirmSheet. The device's token goes first, while the User
-// can still be named; failing to remove it never keeps anyone signed in.
+// can still be named; failing to remove it never keeps anyone signed in, nor does being offline.
 function SignOutButton() {
   const { signOut } = useSessionAuth();
-  const removePushToken = useMutation(api.notifications.removePushToken);
+  const removePushToken = useBoundedMutation(
+    api.notifications.removePushToken,
+    TOKEN_REMOVAL_TIMEOUT_MS,
+  );
   const [confirming, setConfirming] = useState(false);
   const opener = useRef<View>(null);
 
