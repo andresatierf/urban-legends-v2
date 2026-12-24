@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, expect, jest, test } from "@jest/globals";
+import { addBreadcrumb, type Breadcrumb } from "@sentry/react-native";
 import type { Telemetry } from "@urban-legends/domain";
 import { gunzipSync } from "node:zlib";
 // Each test loads a fresh copy; loading it here first keeps the SDKs' slow first transform out of a test.
@@ -123,6 +124,24 @@ test("an error goes to Sentry EU with the build, the User's id only and the shar
     fingerprint: ["convex", "entries:create"],
   });
   expect(Object.keys(sentryEvents()[0].user)).toEqual(["id"]);
+});
+
+test("a request's breadcrumb leaves out its query string, where an upload URL keeps its token", async () => {
+  const telemetry = telemetryWith({ EXPO_PUBLIC_SENTRY_DSN: SENTRY_DSN });
+  const url = "https://x.convex.cloud/api/storage/upload";
+  addBreadcrumb({
+    category: "xhr",
+    type: "http",
+    // iOS's own breadcrumbs name the query and the fragment apart from the URL.
+    data: { method: "POST", url: `${url}?token=secret`, "http.query": "token=secret" },
+  });
+
+  telemetry.captureException(new Error("boom"));
+
+  await aMinute();
+  const { breadcrumbs } = sentryEvents()[0] as { breadcrumbs: Breadcrumb[] };
+  const [request] = breadcrumbs.filter(({ category }) => category === "xhr");
+  expect(request?.data).toEqual({ method: "POST", url });
 });
 
 test("a refusal the app expects has no Sentry event, and sign-out drops the User from later ones", async () => {

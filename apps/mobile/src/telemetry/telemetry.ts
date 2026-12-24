@@ -58,13 +58,32 @@ function startSentry(dsn: string | undefined, sessionId: () => string | undefine
     dist: buildNumber ?? undefined,
     sendDefaultPii: false,
     beforeSend: (event, hint) =>
-      filterSentryEvent(event, hint, { environment, sessionId: sessionId() }),
-    // A native crash carries the breadcrumbs but skips `beforeSend`, so console output stays out here too.
+      filterSentryEvent(
+        // The native SDKs' own breadcrumbs join here, without passing `beforeBreadcrumb`.
+        event.breadcrumbs
+          ? { ...event, breadcrumbs: event.breadcrumbs.map(withoutUrlQuery) }
+          : event,
+        hint,
+        { environment, sessionId: sessionId() },
+      ),
+    // A native crash carries the breadcrumbs but skips `beforeSend`, so console output and URL queries
+    // stay out here too.
     beforeBreadcrumb: (breadcrumb) =>
-      environment === "prod" && breadcrumb.category === "console" ? null : breadcrumb,
+      environment === "prod" && breadcrumb.category === "console"
+        ? null
+        : withoutUrlQuery(breadcrumb),
   });
   Sentry.setTags({ platform, app_version: appVersion });
   return Sentry;
+}
+
+// Web's `urlQueryParams: false`, which Sentry 7 has no option for: an upload URL's query is its token.
+// iOS names the query and the fragment apart from the URL.
+function withoutUrlQuery(breadcrumb: Sentry.Breadcrumb): Sentry.Breadcrumb {
+  if (!breadcrumb.data) return breadcrumb;
+  const { "http.query": _query, "http.fragment": _fragment, ...data } = breadcrumb.data;
+  if (typeof data.url === "string") data.url = data.url.replace(/[?#].*$/s, "");
+  return { ...breadcrumb, data };
 }
 
 function startPostHog(key: string | undefined) {
