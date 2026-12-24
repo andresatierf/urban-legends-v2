@@ -37,6 +37,7 @@ export * from "./observability/events";
 export * from "./observability/sampling";
 export * from "./observability/sentryFilter";
 export * from "./refusals";
+export * from "./release";
 export * from "./standings";
 export * from "./statuses";
 export * from "./teams";

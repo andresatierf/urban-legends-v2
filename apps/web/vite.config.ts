@@ -33,7 +33,11 @@ function dropPrerenderServer(): Plugin {
 // dev keeps it as source so a recompiled catalogue shows up without a re-optimise.
 const prebundleMessages = process.env["E2E_PREBUNDLE_I18N"] === "1";
 
+// The commit CI built, read by src/lib/buildInfo.ts. Any other build bakes in none and reports `local`.
+const releaseSha = process.env["CI"] ? process.env["RELEASE_SHA"] : undefined;
+
 export default defineConfig({
+  define: { "import.meta.env.RELEASE_SHA": JSON.stringify(releaseSha ?? "") },
   ...(prebundleMessages && { optimizeDeps: { include: ["@urban-legends/i18n"] } }),
   resolve: {
     alias: { "~": fileURLToPath(new URL("./src", import.meta.url)) },

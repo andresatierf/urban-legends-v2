@@ -9,6 +9,7 @@
  */
 
 import type * as authority from "../authority.js";
+import type * as buildInfo from "../buildInfo.js";
 import type * as competitionConfig from "../competitionConfig.js";
 import type * as competitionRoles from "../competitionRoles.js";
 import type * as competitions from "../competitions.js";
@@ -26,6 +27,7 @@ import type * as notifications from "../notifications.js";
 import type * as paging from "../paging.js";
 import type * as presets from "../presets.js";
 import type * as refusals from "../refusals.js";
+import type * as release from "../release.js";
 import type * as sameValue from "../sameValue.js";
 import type * as seasonFixtures from "../seasonFixtures.js";
 import type * as standings from "../standings.js";
@@ -43,6 +45,7 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   authority: typeof authority;
+  buildInfo: typeof buildInfo;
   competitionConfig: typeof competitionConfig;
   competitionRoles: typeof competitionRoles;
   competitions: typeof competitions;
@@ -60,6 +63,7 @@ declare const fullApi: ApiFromModules<{
   paging: typeof paging;
   presets: typeof presets;
   refusals: typeof refusals;
+  release: typeof release;
   sameValue: typeof sameValue;
   seasonFixtures: typeof seasonFixtures;
   standings: typeof standings;
