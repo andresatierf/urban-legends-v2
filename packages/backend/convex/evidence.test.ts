@@ -1,9 +1,11 @@
+import { makeFunctionReference } from "convex/server";
 import { ConvexError } from "convex/values";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { type TestBackend, testConvex } from "../testing/client";
 import { api, internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
+import crons from "./crons";
 import { consumeUploads } from "./evidence";
 import { PRESETS } from "./presets";
 
@@ -416,6 +418,26 @@ describe("the pendingUploads sweep", () => {
     expect(await pendingUploadsOf(t, memberId)).toEqual([]);
     expect(await objectExists(t, stale[129]!)).toBe(false);
   });
+});
+
+test("the hourly sweep's wide event says a cron ran it", async () => {
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
+  const { name, args } = crons.crons["sweep pending uploads"]!;
+  const [cronArgs] = args as [Record<string, string>];
+
+  await testConvex(modules).mutation(makeFunctionReference<"mutation">(name), cronArgs);
+
+  const events = log.mock.calls.map(([line]) => JSON.parse(line as string));
+  log.mockRestore();
+  expect(events).toEqual([
+    expect.objectContaining({
+      function: "evidence:sweepPendingUploads",
+      function_type: "mutation",
+      trigger: "cron",
+      outcome: "success",
+    }),
+  ]);
+  expect(events[0]).not.toHaveProperty("scheduled_job_id");
 });
 
 // One item of Evidence on a Participation of the member's pending Entry.

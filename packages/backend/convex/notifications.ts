@@ -10,7 +10,8 @@ import { type Infer, v } from "convex/values";
 
 import { components } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { mutation, type MutationCtx, query, type QueryCtx } from "./_generated/server";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
+import { mutation, query } from "./functions";
 import { refuse } from "./refusals";
 import { requireUser } from "./users";
 

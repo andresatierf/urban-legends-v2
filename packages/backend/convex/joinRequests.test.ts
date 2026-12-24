@@ -594,6 +594,29 @@ describe("joinRequests.expire", () => {
     expect(cancelled?.status).toBe("cancelled");
     expect(await joinRequest(t, joinRequestId)).toEqual(cancelled);
   });
+
+  test("its wide event names the scheduled job that ran it", async () => {
+    const t = testConvex(modules);
+    const { teamId } = await seed(t);
+    await request(t, "user_player", teamId);
+    const jobs = await t.run((ctx) => ctx.db.system.query("_scheduled_functions").collect());
+    const job = jobs.find(({ name }) => name.includes("expire"));
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    await runExpiry(t);
+
+    const events = log.mock.calls.map(([line]) => JSON.parse(line as string));
+    log.mockRestore();
+    expect(events).toEqual([
+      expect.objectContaining({
+        function: "joinRequests:expire",
+        function_type: "mutation",
+        trigger: "scheduler",
+        scheduled_job_id: job!._id,
+        outcome: "success",
+      }),
+    ]);
+  });
 });
 
 describe("joinRequests.accept", () => {

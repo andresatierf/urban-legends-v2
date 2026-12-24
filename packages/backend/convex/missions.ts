@@ -9,15 +9,10 @@ import {
 import { v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
-import {
-  type DatabaseReader,
-  mutation,
-  type MutationCtx,
-  query,
-  type QueryCtx,
-} from "./_generated/server";
+import type { DatabaseReader, MutationCtx, QueryCtx } from "./_generated/server";
 import { require } from "./authority";
 import { grantsFor, liveTeamsWithRosters, requireWritable, viewerId } from "./competitions";
+import { mutation, query } from "./functions";
 import { claimsOfTeam, teamStanding } from "./missionClaims";
 import { notify } from "./notifications";
 import { refuse } from "./refusals";

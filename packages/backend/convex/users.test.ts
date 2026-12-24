@@ -1,6 +1,6 @@
 import type { TestConvex } from "convex-test";
 import { ConvexError } from "convex/values";
-import { describe, expect, test } from "vitest";
+import { describe, expect, test, vi } from "vitest";
 
 import { testConvex } from "../testing/client";
 import { api, internal } from "./_generated/api";
@@ -53,7 +53,7 @@ describe("upsert ordering", () => {
 
     await t
       .withIdentity({ subject: "user_a", email: "old@x.com", givenName: "Old" })
-      .mutation(api.users.ensureCurrent);
+      .mutation(api.users.ensureCurrent, {});
     await t.mutation(internal.users.upsertFromClerk, {
       clerkUserId: "user_a",
       email: "new@x.com",
@@ -80,7 +80,7 @@ describe("upsert ordering", () => {
     });
     const result = await t
       .withIdentity({ subject: "user_a", email: "old@x.com" })
-      .mutation(api.users.ensureCurrent);
+      .mutation(api.users.ensureCurrent, {});
 
     expect(result).toBe("signedIn");
     const rows = await rowsFor(t, "user_a");
@@ -99,7 +99,7 @@ describe("upsert ordering", () => {
         familyName: "Silva",
         pictureUrl: "https://img.example/a.png",
       })
-      .mutation(api.users.ensureCurrent);
+      .mutation(api.users.ensureCurrent, {});
 
     expect(result).toBe("signedIn");
     const rows = await rowsFor(t, "user_a");
@@ -159,7 +159,7 @@ describe("upsert ordering", () => {
       locale: "pt",
     });
 
-    await t.withIdentity({ subject: "user_a" }).mutation(api.users.ensureCurrent);
+    await t.withIdentity({ subject: "user_a" }).mutation(api.users.ensureCurrent, {});
     expect((await rowsFor(t, "user_a"))[0]).toMatchObject({
       timezone: "Europe/Lisbon",
       locale: "pt",
@@ -197,7 +197,7 @@ describe("tombstones", () => {
 
     const result = await t
       .withIdentity({ subject: "user_dead", email: "back@x.com" })
-      .mutation(api.users.ensureCurrent);
+      .mutation(api.users.ensureCurrent, {});
     expect(result).toBe("deleted");
     expect(await rowsFor(t, "user_dead")).toEqual([before]);
   });
@@ -205,7 +205,7 @@ describe("tombstones", () => {
   test("no upsert path sets deletedAt on a live row", async () => {
     const t = testConvex(modules);
 
-    await t.withIdentity({ subject: "user_a" }).mutation(api.users.ensureCurrent);
+    await t.withIdentity({ subject: "user_a" }).mutation(api.users.ensureCurrent, {});
     expect((await rowsFor(t, "user_a"))[0]?.deletedAt).toBeUndefined();
 
     await t.mutation(internal.users.upsertFromClerk, {
@@ -223,7 +223,7 @@ describe("tombstones", () => {
       clerkUserId: "user_dead",
       clerkUpdatedAt: 1_700_000_900_000,
     });
-    await t.withIdentity({ subject: "user_dead" }).mutation(api.users.ensureCurrent);
+    await t.withIdentity({ subject: "user_dead" }).mutation(api.users.ensureCurrent, {});
 
     expect((await rowsFor(t, "user_dead"))[0]?.deletedAt).toBe(tombstone.deletedAt);
   });
@@ -232,7 +232,7 @@ describe("tombstones", () => {
 test("ensureCurrent without an identity is refused and writes nothing", async () => {
   const t = testConvex(modules);
 
-  expect(await refusalCode(t.mutation(api.users.ensureCurrent))).toBe("unauthenticated");
+  expect(await refusalCode(t.mutation(api.users.ensureCurrent, {}))).toBe("unauthenticated");
   expect(await t.run((ctx) => ctx.db.query("users").collect())).toEqual([]);
 });
 
@@ -395,6 +395,19 @@ describe("viewer", () => {
   });
 });
 
+test("ensureCurrent names the caller on its wide event, by Clerk id only", async () => {
+  const log = vi.spyOn(console, "log").mockImplementation(() => {});
+
+  await testConvex(modules)
+    .withIdentity({ subject: "user_a", email: "a@x.com", givenName: "Ana" })
+    .mutation(api.users.ensureCurrent, {});
+
+  const [[line]] = log.mock.calls as [[string]];
+  log.mockRestore();
+  expect(JSON.parse(line)).toMatchObject({ function: "users:ensureCurrent", user_id: "user_a" });
+  expect(line).not.toMatch(/Ana|x\.com/);
+});
+
 describe("updateProfile", () => {
   async function liveRow(t: TestConvex<typeof schema>) {
     return (await rowsFor(t, "user_live"))[0];
@@ -550,7 +563,7 @@ describe("updateProfile", () => {
       email: "moved@x.com",
       clerkUpdatedAt: 2000,
     });
-    await asLive.mutation(api.users.ensureCurrent);
+    await asLive.mutation(api.users.ensureCurrent, {});
 
     expect(await liveRow(t)).toMatchObject({
       email: "moved@x.com",
