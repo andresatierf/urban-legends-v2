@@ -24,7 +24,8 @@
     "@convex-dev/aggregate": "0.3.1",
     "@convex-dev/expo-push-notifications": "0.3.1",
     "@urban-legends/domain": "workspace:*",
-    "convex": "catalog:"
+    "convex": "catalog:",
+    "convex-helpers": "0.1.136"
   },
   "devDependencies": {
     "@edge-runtime/vm": "^5.0.0",

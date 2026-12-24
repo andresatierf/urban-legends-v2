@@ -1,6 +1,6 @@
 import { type Configuration } from "@urban-legends/domain";
 import { ConvexError } from "convex/values";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, type MockInstance, test, vi } from "vitest";
 
 import { type TestBackend, testConvex } from "../testing/client";
 import { api } from "./_generated/api";
@@ -223,13 +223,14 @@ async function record(
 ) {
   const storageIds = fields.storageIds ?? (await upload(t, clerkUserId));
   return as(t, clerkUserId).mutation(api.entries.create, {
-    competitionId,
-    tier: "regular",
-    occurredAt: AN_HOUR_AGO,
-    roster: [],
+    ...createArgs(competitionId, storageIds),
     ...fields,
-    storageIds,
   });
+}
+
+// A solo Entry's arguments, recorded an hour ago.
+function createArgs(competitionId: Id<"competitions">, storageIds: Id<"_storage">[] = []) {
+  return { competitionId, tier: "regular", occurredAt: AN_HOUR_AGO, roster: [], storageIds };
 }
 
 describe("entries.create", () => {
@@ -2238,5 +2239,212 @@ describe("Ledger rows of an Entry", () => {
         href: `entries/${entryId}`,
       });
     }
+  });
+});
+
+// One structured console line per mutation and action, whatever its outcome (functions.ts).
+describe("wide events", () => {
+  let log: MockInstance<typeof console.log>;
+
+  beforeEach(() => {
+    log = vi.spyOn(console, "log").mockImplementation(() => {});
+  });
+
+  afterEach(() => {
+    log.mockRestore();
+  });
+
+  // Every line printed since the last call, parsed.
+  function printedEvents(): Record<string, unknown>[] {
+    const events = log.mock.calls.map(([line]) => JSON.parse(line as string));
+    log.mockClear();
+    return events;
+  }
+
+  test("a successful mutation prints one line with its caller, scope and call context", async () => {
+    const t = testConvex(modules);
+    const { competitionId, teamId } = await seedWorld(t);
+    const storageIds = await upload(t, "user_ana");
+    printedEvents();
+
+    await record(t, "user_ana", competitionId, { storageIds });
+
+    expect(printedEvents()).toEqual([
+      {
+        function: "entries:create",
+        function_type: "mutation",
+        trigger: "client",
+        request_id: expect.any(String),
+        timestamp: NOW,
+        deployment: "test",
+        environment: "dev",
+        release: "local",
+        outcome: "success",
+        user_id: "user_ana",
+        system_roles: [],
+        membership: "captain",
+        competition_id: competitionId,
+        team_id: teamId,
+      },
+    ]);
+  });
+
+  test("a reviewer's call carries their roles and the Entry's Team, not their own", async () => {
+    const t = testConvex(modules);
+    const { competitionId, teamId, danId } = await seedWorld(t);
+    await seedCompetitionRole(t, danId, competitionId, "reviewer");
+    await seedSystemRole(t, danId, "admin");
+    const entryId = await record(t, "user_ana", competitionId);
+    printedEvents();
+
+    await as(t, "user_dan").mutation(api.entries.approve, { entryId, from: "pending" });
+
+    expect(printedEvents()).toEqual([
+      expect.objectContaining({
+        function: "entries:approve",
+        outcome: "success",
+        user_id: "user_dan",
+        system_roles: ["admin"],
+        competition_role: "reviewer",
+        membership: "player",
+        competition_id: competitionId,
+        team_id: teamId,
+      }),
+    ]);
+  });
+
+  test("a refused mutation prints its line although it rolls back, with the Cap it broke", async () => {
+    const t = testConvex(modules);
+    const { competitionId, teamId } = await seedWorld(t, { config: PRESETS["2026"].config });
+    await record(t, "user_ana", competitionId);
+    const storageIds = await upload(t, "user_ana");
+    printedEvents();
+
+    await refusalOf(record(t, "user_ana", competitionId, { storageIds }));
+
+    expect(printedEvents()).toEqual([
+      expect.objectContaining({
+        function: "entries:create",
+        outcome: "refused",
+        refusal_code: "capReached",
+        refusal_kind: "domain",
+        cap_key: "user_day_all",
+        cap_max: 1,
+        // Midnight in Lisbon, which is on UTC in November.
+        window_start: Date.UTC(2023, 10, 17),
+        user_id: "user_ana",
+        competition_id: competitionId,
+        team_id: teamId,
+      }),
+    ]);
+  });
+
+  test("a refusal's bounds are on its line, and a bare refusal adds nothing", async () => {
+    const t = testConvex(modules);
+    const { competitionId } = await seedWorld(t);
+
+    await refusalOf(record(t, "user_ana", competitionId, { storageIds: [] }));
+    expect(printedEvents()).toEqual([
+      expect.objectContaining({
+        refusal_code: "invalidEvidenceCount",
+        evidence_min: 1,
+        evidence_max: 5,
+      }),
+    ]);
+
+    await refusalOf(t.mutation(api.entries.create, createArgs(competitionId)));
+    expect(printedEvents()).toEqual([
+      {
+        function: "entries:create",
+        function_type: "mutation",
+        trigger: "client",
+        request_id: expect.any(String),
+        timestamp: NOW,
+        deployment: "test",
+        environment: "dev",
+        release: "local",
+        outcome: "refused",
+        refusal_code: "unauthenticated",
+        refusal_kind: "auth",
+      },
+    ]);
+  });
+
+  test("a broken invariant prints as an error", async () => {
+    const t = testConvex(modules);
+    const { competitionId } = await seedWorld(t);
+    const entryId = await record(t, "user_ana", competitionId);
+    await t.run((ctx) => ctx.db.delete("competitions", competitionId));
+    printedEvents();
+
+    await expect(as(t, "user_ana").mutation(api.entries.remove, { entryId })).rejects.toThrow(
+      TypeError,
+    );
+
+    expect(printedEvents()).toEqual([
+      expect.objectContaining({
+        function: "entries:remove",
+        outcome: "error",
+        error_type: "TypeError",
+        error_message: expect.stringContaining("null"),
+        user_id: "user_ana",
+      }),
+    ]);
+  });
+
+  test("the upload action and the internal mutation it runs each print a line, and only the action is timed", async () => {
+    const t = testConvex(modules);
+    await seedWorld(t);
+
+    await upload(t, "user_ana");
+
+    const events = printedEvents();
+    expect(events).toEqual([
+      expect.objectContaining({
+        function: "evidence:admitUpload",
+        function_type: "mutation",
+        outcome: "success",
+        user_id: "user_ana",
+      }),
+      expect.objectContaining({
+        function: "evidence:registerUpload",
+        function_type: "action",
+        outcome: "success",
+        duration_ms: 0,
+      }),
+    ]);
+    expect(events[0]).not.toHaveProperty("duration_ms");
+    expect(events[0]!["request_id"]).toBe(events[1]!["request_id"]);
+  });
+
+  test("queries print nothing", async () => {
+    const t = testConvex(modules);
+    const { competitionId } = await seedWorld(t);
+
+    await as(t, "user_ana").query(api.entries.formOptions, { competitionId });
+
+    expect(printedEvents()).toEqual([]);
+  });
+
+  test("the client's context is recorded and never reaches the Entry", async () => {
+    const t = testConvex(modules);
+    const { competitionId } = await seedWorld(t);
+    const storageIds = await upload(t, "user_ana");
+    printedEvents();
+
+    await as(t, "user_ana").mutation(api.entries.create, {
+      ...createArgs(competitionId, storageIds),
+      _client: { session_id: "session_1", platform: "web", release: "0123456789ab" },
+    });
+
+    expect(printedEvents()).toEqual([
+      expect.objectContaining({
+        outcome: "success",
+        session_id: "session_1",
+        platform: "web",
+        client_release: "0123456789ab",
+        release: "local",
+      }),
+    ]);
   });
 });
