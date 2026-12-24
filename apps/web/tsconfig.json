@@ -16,6 +16,8 @@
     "vitest.config.ts",
     "build.test.ts",
     "buildInfo.test.ts",
+    "sourceMaps.test.ts",
+    "scripts",
     "preview.ts"
   ]
 }

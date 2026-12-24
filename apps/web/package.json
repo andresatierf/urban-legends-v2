@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite dev --port 3000",
     "build": "vite build",
+    "source-maps": "bun scripts/source-maps.ts",
     "preview": "bun preview.ts",
     "typecheck": "tsc --noEmit",
     "test": "bun test --path-ignore-patterns='test/**' && vitest run",
@@ -43,6 +44,7 @@
     "@clerk/backend": "^3",
     "@clerk/testing": "^2",
     "@playwright/test": "^1.63",
+    "@sentry/cli": "2.58.4",
     "@tailwindcss/node": "^4.3.3",
     "@testing-library/dom": "^10.4.2",
     "@testing-library/react": "^16.3.3",
