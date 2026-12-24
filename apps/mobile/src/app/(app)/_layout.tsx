@@ -39,7 +39,7 @@ export default function SignedInGate() {
 }
 
 // A render error anywhere under (app): expo-router shows this in place of the layout.
-// Every one is reported; Sentry's filter drops the refusals the app expects.
+// Every one goes to telemetry, which turns away the refusals the app expects.
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   const telemetry = useTelemetry();
   useEffect(() => void telemetry.captureException(error), [telemetry, error]);

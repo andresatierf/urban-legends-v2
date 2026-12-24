@@ -53,6 +53,9 @@ export const generateUploadUrl = mutation({
 export const registerUpload = action({
   args: { storageId: v.id("_storage") },
   handler: async (ctx, { storageId }): Promise<null> => {
+    // Only `admitUpload` can resolve the User; the session already names them.
+    const identity = await ctx.auth.getUserIdentity();
+    ctx.event.set({ user_id: identity?.subject });
     const admitted = await ctx.runMutation(internal.evidence.admitUpload, { storageId });
     if (!admitted) refuse("invalidUpload");
     return null;

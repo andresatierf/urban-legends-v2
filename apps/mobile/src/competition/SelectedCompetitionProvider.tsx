@@ -69,14 +69,12 @@ export function SelectedCompetitionProvider({ children }: { children: ReactNode 
   );
 }
 
-// Tells telemetry which Competition the shell shows, and that none is once the User signs out. Rendered
-// before the screens, so its effect runs first and whatever they send already names it.
+// Tells telemetry which Competition the shell shows. Rendered before the screens, so its effect runs first
+// and whatever they send already names it. Unmounting clears nothing: the (app) error boundary replaces the
+// shell and then reports, and the report has to name the Competition. Signing out clears it (`reset`).
 function CompetitionTelemetry({ competitionId }: { competitionId: string | undefined }) {
   const telemetry = useTelemetry();
-  useEffect(() => {
-    telemetry.setCompetition(competitionId);
-    return () => telemetry.setCompetition(undefined);
-  }, [telemetry, competitionId]);
+  useEffect(() => telemetry.setCompetition(competitionId), [telemetry, competitionId]);
   return null;
 }
 

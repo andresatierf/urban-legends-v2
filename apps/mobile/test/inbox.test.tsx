@@ -198,6 +198,19 @@ test("a row that cannot be marked read still opens its target, and only telemetr
   ]);
 });
 
+test("a row opens its target while markRead is still pending, as it is offline", async () => {
+  const { screen, mutation } = await renderAt("/inbox", {
+    as: "user_2026_captain",
+    seed: (t) => seedSeason(t, "2026"),
+  });
+  const row = await screen.findByText("Entry approved");
+  mutation.mockImplementation(() => new Promise(() => {}));
+
+  fireEvent.press(row);
+
+  expect(await screen.findByRole("heading", { name: "Regular" })).toBeTruthy();
+});
+
 test("a participation request opens Confirm my part for its Entry", async () => {
   let entryId: Id<"entries"> | undefined;
   const { screen } = await renderAt("/inbox", {

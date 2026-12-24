@@ -49,7 +49,7 @@ function textOf(body: unknown): string {
 }
 
 /** The app's telemetry in a build with these keys. */
-function telemetryWith(keys: Record<string, string>): MobileTelemetry {
+function telemetryWith(keys: Record<string, string>, native?: object): MobileTelemetry {
   process.env = { ...env, ...keys };
   let telemetry: MobileTelemetry | undefined;
   jest.isolateModules(() => {
@@ -57,6 +57,10 @@ function telemetryWith(keys: Record<string, string>): MobileTelemetry {
       nativeBuildVersion: "42",
       nativeApplicationVersion: "1.2.0",
     }));
+    if (native) {
+      const { NativeModules } = jest.requireActual<typeof import("react-native")>("react-native");
+      NativeModules.RNSentry = native;
+    }
     telemetry = jest
       .requireActual<typeof import("../src/telemetry/telemetry")>("../src/telemetry/telemetry")
       .createTelemetry();
@@ -242,4 +246,62 @@ test("inside a Competition every event and error names it, and none once it is l
     ["inside", "c1"],
     ["outside", undefined],
   ]);
+});
+
+test("signing out leaves the Competition", async () => {
+  const telemetry = telemetryWith({ EXPO_PUBLIC_SENTRY_DSN: SENTRY_DSN });
+  telemetry.identify("user_lia");
+  telemetry.setCompetition("c1");
+  telemetry.reset();
+
+  telemetry.captureException(new Error("signed out"));
+
+  await aMinute();
+  expect(sentryEvents()[0].tags).not.toHaveProperty("competition_id");
+});
+
+test("the native SDK records no requests, and its scope names the session and the Competition", async () => {
+  // What React Native's own code hands iOS and Android; what they do with it needs a device.
+  const tags: Record<string, unknown> = {};
+  const initNativeSdk = jest.fn(async (_options: object) => true);
+  const native = new Proxy(
+    { initNativeSdk, setTag: (name: string, value: unknown) => void (tags[name] = value) },
+    { get: (known, name) => Reflect.get(known, name) ?? (() => Promise.resolve(null)) },
+  );
+  const telemetry = telemetryWith(
+    { EXPO_PUBLIC_SENTRY_DSN: SENTRY_DSN, EXPO_PUBLIC_POSTHOG_KEY: POSTHOG_KEY },
+    native,
+  );
+  await aMinute();
+  expect(initNativeSdk).toHaveBeenCalledWith(
+    expect.objectContaining({ enableNetworkBreadcrumbs: false }),
+  );
+
+  telemetry.identify("user_lia");
+  telemetry.setCompetition("c1");
+  const session = telemetry.sessionId();
+  expect(session).toMatch(/./);
+  expect(tags).toMatchObject({ posthog_session_id: session, competition_id: "c1" });
+
+  telemetry.reset();
+  expect(tags).toMatchObject({ posthog_session_id: "", competition_id: "" });
+  await aMinute();
+});
+
+test("telemetry that throws never reaches the app", async () => {
+  const telemetry = telemetryWith({ EXPO_PUBLIC_POSTHOG_KEY: POSTHOG_KEY });
+  telemetry.identify("user_lia");
+
+  const unserializable: Record<string, unknown> = {};
+  Object.defineProperty(unserializable, "count", {
+    enumerable: true,
+    get: () => {
+      throw new Error("unreadable");
+    },
+  });
+
+  expect(() =>
+    telemetry.capture("evidence_attached", unserializable as { count: number }),
+  ).not.toThrow();
+  await aMinute();
 });

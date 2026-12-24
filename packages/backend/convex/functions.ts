@@ -2,14 +2,13 @@ import {
   type BusinessFields,
   type CallRecord,
   type CallResult,
-  type CapBreach,
   type FunctionType,
   type Refusal,
   refusalCode,
   refusalKind,
   sampleCall,
 } from "@urban-legends/domain";
-import type { ActionBuilder, GenericActionCtx, MutationBuilder } from "convex/server";
+import type { ActionBuilder, GenericActionCtx, MutationBuilder, Scheduler } from "convex/server";
 import { v } from "convex/values";
 import { customAction, customMutation } from "convex-helpers/server/customFunctions";
 
@@ -25,6 +24,7 @@ import {
 } from "./_generated/server";
 import { backendBuildInfo } from "./buildInfo";
 import { type ProductEvent, type QueueProductEvent, ship, successSampleRate } from "./posthog";
+import { refusalDetail } from "./refusals";
 
 // The builders every Convex function is made with, HTTP actions included. Each mutation and action emits
 // one wide event, `function_called` in the domain's event catalogue, as a single structured console line.
@@ -115,15 +115,6 @@ async function describeCall(
   } as const;
 }
 
-/** Which Cap a rule check came down to. Its member is another User, so they stay out of the event. */
-export function capFields({ cap, windowStart }: CapBreach): BusinessFields {
-  return {
-    cap_key: `${cap.scope}_${cap.window}_${cap.counts}`,
-    cap_max: cap.max,
-    window_start: windowStart,
-  };
-}
-
 function addFields(fields: BusinessFields, more: Record<string, number | string>) {
   for (const [key, value] of Object.entries(more)) {
     const held = fields[key];
@@ -134,20 +125,20 @@ function addFields(fields: BusinessFields, more: Record<string, number | string>
   }
 }
 
-// The payload a Refusal carries, flattened. Written out code by code, so nothing about a person slips in.
-function refusalDetail(refusal: Refusal): BusinessFields {
-  switch (refusal.code) {
-    case "capReached":
-      return capFields(refusal);
-    case "invalidEvidenceCount":
-      return { evidence_min: refusal.min, evidence_max: refusal.max };
-    case "configurationConflict":
-      return { current_version: refusal.currentVersion };
-    case "invalidConfiguration":
-      return { configuration_issues: refusal.issues.map(({ path, code }) => `${path}:${code}`) };
-    default:
-      return {};
-  }
+// Names each job the call schedules, as `scheduled_job_ids`. Convex gives a scheduled run a request id of its
+// own, so this is what joins the two: the run's `scheduled_job_id` is in its parent's list, beside the
+// parent's `request_id`. The send `ship` schedules goes through Convex's own scheduler, and is not named.
+function observedScheduler(scheduler: Scheduler, event: CallEvent): Scheduler {
+  const named = async <JobId extends string>(scheduled: Promise<JobId>) => {
+    const jobId = await scheduled;
+    event.add({ scheduled_job_ids: jobId });
+    return jobId;
+  };
+  return {
+    ...scheduler,
+    runAfter: (...args) => named(scheduler.runAfter(...args)),
+    runAt: (...args) => named(scheduler.runAt(...args)),
+  };
 }
 
 const ERROR_MESSAGE_MAX = 500;
@@ -214,7 +205,10 @@ function observed(functionType: FunctionType, handler: AnyHandler, kind = functi
     };
     let result: CallResult & BusinessFields = { outcome: "success" };
     try {
-      const value = await handler({ ...ctx, event }, args);
+      const value = await handler(
+        { ...ctx, scheduler: observedScheduler(ctx.scheduler, event), event },
+        args,
+      );
       result = kind.returned(value);
       return value;
     } catch (error) {

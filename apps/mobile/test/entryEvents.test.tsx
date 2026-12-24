@@ -1,6 +1,7 @@
 import { afterEach, expect, jest, test } from "@jest/globals";
 import type { Id } from "@urban-legends/backend/dataModel";
 import type { TestBackend } from "@urban-legends/backend/testing";
+import { inspect } from "node:util";
 import { ImageManipulator } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { act, fireEvent, waitFor } from "expo-router/testing-library";
@@ -141,4 +142,30 @@ test.each([
   expect(sent().at(-1)).toEqual(
     event("evidence_upload_failed", { ...reported, mime: "image/heic" }),
   );
+});
+
+test("a photo that cannot be shrunk goes to Sentry once, without its file", async () => {
+  const { screen, telemetry, sent } = await openForm();
+  await addHeics(screen, 1);
+  // Expo's native errors quote the file.
+  const failure = Object.assign(new Error("Could not load the image: file:///Lia-0.heic"), {
+    code: "ERR_IMAGE_LOADING_FAILED",
+  });
+  jest.spyOn(ImageManipulator, "manipulate").mockReturnValue({
+    renderAsync: () => Promise.reject(failure),
+  } as never);
+  fireEvent.press(screen.getByRole("button", { name: "Record entry" }));
+
+  expect(await screen.findByRole("alert")).toBeTruthy();
+  expect(telemetry.exceptions).toEqual([
+    expect.objectContaining({
+      user: MEMBER,
+      context: { tags: { image_error: "ERR_IMAGE_LOADING_FAILED" } },
+    }),
+  ]);
+  const { error } = telemetry.exceptions[0]!;
+  expect(error).toBeInstanceOf(Error);
+  expect(inspect(error, { showHidden: true })).not.toMatch(/Lia|heic/);
+  // Nothing was uploaded, so no upload failed.
+  expect(sent().map(({ event }) => event)).not.toContain("evidence_upload_failed");
 });

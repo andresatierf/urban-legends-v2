@@ -11,7 +11,16 @@
       "outputs": ["dist/**"]
     },
     "typecheck": {
-      "dependsOn": ["^codegen", "^build"]
+      "dependsOn": ["^codegen", "^build"],
+      // A dependency's sources too: they are typechecked with the package. The pre-push hook and CI run this with
+      // `--only`, which drops every other task from the hash, so a `^` task there would not count.
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/tsconfig.base.json",
+        "$TURBO_ROOT$/packages/**",
+        "!$TURBO_ROOT$/packages/*/node_modules/**",
+        "!$TURBO_ROOT$/packages/*/.turbo/**"
+      ]
     },
     "test": {
       "dependsOn": ["^codegen"]

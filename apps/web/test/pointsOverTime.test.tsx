@@ -167,6 +167,8 @@ describe("the Overview's Points over time section", () => {
       // Lines are the paths painted with a theme colour. At rest Alpha's is
       // the one muted line; once focused, the last line showing is on top.
       const section = await (await overview()).findByRole("region", { name: "Points over time" });
+      // The section is there before its history has loaded; the chart only after.
+      await within(section).findByRole("img");
       const lines = () =>
         [...within(section).getByRole("img").querySelectorAll("path")].filter((path) =>
           path.getAttribute("stroke")?.startsWith("var(--"),

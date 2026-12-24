@@ -17,3 +17,20 @@ export type Telemetry = {
   /** Forgets the User on sign-out. */
   reset(): void;
 };
+
+/** `report`'s result, or undefined when it throws: what the User does matters more than what is said about it. */
+export function attempt<T>(report: () => T): T | undefined {
+  try {
+    return report();
+  } catch {
+    return undefined;
+  }
+}
+
+/** `telemetry` with every member unable to throw. Both apps' adapters are made with it. */
+export function unthrowing<T extends Telemetry>(telemetry: T): T {
+  const members = Object.entries(telemetry) as [string, (...args: unknown[]) => unknown][];
+  return Object.fromEntries(
+    members.map(([name, member]) => [name, (...args: unknown[]) => attempt(() => member(...args))]),
+  ) as T;
+}

@@ -1,26 +1,16 @@
 import type { AnyRouter } from "@tanstack/react-router";
-import type { ClientEvents } from "@urban-legends/domain";
-
-type PathParams = Partial<
-  Record<"competitionId" | "teamId" | "entryId" | "missionId" | "claimId", string>
->;
+import { type ClientEvents, routeView } from "@urban-legends/domain";
 
 const pageOf = (router: AnyRouter) => router.state.matches.at(-1);
-const paramsOf = (router: AnyRouter): PathParams => pageOf(router)?.params ?? {};
+const paramsOf = (router: AnyRouter): Record<string, string | undefined> =>
+  pageOf(router)?.params ?? {};
 
 /** The Competition on screen, if any. */
-export const competitionIdOf = (router: AnyRouter) => paramsOf(router).competitionId;
+export const competitionIdOf = (router: AnyRouter) => paramsOf(router)["competitionId"];
 
 /** The page's route template and the ids in its path: never the URL, which can hold anything. */
 export function pageView(router: AnyRouter): ClientEvents["$pageview"] {
-  const { teamId, entryId, missionId, claimId } = paramsOf(router);
-  return {
-    route: templateOf(router),
-    ...(teamId && { team_id: teamId }),
-    ...(entryId && { entry_id: entryId }),
-    ...(missionId && { mission_id: missionId }),
-    ...(claimId && { mission_claim_id: claimId }),
-  };
+  return routeView(templateOf(router), paramsOf(router));
 }
 
 function templateOf(router: AnyRouter): string {

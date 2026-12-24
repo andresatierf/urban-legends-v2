@@ -15,18 +15,12 @@ import type { Doc, Id } from "./_generated/dataModel";
 import type { DatabaseReader, MutationCtx, QueryCtx } from "./_generated/server";
 import { callerGrants, type LoadedGrants, loadGrants } from "./authority";
 import { callerTeam, consumeUploads, purgePendingUploads } from "./evidence";
-import {
-  capFields,
-  type MaybeEvent,
-  mutation,
-  type ObservedMutationCtx,
-  oneOfMany,
-  query,
-} from "./functions";
+import { type MaybeEvent, mutation, type ObservedMutationCtx, oneOfMany, query } from "./functions";
 import { awardEntry, ledgerRowView, reverseSource, validatedReason } from "./ledger";
 import { notify } from "./notifications";
 import { clampLimit, takePage } from "./paging";
-import { refuse } from "./refusals";
+import { capFields, refuse } from "./refusals";
+import { approved, msSince, rejected } from "./reviewTransitions";
 import { liveRoster } from "./teams";
 import { requireUser, userIdentity } from "./users";
 import { visibleTeam } from "./visibleTeam";
@@ -266,32 +260,20 @@ async function approvedGroupQualified(db: DatabaseReader, entry: Doc<"entries">)
 
 // ── Transitions on the call's event ──────────────────────────────────────────
 
-/** The whole milliseconds since `instant`; a `_creationTime` has a fraction. */
-export function msSince(instant: number): number {
-  return Math.max(0, Math.round(Date.now() - instant));
-}
-
-/**
- * What a review's product event and wide event share: `from`, the status it found, and `wait_ms`, how
- * long the row had been in it. A pending row waits since `pendingSince`, a reviewed one since that review.
- */
-export function reviewFields<From extends string>(
-  from: From,
-  { reviewedAt, updatedAt }: { reviewedAt?: number; updatedAt: number },
-  pendingSince: number,
-  reviewedBy: Id<"users"> | undefined,
-) {
-  return {
-    review_mode: reviewedBy === undefined ? "auto" : "manual",
-    from,
-    wait_ms: msSince(from === "pending" ? pendingSince : (reviewedAt ?? updatedAt)),
-  } as const;
-}
-
 // An Entry's own ids, for a product event. A cascade can reach Entries of
 // several Competitions in one call, so each event names its own.
 function entryRef(entry: Doc<"entries">) {
   return { entry_id: entry._id, competition_id: entry.competitionId };
+}
+
+// An Entry as a review finds it.
+function reviewed(entry: Doc<"entries">) {
+  return {
+    kind: "entry",
+    ref: entryRef(entry),
+    row: entry,
+    pendingSince: entry.reviewableAt ?? entry.updatedAt,
+  } as const;
 }
 
 // ── Approval ─────────────────────────────────────────────────────────────────
@@ -339,10 +321,8 @@ export async function approveEntry(
     updatedAt: now,
     ...(reviewedBy !== undefined && { reviewedBy }),
   });
-  const from = entry.status === "rejected" ? "rejected" : "pending";
-  const review = reviewFields(from, entry, entry.reviewableAt ?? entry.updatedAt, reviewedBy);
-  ctx.event.queue("entry_approved", { ...entryRef(entry), ...review });
-  ctx.event.set({ ...review, to: "approved", group_qualified: score.groupQualified });
+  approved(ctx, reviewed(entry), reviewedBy);
+  ctx.event.set({ group_qualified: score.groupQualified });
 
   for (const { userId } of participations) {
     await notify(ctx, {
@@ -1188,10 +1168,7 @@ export const reject = mutation({
       reviewedBy: user._id,
       updatedAt: now,
     });
-    const pendingSince = entry.reviewableAt ?? entry.updatedAt;
-    const review = reviewFields(from, entry, pendingSince, user._id);
-    ctx.event.queue("entry_rejected", { ...entryRef(entry), ...review });
-    ctx.event.set({ ...review, to: "rejected" });
+    rejected(ctx, reviewed(entry), from, user._id);
 
     await notify(ctx, {
       competitionId: entry.competitionId,

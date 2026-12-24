@@ -31,6 +31,7 @@ import type * as posthogHost from "../posthogHost.js";
 import type * as presets from "../presets.js";
 import type * as refusals from "../refusals.js";
 import type * as release from "../release.js";
+import type * as reviewTransitions from "../reviewTransitions.js";
 import type * as sameValue from "../sameValue.js";
 import type * as seasonFixtures from "../seasonFixtures.js";
 import type * as standings from "../standings.js";
@@ -71,6 +72,7 @@ declare const fullApi: ApiFromModules<{
   presets: typeof presets;
   refusals: typeof refusals;
   release: typeof release;
+  reviewTransitions: typeof reviewTransitions;
   sameValue: typeof sameValue;
   seasonFixtures: typeof seasonFixtures;
   standings: typeof standings;

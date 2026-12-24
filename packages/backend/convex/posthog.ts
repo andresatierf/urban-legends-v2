@@ -74,6 +74,8 @@ export async function ship(
     request_id: call.request_id,
     competition_id: call.competition_id,
     environment: call.environment,
+    // Always the backend's, whose code made the transition. `platform` is the client that asked for it, so
+    // funnels split by app; `backend` means that no client made the call.
     release: call.release,
     platform: call.platform ?? "backend",
     // Product events are never sampled.

@@ -1,7 +1,8 @@
 // Which build is running and which environment it serves. Web, mobile and the backend all resolve
 // these here, so one deploy's Sentry issues, PostHog events and wide events match on `release`.
 
-type Environment = "dev" | "prod";
+/** Which deployment a signal comes from. */
+export type Environment = "dev" | "prod";
 
 export type BuildInfo = { release: string; environment: Environment };
 

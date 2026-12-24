@@ -35,6 +35,8 @@ export * from "./ledgerDays";
 export * from "./missions";
 export * from "./observability/events";
 export * from "./observability/observedCall";
+export * from "./observability/postHogFilter";
+export * from "./observability/routeView";
 export * from "./observability/sampling";
 export * from "./observability/sentryFilter";
 export * from "./refusals";

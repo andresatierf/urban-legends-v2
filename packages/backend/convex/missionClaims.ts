@@ -4,19 +4,14 @@ import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { DatabaseReader, MutationCtx, QueryCtx } from "./_generated/server";
 import { callerGrants, type LoadedGrants } from "./authority";
-import {
-  ENTRY_LIST_MAX,
-  reviewFields,
-  reviewQueueViewer,
-  teamEntriesNewestFirst,
-  tierLabel,
-} from "./entries";
+import { ENTRY_LIST_MAX, reviewQueueViewer, teamEntriesNewestFirst, tierLabel } from "./entries";
 import { consumeUploads } from "./evidence";
 import { type MaybeEvent, mutation, type ObservedMutationCtx, oneOfMany, query } from "./functions";
 import { awardMissionClaim, reverseSource, validatedReason } from "./ledger";
 import { notify } from "./notifications";
 import { clampLimit, takePage } from "./paging";
 import { refuse } from "./refusals";
+import { approved, rejected } from "./reviewTransitions";
 import { liveRoster } from "./teams";
 import { requireUser } from "./users";
 
@@ -145,6 +140,16 @@ function claimRef(claim: Doc<"missionClaims">) {
   return { mission_claim_id: claim._id, competition_id: claim.competitionId };
 }
 
+// A claim as a review finds it: pending since it was made.
+function reviewed(claim: Doc<"missionClaims">) {
+  return {
+    kind: "mission_claim",
+    ref: claimRef(claim),
+    row: claim,
+    pendingSince: claim._creationTime,
+  } as const;
+}
+
 // ── Approval ─────────────────────────────────────────────────────────────────
 
 /**
@@ -171,12 +176,7 @@ export async function approveMissionClaim(
     ...(reviewedBy !== undefined && { reviewedBy }),
   });
   // A recorded claim is inserted `approved`: being recorded was its transition.
-  if (claim.status !== "approved") {
-    const from = claim.status === "rejected" ? "rejected" : "pending";
-    const review = reviewFields(from, claim, claim._creationTime, reviewedBy);
-    ctx.event.queue("mission_claim_approved", { ...claimRef(claim), ...review });
-    ctx.event.set({ ...review, to: "approved" });
-  }
+  if (claim.status !== "approved") approved(ctx, reviewed(claim), reviewedBy);
 
   await notify(ctx, {
     competitionId: claim.competitionId,
@@ -466,9 +466,7 @@ export const reject = mutation({
       reviewedBy: user._id,
       updatedAt: now,
     });
-    const review = reviewFields(from, claim, claim._creationTime, user._id);
-    ctx.event.queue("mission_claim_rejected", { ...claimRef(claim), ...review });
-    ctx.event.set({ ...review, to: "rejected" });
+    rejected(ctx, reviewed(claim), from, user._id);
 
     await notify(ctx, {
       competitionId: claim.competitionId,

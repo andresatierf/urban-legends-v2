@@ -12,8 +12,7 @@ import {
   getFunctionName,
 } from "convex/server";
 import { useCallback, useMemo } from "react";
-import { Platform } from "react-native";
-import { mobileBuildInfo } from "../buildInfo";
+import { mobileBuildInfo, mobilePlatform } from "../buildInfo";
 import { useTelemetry } from "../telemetry/TelemetryProvider";
 
 // Convex's `useMutation` and `useAction`, except that each call carries the PostHog session and a failed
@@ -42,7 +41,7 @@ function useObservedCall<F extends Callable>(
     () =>
       observedCall(path, send, {
         telemetry,
-        platform: Platform.OS === "android" ? "android" : "ios",
+        platform: mobilePlatform(),
         release: mobileBuildInfo.release,
       }),
     [path, send, telemetry],

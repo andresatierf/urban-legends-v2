@@ -3,14 +3,12 @@ import type { Configuration } from "../configuration";
 import type { EvidenceContentType } from "../entries";
 import type { NotificationKind } from "../notifications";
 import type { RefusalCode, RefusalKind } from "../refusals";
+import type { Environment } from "../release";
 
 // The event catalogue: every PostHog event the backend and both apps send, by name, with its
 // properties. Names are `object_verb`, snake_case and past tense, on CONTEXT.md nouns (`$pageview` and
 // `$screen` are PostHog's own). Properties are ids, enums, numbers and instants only: never a name,
 // an email or anything a User typed.
-
-/** Which deployment a signal comes from. */
-export type Environment = "dev" | "prod";
 
 export type ClientPlatform = "web" | "ios" | "android";
 
@@ -52,7 +50,7 @@ export type BackendEvents = {
   join_request_expired: JoinRequestResolved;
   team_member_left: {
     team_id: string;
-    // The act that ended the stint: a Captain alone on the Team who leaves, or whose account is deleted,
+    // The act that ended the stint: a Captain alone on the Team who leaves, or is deleted as a User,
     // takes the Team with them, and that is still `left` or `user_deleted`.
     cause: "left" | "removed" | "team_deleted" | "user_deleted";
   };
@@ -79,7 +77,7 @@ export type BackendEvents = {
 };
 
 // A page or screen view: the route template (never the URL) and the ids taken from it.
-type RouteViewed = {
+export type RouteViewed = {
   route: string;
   team_id?: string;
   entry_id?: string;
@@ -111,7 +109,7 @@ export type ClientEvents = {
   review_undone: { kind: "entry" | "mission_claim" };
   review_shortcut_used: { action: "approve" | "reject" };
   standings_breakdown_opened: { scope: "team" | "user" };
-  // The push's own Competition, which may not be the selected one yet.
+  // The Notification's own Competition, which may not be the selected one yet.
   push_opened: { notification_kind: NotificationKind; competition_id?: string };
   function_failed: FunctionFailed;
 };

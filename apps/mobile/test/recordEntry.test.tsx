@@ -388,6 +388,8 @@ describe("the calls Record entry makes", () => {
         user: "user_2026_member",
         error: expect.objectContaining({ message: expect.stringContaining("points") }),
         context: { tags: { convex_function: "entries:create" } },
+        // The one selected, whose Entry this was.
+        competition: expect.any(String),
       },
     ]);
     expect(failures()).toEqual([

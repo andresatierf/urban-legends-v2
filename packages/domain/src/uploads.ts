@@ -1,13 +1,16 @@
 import { EVIDENCE_CONTENT_TYPES } from "./entries";
 import type { ClientEvents, EvidenceMime, UploadErrorKind } from "./observability/events";
 import { refusalCode } from "./refusals";
-import type { Telemetry } from "./telemetry";
+import { type Telemetry, unthrowing } from "./telemetry";
 
 /**
  * Uploads one image as Evidence-to-be and returns its storage id: gets an upload
  * URL, posts the body to it, then has the server admit what arrived. Both apps
  * upload this way; what they post (the web's file as is, mobile's shrunk JPEG)
- * is theirs. A failure is sent as `evidence_upload_failed` and rethrown.
+ * is theirs. A failure is sent as `evidence_upload_failed` and rethrown. One of the
+ * post itself also goes to Sentry, unless it was cancelled: the forms show it to the
+ * User and stop there. The other two stages are Convex calls, which report their own
+ * failures (`observedCall`).
  */
 export async function uploadEvidence<StorageId extends string>({
   body,
@@ -15,7 +18,7 @@ export async function uploadEvidence<StorageId extends string>({
   pickedType,
   uploadUrl,
   admit,
-  telemetry,
+  telemetry: port,
 }: {
   body: Blob;
   contentType: string;
@@ -27,6 +30,7 @@ export async function uploadEvidence<StorageId extends string>({
   admit: (storageId: StorageId) => Promise<unknown>;
   telemetry: Telemetry;
 }): Promise<StorageId> {
+  const telemetry = unthrowing(port);
   let stage: ClientEvents["evidence_upload_failed"]["stage"] = "upload_url";
   try {
     const url = await uploadUrl();
@@ -36,6 +40,9 @@ export async function uploadEvidence<StorageId extends string>({
     await admit(storageId);
     return storageId;
   } catch (error) {
+    if (error instanceof UploadError && !error.cancelled) {
+      telemetry.captureException(error, { tags: { upload_error: error.kind } });
+    }
     telemetry.capture("evidence_upload_failed", {
       stage,
       error_kind: errorKind(error),
@@ -45,28 +52,37 @@ export async function uploadEvidence<StorageId extends string>({
   }
 }
 
+// Throws an UploadError alone, which names neither the URL, whose query is a token, nor what `fetch` threw:
+// some engines quote the URL in it, and Sentry would send it along as the cause.
 async function postUpload(uploadUrl: string, body: Blob, contentType: string): Promise<string> {
   const response = await fetch(uploadUrl, {
     method: "POST",
     headers: { "Content-Type": contentType },
     body,
   }).catch((error: unknown) => {
-    throw new UploadError("network", "Upload failed: no response.", { cause: error });
+    throw new UploadError("network", "Upload failed: no response.", isAbort(error));
   });
   if (!response.ok)
     throw new UploadError(
       `http_${response.status}`,
       `Upload failed with status ${response.status}.`,
     );
-  const { storageId } = (await response.json()) as { storageId: string };
+  const { storageId } = (await response.json().catch((error: unknown) => {
+    throw new UploadError("unexpected", "Upload failed: unreadable response.", isAbort(error));
+  })) as { storageId: string };
   return storageId;
 }
 
+const isAbort = (error: unknown) => (error as { name?: unknown } | null)?.name === "AbortError";
+
 class UploadError extends Error {
+  override readonly name = "UploadError";
   readonly kind: UploadErrorKind;
-  constructor(kind: UploadErrorKind, message: string, options?: ErrorOptions) {
-    super(message, options);
+  readonly cancelled: boolean;
+  constructor(kind: UploadErrorKind, message: string, cancelled = false) {
+    super(message);
     this.kind = kind;
+    this.cancelled = cancelled;
   }
 }
 

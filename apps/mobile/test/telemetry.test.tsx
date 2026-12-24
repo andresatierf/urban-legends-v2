@@ -28,17 +28,20 @@ test("a screen view sends the route template and its ids, as the signed-in User"
   ]);
 });
 
-test("a render crash reaches the error boundary and is reported once", async () => {
+test("a render crash reaches the error boundary and is reported once, naming the Competition", async () => {
   // React logs what a boundary catches.
   const consoleError = jest.spyOn(console, "error").mockImplementation(() => {});
+  let competitionId: string | undefined;
   const { screen, telemetry } = await renderAt("/entries/not-an-id", {
     as: MEMBER,
-    seed: (t) => seedSeason(t, "2026"),
+    seed: async (t) => (competitionId = await seedSeason(t, "2026")),
   });
 
   await screen.findByRole("button", { name: "Retry" });
 
-  expect(telemetry.exceptions).toEqual([{ error: expect.any(Error), user: MEMBER }]);
+  expect(telemetry.exceptions).toEqual([
+    { error: expect.any(Error), user: MEMBER, competition: competitionId },
+  ]);
   consoleError.mockRestore();
 });
 
@@ -59,6 +62,7 @@ test("signing out forgets the User, and nothing is sent after it", async () => {
 
   await waitFor(() => expect(screen.getPathname()).toBe("/sign-in"));
   expect(telemetry.currentUser()).toBeNull();
+  expect(telemetry.currentCompetition()).toBeUndefined();
   expect(telemetry.captured).toHaveLength(sentSignedIn);
 });
 
