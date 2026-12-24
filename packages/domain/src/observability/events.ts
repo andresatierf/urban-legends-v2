@@ -61,6 +61,7 @@ export type BackendEvents = {
   entry_became_reviewable: EntryRef & { since_entry_ms: number };
   entry_approved: EntryRef & Approved;
   entry_rejected: EntryRef & Rejected;
+  // The Entry was deleted, by its Team or by a cascade. A member taking back their own Participation is not it.
   entry_withdrawn: EntryRef;
   mission_claim_created: MissionClaimOpened;
   mission_claim_recorded: MissionClaimOpened;

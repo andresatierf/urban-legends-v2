@@ -10,6 +10,7 @@ import {
   EVIDENCE_MAX_BYTES,
   isEvidenceContentType,
   scoreEntry,
+  tightestCap,
 } from "./entries";
 
 // 2025: ratio 0.5, 2026: count 2. Both: regular 2/20, urbanSports 3/30.
@@ -91,7 +92,7 @@ describe("capBreach", () => {
         candidate: entry("2026-03-12T18:00:00Z", ["ana", "bea"]),
         counted: [entry("2026-03-12T08:00:00Z", ["bea"])],
       }),
-    ).toEqual({ cap: DAY_CAP, userId: "bea", windowStart: at("2026-03-12T00:00:00Z") });
+    ).toEqual({ cap: DAY_CAP, userId: "bea", windowStart: at("2026-03-12T00:00:00Z"), count: 1 });
   });
 
   test("nothing is breached under the limit or with no Caps", () => {
@@ -124,7 +125,7 @@ describe("capBreach", () => {
         candidate,
         counted: [entry("2026-06-11T23:30:00Z", ["ana"])],
       }),
-    ).toEqual({ cap: DAY_CAP, userId: "ana", windowStart: at("2026-06-11T23:00:00Z") });
+    ).toEqual({ cap: DAY_CAP, userId: "ana", windowStart: at("2026-06-11T23:00:00Z"), count: 1 });
     expect(
       capBreach({
         caps: [DAY_CAP],
@@ -160,6 +161,7 @@ describe("capBreach", () => {
       cap: DAY_CAP,
       userId: "ana",
       windowStart: at(windowStart),
+      count: 1,
     });
     expect(
       capBreach({ caps: [DAY_CAP], timeZone: LISBON, candidate: entry(nextDay, ["ana"]), counted }),
@@ -181,7 +183,7 @@ describe("capBreach", () => {
           candidate: entry("2026-03-12T12:00:00Z", ["ana", "bea"], { groupQualified: true }),
           counted: twoGroups,
         }),
-      ).toEqual({ cap: WEEK_GROUP_CAP, windowStart: at("2026-03-09T00:00:00Z") });
+      ).toEqual({ cap: WEEK_GROUP_CAP, windowStart: at("2026-03-09T00:00:00Z"), count: 2 });
     });
 
     test("leaves out a candidate that isn't group", () => {
@@ -231,7 +233,7 @@ describe("capBreach", () => {
         candidate: entry("2026-03-12T18:00:00Z", ["ana"]),
         counted: [entry("2026-03-12T08:00:00Z", ["bea"])],
       }),
-    ).toEqual({ cap, windowStart: at("2026-03-12T00:00:00Z") });
+    ).toEqual({ cap, windowStart: at("2026-03-12T00:00:00Z"), count: 1 });
   });
 
   test("an ISO week runs across the new year in a non-UTC zone", () => {
@@ -246,7 +248,7 @@ describe("capBreach", () => {
         candidate: entry("2026-01-05T04:00:00Z", ["ana"]),
         counted,
       }),
-    ).toEqual({ cap, userId: "ana", windowStart: at("2025-12-29T05:00:00Z") });
+    ).toEqual({ cap, userId: "ana", windowStart: at("2025-12-29T05:00:00Z"), count: 1 });
     expect(
       capBreach({
         caps: [cap],
@@ -277,7 +279,7 @@ describe("capBreach", () => {
         candidate,
         counted: [entry("2026-03-29T23:00:00Z", ["ana"])],
       }),
-    ).toEqual({ cap, userId: "ana", windowStart: at("2026-03-29T23:00:00Z") });
+    ).toEqual({ cap, userId: "ana", windowStart: at("2026-03-29T23:00:00Z"), count: 1 });
     expect(
       capBreach({
         caps: [cap],
@@ -304,13 +306,52 @@ describe("capBreach", () => {
       cap: DAY_CAP,
       userId: "bea",
       windowStart: at("2026-03-12T00:00:00Z"),
+      count: 1,
     });
     expect(
       capBreach({ caps: [WEEK_GROUP_CAP, DAY_CAP], timeZone: LISBON, candidate, counted }),
     ).toEqual({
       cap: WEEK_GROUP_CAP,
       windowStart: at("2026-03-09T00:00:00Z"),
+      count: 2,
     });
+  });
+});
+
+describe("tightestCap", () => {
+  const check = (counted: CapEntry[], caps = [DAY_CAP, WEEK_GROUP_CAP].map(roomy)) =>
+    tightestCap({
+      caps,
+      timeZone: LISBON,
+      candidate: entry("2026-03-12T18:00:00Z", ["ana", "bea"], { groupQualified: true }),
+      counted,
+    });
+  // Three Entries more than the Cap allows.
+  function roomy<C extends { max: number }>(cap: C) {
+    return { ...cap, max: cap.max + 3 };
+  }
+
+  test("is the Cap and member with the least room left", () => {
+    const beas = (hour: string) => entry(`2026-03-12T${hour}:00:00Z`, ["bea"]);
+    expect(check([beas("08"), beas("09")])).toEqual({
+      cap: { ...DAY_CAP, max: 4 },
+      userId: "bea",
+      windowStart: at("2026-03-12T00:00:00Z"),
+      count: 2,
+    });
+  });
+
+  test("takes the first in configured order when they are level", () => {
+    expect(check([])).toEqual({
+      cap: { ...DAY_CAP, max: 4 },
+      userId: "ana",
+      windowStart: at("2026-03-12T00:00:00Z"),
+      count: 0,
+    });
+  });
+
+  test("is null when no Cap applies", () => {
+    expect(check([], [])).toBeNull();
   });
 });
 
