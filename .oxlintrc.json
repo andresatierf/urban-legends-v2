@@ -63,6 +63,27 @@
         ]
       }
     },
+    // Every mutation and action goes through the app's own `useMutation` / `useAction`, which send the
+    // PostHog session and report a failed call. `useConvex` hands out the client, whose `mutation` and
+    // `action` skip them. An app joins by adding its folder to `files` and its hook to `excludeFiles`.
+    {
+      "files": ["apps/web/**"],
+      "excludeFiles": ["apps/web/src/lib/calls.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "convex/react",
+                "importNames": ["useMutation", "useAction", "useConvex"],
+                "message": "Call mutations and actions through useMutation / useAction from the app's lib/calls, so the call carries its session and a failure is reported."
+              }
+            ]
+          }
+        ]
+      }
+    },
     // Web adds jsx-a11y, every rule an error.
     {
       "files": ["apps/web/**"],

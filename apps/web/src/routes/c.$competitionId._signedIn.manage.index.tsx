@@ -8,7 +8,7 @@ import {
   PRESETS,
 } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
-import { useMutation, useQuery } from "convex/react";
+import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
@@ -25,6 +25,7 @@ import { Button } from "~/components/ui/button";
 import { ConfirmDialog } from "~/components/ConfirmDialog";
 import { FormActions, FormSection } from "~/components/FormSection";
 import { PageHeader } from "~/components/PageHeader";
+import { useMutation } from "~/lib/calls";
 import { type ScopedCompetition, useCompetitionScope } from "~/lib/competitionScope";
 import { wallTime } from "~/lib/datetime";
 import { useInvalidFocus } from "~/lib/invalidFocus";
