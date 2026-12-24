@@ -5,8 +5,11 @@ import { type LayoutChangeEvent, Pressable, Text, View } from "react-native";
 /**
  * Where the row goes: an `href`, or an `onPress` for a row that acts before it
  * navigates (an Inbox row marks itself read, a Competition row selects it).
+ * `onOpen` is told when a row with an `href` is followed.
  */
-type RowTarget = { href: Href; onPress?: never } | { href?: never; onPress: () => void };
+type RowTarget =
+  | { href: Href; onOpen?: () => void; onPress?: never }
+  | { href?: never; onOpen?: never; onPress: () => void };
 
 /**
  * The one row pattern for every list (docs/design/components.md#patterns): one
@@ -58,7 +61,7 @@ export function ListRow({
       {target.href === undefined ? (
         row
       ) : (
-        <Link href={target.href} asChild>
+        <Link href={target.href} onPress={target.onOpen} asChild>
           {row}
         </Link>
       )}

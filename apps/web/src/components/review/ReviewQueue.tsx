@@ -1,3 +1,5 @@
+import { useRouter } from "@tanstack/react-router";
+import type { ClientEvents } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { Fragment, type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
 import { PageHeader } from "~/components/PageHeader";
@@ -26,6 +28,8 @@ export type Decided = (decision: Decision) => void;
 type Page<Row> = { rows: Row[]; hasMore: boolean };
 
 type ReviewQueueProps<Row> = {
+  /** What is reviewed here, as analytics name it. */
+  kind: ClientEvents["review_undone"]["kind"];
   title: string;
   /** More of the PageHeader's meta line, after the waiting count. */
   meta?: ReactNode;
@@ -61,7 +65,7 @@ export function ReviewQueue<Row>(props: ReviewQueueProps<Row>) {
   const root = useRef<HTMLDivElement>(null);
   const count = page?.rows.length;
   const decided = (next: Omit<Last, "n">) => setLast((was) => ({ ...next, n: (was?.n ?? 0) + 1 }));
-  const line = last === null ? null : <LastDecision key={last.n} last={last} />;
+  const line = last === null ? null : <LastDecision key={last.n} last={last} kind={props.kind} />;
   return (
     // Focusable, so a click anywhere on the page keeps its shortcuts in reach.
     <div
@@ -102,6 +106,7 @@ type QueueProps<Row> = ReviewQueueProps<Row> & {
 
 function Queue<Row>(props: QueueProps<Row>) {
   const { page, idOf, selected, line } = props;
+  const { telemetry } = useRouter().options.context;
   const wide = useWide();
   const shown = useShownIndex(page.rows, idOf, selected);
   const decided = useDecided(props, shown);
@@ -114,7 +119,13 @@ function Queue<Row>(props: QueueProps<Row>) {
   useShortcuts(props.root, (action) => {
     if (!showItem) return;
     if (action === "approve" || action === "reject") {
-      pane.current?.querySelector<HTMLElement>(`[data-review-action="${action}"]`)?.click();
+      const button = pane.current?.querySelector<HTMLButtonElement>(
+        `[data-review-action="${action}"]`,
+      );
+      // Still loading, not offered, or already in flight: the key does nothing.
+      if (button == null || button.disabled) return;
+      telemetry.capture("review_shortcut_used", { action });
+      button.click();
       return;
     }
     const next = page.rows[shown + (action === "next" ? 1 : -1)];
@@ -212,7 +223,8 @@ type Last = { n: number; text: string; subject: string; undo?: Undo };
  * line then says so and takes focus from the gone button. A refused Undo is an
  * InlineAlert under it.
  */
-function LastDecision({ last }: { last: Last }) {
+function LastDecision({ last, kind }: { last: Last; kind: ReviewQueueProps<never>["kind"] }) {
+  const { telemetry } = useRouter().options.context;
   const announce = useAnnounce();
   const [undone, setUndone] = useState(false);
   const { pending, refused, run } = useWrite(last.undo?.refusalText);
@@ -237,6 +249,7 @@ function LastDecision({ last }: { last: Last }) {
               run(undo.run, {
                 done: () => {
                   setUndone(true);
+                  telemetry.capture("review_undone", { kind });
                   announce(m["review.undone"]({ subject }));
                 },
               })

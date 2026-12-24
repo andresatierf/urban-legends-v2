@@ -12,17 +12,23 @@ import { mobileBuildInfo } from "../buildInfo";
 const { release, environment, buildNumber, appVersion } = mobileBuildInfo;
 const platform = Platform.OS as EventContext["platform"];
 
+/** The apps' shared port, plus the Competition: web reads it from the URL, mobile has to be told. */
+export type MobileTelemetry = Telemetry & {
+  /** The selected Competition, which every event and error from here on names; undefined for none. */
+  setCompetition(competitionId: string | undefined): void;
+};
+
 /**
  * Production's telemetry: Sentry EU for errors, PostHog EU for events. Each starts only when its key is
  * set, read by static `process.env.EXPO_PUBLIC_*` access: Expo inlines only that exact form.
  */
-export function createTelemetry(): Telemetry {
+export function createTelemetry(): MobileTelemetry {
   const posthog = startPostHog(process.env.EXPO_PUBLIC_POSTHOG_KEY);
   let signedIn = false;
   // PostHog answers "" until it has read its storage.
   const sessionId = () => (signedIn && posthog?.getSessionId()) || undefined;
   const sentry = startSentry(process.env.EXPO_PUBLIC_SENTRY_DSN, sessionId);
-  const context: EventContext = { environment, platform, release };
+  let context: EventContext = { environment, platform, release };
 
   return {
     capture(event, properties) {
@@ -46,6 +52,16 @@ export function createTelemetry(): Telemetry {
       sentry?.setUser(null);
       posthog?.reset();
     },
+    setCompetition(competitionId) {
+      context = {
+        environment,
+        platform,
+        release,
+        ...(competitionId !== undefined && { competition_id: competitionId }),
+      };
+      // On the scope, so a native crash has it too. The native SDKs take null, but no undefined.
+      sentry?.setTag("competition_id", competitionId ?? null);
+    },
   };
 }
 
@@ -59,10 +75,13 @@ function startSentry(dsn: string | undefined, sessionId: () => string | undefine
     sendDefaultPii: false,
     beforeSend: (event, hint) =>
       filterSentryEvent(
-        // The native SDKs' own breadcrumbs join here, without passing `beforeBreadcrumb`.
-        event.breadcrumbs
-          ? { ...event, breadcrumbs: event.breadcrumbs.map(withoutUrlQuery) }
-          : event,
+        {
+          ...event,
+          // `setCompetition`'s null would be sent as an empty tag.
+          tags: { ...event.tags, competition_id: event.tags?.competition_id ?? undefined },
+          // The native SDKs' own breadcrumbs join here, without passing `beforeBreadcrumb`.
+          ...(event.breadcrumbs && { breadcrumbs: event.breadcrumbs.map(withoutUrlQuery) }),
+        },
         hint,
         { environment, sessionId: sessionId() },
       ),

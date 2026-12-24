@@ -75,7 +75,7 @@ Web, mobile and the backend each expose their build's `release` and `environment
 
 ## Web telemetry
 
-The web app reports errors to Sentry EU and page views to PostHog EU, each only when its key is set: `VITE_SENTRY_DSN` and `VITE_POSTHOG_KEY` in `apps/web/.env.example`. Leave both empty locally. Vite bakes them in, so a deployed build needs them set when it runs `bun run build`.
+The web app reports errors to Sentry EU, and page views and product events to PostHog EU, each only when its key is set: `VITE_SENTRY_DSN` and `VITE_POSTHOG_KEY` in `apps/web/.env.example`. Leave both empty locally. Vite bakes them in, so a deployed build needs them set when it runs `bun run build`.
 
 App code reaches both through the `Telemetry` port (`packages/domain/src/telemetry.ts`), in the router's context: `useRouter().options.context.telemetry`. The real one is `apps/web/src/lib/telemetry.ts`; screen tests get a recording one back from `renderAt`.
 
@@ -85,7 +85,7 @@ The person is only ever their Clerk user id. Two project settings finish the job
 
 ## Mobile telemetry
 
-The mobile app reports errors to Sentry EU and screen views to PostHog EU (`apps/mobile/src/telemetry`). Each starts only when its key in `apps/mobile/.env.example` is set. App code reaches both through `useTelemetry()`; screen tests get a recording one back from `renderAt`.
+The mobile app reports errors to Sentry EU, and screen views and product events to PostHog EU (`apps/mobile/src/telemetry`). Each starts only when its key in `apps/mobile/.env.example` is set. App code reaches both through `useTelemetry()`; screen tests get a recording one back from `renderAt`. `SelectedCompetitionProvider` tells it the selected Competition, which every event and error then names.
 
 Native crash capture needs a **development or release build**: Expo Go doesn't contain Sentry's native SDK, so it reports JavaScript errors only. After changing `app.json`'s plugins, rebuild the dev build.
 

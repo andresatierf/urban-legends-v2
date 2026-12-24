@@ -309,9 +309,20 @@ async function seedEnded(
 const readAtOf = (t: TestBackend, notificationId: Id<"notifications">) =>
   act(async () => (await t.run((ctx) => ctx.db.get(notificationId)))?.readAt);
 
+/** The `push_opened` a tap on `response` sends in the selected 2026 Competition. */
+const opened = ({ response }: Tapped) => {
+  const { competitionId } = response.notification.request.content.data as { competitionId: string };
+  return {
+    event: "push_opened",
+    properties: { notification_kind: "competitionEnded", competition_id: competitionId },
+    user: "user_2026_member",
+    competition: competitionId,
+  };
+};
+
 test("a push tapped from a cold start opens its target and marks it read", async () => {
   let tapped: Tapped | undefined;
-  const { screen, t } = await renderAt("/", {
+  const { screen, t, telemetry } = await renderAt("/", {
     as: "user_2026_member",
     seed: async (t) => {
       tapped = await seedEnded(t);
@@ -322,11 +333,12 @@ test("a push tapped from a cold start opens its target and marks it read", async
   await waitFor(() => expect(screen.getPathname()).toBe("/standings"));
   await waitFor(() => expect(mocked.clearLastNotificationResponseAsync).toHaveBeenCalled());
   expect(await readAtOf(t, tapped!.notificationId)).toBeDefined();
+  expect(telemetry.sent("push_opened")).toEqual([opened(tapped!)]);
 });
 
 test("a push tapped while the app is open opens its target and marks it read", async () => {
   let tapped: Tapped | undefined;
-  const { screen, t } = await renderAt("/", {
+  const { screen, t, telemetry } = await renderAt("/", {
     as: "user_2026_member",
     seed: async (t) => (tapped = await seedEnded(t)),
   });
@@ -334,15 +346,18 @@ test("a push tapped while the app is open opens its target and marks it read", a
   expect(await screen.findByRole("heading", { name: "Urban Legends 2026" })).toBeTruthy();
   const [listener] = mocked.addNotificationResponseReceivedListener.mock.calls.at(-1)!;
   await act(async () => listener(tapped!.response));
+  await act(async () => listener(tapped!.response));
 
   await waitFor(() => expect(screen.getPathname()).toBe("/standings"));
   await waitFor(() => expect(mocked.clearLastNotificationResponseAsync).toHaveBeenCalled());
   expect(await readAtOf(t, tapped!.notificationId)).toBeDefined();
+  // The same push handed over twice was opened once.
+  expect(telemetry.sent("push_opened")).toEqual([opened(tapped!)]);
 });
 
 test("a push's custom action neither navigates nor marks it read", async () => {
   let tapped: Tapped | undefined;
-  const { screen, t } = await renderAt("/", {
+  const { screen, t, telemetry } = await renderAt("/", {
     as: "user_2026_member",
     seed: async (t) => {
       tapped = await seedEnded(t, { actionIdentifier: "reply" });
@@ -355,12 +370,13 @@ test("a push's custom action neither navigates nor marks it read", async () => {
   await settle();
   expect(screen.getPathname()).toBe("/");
   expect(await readAtOf(t, tapped!.notificationId)).toBeUndefined();
+  expect(telemetry.sent("push_opened")).toEqual([]);
   expect(mocked.clearLastNotificationResponseAsync).not.toHaveBeenCalled();
 });
 
 test("a push from another Competition switches to it before opening its target", async () => {
   let y2025: string | undefined;
-  const { screen } = await renderAt("/", {
+  const { screen, telemetry } = await renderAt("/", {
     as: "user_2026_member",
     seed: async (t) => {
       await seedSeason(t, "2026");
@@ -376,6 +392,23 @@ test("a push from another Competition switches to it before opening its target",
   await findTab(screen, "Teams");
   expect(screen.getPathname()).toBe("/standings");
   expect(await AsyncStorage.getItem("selectedCompetition")).toBe(y2025);
+  // Sent as the push's, and once switched the app is in it too.
+  expect(telemetry.sent("push_opened")).toMatchObject([{ properties: { competition_id: y2025 } }]);
+  expect(telemetry.currentCompetition()).toBe(y2025);
+});
+
+test("a push of a kind this build does not know opens the Inbox and is not sent", async () => {
+  const { screen, telemetry } = await renderAt("/", {
+    as: "user_2026_member",
+    seed: async (t) => {
+      const competitionId = await seedSeason(t, "2026");
+      const data = { kind: "Lia sent you a note", competitionId };
+      mocked.getLastNotificationResponse.mockReturnValue(responseTo(data));
+    },
+  });
+
+  await waitFor(() => expect(screen.getPathname()).toBe("/inbox"));
+  expect(telemetry.sent("push_opened")).toEqual([]);
 });
 
 test("a push whose row markRead refuses still opens its target", async () => {
