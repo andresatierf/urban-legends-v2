@@ -92,7 +92,8 @@ export function createTelemetry(): MobileTelemetry {
 // Read by sentry-cocoa alone, to which React Native's `init` hands every option it does not know; its types
 // leave this one out. iOS otherwise records each request itself, query and all, and a native crash would send
 // an upload URL's token. sentry-android records requests only with its OkHttp integration, which is not
-// installed. JavaScript's own request breadcrumbs, which pass `beforeBreadcrumb`, still reach both.
+// installed: the Gradle plugin EAS builds use could add it, but Expo's config plugin turns that off.
+// JavaScript's own request breadcrumbs, which pass `beforeBreadcrumb`, still reach both.
 const NATIVE_OPTIONS = { enableNetworkBreadcrumbs: false };
 
 function startSentry(dsn: string | undefined, sessionId: () => string | undefined) {
