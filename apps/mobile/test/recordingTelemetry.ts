@@ -13,9 +13,14 @@ type Captured = {
 /** The telemetry port with nothing behind it: records what would have left the app. */
 export function recordingTelemetry() {
   const captured: Captured[] = [];
-  const exceptions: { error: unknown; user: string | null }[] = [];
+  const exceptions: {
+    error: unknown;
+    context: Parameters<MobileTelemetry["captureException"]>[1];
+    user: string | null;
+  }[] = [];
   // The Competition each of `captured` was sent in, by index.
   const competitions: (string | undefined)[] = [];
+  let session: string | undefined = "session-1";
   let user: string | null = null;
   let competition: string | undefined;
 
@@ -24,8 +29,9 @@ export function recordingTelemetry() {
       captured.push({ event, properties, user } as Captured);
       competitions.push(competition);
     },
-    captureException: (error) => `sentry-event-${exceptions.push({ error, user })}`,
-    sessionId: () => "session-1",
+    captureException: (error, context) =>
+      `sentry-event-${exceptions.push({ error, context, user })}`,
+    sessionId: () => session,
     identify: (clerkUserId) => void (user = clerkUserId),
     reset: () => void (user = null),
     setCompetition: (competitionId) => void (competition = competitionId),
@@ -36,6 +42,8 @@ export function recordingTelemetry() {
     captured,
     exceptions,
     currentUser: () => user,
+    /** PostHog moves to a new session, or with `undefined` has none. */
+    setSession: (next: string | undefined) => void (session = next),
     currentCompetition: () => competition,
     /** The events with these names, in order, with the User and Competition each was sent in. */
     sent: (...names: (keyof ClientEvents)[]) =>

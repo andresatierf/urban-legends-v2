@@ -2,7 +2,7 @@ import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
 import { entryRefusalText } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
-import { useMutation, useQuery } from "convex/react";
+import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { Redirect, useRouter } from "expo-router";
 import { useEffect, useRef, useState } from "react";
@@ -25,6 +25,7 @@ import { EvidencePicker, evidenceCountError } from "../../../entries/EvidencePic
 import { FormActions, FormScreen, FormSection, focusFirstInvalid } from "../../../forms/Form";
 import { uploadAll } from "../../../entries/uploadAll";
 import { type PickedImage, useUploadImage } from "../../../entries/uploadImage";
+import { useMutation } from "../../../lib/calls";
 import { useSession } from "../../../session/session";
 import { useTelemetry } from "../../../telemetry/TelemetryProvider";
 

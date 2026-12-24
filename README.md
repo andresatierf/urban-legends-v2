@@ -87,6 +87,8 @@ The person is only ever their Clerk user id. Two project settings finish the job
 
 The mobile app reports errors to Sentry EU, and screen views and product events to PostHog EU (`apps/mobile/src/telemetry`). Each starts only when its key in `apps/mobile/.env.example` is set. App code reaches both through `useTelemetry()`; screen tests get a recording one back from `renderAt`. `SelectedCompetitionProvider` tells it the selected Competition, which every event and error then names.
 
+Convex mutations and actions go through `useMutation` and `useAction` from `apps/mobile/src/lib/calls.ts`, which do what the web ones above do.
+
 Native crash capture needs a **development or release build**: Expo Go doesn't contain Sentry's native SDK, so it reports JavaScript errors only. After changing `app.json`'s plugins, rebuild the dev build.
 
 ## Source maps and hosting
