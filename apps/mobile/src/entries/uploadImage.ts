@@ -1,9 +1,10 @@
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
-import { postUpload } from "@urban-legends/domain";
+import { uploadEvidence } from "@urban-legends/domain";
 import { useAction, useMutation } from "convex/react";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { useCallback } from "react";
+import { useTelemetry } from "../telemetry/TelemetryProvider";
 
 /** A photo from the camera or the library, as the Evidence picker holds it. */
 export type PickedImage = {
@@ -33,12 +34,14 @@ async function shrinkToJpeg({ uri, width, height }: PickedImage): Promise<string
  * Uploads one picked image as Evidence-to-be and returns its storage id, ready
  * for `entries.create` or `entries.fulfil`: resized and converted to JPEG, posted
  * to an upload URL for the Competition, then `registerUpload`, which refuses
- * `invalidUpload` for anything the server will not keep. Screen tests replace
+ * `invalidUpload` for anything the server will not keep. A failure from the
+ * upload URL on is sent as `evidence_upload_failed`. Most screen tests replace
  * this module (test/fakeUploadImage.ts).
  */
 export function useUploadImage(
   competitionId: Id<"competitions">,
 ): (image: PickedImage) => Promise<Id<"_storage">> {
+  const telemetry = useTelemetry();
   const generateUploadUrl = useMutation(api.evidence.generateUploadUrl);
   const registerUpload = useAction(api.evidence.registerUpload);
 
@@ -46,11 +49,15 @@ export function useUploadImage(
     async (image: PickedImage) => {
       const jpeg = await shrinkToJpeg(image);
       const body = await (await fetch(jpeg)).blob();
-      const url = await generateUploadUrl({ competitionId });
-      const storageId = (await postUpload(url, body, "image/jpeg")) as Id<"_storage">;
-      await registerUpload({ storageId });
-      return storageId;
+      return uploadEvidence<Id<"_storage">>({
+        body,
+        contentType: "image/jpeg",
+        pickedType: image.mimeType,
+        uploadUrl: () => generateUploadUrl({ competitionId }),
+        admit: (storageId) => registerUpload({ storageId }),
+        telemetry,
+      });
     },
-    [competitionId, generateUploadUrl, registerUpload],
+    [competitionId, generateUploadUrl, registerUpload, telemetry],
   );
 }

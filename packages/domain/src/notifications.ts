@@ -243,6 +243,11 @@ const TEXT: { [K in NotificationKind]: (event: EventOf<K>, resolve: Resolve) => 
     }),
   };
 
+/** Whether `kind`, from outside the typed app (a push's data), is a kind this build knows. */
+export function isNotificationKind(kind: unknown): kind is NotificationKind {
+  return typeof kind === "string" && Object.hasOwn(TEXT, kind);
+}
+
 function resolver(event: NotificationEvent, names: NotificationNames, locale: Locale): Resolve {
   const need = <F extends keyof NotificationNames>(field: F): NonNullable<NotificationNames[F]> => {
     const name = names[field];

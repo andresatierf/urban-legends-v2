@@ -12,7 +12,7 @@ export const ENTRY_DESCRIPTION_MAX = 280;
 export const EVIDENCE_CONTENT_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 export const EVIDENCE_MAX_BYTES = 10 * 1024 * 1024;
 
-type EvidenceContentType = (typeof EVIDENCE_CONTENT_TYPES)[number];
+export type EvidenceContentType = (typeof EVIDENCE_CONTENT_TYPES)[number];
 
 export function isEvidenceContentType(type: string): type is EvidenceContentType {
   return (EVIDENCE_CONTENT_TYPES as readonly string[]).includes(type);
