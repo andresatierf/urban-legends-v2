@@ -14,7 +14,7 @@ import { seedFixtures, seedReviewer, seedTeam, seedUser } from "./seed";
 // registers it through the real `registerUpload`, as the caller.
 const backend = vi.hoisted(() => ({ t: null as TestBackend | null }));
 vi.mock("~/lib/uploadImage", async () => {
-  const { useAction } = await import("convex/react");
+  const { useAction } = await import("~/lib/calls");
   const { api } = await import("@urban-legends/backend/api");
   return {
     useUploadImage: () => {
@@ -33,6 +33,7 @@ vi.mock("~/lib/uploadImage", async () => {
 
 afterEach(() => {
   toast.dismiss();
+  vi.restoreAllMocks();
   backend.t = null;
 });
 
@@ -391,6 +392,100 @@ describe("Record Entry", () => {
     ).toBeTruthy();
     expect(mutation).toHaveBeenCalled();
     expect(router.state.location.pathname).toBe(`/c/${seeded.c2026}/entries/new`);
+  });
+
+  // Records an Entry on 12 March, and returns the wide events the backend printed meanwhile.
+  function record(when = "2026-03-12T10:00") {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+    fillWhen(when);
+    pick(main().getByLabelText("Your evidence"), [image("run.jpg")]);
+    fireEvent.click(main().getByRole("button", { name: "Record entry" }));
+    return () => {
+      const printed = log.mock.calls.map(([line]) => JSON.parse(line as string));
+      return printed.filter(({ trigger, platform }) => trigger === "client" && platform);
+    };
+  }
+
+  const failures = ({ telemetry }: Awaited<ReturnType<typeof openForm>>) =>
+    telemetry.events.filter(({ name }) => name === "function_failed");
+
+  test("every call the form makes tells the backend its session, read as it is made", async () => {
+    const rendered = await openForm();
+    rendered.telemetry.setSession("session_later");
+    const wideEvents = record();
+    expect(await main().findByText("Pending review")).toBeTruthy();
+
+    const client = { platform: "web", client_release: "local", session_id: "session_later" };
+    expect(wideEvents()).toEqual([
+      expect.objectContaining({ function: "evidence:registerUpload", ...client }),
+      expect.objectContaining({ function: "entries:create", ...client }),
+    ]);
+    expect(failures(rendered)).toEqual([]);
+  });
+
+  test("without a PostHog session the calls carry none", async () => {
+    const { telemetry } = await openForm();
+    telemetry.setSession(undefined);
+    const wideEvents = record();
+    expect(await main().findByText("Pending review")).toBeTruthy();
+
+    expect(wideEvents()).toHaveLength(2);
+    for (const event of wideEvents()) expect(event).not.toHaveProperty("session_id");
+  });
+
+  test("a refused Entry is reported to PostHog, not to Sentry", async () => {
+    const rendered = await openForm();
+    record("2025-12-31T10:00");
+    expect(await main().findByRole("alert")).toBeTruthy();
+
+    expect(failures(rendered)).toEqual([
+      {
+        user: CAPTAIN,
+        name: "function_failed",
+        properties: {
+          function: "entries:create",
+          session_id: "session_web",
+          outcome: "refused",
+          refusal_code: "occurredOutsideWindow",
+          refusal_kind: "domain",
+        },
+      },
+    ]);
+    expect(rendered.telemetry.errors).toEqual([]);
+  });
+
+  // Convex checks a call's arguments before our builders run, so nothing in the backend sees it fail.
+  test("a call whose arguments Convex rejects is still reported, to Sentry and PostHog", async () => {
+    const rendered = await openForm();
+    // What an app older than the backend would send: a field the backend has since dropped.
+    const send = rendered.mutation.getMockImplementation()!;
+    rendered.mutation.mockImplementation((reference, args, options) =>
+      send(reference, { ...args, points: 3 }, options),
+    );
+    const wideEvents = record();
+    expect(await main().findByRole("alert")).toBeTruthy();
+
+    expect(wideEvents().map((event) => event.function)).toEqual(["evidence:registerUpload"]);
+    expect(rendered.telemetry.errors).toEqual([
+      {
+        user: CAPTAIN,
+        error: expect.objectContaining({ message: expect.stringContaining("points") }),
+        context: { tags: { convex_function: "entries:create" } },
+      },
+    ]);
+    expect(failures(rendered)).toEqual([
+      {
+        user: CAPTAIN,
+        name: "function_failed",
+        properties: {
+          function: "entries:create",
+          session_id: "session_web",
+          sentry_event_id: "event_1",
+          outcome: "error",
+          error_type: "Error",
+        },
+      },
+    ]);
   });
 
   test("checks the images on the client: a refused type, and too few", async () => {

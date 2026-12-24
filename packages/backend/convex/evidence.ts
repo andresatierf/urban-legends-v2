@@ -5,12 +5,11 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import {
   internalMutation as rawInternalMutation,
-  mutation,
   type MutationCtx,
   query,
 } from "./_generated/server";
 import { callerGrants, require } from "./authority";
-import { action, internalMutation, type MaybeEvent } from "./functions";
+import { action, internalMutation, type MaybeEvent, mutation } from "./functions";
 import { refuse } from "./refusals";
 import { requireUser } from "./users";
 

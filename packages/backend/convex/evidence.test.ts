@@ -154,6 +154,18 @@ describe("evidence.generateUploadUrl", () => {
     expect(url).toMatch(/^https:\/\//);
   });
 
+  test("takes the context the apps' call hook sends with every call", async () => {
+    const t = testConvex(modules);
+    const { competitionId } = await seedWorld(t);
+
+    await expect(
+      as(t, "user_member").mutation(api.evidence.generateUploadUrl, {
+        competitionId,
+        _client: { session_id: "session_1", platform: "web", release: "0123456789ab" },
+      }),
+    ).resolves.toMatch(/^https:/);
+  });
+
   test("refuses a signed-out caller", async () => {
     const t = testConvex(modules);
     const { competitionId } = await seedWorld(t);
