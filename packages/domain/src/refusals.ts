@@ -53,6 +53,62 @@ export const REFUSAL_CODES = [
 
 export type RefusalCode = (typeof REFUSAL_CODES)[number];
 
+// Why a call was refused, for telemetry: `auth` when it is about who the caller is or what they may
+// see, `domain` when a rule of the Competition said no.
+export type RefusalKind = "auth" | "domain";
+
+// Written out code by code, so a new code fails the typecheck until its kind is decided.
+const REFUSAL_KINDS: Record<RefusalCode, RefusalKind> = {
+  unauthenticated: "auth",
+  notProvisioned: "auth",
+  userDeleted: "auth",
+  forbidden: "auth",
+  notFound: "auth",
+  invalidTimezone: "domain",
+  nameTaken: "domain",
+  invalidDates: "domain",
+  invalidTransition: "domain",
+  invalidConfiguration: "domain",
+  tierInUse: "domain",
+  configurationConflict: "domain",
+  timezoneLocked: "domain",
+  competitionEnded: "domain",
+  registrationClosed: "domain",
+  alreadyOnTeam: "domain",
+  teamFull: "domain",
+  teamClosed: "domain",
+  requestPending: "domain",
+  requestRejected: "domain",
+  requestExpired: "domain",
+  requestResolved: "domain",
+  captainMustTransfer: "domain",
+  invalidName: "domain",
+  invalidMessage: "domain",
+  invalidAmount: "domain",
+  invalidReason: "domain",
+  notOnTeam: "domain",
+  alreadyReversed: "domain",
+  competitionNotActive: "domain",
+  occurredOutsideWindow: "domain",
+  unknownTier: "domain",
+  invalidDescription: "domain",
+  invalidUpload: "domain",
+  invalidEvidenceCount: "domain",
+  capReached: "domain",
+  invalidMissionTitle: "domain",
+  invalidMissionDescription: "domain",
+  invalidMissionPoints: "domain",
+  invalidCompletionLimit: "domain",
+  invalidMissionWindow: "domain",
+  completionLimitReached: "domain",
+  claimPending: "domain",
+  invalidLinkedEntry: "domain",
+};
+
+export function refusalKind(code: RefusalCode): RefusalKind {
+  return REFUSAL_KINDS[code];
+}
+
 // The codes a Refusal carries alone, with no payload.
 export type BareRefusalCode = Exclude<
   RefusalCode,
