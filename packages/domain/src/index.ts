@@ -34,6 +34,7 @@ export * from "./ledger";
 export * from "./ledgerDays";
 export * from "./missions";
 export * from "./refusals";
+export * from "./release";
 export * from "./standings";
 export * from "./statuses";
 export * from "./teams";

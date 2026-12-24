@@ -61,6 +61,18 @@ Two accessibility specs follow [`docs/design/enforcement.md`](docs/design/enforc
 
 `testing:clearAll` deletes every row of the deployment it runs on. Never run it from `packages/backend`, where the CLI targets the shared dev deployment.
 
+## Release and environment
+
+Web, mobile and the backend each expose their build's `release` and `environment` through one accessor: `webBuildInfo` (`apps/web/src/lib/buildInfo.ts`), `mobileBuildInfo` (`apps/mobile/src/buildInfo.ts`, plus the build number and app version) and `backendBuildInfo()` (`packages/backend/convex/buildInfo.ts`). The rules are `buildInfo` in `packages/domain/src/release.ts`.
+
+`release` is the first 12 characters of the commit, or `local` for any build CI didn't make:
+
+- **Web**: `bun run build` bakes in `RELEASE_SHA` when `CI` is set.
+- **Mobile**: `app.config.ts` takes `EAS_BUILD_GIT_COMMIT_HASH`, which EAS sets on its cloud builds.
+- **Backend**: `bun run --filter @urban-legends/backend deploy` writes `RELEASE_SHA` into `convex/release.ts`, then runs `convex deploy`. In CI it fails without a valid `RELEASE_SHA`. Don't commit a stamped `convex/release.ts`.
+
+`environment` is `prod` when the build points at the deployment named by `PRODUCTION_DEPLOYMENT` in `packages/domain/src/release.ts`, and `dev` otherwise. The constant is `null` until the production deployment exists, so **set it to that deployment's name before the first production deploy**: the deploy command refuses a production deploy key for any other name. Builds must use the deployment's `*.convex.cloud` URL, since a custom domain doesn't contain the name.
+
 ## Commands
 
 ```sh
