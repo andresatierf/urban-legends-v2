@@ -1,11 +1,11 @@
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
 import { isNotificationKind } from "@urban-legends/domain";
-import { useMutation } from "convex/react";
 import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
 import { useEffect, useEffectEvent, useRef } from "react";
 import { Platform } from "react-native";
+import { useMutation } from "../lib/calls";
 import { useTelemetry } from "../telemetry/TelemetryProvider";
 import { notificationHref } from "./href";
 import { useNotificationNavigation } from "./useNotificationNavigation";

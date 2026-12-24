@@ -1,7 +1,7 @@
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
 import { m } from "@urban-legends/i18n";
-import { useMutation, useQuery } from "convex/react";
+import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useRef, useState } from "react";
@@ -21,6 +21,7 @@ import { entryChanges } from "../../../../entries/edits";
 import { type Entry, entryRefusal } from "../../../../entries/EntryEditing";
 import { RosterMark } from "../../../../entries/EntryParts";
 import { FormActions, FormScreen, FormSection, focusFirstInvalid } from "../../../../forms/Form";
+import { useMutation } from "../../../../lib/calls";
 
 type Options = FunctionReturnType<typeof api.entries.formOptions>;
 type Team = FunctionReturnType<typeof api.teams.get>;

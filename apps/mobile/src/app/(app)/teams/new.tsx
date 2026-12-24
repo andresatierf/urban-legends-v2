@@ -1,8 +1,8 @@
 import { api } from "@urban-legends/backend/api";
 import { m } from "@urban-legends/i18n";
-import { useMutation } from "convex/react";
 import { useRouter } from "expo-router";
 import { useCompetition } from "../../../competition/SelectedCompetitionProvider";
+import { useMutation } from "../../../lib/calls";
 import { TeamFormSheet } from "../../../teams/TeamFormSheet";
 
 // Creates a Team with the viewer as its Captain. Only a Spectator during

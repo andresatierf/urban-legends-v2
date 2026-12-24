@@ -1,6 +1,5 @@
 import { api } from "@urban-legends/backend/api";
 import { isLocale, m } from "@urban-legends/i18n";
-import { useMutation } from "convex/react";
 import { type ErrorBoundaryProps, Stack } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { ScrollView } from "react-native";
@@ -13,6 +12,7 @@ import { InlineAlert } from "../../components/InlineAlert";
 import { HeaderCancel } from "../../forms/Form";
 import { Loading } from "../../components/Loading";
 import { useLocale } from "../../i18n/I18nProvider";
+import { useMutation } from "../../lib/calls";
 import { usePushBridge, usePushRegistration } from "../../notifications/push";
 import { refusalMessage } from "../../session/refusal";
 import { useMarkAccountDeleted } from "../../session/RootLayout";

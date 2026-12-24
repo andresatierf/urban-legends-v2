@@ -2,12 +2,12 @@ import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
 import { JOIN_MESSAGE_MAX } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
-import { useMutation } from "convex/react";
 import { type RefObject, useState } from "react";
 import { Text, TextInput, View } from "react-native";
 import { Button } from "../components/Button";
 import { InlineAlert, useInlineRefusal } from "../components/InlineAlert";
 import { Sheet } from "../components/Sheet";
+import { useMutation } from "../lib/calls";
 
 // A Spectator's side of a JoinRequest, shared by the Teams tab and Home. Each
 // row gets its own refusal, shown under the row that caused it.

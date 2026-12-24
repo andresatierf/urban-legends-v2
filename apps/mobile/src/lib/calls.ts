@@ -1,12 +1,17 @@
 import { type ObservedCall, observedCall } from "@urban-legends/domain";
-import { useAction as useConvexAction, useMutation as useConvexMutation } from "convex/react";
+import {
+  type ConvexReactClient,
+  useAction as useConvexAction,
+  useConvex,
+  useMutation as useConvexMutation,
+} from "convex/react";
 import {
   type FunctionArgs,
   type FunctionReference,
   type FunctionReturnType,
   getFunctionName,
 } from "convex/server";
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { Platform } from "react-native";
 import { mobileBuildInfo } from "../buildInfo";
 import { useTelemetry } from "../telemetry/TelemetryProvider";
@@ -42,4 +47,39 @@ function useObservedCall<F extends Callable>(
       }),
     [path, send, telemetry],
   );
+}
+
+/**
+ * `useMutation` for a call that must not hold the User up. Convex queues a mutation while offline and
+ * its promise stays pending; this one fails at once with no connection, unsent, and after
+ * `timeoutMs` on one that does not answer. Either is reported like any failure.
+ */
+export function useBoundedMutation<F extends FunctionReference<"mutation">>(
+  mutation: F,
+  timeoutMs: number,
+): Call<F> {
+  const client = useConvex();
+  const mutate = useConvexMutation(mutation);
+  const send = useCallback(
+    (args: FunctionArgs<F>) => settleWithin(timeoutMs, client, () => mutate(args)),
+    [client, mutate, timeoutMs],
+  );
+  return useObservedCall<F>(mutation, send);
+}
+
+async function settleWithin<T>(
+  timeoutMs: number,
+  client: ConvexReactClient,
+  send: () => Promise<T>,
+): Promise<T> {
+  if (!client.connectionState().isWebSocketConnected) throw new Error("Not sent: no connection");
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`No answer in ${timeoutMs} ms`)), timeoutMs);
+  });
+  try {
+    return await Promise.race([send(), timeout]);
+  } finally {
+    clearTimeout(timer);
+  }
 }

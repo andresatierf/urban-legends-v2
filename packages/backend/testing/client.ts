@@ -43,7 +43,7 @@ type LiveQuery = {
  * A `ConvexReactClient` stand-in over a convex-test backend, for the real
  * `ConvexProvider`/`ConvexProviderWithClerk`. It has no reactivity model: every
  * write through it, or through the returned `t`, re-runs every live query.
- * Pagination, optimistic updates and connection state are not implemented.
+ * It is always connected. Pagination and optimistic updates are not implemented.
  */
 export function createTestClient(backend: TestBackend): {
   client: ConvexReactClient;
@@ -138,6 +138,8 @@ export function createTestClient(backend: TestBackend): {
     action: refreshing((action: FunctionReference<"action">, args: Record<string, Value> = {}) =>
       current().action(action, args),
     ),
+
+    connectionState: () => ({ isWebSocketConnected: true }),
 
     // Marks auth pending before its first await: `ConvexProviderWithAuth` calls
     // this from an effect that runs before its children subscribe, so their
