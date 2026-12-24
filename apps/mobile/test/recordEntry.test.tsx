@@ -1,8 +1,9 @@
-import { expect, jest, test } from "@jest/globals";
+import { afterEach, describe, expect, jest, test } from "@jest/globals";
 import type { Id } from "@urban-legends/backend/dataModel";
 import type { TestBackend } from "@urban-legends/backend/testing";
 import * as ImagePicker from "expo-image-picker";
 import { act, fireEvent, waitFor, within } from "expo-router/testing-library";
+import { Platform } from "react-native";
 import { expectAnnounced, expectDisabledWithReason, expectTarget } from "./a11y";
 import { storeUploadsIn } from "./fakeUploadImage";
 import { renderAt } from "./renderAt";
@@ -286,6 +287,123 @@ test("the picker offers only what is left of the allowance, and Add evidence goe
   await waitFor(() =>
     expect(screen.getAllByRole("button", { name: /^Remove image/ })).toHaveLength(5),
   );
+});
+
+describe("the calls Record entry makes", () => {
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  async function openForm() {
+    const rendered = await renderAt("/entries/new", {
+      as: "user_2026_member",
+      seed: seedNightOwls,
+    });
+    await rendered.screen.findByRole("button", { name: "Record entry" });
+    const failures = () =>
+      rendered.telemetry.captured.filter(({ event }) => event === "function_failed");
+    return { ...rendered, failures };
+  }
+
+  // Records an Entry on `day`, and returns the wide events the backend printed for the app's calls.
+  async function record(screen: Screen, day = OCT_1_10AM_LISBON) {
+    await pickDay(screen, day);
+    await addFromLibrary(screen, 1);
+    const log = jest.spyOn(console, "log").mockImplementation(() => {});
+    fireEvent.press(screen.getByRole("button", { name: "Record entry" }));
+    return () =>
+      log.mock.calls
+        .map(([line]) => JSON.parse(line as string))
+        .filter(({ trigger, platform }) => trigger === "client" && platform);
+  }
+
+  const CALLS = ["evidence:generateUploadUrl", "evidence:registerUpload", "entries:create"];
+
+  test("each tell the backend its session, read as it is made, and the platform", async () => {
+    const { screen, telemetry, failures } = await openForm();
+    telemetry.setSession("session-later");
+    const wideEvents = await record(screen);
+    await waitFor(() => expect(screen.getPathname()).toMatch(entryPath));
+
+    const client = { platform: "ios", client_release: "local", session_id: "session-later" };
+    expect(wideEvents()).toEqual(
+      CALLS.map((name) => expect.objectContaining({ function: name, ...client })),
+    );
+    expect(failures()).toEqual([]);
+  });
+
+  test("on Android name that platform", async () => {
+    jest.replaceProperty(Platform, "OS", "android");
+    const { screen } = await openForm();
+    const wideEvents = await record(screen);
+    await waitFor(() => expect(screen.getPathname()).toMatch(entryPath));
+
+    expect(wideEvents().map(({ platform }) => platform)).toEqual(CALLS.map(() => "android"));
+  });
+
+  test("carry no session while PostHog has none", async () => {
+    const { screen, telemetry } = await openForm();
+    telemetry.setSession(undefined);
+    const wideEvents = await record(screen);
+    await waitFor(() => expect(screen.getPathname()).toMatch(entryPath));
+
+    expect(wideEvents()).toHaveLength(CALLS.length);
+    for (const event of wideEvents()) expect(event).not.toHaveProperty("session_id");
+  });
+
+  test("when refused are reported to PostHog, not to Sentry", async () => {
+    const { screen, telemetry, failures } = await openForm();
+    await record(screen, Date.UTC(2025, 11, 31, 10));
+    expect(await screen.findByRole("alert")).toBeTruthy();
+
+    expect(failures()).toEqual([
+      {
+        event: "function_failed",
+        user: "user_2026_member",
+        properties: {
+          function: "entries:create",
+          session_id: "session-1",
+          outcome: "refused",
+          refusal_code: "occurredOutsideWindow",
+          refusal_kind: "domain",
+        },
+      },
+    ]);
+    expect(telemetry.exceptions).toEqual([]);
+  });
+
+  // Convex checks a call's arguments before our builders run, so nothing in the backend sees it fail.
+  test("when Convex rejects their arguments are reported to Sentry and PostHog", async () => {
+    const { screen, mutation, telemetry, failures } = await openForm();
+    // What an app older than the backend would send: a field the backend has since dropped.
+    const send = mutation.getMockImplementation()!;
+    mutation.mockImplementation((reference, args, options) =>
+      send(reference, args && "storageIds" in args ? { ...args, points: 3 } : args, options),
+    );
+    await record(screen);
+    expect(await screen.findByRole("alert")).toBeTruthy();
+
+    expect(telemetry.exceptions).toEqual([
+      {
+        user: "user_2026_member",
+        error: expect.objectContaining({ message: expect.stringContaining("points") }),
+        context: { tags: { convex_function: "entries:create" } },
+      },
+    ]);
+    expect(failures()).toEqual([
+      {
+        event: "function_failed",
+        user: "user_2026_member",
+        properties: {
+          function: "entries:create",
+          session_id: "session-1",
+          sentry_event_id: "sentry-event-1",
+          outcome: "error",
+          error_type: "Error",
+        },
+      },
+    ]);
+  });
 });
 
 // --- Fulfil Participation ---
