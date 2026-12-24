@@ -5,10 +5,11 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { DatabaseReader, MutationCtx } from "./_generated/server";
 import { loadGrants, require } from "./authority";
-import { internalMutation, mutation } from "./functions";
+import { internalMutation, mutation, type ObservedMutationCtx } from "./functions";
 import { notify } from "./notifications";
 import { refuse } from "./refusals";
 import { cancelOtherPending, liveRoster, requireJoinable } from "./teams";
+import { joinRequestCreated, resolveJoinRequest } from "./teamTransitions";
 import { requireUser } from "./users";
 
 // The JoinRequest lifecycle: a User's request to join a Team, a Team's invite
@@ -51,7 +52,7 @@ async function pendingFor(db: DatabaseReader, teamId: Id<"teams">, userId: Id<"u
 // The rest of the creation refusals both directions share, then the insert and
 // its scheduled expiry.
 async function open(
-  ctx: MutationCtx,
+  ctx: ObservedMutationCtx,
   {
     team,
     competition,
@@ -87,6 +88,7 @@ async function open(
     updatedAt: now,
   });
   await ctx.scheduler.runAt(expiresAt, internal.joinRequests.expire, { joinRequestId });
+  joinRequestCreated(ctx, { initiator, competitionId: competition._id });
   return { joinRequestId, roster };
 }
 
@@ -210,11 +212,10 @@ export const accept = mutation({
     const roster = await liveRoster(ctx.db, row.teamId);
     if (roster.length >= competition.config.teamSize.max) refuse("teamFull");
 
-    await ctx.db.patch(row._id, {
+    await resolveJoinRequest(ctx, row, now, {
       status: "accepted",
       respondedAt: now,
       respondedBy: actor._id,
-      updatedAt: now,
     });
     await ctx.db.insert("teamMembers", {
       teamId: row.teamId,
@@ -264,11 +265,10 @@ export const reject = mutation({
   handler: async (ctx, { joinRequestId }): Promise<null> => {
     const { row, actor } = await pendingRow(ctx, joinRequestId, answerer);
     const now = Date.now();
-    await ctx.db.patch(row._id, {
+    await resolveJoinRequest(ctx, row, now, {
       status: "rejected",
       respondedAt: now,
       respondedBy: actor._id,
-      updatedAt: now,
     });
     if (row.initiator === "user") {
       await notify(ctx, {
@@ -290,11 +290,10 @@ export const cancel = mutation({
   handler: async (ctx, { joinRequestId }): Promise<null> => {
     const { row, actor } = await pendingRow(ctx, joinRequestId, (r) => r.initiator);
     const now = Date.now();
-    await ctx.db.patch(row._id, {
+    await resolveJoinRequest(ctx, row, now, {
       status: "cancelled",
       respondedAt: now,
       respondedBy: actor._id,
-      updatedAt: now,
     });
     return null;
   },
@@ -309,7 +308,7 @@ export const expire = internalMutation({
     const row = await ctx.db.get("joinRequests", joinRequestId);
     if (row === null || row.status !== "pending") return null;
     const now = Date.now();
-    await ctx.db.patch(row._id, { status: "expired", respondedAt: now, updatedAt: now });
+    await resolveJoinRequest(ctx, row, now, { status: "expired", respondedAt: now });
     return null;
   },
 });
