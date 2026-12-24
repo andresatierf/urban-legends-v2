@@ -35,6 +35,7 @@ import type * as sameValue from "../sameValue.js";
 import type * as seasonFixtures from "../seasonFixtures.js";
 import type * as standings from "../standings.js";
 import type * as systemRoles from "../systemRoles.js";
+import type * as teamTransitions from "../teamTransitions.js";
 import type * as teams from "../teams.js";
 import type * as testing from "../testing.js";
 import type * as users from "../users.js";
@@ -74,6 +75,7 @@ declare const fullApi: ApiFromModules<{
   seasonFixtures: typeof seasonFixtures;
   standings: typeof standings;
   systemRoles: typeof systemRoles;
+  teamTransitions: typeof teamTransitions;
   teams: typeof teams;
   testing: typeof testing;
   users: typeof users;
