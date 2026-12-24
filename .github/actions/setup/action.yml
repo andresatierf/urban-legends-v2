@@ -1,0 +1,21 @@
+name: Setup
+description: Installs Bun, Node and the dependencies, then generates the i18n messages. Check out first.
+
+runs:
+  using: composite
+  steps:
+    - uses: oven-sh/setup-bun@v2
+      with:
+        bun-version-file: package.json
+    # oxlint loads the contracts plugin's TypeScript through Node's type stripping (>= 22.18), and
+    # the plugin's rule tests run under `node --test`.
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
+    - run: bun install --frozen-lockfile
+      shell: bash
+    # Convex codegen needs a deployment, and its output (convex/_generated, testing/modules.jest.ts)
+    # is committed, so CI generates only Paraglide's uncommitted messages and runs turbo with `--only`.
+    - name: Codegen (i18n)
+      run: bun run --filter @urban-legends/i18n codegen
+      shell: bash

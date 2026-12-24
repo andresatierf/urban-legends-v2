@@ -8,7 +8,9 @@
     "build": "vite build",
     "preview": "bun preview.ts",
     "typecheck": "tsc --noEmit",
-    "test": "bun test --path-ignore-patterns='test/**' && vitest run",
+    "test": "bun run test:unit && bun run test:screens",
+    "test:unit": "bun test --path-ignore-patterns='test/**'",
+    "test:screens": "vitest run",
     "e2e": "playwright test"
   },
   "dependencies": {

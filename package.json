@@ -27,7 +27,8 @@
     "test": "turbo run test",
     "e2e": "bun run --filter @urban-legends/web e2e",
     "codegen": "bun run --filter @urban-legends/backend codegen",
-    "fallow": "fallow --fail-on-issues",
+    "fallow": "rc=0; fallow dead-code --fail-on-issues || rc=1; fallow dupes --fail-on-issues || rc=1; fallow health --complexity --fail-on-issues || rc=1; exit $rc",
+    "fallow:report": "fallow",
     "lint": "oxlint --type-aware",
     "format": "oxfmt",
     "format:check": "oxfmt --check"

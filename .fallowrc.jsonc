@@ -1,4 +1,4 @@
-// The `bun run fallow` gate. Every ignore below carries its reason; fix findings rather than add to them.
+// The `bun run fallow` gate, and `bun run fallow:report`. Every ignore below carries its reason; fix findings rather than add to them.
 {
   "$schema": "./node_modules/fallow/schema.json",
   // Workspace packages are consumed only inside this repo, so an export of a package entry (such as
