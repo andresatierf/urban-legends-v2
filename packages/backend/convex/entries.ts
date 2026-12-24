@@ -7,6 +7,7 @@ import {
   type EntryRosterMember,
   findTier,
   scoreEntry,
+  tightestCap,
 } from "@urban-legends/domain";
 import { type Infer, v } from "convex/values";
 
@@ -14,7 +15,14 @@ import type { Doc, Id } from "./_generated/dataModel";
 import type { DatabaseReader, MutationCtx, QueryCtx } from "./_generated/server";
 import { callerGrants, type LoadedGrants, loadGrants } from "./authority";
 import { callerTeam, consumeUploads, purgePendingUploads } from "./evidence";
-import { type MaybeEvent, mutation, query } from "./functions";
+import {
+  capFields,
+  type MaybeEvent,
+  mutation,
+  type ObservedMutationCtx,
+  oneOfMany,
+  query,
+} from "./functions";
 import { awardEntry, ledgerRowView, reverseSource, validatedReason } from "./ledger";
 import { notify } from "./notifications";
 import { clampLimit, takePage } from "./paging";
@@ -127,7 +135,7 @@ type CapCandidate = {
  * `scoreEntry` over its declared roster against its Team's live size now.
  */
 export async function checkCaps(
-  ctx: MutationCtx,
+  ctx: ObservedMutationCtx,
   competition: Doc<"competitions">,
   candidate: CapCandidate,
 ): Promise<void> {
@@ -163,7 +171,7 @@ export async function checkCaps(
     });
   }
 
-  const breach = capBreach({
+  refuseOnBreach(ctx, {
     caps,
     timeZone: timezone,
     candidate: {
@@ -174,7 +182,21 @@ export async function checkCaps(
     },
     counted,
   });
-  if (breach !== null) refuse({ code: "capReached", ...breach });
+}
+
+// The wide event gets the Cap broken, or the one that came closest, with the
+// Entries it already counted.
+function refuseOnBreach({ event }: ObservedMutationCtx, check: Parameters<typeof capBreach>[0]) {
+  const breach = capBreach(check);
+  const usage = breach ?? tightestCap(check);
+  event.set({
+    group_qualified: check.candidate.groupQualified,
+    cap_outcome: breach === null ? "passed" : "breached",
+    ...(usage !== null && { ...capFields(usage), cap_count: usage.count }),
+  });
+  if (breach === null) return;
+  const { count: _count, ...broken } = breach;
+  refuse({ code: "capReached", ...broken });
 }
 
 // Each Team's live roster size, read once per check.
@@ -242,6 +264,36 @@ async function approvedGroupQualified(db: DatabaseReader, entry: Doc<"entries">)
   return row !== null && "groupQualified" in row.basis ? row.basis.groupQualified : undefined;
 }
 
+// ── Transitions on the call's event ──────────────────────────────────────────
+
+/** The whole milliseconds since `instant`; a `_creationTime` has a fraction. */
+export function msSince(instant: number): number {
+  return Math.max(0, Math.round(Date.now() - instant));
+}
+
+/**
+ * What a review's product event and wide event share: `from`, the status it found, and `wait_ms`, how
+ * long the row had been in it. A pending row waits since `pendingSince`, a reviewed one since that review.
+ */
+export function reviewFields<From extends string>(
+  from: From,
+  { reviewedAt, updatedAt }: { reviewedAt?: number; updatedAt: number },
+  pendingSince: number,
+  reviewedBy: Id<"users"> | undefined,
+) {
+  return {
+    review_mode: reviewedBy === undefined ? "auto" : "manual",
+    from,
+    wait_ms: msSince(from === "pending" ? pendingSince : (reviewedAt ?? updatedAt)),
+  } as const;
+}
+
+// An Entry's own ids, for a product event. A cascade can reach Entries of
+// several Competitions in one call, so each event names its own.
+function entryRef(entry: Doc<"entries">) {
+  return { entry_id: entry._id, competition_id: entry.competitionId };
+}
+
 // ── Approval ─────────────────────────────────────────────────────────────────
 
 /**
@@ -252,7 +304,7 @@ async function approvedGroupQualified(db: DatabaseReader, entry: Doc<"entries">)
  * triggered it.
  */
 export async function approveEntry(
-  ctx: MutationCtx,
+  ctx: ObservedMutationCtx,
   entry: Doc<"entries">,
   { reviewedBy, createdBy }: { reviewedBy?: Id<"users">; createdBy: Id<"users"> },
 ): Promise<void> {
@@ -287,6 +339,10 @@ export async function approveEntry(
     updatedAt: now,
     ...(reviewedBy !== undefined && { reviewedBy }),
   });
+  const from = entry.status === "rejected" ? "rejected" : "pending";
+  const review = reviewFields(from, entry, entry.reviewableAt ?? entry.updatedAt, reviewedBy);
+  ctx.event.queue("entry_approved", { ...entryRef(entry), ...review });
+  ctx.event.set({ ...review, to: "approved", group_qualified: score.groupQualified });
 
   for (const { userId } of participations) {
     await notify(ctx, {
@@ -311,7 +367,7 @@ export async function approveEntry(
 // `pending`, and through auto approval under `review.entries: auto`.
 // `triggeredBy` is the member whose act completed it.
 async function settleIfComplete(
-  ctx: MutationCtx,
+  ctx: ObservedMutationCtx,
   entryId: Id<"entries">,
   triggeredBy: Id<"users">,
 ) {
@@ -320,11 +376,19 @@ async function settleIfComplete(
   const participations = await participationsOf(ctx.db, entryId);
   if (participations.some((p) => p.fulfilledAt === undefined)) return;
 
-  await ctx.db.patch("entries", entryId, { status: "pending", updatedAt: Date.now() });
+  const now = Date.now();
+  await ctx.db.patch("entries", entryId, { status: "pending", reviewableAt: now, updatedAt: now });
+  ctx.event.queue("entry_became_reviewable", {
+    ...entryRef(entry),
+    since_entry_ms: msSince(entry._creationTime),
+  });
+  ctx.event.set({ to: "pending" });
   const competition = (await ctx.db.get("competitions", entry.competitionId))!;
   if (competition.config.review.entries === "auto") {
     await approveEntry(ctx, (await ctx.db.get("entries", entryId))!, { createdBy: triggeredBy });
   }
+  // Where the call found the Entry, even when an auto approval followed.
+  ctx.event.set({ from: "incomplete" });
 }
 
 async function insertEvidence(
@@ -411,6 +475,16 @@ export const create = mutation({
       }
     }
 
+    const recorded = {
+      entry_id: entryId,
+      team_id: team._id,
+      tier: args.tier,
+      roster_size: roster.length,
+      evidence_count: args.storageIds.length,
+    };
+    ctx.event.queue("entry_created", recorded);
+    ctx.event.set({ ...recorded, to: "incomplete" });
+
     await notify(ctx, {
       competitionId: competition._id,
       actorId: user._id,
@@ -434,7 +508,7 @@ async function readableEntry(
 ) {
   const entry = await ctx.db.get("entries", entryId);
   if (entry === null || entry.status === "deleted") return refuse("notFound");
-  ctx.event?.set({ team_id: entry.teamId });
+  ctx.event?.set({ entry_id: entryId, team_id: entry.teamId });
   const competition = (await ctx.db.get("competitions", entry.competitionId))!;
   const grants = await callerGrants(ctx, userId, competition._id);
   const onTeam = grants.teamMember?.teamId === entry.teamId;
@@ -455,9 +529,11 @@ export const fulfil = mutation({
   handler: async (ctx, { entryId, storageIds }): Promise<null> => {
     const {
       user,
+      entry,
       own: participation,
       competition,
     } = await writableEntry(ctx, entryId, isParticipant);
+    ctx.event.set({ participation_id: participation._id, evidence_count: storageIds.length });
     checkEvidenceCount(competition, storageIds.length);
 
     await deleteEvidenceOf(ctx, participation._id);
@@ -465,6 +541,13 @@ export const fulfil = mutation({
     if (participation.fulfilledAt === undefined) {
       const now = Date.now();
       await ctx.db.patch("participations", participation._id, { fulfilledAt: now, updatedAt: now });
+      const since_entry_ms = msSince(entry._creationTime);
+      ctx.event.queue("participation_fulfilled", {
+        entry_id: entryId,
+        evidence_count: storageIds.length,
+        since_entry_ms,
+      });
+      ctx.event.set({ since_entry_ms });
     }
 
     await settleIfComplete(ctx, entryId, user._id);
@@ -627,6 +710,10 @@ export const addMembers = mutation({
       });
     }
     await ctx.db.patch("entries", entryId, { status: "incomplete", updatedAt: now });
+    ctx.event.set({
+      roster_size: roster.length + added.length,
+      ...(entry.status === "pending" && { from: "pending", to: "incomplete" }),
+    });
     await notify(ctx, {
       competitionId: entry.competitionId,
       actorId: user._id,
@@ -645,10 +732,11 @@ export const addMembers = mutation({
  * the creator's Participation.
  */
 export async function dropParticipation(
-  ctx: MutationCtx,
+  ctx: ObservedMutationCtx,
   participation: Doc<"participations">,
   actorId: Id<"users">,
 ): Promise<void> {
+  ctx.event.set({ participation_id: participation._id });
   await deleteEvidenceOf(ctx, participation._id);
   await ctx.db.delete("participations", participation._id);
   await settleIfComplete(ctx, participation.entryId, actorId);
@@ -660,7 +748,7 @@ export async function dropParticipation(
  * is absent when a cascade deletes it. Silent.
  */
 export async function deleteEntry(
-  ctx: MutationCtx,
+  ctx: ObservedMutationCtx,
   entry: Doc<"entries">,
   deletedBy?: Id<"users">,
 ): Promise<void> {
@@ -674,6 +762,8 @@ export async function deleteEntry(
     ...(deletedBy !== undefined && { deletedBy }),
     updatedAt: now,
   });
+  ctx.event.queue("entry_withdrawn", entryRef(entry));
+  ctx.event.set({ from: entry.status, to: "deleted" });
 }
 
 // ── Departures ───────────────────────────────────────────────────────────────
@@ -686,19 +776,22 @@ export async function deleteEntry(
  * actor, or to the departing User when a cascade has none.
  */
 async function departEntry(
-  ctx: MutationCtx,
+  ctx: ObservedMutationCtx,
   entry: Doc<"entries">,
   userId: Id<"users">,
   deletedBy: Id<"users"> | undefined,
 ): Promise<void> {
   if (!isOpen(entry)) return;
+  const row = oneOfMany(ctx);
   if (entry.createdBy === userId) {
-    await deleteEntry(ctx, entry, deletedBy);
+    row.event.add({ entry_ids: entry._id });
+    await deleteEntry(row, entry, deletedBy);
     return;
   }
   const participation = await participationOf(ctx.db, entry._id, userId);
   if (participation === null || participation.fulfilledAt !== undefined) return;
-  await dropParticipation(ctx, participation, deletedBy ?? userId);
+  row.event.add({ entry_ids: entry._id });
+  await dropParticipation(row, participation, deletedBy ?? userId);
 }
 
 /**
@@ -707,7 +800,7 @@ async function departEntry(
  * approval it causes sizes the Team without them.
  */
 export async function departTeamEntries(
-  ctx: MutationCtx,
+  ctx: ObservedMutationCtx,
   teamId: Id<"teams">,
   userId: Id<"users">,
   actorId: Id<"users">,
@@ -722,12 +815,14 @@ export async function departTeamEntries(
  * `deletedBy` is the actor, absent from the User deletion cascade. Silent.
  */
 export async function deleteTeamEntries(
-  ctx: MutationCtx,
+  ctx: ObservedMutationCtx,
   teamId: Id<"teams">,
   deletedBy: Id<"users"> | undefined,
 ): Promise<void> {
+  const row = oneOfMany(ctx);
   for (const entry of await openEntriesOf(ctx.db, teamId)) {
-    await deleteEntry(ctx, entry, deletedBy);
+    row.event.add({ entry_ids: entry._id });
+    await deleteEntry(row, entry, deletedBy);
   }
 }
 
@@ -738,7 +833,10 @@ export async function deleteTeamEntries(
  * gets the departure rule with no actor. Ended Competitions are frozen. Then
  * the User's `pendingUploads` are purged, in every Competition.
  */
-export async function leaveEntriesOnDeletion(ctx: MutationCtx, userId: Id<"users">): Promise<void> {
+export async function leaveEntriesOnDeletion(
+  ctx: ObservedMutationCtx,
+  userId: Id<"users">,
+): Promise<void> {
   const participations = await ctx.db
     .query("participations")
     .withIndex("by_user", (q) => q.eq("userId", userId))
@@ -1090,6 +1188,10 @@ export const reject = mutation({
       reviewedBy: user._id,
       updatedAt: now,
     });
+    const pendingSince = entry.reviewableAt ?? entry.updatedAt;
+    const review = reviewFields(from, entry, pendingSince, user._id);
+    ctx.event.queue("entry_rejected", { ...entryRef(entry), ...review });
+    ctx.event.set({ ...review, to: "rejected" });
 
     await notify(ctx, {
       competitionId: entry.competitionId,

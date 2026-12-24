@@ -3,7 +3,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx } from "./_generated/server";
-import { internalAction, internalMutation } from "./functions";
+import { internalAction, internalMutation, type ObservedMutationCtx } from "./functions";
 import { postAdjustmentAs, reverseAdjustmentAs } from "./ledger";
 import { approveMissionClaim } from "./missionClaims";
 import { refuse } from "./refusals";
@@ -144,7 +144,7 @@ async function seedEntries(
 // through the shared approve helper, so they score and notify), a rejected
 // claim and a withdrawn one. The real 2026 Missions are authored data.
 async function seedMissions(
-  ctx: MutationCtx,
+  ctx: ObservedMutationCtx,
   presetKey: PresetKey,
   teamId: Id<"teams">,
   newStorageId: () => Promise<Id<"_storage">>,

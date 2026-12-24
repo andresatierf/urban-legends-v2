@@ -215,6 +215,8 @@ export default defineSchema({
       v.literal("rejected"),
       v.literal("deleted"),
     ),
+    // When it last became `pending`, which its review wait is measured from.
+    reviewableAt: v.optional(v.number()),
     reviewedAt: v.optional(v.number()),
     reviewedBy: v.optional(v.id("users")),
     // Copied into the ledger reversals' `reason`.
