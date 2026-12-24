@@ -240,16 +240,25 @@ test("with only soft-deleted Teams, the Standings show the empty state", async (
 
 test("tapping a row pushes that Team's screen over the tabs", async () => {
   let seeded: Seeded | undefined;
-  const { screen } = await renderAt("/standings", {
+  const { screen, telemetry } = await renderAt("/standings", {
     as: "user_fresh",
     seed: async (t) => (seeded = await seeding()(t)),
   });
 
   const { bravo } = seeded!;
+  const breakdowns = () => telemetry.sent("standings_breakdown_opened");
   fireEvent.press(await screen.findByRole("link", { name: /^#1, bravo, / }));
 
   await waitFor(() => expect(screen.getPathname()).toBe(`/teams/${bravo}`));
   expect(await screen.findByRole("heading", { name: "bravo" })).toBeTruthy();
+  expect(breakdowns()).toEqual([
+    {
+      event: "standings_breakdown_opened",
+      properties: { scope: "team" },
+      user: "user_fresh",
+      competition: seeded!.competitionId,
+    },
+  ]);
   expect(router.canGoBack()).toBe(true);
   act(() => router.back());
   await waitFor(() => expect(screen.getPathname()).toBe("/standings"));

@@ -1,11 +1,11 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, useRouter } from "@tanstack/react-router";
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
 import { entryRefusalText } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
-import { type FormEvent, useState } from "react";
+import { type ComponentProps, type FormEvent, useEffect, useState } from "react";
 import {
   DescriptionField,
   type EntryIssues,
@@ -67,6 +67,30 @@ function RecordEntryPage() {
 
 type Options = FunctionReturnType<typeof api.entries.formOptions>;
 type Team = FunctionReturnType<typeof api.teams.get>;
+
+// The creator's own Evidence. It opens with the form, so it also sends that the form was opened.
+function ProofSection({
+  teamId,
+  images,
+  onChange,
+}: {
+  teamId: Id<"teams">;
+  images: PickedImage[];
+  onChange: ComponentProps<typeof EvidencePicker>["onChange"];
+}) {
+  const { telemetry } = useRouter().options.context;
+  useEffect(() => telemetry.capture("entry_form_opened", { team_id: teamId }), [telemetry, teamId]);
+
+  return (
+    <FormSection title={m["entry.section.proof"]()} reason={m["entry.section.proofReason"]()}>
+      <EvidencePicker
+        value={images}
+        onChange={onChange}
+        onAttached={(count) => telemetry.capture("evidence_attached", { count })}
+      />
+    </FormSection>
+  );
+}
 
 // Tier, when, description, roster and the creator's own Evidence. The checks the
 // client can make run before anything is uploaded; the rest, Caps included, are
@@ -183,9 +207,7 @@ function RecordEntryForm({
         </Field>
       </FormSection>
 
-      <FormSection title={m["entry.section.proof"]()} reason={m["entry.section.proofReason"]()}>
-        <EvidencePicker value={images} onChange={setImages} />
-      </FormSection>
+      <ProofSection teamId={team.teamId} images={images} onChange={setImages} />
 
       <FormActions
         submit={m["entry.record"]()}

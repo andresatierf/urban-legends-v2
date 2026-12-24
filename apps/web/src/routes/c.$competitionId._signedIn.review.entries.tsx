@@ -61,6 +61,7 @@ function EntryQueue() {
 
   return (
     <ReviewQueue
+      kind="entry"
       title={m["review.entriesTitle"]()}
       meta={<span>{m["competition.timesIn"]({ timezone: timeZone })}</span>}
       label={m["review.queueLabel"]()}

@@ -1,6 +1,7 @@
 import { m } from "@urban-legends/i18n";
 import type { Ref } from "react";
 import { Text, View } from "react-native";
+import { useTelemetry } from "../telemetry/TelemetryProvider";
 import { ListRow } from "./ListRow";
 
 /** How a row stands against its neighbours: sharing its rank, trailing the row above, or leading. */
@@ -29,6 +30,7 @@ export function StandingsRow({
   standing: Standing;
   ref?: Ref<View>;
 }) {
+  const telemetry = useTelemetry();
   const rankText = m["standings.rank"]({ rank });
   const points = m["standings.points"]({ count: total });
   const gap = standingText(standing);
@@ -39,6 +41,8 @@ export function StandingsRow({
   return (
     <ListRow
       href={{ pathname: "/teams/[teamId]", params: { teamId } }}
+      // The Team's screen breaks its total down.
+      onOpen={() => telemetry.capture("standings_breakdown_opened", { scope: "team" })}
       ref={ref}
       label={label}
       title={name}

@@ -4,6 +4,7 @@ import { type TestBackend, writeAdjustment } from "@urban-legends/backend/testin
 import type { CompetitionStatus } from "@urban-legends/domain";
 import { describe, expect, test } from "vitest";
 import { renderAt } from "./renderAt";
+import { sentEvents } from "./sentEvents";
 import { ledgerTotal, seedAdjustment, seedFixtures, seedTeam, seedUser, setStatus } from "./seed";
 
 type Ids = Awaited<ReturnType<typeof seedFixtures>>;
@@ -74,6 +75,23 @@ describe("the Standings page", () => {
     expect(href(alpha!)).toBe(`/c/${seeded.c2026}/teams/${seeded.alpha}`);
     expect(href(bravo!)).toBe(`/c/${seeded.c2026}/teams/${seeded.bravo}`);
     expect(href(owls!)).toBe(`/c/${seeded.c2026}/teams/${seeded.team2026}`);
+  });
+
+  test("opening a Team from the Standings is sent as its breakdown opened", async () => {
+    const { router, seeded, telemetry } = await renderAt(
+      ({ c2026 }: Seeded) => `/c/${c2026}/standings`,
+      { as: "user_plain", seed: seeding() },
+    );
+    const breakdowns = () => sentEvents(telemetry, "standings_breakdown_opened");
+
+    const [alpha] = await rows();
+    expect(breakdowns()).toEqual([]);
+    fireEvent.click(within(alpha!).getByRole("link", { name: "Alpha" }));
+
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(`/c/${seeded.c2026}/teams/${seeded.alpha}`),
+    );
+    expect(breakdowns()).toEqual([["standings_breakdown_opened", { scope: "team" }]]);
   });
 
   test("marks only the viewer's own Team", async () => {
