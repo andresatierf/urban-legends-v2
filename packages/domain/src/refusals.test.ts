@@ -1,6 +1,12 @@
 import { describe, expect, test } from "bun:test";
 import { m } from "@urban-legends/i18n";
-import { claimIssue, claimRefusalText, entryRefusalText } from "./refusals";
+import {
+  claimIssue,
+  claimRefusalText,
+  entryRefusalText,
+  REFUSAL_CODES,
+  refusalKind,
+} from "./refusals";
 
 // A Refusal as a client receives it: a `ConvexError` carries it as `data`.
 const refused = (data: object) => Object.assign(new Error("refused"), { data });
@@ -96,5 +102,20 @@ describe("claimIssue", () => {
   test("refuses more images than the allowance", () => {
     expect(claimIssue("", 11, { locale: "en" })).toBe("Add at most 10 images.");
     expect(claimIssue("", 11, { locale: "en", max: 11 })).toBeNull();
+  });
+});
+
+describe("refusalKind", () => {
+  test.each(["unauthenticated", "notProvisioned", "userDeleted", "forbidden", "notFound"] as const)(
+    "%s is an auth refusal",
+    (code) => {
+      expect(refusalKind(code)).toBe("auth");
+    },
+  );
+
+  test("every other code has a kind, and it is domain", () => {
+    const kinds = REFUSAL_CODES.map((code) => [code, refusalKind(code)] as const);
+    expect(kinds.filter(([, kind]) => kind !== "auth" && kind !== "domain")).toEqual([]);
+    expect(kinds.filter(([, kind]) => kind === "auth")).toHaveLength(5);
   });
 });
