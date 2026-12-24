@@ -6,6 +6,7 @@ import type { FunctionReturnType } from "convex/server";
 import { useNavigation, useRouter } from "expo-router";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from "react";
 import { Loading } from "../components/Loading";
+import { useTelemetry } from "../telemetry/TelemetryProvider";
 import { readRememberedCompetition, REMEMBERED_COMPETITION_KEY } from "./remembered";
 
 export type CompetitionRow = FunctionReturnType<
@@ -62,9 +63,21 @@ export function SelectedCompetitionProvider({ children }: { children: ReactNode 
 
   return (
     <SelectedCompetitionContext.Provider value={{ competition, competitions, select }}>
+      <CompetitionTelemetry competitionId={competition?._id} />
       {children}
     </SelectedCompetitionContext.Provider>
   );
+}
+
+// Tells telemetry which Competition the shell shows, and that none is once the User signs out. Rendered
+// before the screens, so its effect runs first and whatever they send already names it.
+function CompetitionTelemetry({ competitionId }: { competitionId: string | undefined }) {
+  const telemetry = useTelemetry();
+  useEffect(() => {
+    telemetry.setCompetition(competitionId);
+    return () => telemetry.setCompetition(undefined);
+  }, [telemetry, competitionId]);
+  return null;
 }
 
 export function useSelectedCompetition(): SelectedCompetitionValue {

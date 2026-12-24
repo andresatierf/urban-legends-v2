@@ -1,5 +1,6 @@
 import type { CompetitionRole, Membership, SystemRole } from "../authority";
 import type { Configuration } from "../configuration";
+import type { EvidenceContentType } from "../entries";
 import type { NotificationKind } from "../notifications";
 import type { RefusalCode, RefusalKind } from "../refusals";
 
@@ -86,21 +87,31 @@ type RouteViewed = {
   evidence_id?: string;
 };
 
+/** An image's type as it was picked; anything outside this set is `other`. */
+export type EvidenceMime = EvidenceContentType | "image/heic" | "image/heif" | "other";
+
+/** Why an upload failed: a Refusal's code, no response, the upload URL's status, or anything else. */
+export type UploadErrorKind = RefusalCode | "network" | `http_${number}` | "unexpected";
+
 /** Intent the backend never sees, and calls that failed, which a rolled-back mutation cannot send. */
 export type ClientEvents = {
   $pageview: RouteViewed;
   $screen: RouteViewed;
+  // Recording an Entry, not editing or fulfilling one.
   entry_form_opened: { team_id: string };
+  // Images added to that form in one go.
   evidence_attached: { count: number };
+  // Any Evidence upload: an Entry's, a Fulfilment's or a MissionClaim's.
   evidence_upload_failed: {
     stage: "upload_url" | "upload" | "admit";
-    error_kind: string;
-    mime: string;
+    error_kind: UploadErrorKind;
+    mime: EvidenceMime;
   };
   review_undone: { kind: "entry" | "mission_claim" };
   review_shortcut_used: { action: "approve" | "reject" };
   standings_breakdown_opened: { scope: "team" | "user" };
-  push_opened: { notification_kind: NotificationKind };
+  // The push's own Competition, which may not be the selected one yet.
+  push_opened: { notification_kind: NotificationKind; competition_id?: string };
   function_failed: FunctionFailed;
 };
 

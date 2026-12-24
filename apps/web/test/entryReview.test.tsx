@@ -5,6 +5,7 @@ import type { TestBackend } from "@urban-legends/backend/testing";
 import { toast } from "sonner";
 import { afterEach, describe, expect, test } from "vitest";
 import { renderAt } from "./renderAt";
+import { sentEvents } from "./sentEvents";
 import { wideViewport } from "./viewport";
 import { ledgerTotal, seedAdmin, seedFixtures, seedReviewer, seedTeam } from "./seed";
 
@@ -291,10 +292,13 @@ describe("the review pane, from lg up", () => {
   });
 
   test("Undo rejects the approval with a set reason, reversing its points", async () => {
-    const { t, seeded } = await renderAt(({ c2026 }: World) => `/c/${c2026}/review/entries`, {
-      as: REVIEWER,
-      seed: seedTwo,
-    });
+    const { t, seeded, telemetry } = await renderAt(
+      ({ c2026 }: World) => `/c/${c2026}/review/entries`,
+      {
+        as: REVIEWER,
+        seed: seedTwo,
+      },
+    );
 
     await (await mainSoon()).findByRole("list", { name: "Entries to review" });
     fireEvent.click(await pane().findByRole("button", { name: "Approve" }));
@@ -311,6 +315,9 @@ describe("the review pane, from lg up", () => {
       rejectionReason: "Approval undone by the reviewer.",
     });
     expect(await ledgerTotal(t, seeded.bravo)).toBe(0);
+    expect(sentEvents(telemetry, "review_undone", "review_shortcut_used")).toEqual([
+      ["review_undone", { kind: "entry" }],
+    ]);
   });
 
   test("a shortcut pressed the moment the queue appears already works", async () => {
@@ -333,10 +340,13 @@ describe("the review pane, from lg up", () => {
   });
 
   test("J and K move between Entries, A approves and R opens Reject; the hint says so", async () => {
-    const { t, seeded } = await renderAt(({ c2026 }: World) => `/c/${c2026}/review/entries`, {
-      as: REVIEWER,
-      seed: seedTwo,
-    });
+    const { t, seeded, telemetry } = await renderAt(
+      ({ c2026 }: World) => `/c/${c2026}/review/entries`,
+      {
+        as: REVIEWER,
+        seed: seedTwo,
+      },
+    );
 
     await (await mainSoon()).findByRole("list", { name: "Entries to review" });
     expect(main().getByText("next, previous")).toBeTruthy();
@@ -367,6 +377,11 @@ describe("the review pane, from lg up", () => {
     fireEvent.keyDown(h1, { key: "a" });
     expect(await main().findByText("Approved Bravo · Regular.")).toBeTruthy();
     expect((await t.run((ctx) => ctx.db.get("entries", seeded.first)))!.status).toBe("approved");
+    // Moving with J and K is not a review.
+    expect(sentEvents(telemetry, "review_undone", "review_shortcut_used")).toEqual([
+      ["review_shortcut_used", { action: "reject" }],
+      ["review_shortcut_used", { action: "approve" }],
+    ]);
   });
 });
 
