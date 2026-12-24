@@ -1,4 +1,3 @@
-import type { Telemetry } from "@urban-legends/domain";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import {
@@ -12,6 +11,7 @@ import {
 } from "react";
 import { I18nProvider } from "../i18n/I18nProvider";
 import { holdSplash } from "../splash";
+import type { MobileTelemetry } from "../telemetry/telemetry";
 import { TelemetryProvider } from "../telemetry/TelemetryProvider";
 import { ThemeProvider } from "../theme/ThemeProvider";
 import { useSessionAuth } from "./session";
@@ -40,7 +40,7 @@ export function RootLayout({
   telemetry,
 }: {
   Providers: ComponentType<{ children: ReactNode }>;
-  telemetry: Telemetry;
+  telemetry: MobileTelemetry;
 }) {
   return (
     <Providers>

@@ -56,6 +56,7 @@ function ClaimQueue() {
 
   return (
     <ReviewQueue
+      kind="mission_claim"
       title={m["review.claimsTitle"]()}
       label={m["missionClaim.reviewQueue"]()}
       empty={m["missionClaim.reviewNone"]()}

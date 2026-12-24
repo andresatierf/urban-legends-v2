@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { afterEach, describe, expect, test } from "vitest";
 import { chooseOption, expectInvalidFocus, optionNamesOf } from "./controls";
 import { renderAt } from "./renderAt";
+import { sentEvents } from "./sentEvents";
 import { wideViewport } from "./viewport";
 import { ledgerTotal, seedAdmin, seedFixtures, seedReviewer, seedTeam } from "./seed";
 
@@ -269,7 +270,7 @@ describe("the claim review pane, from lg up", () => {
   });
 
   test("A approves the shown claim at once, and Undo reverses it with a set reason", async () => {
-    const { t, seeded } = await renderAt((s: World) => `/c/${s.c2026}/review/claims`, {
+    const { t, seeded, telemetry } = await renderAt((s: World) => `/c/${s.c2026}/review/claims`, {
       as: REVIEWER,
       seed: seedTwo,
     });
@@ -296,6 +297,10 @@ describe("the claim review pane, from lg up", () => {
       rejectionReason: "Approval undone by the reviewer.",
     });
     expect(await ledgerTotal(t, seeded.bravo)).toBe(0);
+    expect(sentEvents(telemetry, "review_undone", "review_shortcut_used")).toEqual([
+      ["review_shortcut_used", { action: "approve" }],
+      ["review_undone", { kind: "mission_claim" }],
+    ]);
   });
 });
 

@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, expect, jest, test } from "@jest/globals";
 import { addBreadcrumb, type Breadcrumb } from "@sentry/react-native";
-import type { Telemetry } from "@urban-legends/domain";
 import { gunzipSync } from "node:zlib";
 // Each test loads a fresh copy; loading it here first keeps the SDKs' slow first transform out of a test.
+import type { MobileTelemetry } from "../src/telemetry/telemetry";
 import "../src/telemetry/telemetry";
 
 // The real Sentry and PostHog SDKs over a stubbed fetch: these assert on what would leave the device.
@@ -49,9 +49,9 @@ function textOf(body: unknown): string {
 }
 
 /** The app's telemetry in a build with these keys. */
-function telemetryWith(keys: Record<string, string>): Telemetry {
+function telemetryWith(keys: Record<string, string>): MobileTelemetry {
   process.env = { ...env, ...keys };
-  let telemetry: Telemetry | undefined;
+  let telemetry: MobileTelemetry | undefined;
   jest.isolateModules(() => {
     jest.doMock("expo-application", () => ({
       nativeBuildVersion: "42",
@@ -193,4 +193,44 @@ test("a screen view goes to PostHog EU under the Clerk id, with the build and no
       release: "local",
     },
   });
+});
+
+test("inside a Competition every event and error names it, and none once it is left", async () => {
+  const telemetry = telemetryWith({
+    EXPO_PUBLIC_POSTHOG_KEY: POSTHOG_KEY,
+    EXPO_PUBLIC_SENTRY_DSN: SENTRY_DSN,
+  });
+  telemetry.identify("user_lia");
+  telemetry.setCompetition("c1");
+
+  telemetry.capture("$screen", { route: "/entries" });
+  telemetry.capture("evidence_attached", { count: 2 });
+  // A push's own Competition wins over the selected one.
+  telemetry.capture("push_opened", { notification_kind: "entryApproved", competition_id: "c2" });
+  telemetry.captureException(new Error("inside"));
+  telemetry.setCompetition(undefined);
+  telemetry.capture("evidence_attached", { count: 1 });
+  telemetry.captureException(new Error("outside"));
+
+  await aMinute();
+  const events = postHogEvents().filter(({ event }) => event !== "$identify");
+  const competitionsOf = (name: string) =>
+    events.filter(({ event }) => event === name).map(({ properties }) => properties.competition_id);
+  expect(competitionsOf("$screen")).toEqual(["c1"]);
+  expect(competitionsOf("evidence_attached")).toEqual(["c1", undefined]);
+  expect(competitionsOf("push_opened")).toEqual(["c2"]);
+  expect(events.find(({ event }) => event === "evidence_attached")!.properties).toMatchObject({
+    count: 2,
+    platform: "ios",
+    environment: "dev",
+    release: "local",
+  });
+  const tagged = sentryEvents().map((event) => [
+    event.exception.values[0].value,
+    event.tags.competition_id,
+  ]);
+  expect(tagged).toEqual([
+    ["inside", "c1"],
+    ["outside", undefined],
+  ]);
 });

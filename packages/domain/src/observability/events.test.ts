@@ -40,7 +40,7 @@ const EXAMPLES: { [Name in keyof EventCatalogue]: EventCatalogue[Name] } = {
   $screen: { route: "/entries/[entryId]", entry_id: "e1" },
   entry_form_opened: { team_id: "t1" },
   evidence_attached: { count: 1 },
-  evidence_upload_failed: { stage: "upload_url", error_kind: "TypeError", mime: "image/png" },
+  evidence_upload_failed: { stage: "upload_url", error_kind: "network", mime: "image/png" },
   review_undone: { kind: "mission_claim" },
   review_shortcut_used: { action: "approve" },
   standings_breakdown_opened: { scope: "team" },

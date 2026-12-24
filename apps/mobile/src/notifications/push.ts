@@ -1,10 +1,12 @@
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
+import { isNotificationKind } from "@urban-legends/domain";
 import { useMutation } from "convex/react";
 import Constants from "expo-constants";
 import * as Notifications from "expo-notifications";
 import { useEffect, useEffectEvent, useRef } from "react";
 import { Platform } from "react-native";
+import { useTelemetry } from "../telemetry/TelemetryProvider";
 import { notificationHref } from "./href";
 import { useNotificationNavigation } from "./useNotificationNavigation";
 
@@ -69,11 +71,20 @@ function easProjectId(): string | undefined {
  * the default action counts, and each notification is handled once.
  */
 export function usePushBridge(): void {
+  const telemetry = useTelemetry();
   const navigate = useNotificationNavigation();
   const markRead = useMutation(api.notifications.markRead);
   // An effect event reads the latest of each, so the effect below subscribes
   // once: `navigate` changes with the selected Competition.
   const open = useEffectEvent(async (data: Record<string, unknown>) => {
+    const { kind, competitionId } = data;
+    // Never a kind this build does not know: it would be sent as is.
+    if (isNotificationKind(kind)) {
+      telemetry.capture("push_opened", {
+        notification_kind: kind,
+        ...(typeof competitionId === "string" && { competition_id: competitionId }),
+      });
+    }
     // A refused markRead still navigates: a tap always lands.
     if (typeof data.notificationId === "string") {
       await markRead({ notificationId: data.notificationId as Id<"notifications"> }).catch(
