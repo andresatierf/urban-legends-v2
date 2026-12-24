@@ -257,7 +257,7 @@ function softDelete(t: TestBackend, teamId: Id<"teams">, deletedBy: Id<"users">)
   return t.run(async (ctx) =>
     softDeleteTeam(
       // `run` gives no `event`, which only the builders add.
-      { ...ctx, event: { set: () => {}, queue: () => {} } },
+      { ...ctx, event: { set: () => {}, add: () => {}, queue: () => {} } },
       (await ctx.db.get("teams", teamId))!,
       deletedBy,
       2000,

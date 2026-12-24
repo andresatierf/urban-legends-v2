@@ -2267,7 +2267,7 @@ describe("wide events", () => {
     const storageIds = await upload(t, "user_ana");
     printedEvents();
 
-    await record(t, "user_ana", competitionId, { storageIds });
+    const entryId = await record(t, "user_ana", competitionId, { storageIds });
 
     expect(printedEvents()).toEqual([
       {
@@ -2286,6 +2286,12 @@ describe("wide events", () => {
         membership: "captain",
         competition_id: competitionId,
         team_id: teamId,
+        entry_id: entryId,
+        tier: "regular",
+        roster_size: 1,
+        evidence_count: 1,
+        from: "incomplete",
+        to: "pending",
       },
     ]);
   });
