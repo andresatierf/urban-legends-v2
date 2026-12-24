@@ -11,7 +11,7 @@ import type { RefusalCode, RefusalKind } from "../refusals";
 /** Which deployment a signal comes from. */
 export type Environment = "dev" | "prod";
 
-type ClientPlatform = "web" | "ios" | "android";
+export type ClientPlatform = "web" | "ios" | "android";
 
 /** What every product event and `function_failed` carry besides their own properties. */
 export type EventContext = {

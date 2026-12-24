@@ -4,19 +4,24 @@ import type { ClientEvents, Telemetry } from "@urban-legends/domain";
 export function recordingTelemetry() {
   const sent = {
     events: [] as { user: string | undefined; name: keyof ClientEvents; properties: object }[],
-    errors: [] as { user: string | undefined; error: unknown }[],
+    errors: [] as {
+      user: string | undefined;
+      error: unknown;
+      context: Parameters<Telemetry["captureException"]>[1];
+    }[],
   };
   let user: string | undefined;
+  let session: string | undefined = "session_web";
 
   const port: Telemetry = {
     capture(name, properties) {
       sent.events.push({ user, name, properties });
     },
-    captureException(error) {
-      sent.errors.push({ user, error });
+    captureException(error, context) {
+      sent.errors.push({ user, error, context });
       return `event_${sent.errors.length}`;
     },
-    sessionId: () => "session_web",
+    sessionId: () => session,
     identify(clerkUserId) {
       user = clerkUserId;
     },
@@ -24,5 +29,13 @@ export function recordingTelemetry() {
       user = undefined;
     },
   };
-  return { ...sent, port, user: () => user };
+  return {
+    ...sent,
+    port,
+    user: () => user,
+    /** PostHog moves to a new session, or with `undefined` has none. */
+    setSession(next: string | undefined) {
+      session = next;
+    },
+  };
 }
