@@ -73,6 +73,14 @@ Web, mobile and the backend each expose their build's `release` and `environment
 
 `environment` is `prod` when the build points at the deployment named by `PRODUCTION_DEPLOYMENT` in `packages/domain/src/release.ts`, and `dev` otherwise. The constant is `null` until the production deployment exists, so **set it to that deployment's name before the first production deploy**: the deploy command refuses a production deploy key for any other name. Builds must use the deployment's `*.convex.cloud` URL, since a custom domain doesn't contain the name.
 
+## Web telemetry
+
+The web app reports errors to Sentry EU and page views to PostHog EU, each only when its key is set: `VITE_SENTRY_DSN` and `VITE_POSTHOG_KEY` in `apps/web/.env.example`. Leave both empty locally. Vite bakes them in, so a deployed build needs them set when it runs `bun run build`.
+
+App code reaches both through the `Telemetry` port (`packages/domain/src/telemetry.ts`), in the router's context: `useRouter().options.context.telemetry`. The real one is `apps/web/src/lib/telemetry.ts`; screen tests get a recording one back from `renderAt`.
+
+The person is only ever their Clerk user id. Two project settings finish the job and can't be set from code: turn on "Prevent Storing of IP Addresses" in Sentry and "Discard client IP data" in PostHog.
+
 ## Mobile telemetry
 
 The mobile app reports errors to Sentry EU and screen views to PostHog EU (`apps/mobile/src/telemetry`). Each starts only when its key in `apps/mobile/.env.example` is set. App code reaches both through `useTelemetry()`; screen tests get a recording one back from `renderAt`.
@@ -95,6 +103,8 @@ bun run e2e                # Playwright against a local backend (see E2E)
 ```
 
 Generated Convex types (`packages/backend/convex/_generated/`) are committed; `bun run codegen` refreshes them.
+
+Convex functions are made with the builders in `packages/backend/convex/functions.ts`, not the generated ones (modules other than Entries are still moving over). Every mutation and action then prints one wide event as a JSON console line, whatever its outcome; queries print nothing. `requireUser`, `require` and `callerGrants` fill in the caller and scope, and a handler adds its own fields with `ctx.event.set({...})`. Send ids, enums, numbers and instants only, never a name, an email or anything a User typed.
 
 The convex-test module map for Jest (`packages/backend/testing/modules.jest.ts`) is committed too. `bun run codegen` regenerates it after `convex codegen`. If you add or remove a Convex file, rerun that, or run `bun run codegen:jest-modules` in `packages/backend` when there is no deployment access. Otherwise `testing/modules.test.ts` fails because the map no longer matches the Vite glob.
 

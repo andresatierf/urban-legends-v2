@@ -111,15 +111,15 @@ type FunctionFailed = {
   sentry_event_id?: string;
 } & (Refused | { outcome: "error"; error_type: string });
 
-type CallResult =
+export type CallResult =
   | { outcome: "success" }
   | Refused
   | { outcome: "error"; error_type: string; error_message: string };
 
 export type CallOutcome = CallResult["outcome"];
 
-// One backend call's wide event, before its business fields.
-type FunctionCalled = {
+/** What one backend call's wide event records, before its business fields and the sampling decision. */
+export type CallRecord = {
   // ── call ──
   function: string;
   function_type: FunctionType;
@@ -146,15 +146,18 @@ type FunctionCalled = {
   session_id?: string;
   platform?: ClientPlatform;
   client_release?: string;
-  // ── sampling ──
-  sample_rate: number;
 } & CallResult;
+
+type FunctionCalled = CallRecord & { sample_rate: number };
 
 /**
  * The fields a handler adds to its call's wide event: ids touched, `from`/`to`, rule results and Ledger
  * writes. Flat, snake_case and free-form, reusing the product events' property names.
  */
-type BusinessFields = Record<string, string | number | boolean | readonly string[] | undefined>;
+export type BusinessFields = Record<
+  string,
+  string | number | boolean | readonly string[] | undefined
+>;
 
 /** Every event by name: product events, `function_failed` and the wide event, `function_called`. */
 export type EventCatalogue = BackendEvents &

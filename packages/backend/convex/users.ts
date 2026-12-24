@@ -11,6 +11,7 @@ import {
   type QueryCtx,
 } from "./_generated/server";
 import { loadGrants } from "./authority";
+import type { MaybeEvent } from "./functions";
 import { deleteNotificationData } from "./notifications";
 import { refuse } from "./refusals";
 import { leaveEntriesOnDeletion } from "./entries";
@@ -130,10 +131,11 @@ export async function getSession(ctx: QueryCtx): Promise<Session> {
     : { kind: "deleted", user: { ...user, deletedAt } };
 }
 
-// Resolves the caller's live row or refuses. Never inserts: provisioning is
-// `ensureCurrent`'s job.
-export async function requireUser(ctx: QueryCtx): Promise<Doc<"users">> {
+// Resolves the caller's live row or refuses, and names them on the call's wide
+// event. Never inserts: provisioning is `ensureCurrent`'s job.
+export async function requireUser(ctx: QueryCtx & MaybeEvent): Promise<Doc<"users">> {
   const session = await getSession(ctx);
+  if ("user" in session) ctx.event?.set({ user_id: session.user.clerkUserId });
   switch (session.kind) {
     case "signedOut":
       return refuse("unauthenticated");
