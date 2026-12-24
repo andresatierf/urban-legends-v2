@@ -132,21 +132,50 @@ function failure(error: unknown): CallResult & BusinessFields {
   };
 }
 
+// What an HTTP action's response says of it. A 5xx is a failure even when returned; a 4xx blames the request.
+function answer(response: unknown): CallResult & BusinessFields {
+  const { status } = response as Response;
+  return status >= 500
+    ? { outcome: "error", error_type: "HttpError", error_message: `HTTP ${status}` }
+    : { outcome: "success" };
+}
+
+// Nothing turns a Refusal an HTTP action lets out into an answer: Convex responds with a 500.
+function httpFailure(error: unknown): CallResult & BusinessFields {
+  const code = refusalCode(error);
+  return code === undefined
+    ? failure(error)
+    : { outcome: "error", error_type: "Refusal", error_message: code };
+}
+
 // ── The builders ─────────────────────────────────────────────────────────────
 
 type AnyCtx = MutationCtx | GenericActionCtx<never>;
 type AnyHandler = (ctx: AnyCtx & { event: CallEvent }, args: object) => unknown;
 
-function observed(functionType: FunctionType, handler: AnyHandler, called = calledFunction) {
+// How a kind of call is named and its result read.
+const functionCall = {
+  called: calledFunction,
+  returned: (_value: unknown): CallResult & BusinessFields => ({ outcome: "success" }),
+  threw: failure,
+};
+const httpCall: typeof functionCall = { called: calledRoute, returned: answer, threw: httpFailure };
+
+function observed(functionType: FunctionType, handler: AnyHandler, kind = functionCall) {
   return async (ctx: AnyCtx, args: object) => {
     const startedAt = Date.now();
-    const call = await describeCall(ctx, called(ctx, args), functionType, startedAt);
+    const call = await describeCall(ctx, kind.called(ctx, args), functionType, startedAt);
     const fields: BusinessFields = {};
     let result: CallResult & BusinessFields = { outcome: "success" };
     try {
-      return await handler({ ...ctx, event: { set: (more) => Object.assign(fields, more) } }, args);
+      const value = await handler(
+        { ...ctx, event: { set: (more) => Object.assign(fields, more) } },
+        args,
+      );
+      result = kind.returned(value);
+      return value;
     } catch (error) {
-      result = failure(error);
+      result = kind.threw(error);
       throw error;
     } finally {
       const event: CallRecord & BusinessFields = {
@@ -204,7 +233,7 @@ export function httpAction(handler: HttpHandler) {
     return response;
   };
   return rawHttpAction(
-    observed("action", answered as unknown as AnyHandler, calledRoute) as unknown as Parameters<
+    observed("action", answered as unknown as AnyHandler, httpCall) as unknown as Parameters<
       typeof rawHttpAction
     >[0],
   );

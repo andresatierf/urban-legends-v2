@@ -1,9 +1,10 @@
-import { makeFunctionReference } from "convex/server";
+import { httpRouter, makeFunctionReference } from "convex/server";
 import { v } from "convex/values";
 import { afterEach, beforeEach, expect, type MockInstance, test, vi } from "vitest";
 
 import { testConvex } from "../testing/client";
-import { internalAction, mutation } from "./functions";
+import { httpAction, internalAction, internalMutation, mutation } from "./functions";
+import { refuse } from "./refusals";
 
 declare global {
   interface ImportMeta {
@@ -15,6 +16,10 @@ declare global {
 // are asserted where those functions are tested (entries.test.ts).
 const probe = {
   echo: mutation({ args: { name: v.string() }, handler: async (_ctx, args) => args }),
+  internalEcho: internalMutation({
+    args: { name: v.string() },
+    handler: async (_ctx, args) => args,
+  }),
   annotate: mutation({
     args: {},
     handler: async (ctx) => {
@@ -31,7 +36,21 @@ const probe = {
   }),
 };
 
-const modules = { ...import.meta.glob("./**/*.*s"), "./probe.ts": async () => probe };
+const http = httpRouter();
+const route = (path: string, handler: () => Response) =>
+  http.route({ path, method: "GET", handler: httpAction(async () => handler()) });
+route("/unavailable", () => new Response(null, { status: 503 }));
+route("/rejected", () => new Response(null, { status: 400 }));
+route("/throws", () => {
+  throw new Error("boom");
+});
+route("/refuses", () => refuse("notFound"));
+
+const modules = {
+  ...import.meta.glob("./**/*.*s"),
+  "./probe.ts": async () => probe,
+  "./http.ts": async () => ({ default: http }),
+};
 
 let log: MockInstance<typeof console.log>;
 
@@ -93,5 +112,46 @@ test("a scheduled call names its job", async () => {
 
   expect(printed()).toEqual([
     expect.objectContaining({ trigger: "scheduler", scheduled_job_id: jobId }),
+  ]);
+});
+
+test("a client cannot claim a trigger", async () => {
+  await expect(
+    testConvex(modules).mutation(makeFunctionReference<"mutation">("probe:echo"), {
+      name: "Night Owls",
+      _trigger: "cron",
+    }),
+  ).rejects.toThrow("_trigger");
+});
+
+test("an internal function's handler never sees the trigger it was given", async () => {
+  const args = await testConvex(modules).mutation(
+    makeFunctionReference<"mutation">("probe:internalEcho"),
+    { name: "Night Owls", _trigger: "cron" },
+  );
+
+  expect(args).toEqual({ name: "Night Owls" });
+  expect(printed()).toEqual([expect.objectContaining({ trigger: "cron" })]);
+});
+
+test("an HTTP action that answers a 5xx is an error, and one that answers a 4xx is not", async () => {
+  const t = testConvex(modules);
+  await t.fetch("/unavailable");
+  await t.fetch("/rejected");
+
+  expect(printed()).toEqual([
+    expect.objectContaining({ outcome: "error", error_type: "HttpError", http_status: 503 }),
+    expect.objectContaining({ outcome: "success", http_status: 400 }),
+  ]);
+});
+
+test("an HTTP action that throws is an error, even when it throws a Refusal", async () => {
+  const t = testConvex(modules);
+  await expect(t.fetch("/throws")).rejects.toThrow("boom");
+  await expect(t.fetch("/refuses")).rejects.toThrow();
+
+  expect(printed()).toEqual([
+    expect.objectContaining({ function: "GET /throws", outcome: "error", error_message: "boom" }),
+    expect.objectContaining({ outcome: "error", error_type: "Refusal", error_message: "notFound" }),
   ]);
 });
