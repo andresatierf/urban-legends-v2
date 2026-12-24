@@ -313,6 +313,25 @@ describe("the review pane, from lg up", () => {
     expect(await ledgerTotal(t, seeded.bravo)).toBe(0);
   });
 
+  test("a shortcut pressed the moment the queue appears already works", async () => {
+    let pressed = false;
+    // Runs as the list lands in the document, before React's passive effects.
+    const appeared = new MutationObserver(() => {
+      if (pressed || screen.queryByRole("list", { name: "Entries to review" }) === null) return;
+      pressed = true;
+      fireEvent.keyDown(main().getByRole("heading", { level: 1 }), { key: "j" });
+    });
+    appeared.observe(document, { childList: true, subtree: true });
+    await renderAt(({ c2026 }: World) => `/c/${c2026}/review/entries`, {
+      as: REVIEWER,
+      seed: seedTwo,
+    });
+
+    await waitFor(() => expect(pressed).toBe(true));
+    appeared.disconnect();
+    expect(await main().findByRole("heading", { level: 2, name: "Urban Sports" })).toBeTruthy();
+  });
+
   test("J and K move between Entries, A approves and R opens Reject; the hint says so", async () => {
     const { t, seeded } = await renderAt(({ c2026 }: World) => `/c/${c2026}/review/entries`, {
       as: REVIEWER,
@@ -334,6 +353,8 @@ describe("the review pane, from lg up", () => {
     // Not with a modifier: Ctrl+R stays the browser's.
     fireEvent.keyDown(h1, { key: "r", ctrlKey: true });
     expect(screen.queryByRole("dialog")).toBeNull();
+    // The item K moved to loads afresh, its actions with it.
+    await pane().findByRole("button", { name: "Reject" });
     fireEvent.keyDown(h1, { key: "r" });
     const dialog = await screen.findByRole("dialog", { name: "Reject this entry" });
     // Typing in the reason is never a shortcut.
