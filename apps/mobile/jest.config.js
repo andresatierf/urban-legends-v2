@@ -36,6 +36,6 @@ module.exports = {
   // Native, Expo, React Navigation, Clerk, Uniwind and Convex sources would otherwise
   // skip Babel.
   transformIgnorePatterns: [
-    "node_modules/(?!(\\.bun/[^/]+/node_modules/)?((jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|expo-router|react-navigation|@react-navigation/.*|standard-navigation|@clerk/.*|uniwind|convex|convex-test|@convex-dev/.*))",
+    "node_modules/(?!(\\.bun/[^/]+/node_modules/)?((jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|expo-router|react-navigation|@react-navigation/.*|standard-navigation|@clerk/.*|uniwind|convex|convex-test|@sentry/react-native|@convex-dev/.*))",
   ],
 };

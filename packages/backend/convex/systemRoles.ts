@@ -1,8 +1,9 @@
 import { v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
-import { type DatabaseReader, internalMutation, mutation, query } from "./_generated/server";
+import type { DatabaseReader } from "./_generated/server";
 import { require } from "./authority";
+import { internalMutation, mutation, query } from "./functions";
 import { notify } from "./notifications";
 import { refuse } from "./refusals";
 import { findByClerkUserId, matchesUserQuery, userEntry } from "./users";

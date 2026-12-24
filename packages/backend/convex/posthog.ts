@@ -8,7 +8,7 @@ import type { Scheduler } from "convex/server";
 import { v } from "convex/values";
 
 import { components, internal } from "./_generated/api";
-// The raw builder, on purpose: made with functions.ts's, `send` would emit a wide event, and so another send.
+// oxlint-disable-next-line no-restricted-imports -- made with functions.ts's builder, `send` would emit a wide event, and so another send
 import { internalAction } from "./_generated/server";
 
 // How events leave Convex: a call schedules one `send` with everything it has to say, which hands each

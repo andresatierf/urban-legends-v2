@@ -1,10 +1,11 @@
-import { makeFunctionReference } from "convex/server";
+import { type FunctionReference, httpRouter, makeFunctionReference } from "convex/server";
 import { v } from "convex/values";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { type TestBackend, testConvex } from "../testing/client";
 import { connectPosthog, sentEvents } from "../testing/posthog";
-import { action, mutation } from "./functions";
+import { internal } from "./_generated/api";
+import { action, httpAction, internalMutation, mutation } from "./functions";
 import { refuse } from "./refusals";
 import { requireUser } from "./users";
 
@@ -33,6 +34,11 @@ const probe = {
       vi.advanceTimersByTime(2001);
     },
   }),
+  tick: internalMutation({ args: {}, handler: () => {} }),
+  later: mutation({
+    args: {},
+    handler: (ctx) => ctx.scheduler.runAfter(0, tick, {}),
+  }),
   signedIn: mutation({
     args: {},
     handler: async (ctx) => {
@@ -54,6 +60,11 @@ const probe = {
     handler: (ctx) => ctx.event.queue("join_request_expired", { kind: "invite", open_ms: 5 }),
   }),
 };
+const tick = makeFunctionReference<"mutation">("probe:tick") as unknown as FunctionReference<
+  "mutation",
+  "internal"
+>;
+const later = makeFunctionReference<"mutation">("probe:later");
 const write = makeFunctionReference<"mutation">("probe:write");
 const run = makeFunctionReference<"action">("probe:run");
 const slow = makeFunctionReference<"action">("probe:slow");
@@ -61,7 +72,21 @@ const signedIn = makeFunctionReference<"mutation">("probe:signedIn");
 const withdraw = makeFunctionReference<"mutation">("probe:withdraw");
 const expire = makeFunctionReference<"mutation">("probe:expire");
 
-const modules = { ...import.meta.glob("./**/*.*s"), "./probe.ts": async () => probe };
+const http = httpRouter();
+http.route({
+  path: "/hook",
+  method: "POST",
+  handler: httpAction(async (ctx) => {
+    await ctx.runMutation(tick, { _trigger: "http" });
+    return new Response(null, { status: 503 });
+  }),
+});
+
+const modules = {
+  ...import.meta.glob("./**/*.*s"),
+  "./probe.ts": async () => probe,
+  "./http.ts": async () => ({ default: http }),
+};
 
 const fetchStub = vi.fn<(url: string, init: RequestInit) => Promise<Response>>();
 
@@ -196,6 +221,55 @@ test.each([
       properties: expect.objectContaining({ function: "probe:run", duration_ms: 0, ...outcome }),
     }),
   ]);
+});
+
+describe("trigger", () => {
+  test("a cron's call is sent as one", async () => {
+    const t = connected();
+
+    // As crons.ts registers it.
+    await t.mutation(internal.evidence.sweepPendingUploads, { _trigger: "cron" });
+
+    expect((await sent(t)).map(({ properties }) => properties)).toEqual([
+      expect.objectContaining({ function: "evidence:sweepPendingUploads", trigger: "cron" }),
+    ]);
+  });
+
+  test("a scheduled call is sent with its job, apart from the call that scheduled it", async () => {
+    const t = connected();
+
+    const jobId = await t.mutation(later, {});
+
+    const events = await sent(t);
+    expect(events.map(({ properties }) => properties)).toEqual([
+      expect.objectContaining({ function: "probe:later", trigger: "client" }),
+      expect.objectContaining({
+        function: "probe:tick",
+        trigger: "scheduler",
+        scheduled_job_id: jobId,
+      }),
+    ]);
+  });
+
+  test("an HTTP action and the mutation it runs are both sent, a 5xx as an error", async () => {
+    const t = connected();
+
+    expect((await t.fetch("/hook", { method: "POST" })).status).toBe(503);
+
+    const events = (await sent(t)).map(({ properties }) => properties);
+    expect(events).toHaveLength(2);
+    expect(events).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          function: "POST /hook",
+          trigger: "http",
+          outcome: "error",
+          http_status: 503,
+        }),
+        expect.objectContaining({ function: "probe:tick", trigger: "http", outcome: "success" }),
+      ]),
+    );
+  });
 });
 
 describe("identity", () => {

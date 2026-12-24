@@ -18,6 +18,7 @@ import { refusalMessage } from "../../session/refusal";
 import { useMarkAccountDeleted } from "../../session/RootLayout";
 import { useSession, useSessionAuth } from "../../session/session";
 import { useHeaderOptions } from "../../shell/headerOptions";
+import { useTelemetry } from "../../telemetry/TelemetryProvider";
 
 // Every screen under here needs a live User. The root guard has already checked
 // Clerk; this gate waits for Convex and handles the User row.
@@ -38,7 +39,11 @@ export default function SignedInGate() {
 }
 
 // A render error anywhere under (app): expo-router shows this in place of the layout.
+// Every one is reported; Sentry's filter drops the refusals the app expects.
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  const telemetry = useTelemetry();
+  useEffect(() => void telemetry.captureException(error), [telemetry, error]);
+
   return (
     <ScrollView className="bg-background" contentContainerClassName="grow justify-center gap-4 p-6">
       <InlineAlert message={refusalMessage(error)} />
@@ -57,7 +62,7 @@ function Provisioning() {
   useEffect(() => {
     if (called.current) return;
     called.current = true;
-    ensureCurrent().catch((error: unknown) => setError(error));
+    ensureCurrent({}).catch((error: unknown) => setError(error));
   }, [ensureCurrent]);
 
   return (

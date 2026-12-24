@@ -2,10 +2,11 @@ import { can, displayName, TEAM_NAME_MAX } from "@urban-legends/domain";
 import { v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
-import { type DatabaseReader, mutation, type MutationCtx, query } from "./_generated/server";
-import { loadGrants, require } from "./authority";
+import type { DatabaseReader, MutationCtx, QueryCtx } from "./_generated/server";
+import { callerGrants, require } from "./authority";
 import { grantsFor, viewerId } from "./competitions";
 import { deleteTeamEntries, departTeamEntries } from "./entries";
+import { mutation, query } from "./functions";
 import { withdrawTeamClaims } from "./missionClaims";
 import { notify } from "./notifications";
 import { refuse } from "./refusals";
@@ -134,7 +135,7 @@ export const create = mutation({
     const user = await requireUser(ctx);
     const competition = await ctx.db.get("competitions", competitionId);
     if (competition === null) return refuse("notFound");
-    await requireJoinable(ctx.db, user._id, competition);
+    await requireJoinable(ctx, user._id, competition);
     const name = await validatedTeamName(ctx.db, competitionId, rawName);
 
     const now = Date.now();
@@ -302,14 +303,14 @@ export async function softDeleteTeam(
   await withdrawTeamClaims(ctx, team._id);
 }
 
-// A User starts on a Team only while its Competition takes registrations and
+// The caller starts on a Team only while its Competition takes registrations and
 // they are on no Team in it. A draft they may not see is absent.
 export async function requireJoinable(
-  db: DatabaseReader,
+  ctx: QueryCtx,
   userId: Id<"users">,
   competition: Doc<"competitions">,
 ) {
-  const grants = await loadGrants(db, userId, competition._id);
+  const grants = await callerGrants(ctx, userId, competition._id);
   if (competition.status === "draft" && !can(grants, "viewDraft")) return refuse("notFound");
   if (competition.status !== "registration") refuse("registrationClosed");
   if (grants.teamMember !== undefined) refuse("alreadyOnTeam");
