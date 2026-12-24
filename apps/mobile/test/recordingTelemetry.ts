@@ -20,6 +20,7 @@ export function recordingTelemetry() {
     error: unknown;
     context: Parameters<MobileTelemetry["captureException"]>[1];
     user: string | null;
+    competition: string | undefined;
   }[] = [];
   // The Competition each of `captured` was sent in, by index.
   const competitions: (string | undefined)[] = [];
@@ -33,10 +34,13 @@ export function recordingTelemetry() {
       competitions.push(competition);
     },
     captureException: (error, context) =>
-      `sentry-event-${exceptions.push({ error, context, user })}`,
+      `sentry-event-${exceptions.push({ error, context, user, competition })}`,
     sessionId: () => session,
     identify: (clerkUserId) => void (user = clerkUserId),
-    reset: () => void (user = null),
+    reset() {
+      user = null;
+      competition = undefined;
+    },
     setCompetition: (competitionId) => void (competition = competitionId),
   };
 

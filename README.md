@@ -79,17 +79,19 @@ The web app reports errors to Sentry EU, and page views and product events to Po
 
 App code reaches both through the `Telemetry` port (`packages/domain/src/telemetry.ts`), in the router's context: `useRouter().options.context.telemetry`. The real one is `apps/web/src/lib/telemetry.ts`; screen tests get a recording one back from `renderAt`.
 
-Convex mutations and actions go through `useMutation` and `useAction` from `~/lib/calls`, not `convex/react`: they send the PostHog session with each call and report a failed one before rethrowing it. oxlint refuses the Convex ones, and `useConvex`, whose client skips both (`.oxlintrc.json`). The part both apps share is `observedCall` (`packages/domain/src/observability/observedCall.ts`).
+Convex mutations and actions go through `useMutation` and `useAction` from `~/lib/calls`, not `convex/react`: they send the PostHog session with each call and report a failed one before rethrowing it. The file POST of an Evidence upload is no Convex call, so `uploadEvidence` (`packages/domain/src/uploads.ts`) reports that one. oxlint refuses the Convex ones, and `useConvex`, whose client skips both (`.oxlintrc.json`). The part both apps share is `observedCall` (`packages/domain/src/observability/observedCall.ts`).
 
 The person is only ever their Clerk user id. Two project settings finish the job and can't be set from code: turn on "Prevent Storing of IP Addresses" in Sentry and "Discard client IP data" in PostHog.
 
 ## Mobile telemetry
 
-The mobile app reports errors to Sentry EU, and screen views and product events to PostHog EU (`apps/mobile/src/telemetry`). Each starts only when its key in `apps/mobile/.env.example` is set. App code reaches both through `useTelemetry()`; screen tests get a recording one back from `renderAt`. `SelectedCompetitionProvider` tells it the selected Competition, which every event and error then names.
+The mobile app reports errors to Sentry EU, and screen views and product events to PostHog EU (`apps/mobile/src/telemetry`). Each starts only when its key in `apps/mobile/.env.example` is set. App code reaches both through `useTelemetry()`; screen tests get a recording one back from `renderAt`. `SelectedCompetitionProvider` tells it the selected Competition, which every event and error then names until sign-out.
 
 Convex mutations and actions go through `useMutation` and `useAction` from `apps/mobile/src/lib/calls.ts`, which do what the web ones above do, under the same oxlint rule.
 
 Native crash capture needs a **development or release build**: Expo Go doesn't contain Sentry's native SDK, so it reports JavaScript errors only. After changing `app.json`'s plugins, rebuild the dev build.
+
+A native crash skips the JavaScript filters (`beforeSend`), so what must stay out of it is kept out at the source: `enableNetworkBreadcrumbs: false` stops iOS from recording requests, whose queries can hold an upload URL's token, and `beforeBreadcrumb` cleans the JavaScript breadcrumbs both platforms receive. Its `competition_id` and `posthog_session_id` tags come from the native scope; the session is the one at the app's last event or call. None of this has been checked on a device yet.
 
 ## Source maps and hosting
 
@@ -126,7 +128,11 @@ bun run e2e                # Playwright against a local backend (see E2E)
 
 Generated Convex types (`packages/backend/convex/_generated/`) are committed; `bun run codegen` refreshes them.
 
-Convex functions are made with the builders in `packages/backend/convex/functions.ts`, not the generated ones; lint refuses an import of a generated builder anywhere else. Every mutation, action and HTTP action then prints one wide event as a JSON console line, whatever its outcome; queries print nothing. With `POSTHOG_PROJECT_TOKEN` set on the deployment, the event also goes to PostHog EU, sampled by `POSTHOG_SUCCESS_SAMPLE_RATE` (both in `packages/backend/.env.example`); a mutation that is refused or fails sends nothing, because its rollback cancels the send. A cron passes `{ _trigger: "cron" }` in its arguments, and an HTTP action passes `_trigger: "http"` to each function it runs, because Convex does not tell either apart from a client call. `requireUser`, `require` and `callerGrants` fill in the caller and scope, and a handler adds its own fields with `ctx.event.set({...})`. `ctx.event.queue("entry_created", {...})` adds a product event from the catalogue in `packages/domain/src/observability/events.ts`, sent unsampled along with the wide event. Send ids, enums, numbers and instants only, never a name, an email or anything a User typed.
+Convex functions are made with the builders in `packages/backend/convex/functions.ts`, not the generated ones; lint refuses an import of a generated builder anywhere else. Every mutation, action and HTTP action then prints one wide event as a JSON console line, whatever its outcome; queries print nothing. With `POSTHOG_PROJECT_TOKEN` set on the deployment, the event also goes to PostHog EU, sampled by `POSTHOG_SUCCESS_SAMPLE_RATE` (both in `packages/backend/.env.example`); a mutation that is refused or fails sends nothing, because its rollback cancels the send. A cron passes `{ _trigger: "cron" }` in its arguments, and an HTTP action passes `_trigger: "http"` to each function it runs, because Convex does not tell either apart from a client call. `requireUser`, `require` and `callerGrants` fill in the caller and scope, and a handler adds its own fields with `ctx.event.set({...})`. `ctx.event.queue("entry_created", {...})` adds a product event from the catalogue in `packages/domain/src/observability/events.ts`, sent unsampled along with the wide event. Its `release` is always the backend's, while its `platform` is the client's that made the call, or `backend` when none did.
+
+A scheduled run has a `request_id` of its own. To trace it, find the call whose `scheduled_job_ids` contains the run's `scheduled_job_id`: that call's `request_id` leads on to the client. The console line always has it; the PostHog event may have been sampled out.
+
+Send ids, enums, numbers and instants only, never a name, an email or anything a User typed.
 
 The convex-test module map for Jest (`packages/backend/testing/modules.jest.ts`) is committed too. `bun run codegen` regenerates it after `convex codegen`. If you add or remove a Convex file, rerun that, or run `bun run codegen:jest-modules` in `packages/backend` when there is no deployment access. Otherwise `testing/modules.test.ts` fails because the map no longer matches the Vite glob.
 

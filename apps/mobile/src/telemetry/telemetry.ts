@@ -1,20 +1,25 @@
 import * as Sentry from "@sentry/react-native";
 import {
+  attempt,
   type EventContext,
   filterSentryEvent,
   refusalCode,
+  sentToPostHog,
   type Telemetry,
+  unthrowing,
 } from "@urban-legends/domain";
 import { PostHog, type PostHogOptions } from "posthog-react-native";
-import { Platform } from "react-native";
-import { mobileBuildInfo } from "../buildInfo";
+import { mobileBuildInfo, mobilePlatform } from "../buildInfo";
 
 const { release, environment, buildNumber, appVersion } = mobileBuildInfo;
-const platform = Platform.OS as EventContext["platform"];
+const platform = mobilePlatform();
 
 /** The apps' shared port, plus the Competition: web reads it from the URL, mobile has to be told. */
 export type MobileTelemetry = Telemetry & {
-  /** The selected Competition, which every event and error from here on names; undefined for none. */
+  /**
+   * The selected Competition, which every event and error from here on names; undefined for none, as it is
+   * again after `reset`.
+   */
   setCompetition(competitionId: string | undefined): void;
 };
 
@@ -23,47 +28,72 @@ export type MobileTelemetry = Telemetry & {
  * set, read by static `process.env.EXPO_PUBLIC_*` access: Expo inlines only that exact form.
  */
 export function createTelemetry(): MobileTelemetry {
-  const posthog = startPostHog(process.env.EXPO_PUBLIC_POSTHOG_KEY);
+  const posthog = attempt(() => startPostHog(process.env.EXPO_PUBLIC_POSTHOG_KEY));
   let signedIn = false;
   // PostHog answers "" until it has read its storage.
   const sessionId = () => (signedIn && posthog?.getSessionId()) || undefined;
-  const sentry = startSentry(process.env.EXPO_PUBLIC_SENTRY_DSN, sessionId);
+  const sentry = attempt(() => startSentry(process.env.EXPO_PUBLIC_SENTRY_DSN, sessionId));
   let context: EventContext = { environment, platform, release };
 
-  return {
+  // The scope is copied to the native SDKs, so a native crash has its tags, but `beforeSend` never sees one.
+  // Neither side can remove a tag, and null reaches a native scope as the text "null", so no value is "".
+  const setTag = (name: string, value: string | undefined) => sentry?.setTag(name, value ?? "");
+
+  // PostHog moves to a new session after a while idle, and says so to nobody: the tag is brought up to date
+  // each time the app sends an event or makes a call.
+  let taggedSession: string | undefined;
+  const tagSession = () => {
+    const id = sessionId();
+    if (id !== taggedSession) setTag("posthog_session_id", id);
+    taggedSession = id;
+    return id;
+  };
+
+  const setCompetition = (competitionId: string | undefined) => {
+    context = {
+      environment,
+      platform,
+      release,
+      ...(competitionId !== undefined && { competition_id: competitionId }),
+    };
+    setTag("competition_id", competitionId);
+  };
+
+  return unthrowing<MobileTelemetry>({
     capture(event, properties) {
       if (!signedIn) return;
       const sent = { ...context, ...properties };
       // `screen` also sets the `$screen_name` PostHog's own views read.
-      if ("route" in sent) void posthog?.screen(sent.route, sent);
+      if ("route" in sent) posthog?.screen(sent.route, sent).catch(() => {});
       else posthog?.capture(event, sent);
+      tagSession();
     },
     // Sentry returns an id even for an event its filter drops, so a refusal is turned away here.
     captureException: (error, scope) =>
       refusalCode(error) === undefined ? sentry?.captureException(error, scope) : undefined,
-    sessionId,
+    sessionId: tagSession,
     identify(clerkUserId) {
       signedIn = true;
       sentry?.setUser({ id: clerkUserId });
       posthog?.identify(clerkUserId);
+      tagSession();
     },
     reset() {
       signedIn = false;
       sentry?.setUser(null);
+      setCompetition(undefined);
+      tagSession();
       posthog?.reset();
     },
-    setCompetition(competitionId) {
-      context = {
-        environment,
-        platform,
-        release,
-        ...(competitionId !== undefined && { competition_id: competitionId }),
-      };
-      // On the scope, so a native crash has it too. The native SDKs take null, but no undefined.
-      sentry?.setTag("competition_id", competitionId ?? null);
-    },
-  };
+    setCompetition,
+  });
 }
+
+// Read by sentry-cocoa alone, to which React Native's `init` hands every option it does not know; its types
+// leave this one out. iOS otherwise records each request itself, query and all, and a native crash would send
+// an upload URL's token. sentry-android records requests only with its OkHttp integration, which is not
+// installed. JavaScript's own request breadcrumbs, which pass `beforeBreadcrumb`, still reach both.
+const NATIVE_OPTIONS = { enableNetworkBreadcrumbs: false };
 
 function startSentry(dsn: string | undefined, sessionId: () => string | undefined) {
   if (!dsn) return undefined;
@@ -73,20 +103,23 @@ function startSentry(dsn: string | undefined, sessionId: () => string | undefine
     release,
     dist: buildNumber ?? undefined,
     sendDefaultPii: false,
+    ...NATIVE_OPTIONS,
     beforeSend: (event, hint) =>
       filterSentryEvent(
         {
           ...event,
-          // `setCompetition`'s null would be sent as an empty tag.
-          tags: { ...event.tags, competition_id: event.tags?.competition_id ?? undefined },
+          // A tag `setTag` emptied, which the native scope hands back as well.
+          tags: Object.fromEntries(
+            Object.entries(event.tags ?? {}).filter(([, value]) => value !== ""),
+          ),
           // The native SDKs' own breadcrumbs join here, without passing `beforeBreadcrumb`.
           ...(event.breadcrumbs && { breadcrumbs: event.breadcrumbs.map(withoutUrlQuery) }),
         },
         hint,
         { environment, sessionId: sessionId() },
       ),
-    // A native crash carries the breadcrumbs but skips `beforeSend`, so console output and URL queries
-    // stay out here too.
+    // A native crash carries these breadcrumbs too but skips `beforeSend`, so console output and URL
+    // queries stay out here as well.
     beforeBreadcrumb: (breadcrumb) =>
       environment === "prod" && breadcrumb.category === "console"
         ? null
@@ -97,7 +130,7 @@ function startSentry(dsn: string | undefined, sessionId: () => string | undefine
 }
 
 // Web's `urlQueryParams: false`, which Sentry 7 has no option for: an upload URL's query is its token.
-// iOS names the query and the fragment apart from the URL.
+// sentry-cocoa names the query and the fragment apart from the URL.
 function withoutUrlQuery(breadcrumb: Sentry.Breadcrumb): Sentry.Breadcrumb {
   if (!breadcrumb.data) return breadcrumb;
   const { "http.query": _query, "http.fragment": _fragment, ...data } = breadcrumb.data;
@@ -124,26 +157,8 @@ function startPostHog(key: string | undefined) {
 
 type BeforeSend = Extract<PostHogOptions["before_send"], (event: never) => unknown>;
 
-// What PostHog needs of its own `$` properties to place an event in a session and on a person.
-const KEPT = new Set([
-  "$session_id",
-  "$anon_distinct_id",
-  "$is_identified",
-  "$process_person_profile",
-  "$screen_name",
-  "$geoip_disable",
-  "$lib",
-  "$lib_version",
-]);
+// What posthog-react-native needs besides what both apps keep.
+const KEPT = ["$anon_distinct_id", "$screen_name", "$geoip_disable"] as const;
 
-// Our properties and `KEPT`. The rest describes the device (OS, locale, time zone), which PostHog would
-// also copy onto the person's profile.
 const withoutDeviceDetails: BeforeSend = (event) =>
-  event && {
-    ...event,
-    properties: Object.fromEntries(
-      Object.entries(event.properties ?? {}).filter(
-        ([name]) => !name.startsWith("$") || KEPT.has(name),
-      ),
-    ),
-  };
+  event && { ...event, properties: sentToPostHog(event.properties ?? {}, KEPT) };

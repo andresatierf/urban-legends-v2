@@ -10,7 +10,7 @@ import { useAction, useMutation } from "./calls";
  * `entries.create` or `entries.fulfil`: an upload URL for the Competition, the
  * file posted to it as is (no resizing on the web), then `registerUpload`, which
  * refuses `invalidUpload` for anything the server will not keep. A failure is sent
- * as `evidence_upload_failed`, besides the `function_failed` the calls themselves send.
+ * as `evidence_upload_failed`, besides what the calls themselves report.
  */
 export function useUploadImage(
   competitionId: Id<"competitions">,

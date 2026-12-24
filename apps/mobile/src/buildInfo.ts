@@ -1,6 +1,7 @@
-import { type BuildInfo, buildInfo } from "@urban-legends/domain";
+import { type BuildInfo, buildInfo, type ClientPlatform } from "@urban-legends/domain";
 import * as Application from "expo-application";
 import Constants from "expo-constants";
+import { Platform } from "react-native";
 
 type MobileBuildInfo = BuildInfo & {
   // The store build number, for Sentry's `dist`, and the version users see. Null without a native app.
@@ -18,3 +19,6 @@ export const mobileBuildInfo: MobileBuildInfo = {
   buildNumber: Application.nativeBuildVersion,
   appVersion: Application.nativeApplicationVersion,
 };
+
+/** The platform every event, error and call from this app names. */
+export const mobilePlatform = (): ClientPlatform => (Platform.OS === "android" ? "android" : "ios");

@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, spyOn, test } from "bun:test";
 import { type Telemetry, uploadEvidence } from "./index";
 
 // A stand-in for a Convex upload URL: it answers a storage id named after what
@@ -7,6 +7,7 @@ const server = Bun.serve({
   port: 0,
   async fetch(request) {
     const status = Number(new URL(request.url).pathname.slice(1));
+    if (status === 204) return new Response("<token=secret>");
     if (status !== 200) return new Response("no", { status });
     const body = await request.text();
     return Response.json({
@@ -21,9 +22,13 @@ type Upload = Parameters<typeof uploadEvidence>[0];
 /** Uploads a JPEG with `overrides`, and returns what came of it and what was sent to telemetry. */
 async function upload(overrides: Partial<Upload> = {}) {
   const captured: unknown[][] = [];
+  const reported: [unknown, unknown][] = [];
   const telemetry: Telemetry = {
     capture: (...event) => void captured.push(event),
-    captureException: () => undefined,
+    captureException: (error, context) => {
+      reported.push([error, context]);
+      return undefined;
+    },
     sessionId: () => undefined,
     identify: () => {},
     reset: () => {},
@@ -38,7 +43,7 @@ async function upload(overrides: Partial<Upload> = {}) {
     telemetry,
     ...overrides,
   }).catch((error: unknown) => error);
-  return { result, admitted, captured };
+  return { result, admitted, captured, reported };
 }
 
 const failed = (stage: string, error_kind: string, mime = "image/jpeg") => [
@@ -102,5 +107,63 @@ describe("uploadEvidence", () => {
     });
 
     expect(captured).toEqual(failed("admit", "unexpected", "image/heic"));
+  });
+
+  describe("to Sentry", () => {
+    test.each([
+      ["413", "http_413"],
+      ["204", "unexpected"],
+    ])("a post answered with %s goes once, without the upload URL", async (path, kind) => {
+      const { result, reported } = await upload({
+        uploadUrl: async () => `${server.url.href}${path}?token=secret`,
+      });
+
+      expect(reported).toEqual([[result, { tags: { upload_error: kind } }]]);
+      expect(Bun.inspect(result)).not.toMatch(/secret|localhost/);
+    });
+
+    test("a post that never arrives goes without what fetch threw", async () => {
+      const { result, reported } = await upload({
+        uploadUrl: async () => "http://localhost:1/?token=secret",
+      });
+
+      expect(reported).toEqual([[result, { tags: { upload_error: "network" } }]]);
+      expect((result as Error).cause).toBeUndefined();
+    });
+
+    test("a cancelled post does not go", async () => {
+      const fetching = spyOn(globalThis, "fetch").mockRejectedValue(
+        new DOMException("The user aborted a request.", "AbortError"),
+      );
+      const { reported } = await upload();
+      fetching.mockRestore();
+
+      expect(reported).toEqual([]);
+    });
+
+    test("a failed Convex call does not go again: the call reported itself", async () => {
+      const fail = () => Promise.reject(new Error("Server Error"));
+
+      expect((await upload({ uploadUrl: fail })).reported).toEqual([]);
+      expect((await upload({ admit: fail })).reported).toEqual([]);
+    });
+  });
+
+  test("telemetry that throws does not replace the failure", async () => {
+    const broken = () => {
+      throw new Error("telemetry is down");
+    };
+    const { result } = await upload({
+      uploadUrl: async () => `${server.url.href}413`,
+      telemetry: {
+        capture: broken,
+        captureException: broken,
+        sessionId: broken,
+        identify: broken,
+        reset: broken,
+      },
+    });
+
+    expect((result as Error).message).toBe("Upload failed with status 413.");
   });
 });

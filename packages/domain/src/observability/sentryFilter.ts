@@ -1,5 +1,5 @@
 import { refusalCode } from "../refusals";
-import type { Environment } from "./events";
+import type { Environment } from "../release";
 
 // The parts of a Sentry `ErrorEvent` the filter reads or writes, restated structurally so this package
 // needs no Sentry SDK; both `@sentry/react` and `@sentry/react-native` events satisfy it.

@@ -1,9 +1,12 @@
 import * as Sentry from "@sentry/react";
 import {
+  attempt,
   type BuildInfo,
   filterSentryEvent,
   refusalCode,
+  sentToPostHog,
   type Telemetry,
+  unthrowing,
 } from "@urban-legends/domain";
 // The build without autocapture, session replay, surveys or a loader for remote scripts.
 import { type CaptureResult, posthog } from "posthog-js/dist/module.slim.no-external";
@@ -27,7 +30,7 @@ export function createWebTelemetry(options: Options): Telemetry {
   const key = inBrowser ? options.posthogKey : undefined;
   let userId: string | undefined;
 
-  const telemetry: Telemetry = {
+  const telemetry = unthrowing<Telemetry>({
     capture(event, properties) {
       if (!key || userId === undefined) return;
       const { environment, release } = options;
@@ -55,9 +58,9 @@ export function createWebTelemetry(options: Options): Telemetry {
       if (dsn) Sentry.setUser(null);
       if (key) posthog.reset(true);
     },
-  };
+  });
 
-  if (dsn) startSentry(dsn, options, () => telemetry.sessionId());
+  if (dsn) attempt(() => startSentry(dsn, options, () => telemetry.sessionId()));
   return telemetry;
 }
 
@@ -127,36 +130,20 @@ function startPostHog(key: string, clerkUserId: string) {
   });
 }
 
-// What PostHog needs of its own `$` properties to place an event in a session and on a person.
-const KEPT = new Set([
-  "$session_id",
-  "$window_id",
-  "$device_id",
-  "$user_id",
-  "$is_identified",
-  "$process_person_profile",
-  "$insert_id",
-  "$time",
-  "$lib",
-  "$lib_version",
-]);
+// What posthog-js needs besides what both apps keep.
+const KEPT = ["$window_id", "$device_id", "$user_id", "$insert_id", "$time"] as const;
 
 /**
- * PostHog's `before_send`: our properties and `KEPT`. The rest describes the page (URLs, paths, query
- * strings, referrer, title) or the browser, which PostHog would also copy onto the person's profile.
+ * PostHog's `before_send`: the properties `sentToPostHog` lets through, on an event rebuilt without what
+ * PostHog would set on the person.
  */
 function withoutPageDetails(event: CaptureResult | null): CaptureResult | null {
   if (event === null) return null;
   const { uuid, timestamp } = event;
-  const properties = Object.fromEntries(
-    Object.entries(event.properties).filter(
-      ([name]) => name !== "title" && (!name.startsWith("$") || KEPT.has(name)),
-    ),
-  );
   return {
     uuid,
     event: event.event,
     ...(timestamp && { timestamp }),
-    properties: { ...properties, $geoip_disable: true },
+    properties: { ...sentToPostHog(event.properties, KEPT), $geoip_disable: true },
   };
 }
