@@ -14,36 +14,83 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
+  static:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version-file: package.json
-      # oxlint loads the contracts plugin's TypeScript through Node's type stripping (>= 22.18), and
-      # the plugin's rule tests run under `node --test`.
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-      - run: bun install --frozen-lockfile
-      # Convex codegen needs a deployment, and its output (convex/_generated, testing/modules.jest.ts)
-      # is committed, so CI generates only Paraglide's uncommitted messages and runs turbo with `--only`.
-      - name: Codegen (i18n)
-        run: bun run --filter @urban-legends/i18n codegen
+      - uses: ./.github/actions/setup
+        id: setup
+      # Once setup succeeds every check runs, so one push reports everything there is to fix.
       - name: oxlint (with the contracts plugin)
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: bun run lint
       - name: oxfmt --check
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
         run: bun run format:check
       - name: Typecheck
-        run: bunx turbo run typecheck --only
-      - name: Unit tests
-        run: bunx turbo run test --only --continue
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: bunx turbo run typecheck --only --continue
+      - name: fallow (dead code, duplication, complexity)
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: bun run fallow
+
+  # Every workspace without its own test job below, so a new package is tested without a change here.
+  test-packages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: bunx turbo run test --only --continue --filter='!@urban-legends/web' --filter='!@urban-legends/mobile'
+
+  test-mobile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: bunx turbo run test --only --filter=@urban-legends/mobile
+
+  test-web-unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: bun run test:unit
+        working-directory: apps/web
         # Public placeholders: the web build test prerenders the shell, which needs both set. Nothing
         # connects to them.
         env:
           VITE_CONVEX_URL: https://ci-placeholder.convex.cloud
           VITE_CLERK_PUBLISHABLE_KEY: pk_test_Y2ktcGxhY2Vob2xkZXIuY2xlcmsuYWNjb3VudHMuZGV2JA==
-      - name: fallow (dead code, duplication, complexity)
-        run: bun run fallow
+
+  # The slowest suite, so it sets the length of the whole run: split over two runners.
+  test-web-screens:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      - run: bun run test:screens --shard=${{ matrix.shard }}/${{ strategy.job-total }}
+        working-directory: apps/web
+
+  # The one status check the "main: CI must pass" ruleset requires, by this name. List every job in
+  # `needs`. It always runs: GitHub counts a skipped required check as passed.
+  check:
+    if: always()
+    needs: [static, test-packages, test-mobile, test-web-unit, test-web-screens]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every job succeeded
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          echo "$NEEDS" | jq -r 'to_entries[] | "\(.key): \(.value.result)"'
+          echo "$NEEDS" | jq -e 'all(.[]; .result == "success")' > /dev/null
