@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { locales } from "@urban-legends/i18n";
 import {
+  isNotificationKind,
   notificationText,
   PUSH_PREFERENCE_CATEGORIES,
   type NotificationEvent,
@@ -265,4 +266,9 @@ describe("PUSH_PREFERENCE_CATEGORIES", () => {
       "roles: Roles",
     ]);
   });
+});
+
+test("a kind is known when it has a text, whatever else a push's data names", () => {
+  expect(Object.keys(EVENTS).every(isNotificationKind)).toBe(true);
+  expect(["toString", "fromTheFuture", "", undefined, 3].filter(isNotificationKind)).toEqual([]);
 });

@@ -1,12 +1,12 @@
-import type { Telemetry } from "@urban-legends/domain";
 import { useGlobalSearchParams, useSegments } from "expo-router";
 import { createContext, type ReactNode, useContext, useEffect } from "react";
 import { useSessionAuth } from "../session/session";
 import { screenView } from "./screenView";
+import type { MobileTelemetry } from "./telemetry";
 
-const TelemetryContext = createContext<Telemetry | null>(null);
+const TelemetryContext = createContext<MobileTelemetry | null>(null);
 
-export function useTelemetry(): Telemetry {
+export function useTelemetry(): MobileTelemetry {
   const telemetry = useContext(TelemetryContext);
   if (telemetry === null) throw new Error("useTelemetry must be used inside <TelemetryProvider>");
   return telemetry;
@@ -21,7 +21,7 @@ export function TelemetryProvider({
   telemetry,
   children,
 }: {
-  telemetry: Telemetry;
+  telemetry: MobileTelemetry;
   children: ReactNode;
 }) {
   const { isLoaded, isSignedIn, userId } = useSessionAuth();
