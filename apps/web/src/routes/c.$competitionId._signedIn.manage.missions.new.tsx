@@ -2,11 +2,11 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { api } from "@urban-legends/backend/api";
 import type { MissionDraft } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
-import { useMutation } from "convex/react";
 import { toast } from "sonner";
 import { MissionForm, NEW_MISSION } from "~/components/missions/MissionForm";
 import { MissionReadOnlyNote } from "~/components/missions/MissionParts";
 import { PageHeader } from "~/components/PageHeader";
+import { useMutation } from "~/lib/calls";
 import { useCompetitionScope } from "~/lib/competitionScope";
 
 export const Route = createFileRoute("/c/$competitionId/_signedIn/manage/missions/new")({

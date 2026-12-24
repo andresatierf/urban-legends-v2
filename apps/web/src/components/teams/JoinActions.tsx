@@ -2,7 +2,6 @@ import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
 import { JOIN_MESSAGE_MAX } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
-import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { Button } from "~/components/ui/button";
@@ -10,6 +9,7 @@ import { Dialog, DialogActions } from "~/components/ui/dialog";
 import { Field } from "~/components/ui/field";
 import { InlineAlert } from "~/components/ui/inline-alert";
 import { Textarea } from "~/components/ui/input";
+import { useMutation } from "~/lib/calls";
 import { useFieldRefusal } from "~/lib/invalidFocus";
 import { type Refused, useRefusal } from "~/lib/refusal";
 

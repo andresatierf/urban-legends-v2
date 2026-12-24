@@ -7,7 +7,6 @@ import {
   refusalCode,
 } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
-import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import type { FormEvent } from "react";
 import { EvidencePicker } from "~/components/entries/EvidencePicker";
@@ -17,6 +16,7 @@ import { FormActions, FormSection } from "~/components/FormSection";
 import { PageHeader } from "~/components/PageHeader";
 import { LoadingView, NotFound, RouteError } from "~/components/states";
 import { InlineAlert } from "~/components/ui/inline-alert";
+import { useMutation } from "~/lib/calls";
 import { useScopedMission } from "~/lib/scopedMission";
 import { useUploadImage } from "~/lib/uploadImage";
 import { TextLink } from "~/components/ui/text-link";

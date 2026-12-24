@@ -2,7 +2,7 @@ import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
 import { type AdjustmentIssues, adjustmentIssues, type RefusalCode } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
-import { useMutation, useQuery } from "convex/react";
+import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { type FormEvent, useState } from "react";
 import { ReasonField } from "~/components/ReasonField";
@@ -12,6 +12,7 @@ import { Input } from "~/components/ui/input";
 import { Select } from "~/components/ui/select";
 import { userName } from "~/components/UserIdentity";
 import { InlineAlert } from "~/components/ui/inline-alert";
+import { useMutation } from "~/lib/calls";
 import { useFieldRefusal, useInvalidFocus } from "~/lib/invalidFocus";
 import { refusalCode, useRefusal, useWrite } from "~/lib/refusal";
 

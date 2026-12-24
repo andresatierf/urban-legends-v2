@@ -7,6 +7,7 @@ import { ConvexError } from "convex/values";
 import { toast } from "sonner";
 import { afterEach, describe, expect, test } from "vitest";
 import { chooseOption } from "./controls";
+import { sentClient } from "./recordingTelemetry";
 import { renderAt } from "./renderAt";
 import { seedFixtures, seedTeam, seedUser, setStatus } from "./seed";
 
@@ -316,6 +317,7 @@ describe("inline edit", () => {
 
     expect(await main().findByText("Stairs at dawn")).toBeTruthy();
     expect(mutation.mock.calls.map(([, args]) => args)).toContainEqual({
+      _client: sentClient,
       entryId: seeded.withSam,
       description: "Stairs at dawn",
     });
