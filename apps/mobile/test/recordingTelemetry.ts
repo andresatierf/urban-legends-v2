@@ -12,13 +12,19 @@ type Captured = {
 /** The telemetry port with nothing behind it: records what would have left the app. */
 export function recordingTelemetry() {
   const captured: Captured[] = [];
-  const exceptions: { error: unknown; user: string | null }[] = [];
+  const exceptions: {
+    error: unknown;
+    context: Parameters<Telemetry["captureException"]>[1];
+    user: string | null;
+  }[] = [];
+  let session: string | undefined = "session-1";
   let user: string | null = null;
 
   const telemetry: Telemetry = {
     capture: (event, properties) => void captured.push({ event, properties, user } as Captured),
-    captureException: (error) => `sentry-event-${exceptions.push({ error, user })}`,
-    sessionId: () => "session-1",
+    captureException: (error, context) =>
+      `sentry-event-${exceptions.push({ error, context, user })}`,
+    sessionId: () => session,
     identify: (clerkUserId) => void (user = clerkUserId),
     reset: () => void (user = null),
   };
@@ -28,5 +34,7 @@ export function recordingTelemetry() {
     captured,
     exceptions,
     currentUser: () => user,
+    /** PostHog moves to a new session, or with `undefined` has none. */
+    setSession: (next: string | undefined) => void (session = next),
   };
 }

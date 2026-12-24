@@ -1,9 +1,9 @@
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
 import { postUpload } from "@urban-legends/domain";
-import { useAction, useMutation } from "convex/react";
 import { ImageManipulator, SaveFormat } from "expo-image-manipulator";
 import { useCallback } from "react";
+import { useAction, useMutation } from "../lib/calls";
 
 /** A photo from the camera or the library, as the Evidence picker holds it. */
 export type PickedImage = {

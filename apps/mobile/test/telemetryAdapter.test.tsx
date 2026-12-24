@@ -159,6 +159,15 @@ test("a refusal the app expects has no Sentry event, and sign-out drops the User
   expect(sentryEvents()[0].user?.id).toBeUndefined();
 });
 
+test("PostHog has no session until it has read its storage, then names one", async () => {
+  const telemetry = telemetryWith({ EXPO_PUBLIC_POSTHOG_KEY: POSTHOG_KEY });
+  telemetry.identify("user_lia");
+
+  expect(telemetry.sessionId()).toBeUndefined();
+  await aMinute();
+  expect(telemetry.sessionId()).toMatch(/./);
+});
+
 test("a screen view goes to PostHog EU under the Clerk id, with the build and nothing autocaptured", async () => {
   const telemetry = telemetryWith({ EXPO_PUBLIC_POSTHOG_KEY: POSTHOG_KEY });
 
