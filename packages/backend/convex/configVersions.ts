@@ -1,8 +1,9 @@
 import { v } from "convex/values";
 
 import type { Doc } from "./_generated/dataModel";
-import { query, type QueryCtx } from "./_generated/server";
+import type { QueryCtx } from "./_generated/server";
 import { require } from "./authority";
+import { query } from "./functions";
 import { refuse } from "./refusals";
 import { userIdentity } from "./users";
 

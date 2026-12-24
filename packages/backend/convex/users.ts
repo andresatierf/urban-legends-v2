@@ -2,16 +2,9 @@ import { type DeletedUser, displayName, isTimezone, membershipOf } from "@urban-
 import { type Infer, v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
-import {
-  type DatabaseReader,
-  internalMutation,
-  mutation,
-  type MutationCtx,
-  query,
-  type QueryCtx,
-} from "./_generated/server";
+import type { DatabaseReader, MutationCtx, QueryCtx } from "./_generated/server";
 import { loadGrants } from "./authority";
-import type { MaybeEvent } from "./functions";
+import { internalMutation, type MaybeEvent, mutation, query } from "./functions";
 import { deleteNotificationData } from "./notifications";
 import { refuse } from "./refusals";
 import { leaveEntriesOnDeletion } from "./entries";
@@ -158,6 +151,7 @@ export const ensureCurrent = mutation({
     if (identity === null) return refuse("unauthenticated");
 
     const { subject, email, givenName, familyName, pictureUrl } = identity;
+    ctx.event.set({ user_id: subject });
     return upsertClerkUser(ctx, {
       clerkUserId: subject,
       ...(email !== undefined && { email }),

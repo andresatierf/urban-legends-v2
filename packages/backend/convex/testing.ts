@@ -1,6 +1,6 @@
 import type { TableNames } from "./_generated/dataModel";
-import { internalMutation } from "./_generated/server";
 import { requireDestructiveDevTools } from "./devTools";
+import { internalMutation } from "./functions";
 import { ledgerAggregate } from "./ledger";
 import schema from "./schema";
 

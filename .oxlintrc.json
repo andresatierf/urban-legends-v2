@@ -36,6 +36,33 @@
     "apps/mobile/uniwind-types.d.ts"
   ],
   "overrides": [
+    // Every Convex function is made with the builders in convex/functions.ts, which emit its wide event.
+    {
+      "files": ["packages/backend/convex/**"],
+      "excludeFiles": ["packages/backend/convex/functions.ts"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["**/_generated/server", "**/_generated/server.js"],
+                "importNames": [
+                  "query",
+                  "internalQuery",
+                  "mutation",
+                  "internalMutation",
+                  "action",
+                  "internalAction",
+                  "httpAction"
+                ],
+                "message": "Import the builders from convex/functions.ts, so the call emits its wide event."
+              }
+            ]
+          }
+        ]
+      }
+    },
     // Web adds jsx-a11y, every rule an error.
     {
       "files": ["apps/web/**"],
