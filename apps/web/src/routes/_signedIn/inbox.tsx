@@ -55,7 +55,7 @@ function Inbox() {
                 variant="secondary"
                 onClick={() => {
                   clear();
-                  markAllRead().catch(refuse);
+                  markAllRead({}).catch(refuse);
                 }}
               >
                 {m["inbox.markAllRead"]()}

@@ -9,8 +9,9 @@ import {
 import { v } from "convex/values";
 
 import type { Id } from "./_generated/dataModel";
-import { query, type QueryCtx } from "./_generated/server";
+import type { QueryCtx } from "./_generated/server";
 import { grantsFor, liveTeams, viewerId } from "./competitions";
+import { query } from "./functions";
 import { ledgerAggregate } from "./ledger";
 import { refuse } from "./refusals";
 import { userIdentity } from "./users";

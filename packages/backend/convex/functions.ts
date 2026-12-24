@@ -13,6 +13,8 @@ import { customAction, customMutation } from "convex-helpers/server/customFuncti
 
 import {
   action as rawAction,
+  type ActionCtx,
+  httpAction as rawHttpAction,
   internalAction as rawInternalAction,
   internalMutation as rawInternalMutation,
   mutation as rawMutation,
@@ -21,10 +23,10 @@ import {
 } from "./_generated/server";
 import { backendBuildInfo } from "./buildInfo";
 
-// The builders every Convex function is made with. Each mutation and action emits one wide event,
-// `function_called` in the domain's event catalogue, as a single structured console line. It prints from
-// a `finally`, so a refused or failed mutation keeps its line although its writes roll back. Queries rerun
-// reactively and emit nothing.
+// The builders every Convex function is made with, HTTP actions included. Each mutation and action emits
+// one wide event, `function_called` in the domain's event catalogue, as a single structured console line.
+// It prints from a `finally`, so a refused or failed mutation keeps its line although its writes roll
+// back. Queries rerun reactively and emit nothing.
 
 /** Adds fields to the call's wide event. A later value replaces an earlier one. */
 type CallEvent = { set(fields: BusinessFields): void };
@@ -39,23 +41,44 @@ const clientContext = v.object({
   release: v.string(),
 });
 
+// What only a cron or an HTTP action knows: Convex's request metadata does not set either apart from a
+// client's call. Internal functions alone take it, so no client can claim it. The caller names itself:
+// `{ _trigger: "cron" }` in crons.ts, `{ _trigger: "http" }` on what an HTTP action runs.
+const callTrigger = v.optional(v.union(v.literal("cron"), v.literal("http")));
+
 // ── The event ────────────────────────────────────────────────────────────────
+
+type CallMeta = Pick<MutationCtx, "meta"> | Pick<GenericActionCtx<never>, "meta">;
+type Called = { name: string; trigger?: typeof callTrigger.type };
+
+// The function called, and what called it when that is stated.
+async function calledFunction({ meta }: CallMeta, args: object): Promise<Called> {
+  const { name } = await meta.getFunctionMetadata();
+  return { name, trigger: (args as { _trigger?: Called["trigger"] })._trigger };
+}
+
+// An HTTP action has no name of its own, so it goes by its route: every path is registered exactly.
+async function calledRoute(_ctx: CallMeta, request: object): Promise<Called> {
+  const { method, url } = request as Request;
+  return { name: `${method} ${new URL(url).pathname}`, trigger: "http" };
+}
 
 // What the event says of a call before its handler runs.
 async function describeCall(
-  { meta }: Pick<MutationCtx, "meta"> | Pick<GenericActionCtx<never>, "meta">,
+  { meta }: CallMeta,
+  called: Promise<Called>,
   functionType: FunctionType,
   timestamp: number,
 ) {
-  const [{ name }, { requestId, scheduledFunctionId }, deployment] = await Promise.all([
-    meta.getFunctionMetadata(),
+  const [{ name, trigger }, { requestId, scheduledFunctionId }, deployment] = await Promise.all([
+    called,
     meta.getRequestMetadata(),
     meta.getDeploymentMetadata(),
   ]);
   return {
     function: name,
     function_type: functionType,
-    trigger: scheduledFunctionId === null ? "client" : "scheduler",
+    trigger: trigger ?? (scheduledFunctionId === null ? "client" : "scheduler"),
     request_id: requestId,
     ...(scheduledFunctionId !== null && { scheduled_job_id: scheduledFunctionId }),
     timestamp,
@@ -109,21 +132,50 @@ function failure(error: unknown): CallResult & BusinessFields {
   };
 }
 
+// What an HTTP action's response says of it. A 5xx is a failure even when returned; a 4xx blames the request.
+function answer(response: unknown): CallResult & BusinessFields {
+  const { status } = response as Response;
+  return status >= 500
+    ? { outcome: "error", error_type: "HttpError", error_message: `HTTP ${status}` }
+    : { outcome: "success" };
+}
+
+// Nothing turns a Refusal an HTTP action lets out into an answer: Convex responds with a 500.
+function httpFailure(error: unknown): CallResult & BusinessFields {
+  const code = refusalCode(error);
+  return code === undefined
+    ? failure(error)
+    : { outcome: "error", error_type: "Refusal", error_message: code };
+}
+
 // ── The builders ─────────────────────────────────────────────────────────────
 
 type AnyCtx = MutationCtx | GenericActionCtx<never>;
 type AnyHandler = (ctx: AnyCtx & { event: CallEvent }, args: object) => unknown;
 
-function observed(functionType: FunctionType, handler: AnyHandler) {
+// How a kind of call is named and its result read.
+const functionCall = {
+  called: calledFunction,
+  returned: (_value: unknown): CallResult & BusinessFields => ({ outcome: "success" }),
+  threw: failure,
+};
+const httpCall: typeof functionCall = { called: calledRoute, returned: answer, threw: httpFailure };
+
+function observed(functionType: FunctionType, handler: AnyHandler, kind = functionCall) {
   return async (ctx: AnyCtx, args: object) => {
     const startedAt = Date.now();
-    const call = await describeCall(ctx, functionType, startedAt);
+    const call = await describeCall(ctx, kind.called(ctx, args), functionType, startedAt);
     const fields: BusinessFields = {};
     let result: CallResult & BusinessFields = { outcome: "success" };
     try {
-      return await handler({ ...ctx, event: { set: (more) => Object.assign(fields, more) } }, args);
+      const value = await handler(
+        { ...ctx, event: { set: (more) => Object.assign(fields, more) } },
+        args,
+      );
+      result = kind.returned(value);
+      return value;
     } catch (error) {
-      result = failure(error);
+      result = kind.threw(error);
       throw error;
     } finally {
       const event: CallRecord & BusinessFields = {
@@ -167,11 +219,34 @@ const withEvent = {
   },
 };
 
+const withInternalEvent = {
+  args: { ...withEvent.args, _trigger: callTrigger },
+  input: withEvent.input,
+};
+
+type HttpHandler = (ctx: ActionCtx & { event: CallEvent }, request: Request) => Promise<Response>;
+
+export function httpAction(handler: HttpHandler) {
+  const answered: HttpHandler = async (ctx, request) => {
+    const response = await handler(ctx, request);
+    ctx.event.set({ http_status: response.status });
+    return response;
+  };
+  return rawHttpAction(
+    observed("action", answered as unknown as AnyHandler, httpCall) as unknown as Parameters<
+      typeof rawHttpAction
+    >[0],
+  );
+}
+
 export { query };
 export const mutation = customMutation(observing("mutation", rawMutation), withEvent);
 export const internalMutation = customMutation(
   observing("mutation", rawInternalMutation),
-  withEvent,
+  withInternalEvent,
 );
 export const action = customAction(observing("action", rawAction), withEvent);
-export const internalAction = customAction(observing("action", rawInternalAction), withEvent);
+export const internalAction = customAction(
+  observing("action", rawInternalAction),
+  withInternalEvent,
+);

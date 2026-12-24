@@ -2,7 +2,8 @@ import { v } from "convex/values";
 
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { internalAction, internalMutation, type MutationCtx } from "./_generated/server";
+import type { MutationCtx } from "./_generated/server";
+import { internalAction, internalMutation } from "./functions";
 import { postAdjustmentAs, reverseAdjustmentAs } from "./ledger";
 import { approveMissionClaim } from "./missionClaims";
 import { refuse } from "./refusals";

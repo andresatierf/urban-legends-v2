@@ -1,6 +1,6 @@
 import type { TestConvex } from "convex-test";
 import { Webhook } from "standardwebhooks";
-import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, type MockInstance, test, vi } from "vitest";
 
 import { testConvex } from "../testing/client";
 import { api } from "./_generated/api";
@@ -326,9 +326,52 @@ describe("user.deleted", () => {
 
     const session = await t
       .withIdentity({ subject: "user_ghost", email: "ghost@x.com" })
-      .mutation(api.users.ensureCurrent);
+      .mutation(api.users.ensureCurrent, {});
     expect(session).toBe("deleted");
     expect(await allUsers(t)).toEqual(rows);
+  });
+});
+
+// The webhook's own line and the line of the mutation it runs (functions.ts).
+describe("wide events", () => {
+  const printed = (log: MockInstance<typeof console.log>) =>
+    log.mock.calls.map(([line]) => JSON.parse(line as string));
+
+  test("a synced User is two events of one request, both triggered over http, without their profile", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    await sendEvent(testConvex(modules), "user.created", userJson());
+
+    const events = printed(log);
+    expect(events).toEqual([
+      expect.objectContaining({
+        function: "users:upsertFromClerk",
+        function_type: "mutation",
+        trigger: "http",
+        outcome: "success",
+      }),
+      expect.objectContaining({
+        function: "POST /clerk-webhook",
+        function_type: "action",
+        trigger: "http",
+        outcome: "success",
+        http_status: 200,
+        webhook_type: "user.created",
+        duration_ms: expect.any(Number),
+      }),
+    ]);
+    expect(events[0].request_id).toBe(events[1].request_id);
+    expect(JSON.stringify(events)).not.toMatch(/Ana|Silva|x\.com/);
+  });
+
+  test("an unverified request is recorded with its status", async () => {
+    const log = vi.spyOn(console, "log").mockImplementation(() => {});
+
+    await post(testConvex(modules), "{}", {});
+
+    expect(printed(log)).toEqual([
+      expect.objectContaining({ function: "POST /clerk-webhook", http_status: 400 }),
+    ]);
   });
 });
 
