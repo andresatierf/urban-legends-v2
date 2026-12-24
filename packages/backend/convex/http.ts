@@ -3,7 +3,7 @@ import { verifyWebhook, type WebhookEvent } from "@clerk/backend/webhooks";
 import { httpRouter } from "convex/server";
 
 import { internal } from "./_generated/api";
-import { httpAction } from "./_generated/server";
+import { httpAction } from "./functions";
 
 const http = httpRouter();
 
@@ -50,6 +50,8 @@ http.route({
       return new Response(null, { status: 400 });
     }
 
+    ctx.event.set({ webhook_type: event.type });
+
     switch (event.type) {
       case "user.created":
       case "user.updated": {
@@ -57,7 +59,10 @@ http.route({
           console.warn(`Clerk ${event.type} without data.id ignored`);
           break;
         }
-        await ctx.runMutation(internal.users.upsertFromClerk, toClerkProfile(event.data));
+        await ctx.runMutation(internal.users.upsertFromClerk, {
+          ...toClerkProfile(event.data),
+          _trigger: "http",
+        });
         break;
       }
       case "user.deleted": {
@@ -66,7 +71,10 @@ http.route({
           console.warn("Clerk user.deleted without data.id ignored");
           break;
         }
-        const outcome = await ctx.runMutation(internal.users.deleteFromClerk, { clerkUserId });
+        const outcome = await ctx.runMutation(internal.users.deleteFromClerk, {
+          clerkUserId,
+          _trigger: "http",
+        });
         if (outcome === "alreadyDeleted") {
           console.warn(`Clerk user.deleted for already-deleted ${clerkUserId} ignored`);
         }

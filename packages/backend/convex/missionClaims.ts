@@ -2,16 +2,11 @@ import { can, CLAIM_EVIDENCE_MAX, claimBlock, ENTRY_DESCRIPTION_MAX } from "@urb
 import { v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
-import {
-  type DatabaseReader,
-  mutation,
-  type MutationCtx,
-  query,
-  type QueryCtx,
-} from "./_generated/server";
-import { type LoadedGrants, loadGrants } from "./authority";
+import type { DatabaseReader, MutationCtx, QueryCtx } from "./_generated/server";
+import { callerGrants, type LoadedGrants } from "./authority";
 import { ENTRY_LIST_MAX, reviewQueueViewer, teamEntriesNewestFirst, tierLabel } from "./entries";
 import { consumeUploads } from "./evidence";
+import { mutation, query } from "./functions";
 import { awardMissionClaim, reverseSource, validatedReason } from "./ledger";
 import { notify } from "./notifications";
 import { clampLimit, takePage } from "./paging";
@@ -204,7 +199,7 @@ export const create = mutation({
   args: { missionId: v.id("missions"), ...claimFields },
   handler: async (ctx, args): Promise<Id<"missionClaims">> => {
     const { user, mission } = await requireMission(ctx, args.missionId);
-    const { teamMember } = await loadGrants(ctx.db, user._id, mission.competitionId);
+    const { teamMember } = await callerGrants(ctx, user._id, mission.competitionId);
     const team = teamMember === undefined ? null : await liveTeam(ctx.db, teamMember.teamId);
     const competition = (await ctx.db.get("competitions", mission.competitionId))!;
     const block = claimBlock({
@@ -250,7 +245,7 @@ export const create = mutation({
 async function readableClaim(ctx: QueryCtx, claimId: Id<"missionClaims">, userId: Id<"users">) {
   const claim = await ctx.db.get("missionClaims", claimId);
   if (claim === null) return refuse("notFound");
-  const grants = await loadGrants(ctx.db, userId, claim.competitionId);
+  const grants = await callerGrants(ctx, userId, claim.competitionId);
   const onTeam = grants.teamMember?.teamId === claim.teamId;
   if (!onTeam && !can(grants, "review", { teamId: claim.teamId }) && claim.status !== "approved") {
     return refuse("notFound");
@@ -448,7 +443,7 @@ export const record = mutation({
   },
   handler: async (ctx, args): Promise<Id<"missionClaims">> => {
     const { user, mission } = await requireMission(ctx, args.missionId);
-    const grants = await loadGrants(ctx.db, user._id, mission.competitionId);
+    const grants = await callerGrants(ctx, user._id, mission.competitionId);
     if (!can(grants, "review", { teamId: args.teamId })) return refuse("forbidden");
     const team = await liveTeam(ctx.db, args.teamId);
     if (team === null || team.competitionId !== mission.competitionId) return refuse("notFound");
@@ -606,7 +601,7 @@ async function linkingTeam(
   named: Id<"teams"> | undefined,
 ) {
   const user = await requireUser(ctx);
-  const grants = await loadGrants(ctx.db, user._id, competitionId);
+  const grants = await callerGrants(ctx, user._id, competitionId);
   const competition = await ctx.db.get("competitions", competitionId);
   if (competition === null) return refuse("notFound");
   const teamId = named ?? grants.teamMember?.teamId;
