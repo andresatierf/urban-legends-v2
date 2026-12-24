@@ -17,6 +17,14 @@ jobs:
   check:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      # The commit under test, not a pull request's temporary merge commit. Builds report its first 12
+      # characters as their release (README, Release and environment).
+      RELEASE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+      # Public placeholders: the web build prerenders the shell, which needs both set. Nothing
+      # connects to them.
+      VITE_CONVEX_URL: https://ci-placeholder.convex.cloud
+      VITE_CLERK_PUBLISHABLE_KEY: pk_test_Y2ktcGxhY2Vob2xkZXIuY2xlcmsuYWNjb3VudHMuZGV2JA==
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
@@ -40,10 +48,9 @@ jobs:
         run: bunx turbo run typecheck --only
       - name: Unit tests
         run: bunx turbo run test --only --continue
-        # Public placeholders: the web build test prerenders the shell, which needs both set. Nothing
-        # connects to them.
-        env:
-          VITE_CONVEX_URL: https://ci-placeholder.convex.cloud
-          VITE_CLERK_PUBLISHABLE_KEY: pk_test_Y2ktcGxhY2Vob2xkZXIuY2xlcmsuYWNjb3VudHMuZGV2JA==
+      # Stamped with RELEASE_SHA. A deploy workflow runs this same build with the real deployment's URL,
+      # and `bun run --filter @urban-legends/backend deploy` for the backend.
+      - name: Web build
+        run: bunx turbo run build --only
       - name: fallow (dead code, duplication, complexity)
         run: bun run fallow
