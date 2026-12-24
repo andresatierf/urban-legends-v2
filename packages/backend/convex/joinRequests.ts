@@ -3,13 +3,9 @@ import { v } from "convex/values";
 
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import {
-  type DatabaseReader,
-  internalMutation,
-  mutation,
-  type MutationCtx,
-} from "./_generated/server";
+import type { DatabaseReader, MutationCtx } from "./_generated/server";
 import { loadGrants, require } from "./authority";
+import { internalMutation, mutation } from "./functions";
 import { notify } from "./notifications";
 import { refuse } from "./refusals";
 import { cancelOtherPending, liveRoster, requireJoinable } from "./teams";
@@ -100,7 +96,7 @@ export const request = mutation({
   handler: async (ctx, { teamId, message }): Promise<Id<"joinRequests">> => {
     const user = await requireUser(ctx);
     const { team, competition } = await liveTeam(ctx.db, teamId);
-    await requireJoinable(ctx.db, user._id, competition);
+    await requireJoinable(ctx, user._id, competition);
     if (team.joinPolicy === "closed") refuse("teamClosed");
     // Only a rejected request locks the User out; a declined invite does not.
     const rejected = await ctx.db

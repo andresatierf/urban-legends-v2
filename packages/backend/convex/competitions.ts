@@ -10,15 +10,10 @@ import {
 import { v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
-import {
-  type DatabaseReader,
-  mutation,
-  type MutationCtx,
-  query,
-  type QueryCtx,
-} from "./_generated/server";
+import type { DatabaseReader, MutationCtx, QueryCtx } from "./_generated/server";
 import { type LoadedGrants, loadGrants, require } from "./authority";
 import { configValidator } from "./competitionConfig";
+import { mutation, query } from "./functions";
 import { notify } from "./notifications";
 import { PRESETS } from "./presets";
 import { refuse } from "./refusals";
