@@ -26,6 +26,8 @@ import type * as missionClaims from "../missionClaims.js";
 import type * as missions from "../missions.js";
 import type * as notifications from "../notifications.js";
 import type * as paging from "../paging.js";
+import type * as posthog from "../posthog.js";
+import type * as posthogHost from "../posthogHost.js";
 import type * as presets from "../presets.js";
 import type * as refusals from "../refusals.js";
 import type * as release from "../release.js";
@@ -63,6 +65,8 @@ declare const fullApi: ApiFromModules<{
   missions: typeof missions;
   notifications: typeof notifications;
   paging: typeof paging;
+  posthog: typeof posthog;
+  posthogHost: typeof posthogHost;
   presets: typeof presets;
   refusals: typeof refusals;
   release: typeof release;
@@ -105,4 +109,5 @@ export declare const internal: FilterApi<
 export declare const components: {
   pushNotifications: import("@convex-dev/expo-push-notifications/_generated/component.js").ComponentApi<"pushNotifications">;
   aggregate: import("@convex-dev/aggregate/_generated/component.js").ComponentApi<"aggregate">;
+  posthog: import("@posthog/convex/events-only/_generated/component.js").ComponentApi<"posthog">;
 };

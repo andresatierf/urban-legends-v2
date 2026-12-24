@@ -6,6 +6,7 @@ import {
   type Refusal,
   refusalCode,
   refusalKind,
+  sampleCall,
 } from "@urban-legends/domain";
 import type { ActionBuilder, GenericActionCtx, MutationBuilder } from "convex/server";
 import { v } from "convex/values";
@@ -20,14 +21,23 @@ import {
   query,
 } from "./_generated/server";
 import { backendBuildInfo } from "./buildInfo";
+import { type ProductEvent, type QueueProductEvent, ship, successSampleRate } from "./posthog";
 
 // The builders every Convex function is made with. Each mutation and action emits one wide event,
 // `function_called` in the domain's event catalogue, as a single structured console line. It prints from
-// a `finally`, so a refused or failed mutation keeps its line although its writes roll back. Queries rerun
-// reactively and emit nothing.
+// a `finally`, so a refused or failed mutation keeps its line although its writes roll back. The event then
+// goes to PostHog (posthog.ts), sampled, unless a rollback would take the scheduled send with it: the
+// client reports those. Queries rerun reactively and emit nothing.
 
-/** Adds fields to the call's wide event. A later value replaces an earlier one. */
-type CallEvent = { set(fields: BusinessFields): void };
+type CallEvent = {
+  /** Adds fields to the call's wide event. A later value replaces an earlier one. */
+  set(fields: BusinessFields): void;
+  /**
+   * Queues a product event, for the mutation that makes the transition. It is sent with the call's wide
+   * event, never sampled, and only if the mutation succeeds. The call fills in what the events share.
+   */
+  queue: QueueProductEvent;
+};
 
 /** For helpers that queries call too: only a mutation's or an action's `ctx` has an `event`. */
 export type MaybeEvent = { event?: CallEvent };
@@ -119,21 +129,39 @@ function observed(functionType: FunctionType, handler: AnyHandler) {
     const startedAt = Date.now();
     const call = await describeCall(ctx, functionType, startedAt);
     const fields: BusinessFields = {};
+    const productEvents: ProductEvent[] = [];
+    const event: CallEvent = {
+      set: (more) => Object.assign(fields, more),
+      queue: (name, properties) => productEvents.push({ name, properties }),
+    };
     let result: CallResult & BusinessFields = { outcome: "success" };
     try {
-      return await handler({ ...ctx, event: { set: (more) => Object.assign(fields, more) } }, args);
+      return await handler({ ...ctx, event }, args);
     } catch (error) {
       result = failure(error);
       throw error;
     } finally {
-      const event: CallRecord & BusinessFields = {
+      const record: CallRecord & BusinessFields = {
         ...fields,
         ...call,
         // Time stands still inside a mutation.
         ...(functionType === "action" && { duration_ms: Date.now() - startedAt }),
         ...result,
       };
-      console.log(JSON.stringify(event));
+      const { keep, sample_rate } = sampleCall(
+        {
+          outcome: record.outcome,
+          functionType,
+          durationMs: record.duration_ms,
+          successRate: successSampleRate(),
+        },
+        Math.random(),
+      );
+      const sampled = { ...record, sample_rate };
+      console.log(JSON.stringify(sampled));
+      if (functionType === "action" || result.outcome === "success") {
+        await ship(ctx, sampled, keep, productEvents);
+      }
     }
   };
 }
