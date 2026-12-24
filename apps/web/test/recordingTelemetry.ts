@@ -39,3 +39,6 @@ export function recordingTelemetry() {
     },
   };
 }
+
+/** The `_client` a call carries in a screen test: this port's session, and an unreleased web build. */
+export const sentClient = { platform: "web", release: "local", session_id: "session_web" };
