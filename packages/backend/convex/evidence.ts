@@ -3,8 +3,14 @@ import { v } from "convex/values";
 
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { action, internalMutation, mutation, type MutationCtx, query } from "./_generated/server";
-import { loadGrants, require } from "./authority";
+import {
+  internalMutation as rawInternalMutation,
+  mutation,
+  type MutationCtx,
+  query,
+} from "./_generated/server";
+import { callerGrants, require } from "./authority";
+import { action, internalMutation, type MaybeEvent } from "./functions";
 import { refuse } from "./refusals";
 import { requireUser } from "./users";
 
@@ -16,10 +22,11 @@ import { requireUser } from "./users";
 // The caller's live Team in a Competition and the Competition, for a write a
 // TeamMember makes: `forbidden` without a live stint, `notFound` for a
 // soft-deleted Team.
-export async function callerTeam(ctx: MutationCtx, competitionId: Id<"competitions">) {
+export async function callerTeam(ctx: MutationCtx & MaybeEvent, competitionId: Id<"competitions">) {
   const user = await requireUser(ctx);
-  const { teamMember } = await loadGrants(ctx.db, user._id, competitionId);
+  const { teamMember } = await callerGrants(ctx, user._id, competitionId);
   if (teamMember === undefined) return refuse("forbidden");
+  ctx.event?.set({ team_id: teamMember.teamId });
   const team = await ctx.db.get("teams", teamMember.teamId);
   const competition = await ctx.db.get("competitions", competitionId);
   if (team === null || team.deletedAt !== undefined || competition === null)
@@ -129,7 +136,7 @@ const SWEEP_BATCH = 100;
 // The hourly orphan sweep (crons.ts): deletes registrations older than the TTL
 // together with their objects, oldest first, a batch per transaction, and
 // schedules itself again while a full batch came back.
-export const sweepPendingUploads = internalMutation({
+export const sweepPendingUploads = rawInternalMutation({
   args: {},
   handler: async (ctx): Promise<null> => {
     const cutoff = Date.now() - PENDING_UPLOAD_TTL_MS;
