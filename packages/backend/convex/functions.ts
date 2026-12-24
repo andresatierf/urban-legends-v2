@@ -1,0 +1,177 @@
+import {
+  type BusinessFields,
+  type CallRecord,
+  type CallResult,
+  type FunctionType,
+  type Refusal,
+  refusalCode,
+  refusalKind,
+} from "@urban-legends/domain";
+import type { ActionBuilder, GenericActionCtx, MutationBuilder } from "convex/server";
+import { v } from "convex/values";
+import { customAction, customMutation } from "convex-helpers/server/customFunctions";
+
+import {
+  action as rawAction,
+  internalAction as rawInternalAction,
+  internalMutation as rawInternalMutation,
+  mutation as rawMutation,
+  type MutationCtx,
+  query,
+} from "./_generated/server";
+import { backendBuildInfo } from "./buildInfo";
+
+// The builders every Convex function is made with. Each mutation and action emits one wide event,
+// `function_called` in the domain's event catalogue, as a single structured console line. It prints from
+// a `finally`, so a refused or failed mutation keeps its line although its writes roll back. Queries rerun
+// reactively and emit nothing.
+
+/** Adds fields to the call's wide event. A later value replaces an earlier one. */
+type CallEvent = { set(fields: BusinessFields): void };
+
+/** For helpers that queries call too: only a mutation's or an action's `ctx` has an `event`. */
+export type MaybeEvent = { event?: CallEvent };
+
+// What the shared client hook sends beside a call's own arguments (packages/domain, `FunctionCalled`).
+const clientContext = v.object({
+  session_id: v.optional(v.string()),
+  platform: v.union(v.literal("web"), v.literal("ios"), v.literal("android")),
+  release: v.string(),
+});
+
+// ── The event ────────────────────────────────────────────────────────────────
+
+// What the event says of a call before its handler runs.
+async function describeCall(
+  { meta }: Pick<MutationCtx, "meta"> | Pick<GenericActionCtx<never>, "meta">,
+  functionType: FunctionType,
+  timestamp: number,
+) {
+  const [{ name }, { requestId, scheduledFunctionId }, deployment] = await Promise.all([
+    meta.getFunctionMetadata(),
+    meta.getRequestMetadata(),
+    meta.getDeploymentMetadata(),
+  ]);
+  return {
+    function: name,
+    function_type: functionType,
+    trigger: scheduledFunctionId === null ? "client" : "scheduler",
+    request_id: requestId,
+    ...(scheduledFunctionId !== null && { scheduled_job_id: scheduledFunctionId }),
+    timestamp,
+    deployment: deployment.name,
+    ...backendBuildInfo(),
+  } as const;
+}
+
+// The payload a Refusal carries, flattened. Written out code by code: a Cap's member is another User, so
+// they stay out of the event.
+function refusalDetail(refusal: Refusal): BusinessFields {
+  switch (refusal.code) {
+    case "capReached": {
+      const { scope, window, counts, max } = refusal.cap;
+      return {
+        cap_key: `${scope}_${window}_${counts}`,
+        cap_max: max,
+        window_start: refusal.windowStart,
+      };
+    }
+    case "invalidEvidenceCount":
+      return { evidence_min: refusal.min, evidence_max: refusal.max };
+    case "configurationConflict":
+      return { current_version: refusal.currentVersion };
+    case "invalidConfiguration":
+      return { configuration_issues: refusal.issues.map(({ path, code }) => `${path}:${code}`) };
+    default:
+      return {};
+  }
+}
+
+const ERROR_MESSAGE_MAX = 500;
+
+function failure(error: unknown): CallResult & BusinessFields {
+  const code = refusalCode(error);
+  if (code !== undefined) {
+    return {
+      ...refusalDetail((error as { data: Refusal }).data),
+      outcome: "refused",
+      refusal_code: code,
+      refusal_kind: refusalKind(code),
+    };
+  }
+  const { name, message } = error instanceof Error ? error : new Error(String(error));
+  return {
+    outcome: "error",
+    error_type: name,
+    // The first line only: Convex's validation errors quote the rejected value, which a User may have
+    // typed, on the lines after it.
+    error_message: message.split("\n", 1)[0]!.slice(0, ERROR_MESSAGE_MAX),
+  };
+}
+
+// ── The builders ─────────────────────────────────────────────────────────────
+
+type AnyCtx = MutationCtx | GenericActionCtx<never>;
+type AnyHandler = (ctx: AnyCtx & { event: CallEvent }, args: object) => unknown;
+
+function observed(functionType: FunctionType, handler: AnyHandler) {
+  return async (ctx: AnyCtx, args: object) => {
+    const startedAt = Date.now();
+    const call = await describeCall(ctx, functionType, startedAt);
+    const fields: BusinessFields = {};
+    let result: CallResult & BusinessFields = { outcome: "success" };
+    try {
+      return await handler({ ...ctx, event: { set: (more) => Object.assign(fields, more) } }, args);
+    } catch (error) {
+      result = failure(error);
+      throw error;
+    } finally {
+      const event: CallRecord & BusinessFields = {
+        ...fields,
+        ...call,
+        // Time stands still inside a mutation.
+        ...(functionType === "action" && { duration_ms: Date.now() - startedAt }),
+        ...result,
+      };
+      console.log(JSON.stringify(event));
+    }
+  };
+}
+
+// Wraps a raw builder, below convex-helpers, whose own hooks run only once a handler has succeeded.
+function observing<
+  Builder extends
+    | MutationBuilder<any, "public" | "internal">
+    | ActionBuilder<any, "public" | "internal">,
+>(functionType: FunctionType, build: Builder): Builder {
+  type Definition = { handler: AnyHandler };
+  const rawBuild = build as unknown as (definition: Definition) => unknown;
+  return ((definition: Definition) =>
+    rawBuild({
+      ...definition,
+      handler: observed(functionType, definition.handler),
+    })) as unknown as Builder;
+}
+
+// Puts `event` on the handler's `ctx`, and takes `_client` off its arguments onto the event.
+const withEvent = {
+  args: { _client: v.optional(clientContext) },
+  input: async (ctx: object, { _client }: { _client?: typeof clientContext.type }) => {
+    // `observed` put it there; the raw builders' types do not know it.
+    const { event } = ctx as { event: CallEvent };
+    if (_client !== undefined) {
+      const { release, ...client } = _client;
+      event.set({ ...client, client_release: release });
+    }
+    return { ctx: { event }, args: {} };
+  },
+};
+
+export { query };
+export const mutation = customMutation(observing("mutation", rawMutation), withEvent);
+export const internalMutation = customMutation(
+  observing("mutation", rawInternalMutation),
+  withEvent,
+);
+export const action = customAction(observing("action", rawAction), withEvent);
+export const internalAction = customAction(observing("action", rawInternalAction), withEvent);

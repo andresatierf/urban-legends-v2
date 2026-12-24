@@ -1,6 +1,7 @@
 import {
   can,
   type Grants,
+  membershipOf,
   type Permission,
   type TargetArgs,
   type TeamRole,
@@ -9,6 +10,7 @@ import {
 import type { Doc, Id } from "./_generated/dataModel";
 import type { DatabaseReader, QueryCtx } from "./_generated/server";
 import { liveRole } from "./competitionRoles";
+import type { MaybeEvent } from "./functions";
 import { refuse } from "./refusals";
 import { requireUser } from "./users";
 
@@ -56,6 +58,24 @@ export async function loadGrants(
   };
 }
 
+// `loadGrants` for the call's own caller, recorded on its wide event.
+export async function callerGrants(
+  ctx: QueryCtx & MaybeEvent,
+  userId: Id<"users">,
+  competitionId?: Id<"competitions">,
+): Promise<LoadedGrants> {
+  const grants = await loadGrants(ctx.db, userId, competitionId);
+  ctx.event?.set({
+    system_roles: grants.systemRoles,
+    ...(competitionId !== undefined && {
+      competition_id: competitionId,
+      competition_role: grants.competitionRole,
+      membership: membershipOf(grants),
+    }),
+  });
+  return grants;
+}
+
 type CompetitionScope = { competitionId: Id<"competitions"> };
 type TeamScope = { teamId: Id<"teams"> };
 
@@ -81,17 +101,18 @@ async function resolveCompetition(
 // Resolves the caller and refuses unless they hold `permission` on the target.
 // The session refusals come first. A draft the caller may not see is
 // `notFound` for every permission that targets it, so `forbidden` never
-// reveals that a draft exists.
+// reveals that a draft exists. Fills in the wide event's caller and scope.
 export async function require<P extends Permission>(
-  ctx: QueryCtx,
+  ctx: QueryCtx & MaybeEvent,
   permission: P,
   ...target: RequireArgs<P>
 ): Promise<Doc<"users">> {
   const user = await requireUser(ctx);
 
   const [scope] = target as [] | [CompetitionScope | TeamScope];
+  if (scope !== undefined && "teamId" in scope) ctx.event?.set({ team_id: scope.teamId });
   const competition = scope === undefined ? undefined : await resolveCompetition(ctx.db, scope);
-  const grants = await loadGrants(ctx.db, user._id, competition?._id);
+  const grants = await callerGrants(ctx, user._id, competition?._id);
 
   if (competition?.status === "draft" && !can(grants, "viewDraft")) return refuse("notFound");
   // Only a Team reaches `can`: it takes no Competition, since the grants are

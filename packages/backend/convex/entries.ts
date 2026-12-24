@@ -11,15 +11,10 @@ import {
 import { type Infer, v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
-import {
-  type DatabaseReader,
-  mutation,
-  type MutationCtx,
-  query,
-  type QueryCtx,
-} from "./_generated/server";
-import { type LoadedGrants, loadGrants } from "./authority";
+import type { DatabaseReader, MutationCtx, QueryCtx } from "./_generated/server";
+import { callerGrants, type LoadedGrants, loadGrants } from "./authority";
 import { callerTeam, consumeUploads, purgePendingUploads } from "./evidence";
+import { type MaybeEvent, mutation, query } from "./functions";
 import { awardEntry, ledgerRowView, reverseSource, validatedReason } from "./ledger";
 import { notify } from "./notifications";
 import { clampLimit, takePage } from "./paging";
@@ -432,11 +427,16 @@ export const create = mutation({
 // An Entry the caller may read, with what decides it: the Team's live members
 // and anyone with `review` on the Team see every status, any signed-in User an
 // `approved` one. Anyone else, and a deleted Entry, is `notFound`.
-async function readableEntry(ctx: QueryCtx, entryId: Id<"entries">, userId: Id<"users">) {
+async function readableEntry(
+  ctx: QueryCtx & MaybeEvent,
+  entryId: Id<"entries">,
+  userId: Id<"users">,
+) {
   const entry = await ctx.db.get("entries", entryId);
   if (entry === null || entry.status === "deleted") return refuse("notFound");
+  ctx.event?.set({ team_id: entry.teamId });
   const competition = (await ctx.db.get("competitions", entry.competitionId))!;
-  const grants = await loadGrants(ctx.db, userId, competition._id);
+  const grants = await callerGrants(ctx, userId, competition._id);
   const onTeam = grants.teamMember?.teamId === entry.teamId;
   if (!onTeam && !can(grants, "review", { teamId: entry.teamId }) && entry.status !== "approved") {
     return refuse("notFound");
