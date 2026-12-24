@@ -2280,6 +2280,7 @@ describe("wide events", () => {
         environment: "dev",
         release: "local",
         outcome: "success",
+        sample_rate: 1,
         user_id: "user_ana",
         system_roles: [],
         membership: "captain",
@@ -2366,6 +2367,7 @@ describe("wide events", () => {
         outcome: "refused",
         refusal_code: "unauthenticated",
         refusal_kind: "auth",
+        sample_rate: 1,
       },
     ]);
   });
