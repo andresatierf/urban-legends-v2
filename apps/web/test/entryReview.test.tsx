@@ -4,7 +4,9 @@ import type { Id } from "@urban-legends/backend/dataModel";
 import type { TestBackend } from "@urban-legends/backend/testing";
 import { toast } from "sonner";
 import { afterEach, describe, expect, test } from "vitest";
+import { sentClient } from "./recordingTelemetry";
 import { renderAt } from "./renderAt";
+import { sentEvents } from "./sentEvents";
 import { wideViewport } from "./viewport";
 import { ledgerTotal, seedAdmin, seedFixtures, seedReviewer, seedTeam } from "./seed";
 
@@ -291,10 +293,13 @@ describe("the review pane, from lg up", () => {
   });
 
   test("Undo rejects the approval with a set reason, reversing its points", async () => {
-    const { t, seeded } = await renderAt(({ c2026 }: World) => `/c/${c2026}/review/entries`, {
-      as: REVIEWER,
-      seed: seedTwo,
-    });
+    const { t, seeded, telemetry } = await renderAt(
+      ({ c2026 }: World) => `/c/${c2026}/review/entries`,
+      {
+        as: REVIEWER,
+        seed: seedTwo,
+      },
+    );
 
     await (await mainSoon()).findByRole("list", { name: "Entries to review" });
     fireEvent.click(await pane().findByRole("button", { name: "Approve" }));
@@ -311,13 +316,38 @@ describe("the review pane, from lg up", () => {
       rejectionReason: "Approval undone by the reviewer.",
     });
     expect(await ledgerTotal(t, seeded.bravo)).toBe(0);
+    expect(sentEvents(telemetry, "review_undone", "review_shortcut_used")).toEqual([
+      ["review_undone", { kind: "entry" }],
+    ]);
   });
 
-  test("J and K move between Entries, A approves and R opens Reject; the hint says so", async () => {
-    const { t, seeded } = await renderAt(({ c2026 }: World) => `/c/${c2026}/review/entries`, {
+  test("a shortcut pressed the moment the queue appears already works", async () => {
+    let pressed = false;
+    // Runs as the list lands in the document, before React's passive effects.
+    const appeared = new MutationObserver(() => {
+      if (pressed || screen.queryByRole("list", { name: "Entries to review" }) === null) return;
+      pressed = true;
+      fireEvent.keyDown(main().getByRole("heading", { level: 1 }), { key: "j" });
+    });
+    appeared.observe(document, { childList: true, subtree: true });
+    await renderAt(({ c2026 }: World) => `/c/${c2026}/review/entries`, {
       as: REVIEWER,
       seed: seedTwo,
     });
+
+    await waitFor(() => expect(pressed).toBe(true));
+    appeared.disconnect();
+    expect(await main().findByRole("heading", { level: 2, name: "Urban Sports" })).toBeTruthy();
+  });
+
+  test("J and K move between Entries, A approves and R opens Reject; the hint says so", async () => {
+    const { t, seeded, telemetry } = await renderAt(
+      ({ c2026 }: World) => `/c/${c2026}/review/entries`,
+      {
+        as: REVIEWER,
+        seed: seedTwo,
+      },
+    );
 
     await (await mainSoon()).findByRole("list", { name: "Entries to review" });
     expect(main().getByText("next, previous")).toBeTruthy();
@@ -334,6 +364,8 @@ describe("the review pane, from lg up", () => {
     // Not with a modifier: Ctrl+R stays the browser's.
     fireEvent.keyDown(h1, { key: "r", ctrlKey: true });
     expect(screen.queryByRole("dialog")).toBeNull();
+    // The item K moved to loads afresh, its actions with it.
+    await pane().findByRole("button", { name: "Reject" });
     fireEvent.keyDown(h1, { key: "r" });
     const dialog = await screen.findByRole("dialog", { name: "Reject this entry" });
     // Typing in the reason is never a shortcut.
@@ -346,6 +378,11 @@ describe("the review pane, from lg up", () => {
     fireEvent.keyDown(h1, { key: "a" });
     expect(await main().findByText("Approved Bravo · Regular.")).toBeTruthy();
     expect((await t.run((ctx) => ctx.db.get("entries", seeded.first)))!.status).toBe("approved");
+    // Moving with J and K is not a review.
+    expect(sentEvents(telemetry, "review_undone", "review_shortcut_used")).toEqual([
+      ["review_shortcut_used", { action: "reject" }],
+      ["review_shortcut_used", { action: "approve" }],
+    ]);
   });
 });
 
@@ -528,6 +565,7 @@ describe("reviewing on the Entry detail", () => {
     );
     await waitFor(() => expect(document.activeElement).toBe(alert));
     expect(mutation.mock.calls.map(([, args]) => args)).toContainEqual({
+      _client: sentClient,
       entryId: seeded.solo,
       from: "pending",
     });

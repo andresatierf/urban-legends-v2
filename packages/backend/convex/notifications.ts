@@ -10,7 +10,8 @@ import { type Infer, v } from "convex/values";
 
 import { components } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { mutation, type MutationCtx, query, type QueryCtx } from "./_generated/server";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
+import { mutation, type ObservedMutationCtx, query } from "./functions";
 import { refuse } from "./refusals";
 import { requireUser } from "./users";
 
@@ -317,12 +318,36 @@ export async function notify(
   }
 }
 
+// Makes a change to the User's push token and emits its product event if they now hold one and did not
+// before, or the reverse. The token recorded again, or replaced by a newer one, is neither: registered
+// minus removed is how many Users hold one.
+async function changePushToken(
+  ctx: ObservedMutationCtx,
+  userId: Id<"users">,
+  change: () => Promise<null>,
+): Promise<null> {
+  const before = await pushNotifications.getStatusForUser(ctx, { userId });
+  await change();
+  const after = await pushNotifications.getStatusForUser(ctx, { userId });
+  if (before.hasToken !== after.hasToken) {
+    ctx.event.queue(after.hasToken ? "push_token_registered" : "push_token_removed", {});
+  }
+  return null;
+}
+
+function removeToken(ctx: ObservedMutationCtx, userId: Id<"users">): Promise<null> {
+  return changePushToken(ctx, userId, () => pushNotifications.removeToken(ctx, { userId }));
+}
+
 // The Notifications leg of the User deletion cascade. The component finds a
 // User's delivery log through their current token, so the log goes before the
 // token. Their `notifications` rows stay.
-export async function deleteNotificationData(ctx: MutationCtx, userId: Id<"users">): Promise<void> {
+export async function deleteNotificationData(
+  ctx: ObservedMutationCtx,
+  userId: Id<"users">,
+): Promise<void> {
   await pushNotifications.deleteNotificationsForUser(ctx, { userId });
-  await pushNotifications.removeToken(ctx, { userId });
+  await removeToken(ctx, userId);
   const preferences = await ctx.db
     .query("notificationPreferences")
     .withIndex("by_user", (q) => q.eq("userId", userId))
@@ -335,8 +360,10 @@ export async function deleteNotificationData(ctx: MutationCtx, userId: Id<"users
 export const registerPushToken = mutation({
   args: { token: v.string() },
   handler: async (ctx, { token }): Promise<null> => {
-    const user = await requireUser(ctx);
-    return pushNotifications.recordToken(ctx, { userId: user._id, pushToken: token });
+    const { _id: userId } = await requireUser(ctx);
+    return changePushToken(ctx, userId, () =>
+      pushNotifications.recordToken(ctx, { userId, pushToken: token }),
+    );
   },
 });
 
@@ -345,7 +372,7 @@ export const removePushToken = mutation({
   args: {},
   handler: async (ctx): Promise<null> => {
     const user = await requireUser(ctx);
-    return pushNotifications.removeToken(ctx, { userId: user._id });
+    return removeToken(ctx, user._id);
   },
 });
 

@@ -2,20 +2,16 @@ import { can, CLAIM_EVIDENCE_MAX, claimBlock, ENTRY_DESCRIPTION_MAX } from "@urb
 import { v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
-import {
-  type DatabaseReader,
-  mutation,
-  type MutationCtx,
-  query,
-  type QueryCtx,
-} from "./_generated/server";
-import { type LoadedGrants, loadGrants } from "./authority";
+import type { DatabaseReader, MutationCtx, QueryCtx } from "./_generated/server";
+import { callerGrants, type LoadedGrants } from "./authority";
 import { ENTRY_LIST_MAX, reviewQueueViewer, teamEntriesNewestFirst, tierLabel } from "./entries";
 import { consumeUploads } from "./evidence";
+import { type MaybeEvent, mutation, type ObservedMutationCtx, oneOfMany, query } from "./functions";
 import { awardMissionClaim, reverseSource, validatedReason } from "./ledger";
 import { notify } from "./notifications";
 import { clampLimit, takePage } from "./paging";
 import { refuse } from "./refusals";
+import { approved, rejected } from "./reviewTransitions";
 import { liveRoster } from "./teams";
 import { requireUser } from "./users";
 
@@ -138,6 +134,22 @@ async function deleteEvidence(ctx: MutationCtx, evidence: readonly Doc<"evidence
   }
 }
 
+// A claim's own ids, for a product event. A User's deletion can reach claims of
+// several Competitions in one call, so each event names its own.
+function claimRef(claim: Doc<"missionClaims">) {
+  return { mission_claim_id: claim._id, competition_id: claim.competitionId };
+}
+
+// A claim as a review finds it: pending since it was made.
+function reviewed(claim: Doc<"missionClaims">) {
+  return {
+    kind: "mission_claim",
+    ref: claimRef(claim),
+    row: claim,
+    pendingSince: claim._creationTime,
+  } as const;
+}
+
 // ── Approval ─────────────────────────────────────────────────────────────────
 
 /**
@@ -148,7 +160,7 @@ async function deleteEvidence(ctx: MutationCtx, evidence: readonly Doc<"evidence
  * absent, and `createdBy` is the claimant.
  */
 export async function approveMissionClaim(
-  ctx: MutationCtx,
+  ctx: ObservedMutationCtx,
   claim: Doc<"missionClaims">,
   { reviewedBy, createdBy }: { reviewedBy?: Id<"users">; createdBy: Id<"users"> },
 ): Promise<void> {
@@ -163,6 +175,8 @@ export async function approveMissionClaim(
     updatedAt: now,
     ...(reviewedBy !== undefined && { reviewedBy }),
   });
+  // A recorded claim is inserted `approved`: being recorded was its transition.
+  if (claim.status !== "approved") approved(ctx, reviewed(claim), reviewedBy);
 
   await notify(ctx, {
     competitionId: claim.competitionId,
@@ -194,6 +208,41 @@ async function requireMission(ctx: MutationCtx, missionId: Id<"missions">) {
   return { user, mission };
 }
 
+// Inserts a claim with its Evidence: `pending` as a Team makes it, or `approved`
+// as a Reviewer records it.
+async function insertClaim(
+  ctx: ObservedMutationCtx,
+  mission: Doc<"missions">,
+  fields: Pick<Doc<"missionClaims">, "teamId" | "initiator" | "linkedEntryIds" | "createdBy"> & {
+    note: string | undefined;
+  },
+  storageIds: readonly Id<"_storage">[],
+): Promise<Doc<"missionClaims">> {
+  const { note, ...rest } = fields;
+  const recorded = fields.initiator === "reviewer";
+  const status = recorded ? "approved" : "pending";
+  const claimId = await ctx.db.insert("missionClaims", {
+    missionId: mission._id,
+    competitionId: mission.competitionId,
+    status,
+    ...rest,
+    ...(note !== undefined && { note }),
+    updatedAt: Date.now(),
+  });
+  const claim = (await ctx.db.get("missionClaims", claimId))!;
+  await insertEvidence(ctx, claim, fields.createdBy, storageIds);
+
+  const opened = {
+    mission_claim_id: claimId,
+    mission_id: mission._id,
+    linked_entry_count: fields.linkedEntryIds.length,
+    evidence_count: storageIds.length,
+  };
+  ctx.event.queue(recorded ? "mission_claim_recorded" : "mission_claim_created", opened);
+  ctx.event.set({ ...opened, team_id: fields.teamId, to: status });
+  return claim;
+}
+
 /**
  * Claims an open Mission for the caller's Team. Refuses first with the
  * domain's `claimBlock`, which `missions.get` reports as `claimBlockedBy`; then
@@ -204,7 +253,7 @@ export const create = mutation({
   args: { missionId: v.id("missions"), ...claimFields },
   handler: async (ctx, args): Promise<Id<"missionClaims">> => {
     const { user, mission } = await requireMission(ctx, args.missionId);
-    const { teamMember } = await loadGrants(ctx.db, user._id, mission.competitionId);
+    const { teamMember } = await callerGrants(ctx, user._id, mission.competitionId);
     const team = teamMember === undefined ? null : await liveTeam(ctx.db, teamMember.teamId);
     const competition = (await ctx.db.get("competitions", mission.competitionId))!;
     const block = claimBlock({
@@ -221,24 +270,17 @@ export const create = mutation({
     const note = checkedNote(args.note);
     checkEvidenceCount(args.storageIds.length);
 
-    const claimId = await ctx.db.insert("missionClaims", {
-      missionId: mission._id,
-      teamId: team._id,
-      competitionId: mission.competitionId,
-      initiator: "team",
-      status: "pending",
-      ...(note !== undefined && { note }),
-      linkedEntryIds,
-      createdBy: user._id,
-      updatedAt: Date.now(),
-    });
-    const claim = (await ctx.db.get("missionClaims", claimId))!;
-    await insertEvidence(ctx, claim, user._id, args.storageIds);
+    const claim = await insertClaim(
+      ctx,
+      mission,
+      { teamId: team._id, initiator: "team", note, linkedEntryIds, createdBy: user._id },
+      args.storageIds,
+    );
 
     if (competition.config.review.missionClaims === "auto") {
       await approveMissionClaim(ctx, claim, { createdBy: user._id });
     }
-    return claimId;
+    return claim._id;
   },
 });
 
@@ -247,10 +289,19 @@ export const create = mutation({
 // A claim the caller may read, with what decides it: the Team's live members
 // and anyone with `review` on the Team see every status, any signed-in User an
 // `approved` one. Anyone else is `notFound`.
-async function readableClaim(ctx: QueryCtx, claimId: Id<"missionClaims">, userId: Id<"users">) {
+async function readableClaim(
+  ctx: QueryCtx & MaybeEvent,
+  claimId: Id<"missionClaims">,
+  userId: Id<"users">,
+) {
   const claim = await ctx.db.get("missionClaims", claimId);
   if (claim === null) return refuse("notFound");
-  const grants = await loadGrants(ctx.db, userId, claim.competitionId);
+  ctx.event?.set({
+    mission_claim_id: claimId,
+    mission_id: claim.missionId,
+    team_id: claim.teamId,
+  });
+  const grants = await callerGrants(ctx, userId, claim.competitionId);
   const onTeam = grants.teamMember?.teamId === claim.teamId;
   if (!onTeam && !can(grants, "review", { teamId: claim.teamId }) && claim.status !== "approved") {
     return refuse("notFound");
@@ -328,9 +379,11 @@ export const update = mutation({
   },
 });
 
-async function withdrawClaim(ctx: MutationCtx, claim: Doc<"missionClaims">) {
+async function withdrawClaim(ctx: ObservedMutationCtx, claim: Doc<"missionClaims">) {
   await deleteEvidence(ctx, await evidenceOf(ctx.db, claim._id));
   await ctx.db.patch("missionClaims", claim._id, { status: "withdrawn", updatedAt: Date.now() });
+  ctx.event.queue("mission_claim_withdrawn", claimRef(claim));
+  ctx.event.set({ from: claim.status, to: "withdrawn" });
 }
 
 /** Withdraws a pending claim, deleting its Evidence and objects. Silent. */
@@ -413,6 +466,7 @@ export const reject = mutation({
       reviewedBy: user._id,
       updatedAt: now,
     });
+    rejected(ctx, reviewed(claim), from, user._id);
 
     await notify(ctx, {
       competitionId: claim.competitionId,
@@ -448,7 +502,7 @@ export const record = mutation({
   },
   handler: async (ctx, args): Promise<Id<"missionClaims">> => {
     const { user, mission } = await requireMission(ctx, args.missionId);
-    const grants = await loadGrants(ctx.db, user._id, mission.competitionId);
+    const grants = await callerGrants(ctx, user._id, mission.competitionId);
     if (!can(grants, "review", { teamId: args.teamId })) return refuse("forbidden");
     const team = await liveTeam(ctx.db, args.teamId);
     if (team === null || team.competitionId !== mission.competitionId) return refuse("notFound");
@@ -458,20 +512,14 @@ export const record = mutation({
     await checkLimit(ctx.db, mission, team._id);
     const linkedEntryIds = await checkedLinks(ctx.db, team._id, args.linkedEntryIds);
 
-    const claimId = await ctx.db.insert("missionClaims", {
-      missionId: mission._id,
-      teamId: team._id,
-      competitionId: mission.competitionId,
-      initiator: "reviewer",
-      status: "approved",
-      note,
-      linkedEntryIds,
-      createdBy: user._id,
-      updatedAt: Date.now(),
-    });
-    const claim = (await ctx.db.get("missionClaims", claimId))!;
+    const claim = await insertClaim(
+      ctx,
+      mission,
+      { teamId: team._id, initiator: "reviewer", note, linkedEntryIds, createdBy: user._id },
+      [],
+    );
     await approveMissionClaim(ctx, claim, { reviewedBy: user._id, createdBy: user._id });
-    return claimId;
+    return claim._id;
   },
 });
 
@@ -606,7 +654,7 @@ async function linkingTeam(
   named: Id<"teams"> | undefined,
 ) {
   const user = await requireUser(ctx);
-  const grants = await loadGrants(ctx.db, user._id, competitionId);
+  const grants = await callerGrants(ctx, user._id, competitionId);
   const competition = await ctx.db.get("competitions", competitionId);
   if (competition === null) return refuse("notFound");
   const teamId = named ?? grants.teamMember?.teamId;
@@ -658,12 +706,18 @@ export const linkableEntries = query({
  * A Team is soft-deleted: each of its pending claims is withdrawn with its
  * Evidence and objects deleted. Silent. Reviewed claims stay as they are.
  */
-export async function withdrawTeamClaims(ctx: MutationCtx, teamId: Id<"teams">): Promise<void> {
+export async function withdrawTeamClaims(
+  ctx: ObservedMutationCtx,
+  teamId: Id<"teams">,
+): Promise<void> {
+  const row = oneOfMany(ctx);
   const claims = await ctx.db
     .query("missionClaims")
     .withIndex("by_team", (q) => q.eq("teamId", teamId))
     .collect();
   for (const claim of claims) {
-    if (claim.status === "pending") await withdrawClaim(ctx, claim);
+    if (claim.status !== "pending") continue;
+    row.event.add({ mission_claim_ids: claim._id });
+    await withdrawClaim(row, claim);
   }
 }

@@ -1,7 +1,7 @@
 import { api } from "@urban-legends/backend/api";
 import { PUSH_PREFERENCE_CATEGORIES } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
-import { useMutation, useQuery } from "convex/react";
+import { useQuery } from "convex/react";
 import { getPermissionsAsync, PermissionStatus } from "expo-notifications";
 import { useEffect, useState } from "react";
 import { AppState, Linking, ScrollView, Text, View } from "react-native";
@@ -10,6 +10,7 @@ import { RadioGroup } from "../../components/Choice";
 import { Switch } from "../../components/Switch";
 import { InlineAlert, useInlineRefusal } from "../../components/InlineAlert";
 import { type Locale, useLocale } from "../../i18n/I18nProvider";
+import { useMutation } from "../../lib/calls";
 import { type ThemePreference, useTheme } from "../../theme/ThemeProvider";
 
 const THEMES: { value: ThemePreference; label: () => string }[] = [

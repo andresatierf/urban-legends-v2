@@ -11,6 +11,8 @@ import {
 } from "react";
 import { I18nProvider } from "../i18n/I18nProvider";
 import { holdSplash } from "../splash";
+import type { MobileTelemetry } from "../telemetry/telemetry";
+import { TelemetryProvider } from "../telemetry/TelemetryProvider";
 import { ThemeProvider } from "../theme/ThemeProvider";
 import { useSessionAuth } from "./session";
 
@@ -30,17 +32,25 @@ export function useMarkAccountDeleted(): () => void {
 /**
  * The app's root: session providers outside theme and i18n, so I18nProvider's
  * remount on a locale change rebuilds only the navigator. Production passes Clerk
- * and Convex (src/app/_layout.tsx); screen tests pass the same session providers
- * over convex-test.
+ * and Convex and the real telemetry (src/app/_layout.tsx); screen tests pass the
+ * same session providers over convex-test and a recording telemetry.
  */
-export function RootLayout({ Providers }: { Providers: ComponentType<{ children: ReactNode }> }) {
+export function RootLayout({
+  Providers,
+  telemetry,
+}: {
+  Providers: ComponentType<{ children: ReactNode }>;
+  telemetry: MobileTelemetry;
+}) {
   return (
     <Providers>
-      <ThemeProvider>
-        <I18nProvider>
-          <RootNavigator />
-        </I18nProvider>
-      </ThemeProvider>
+      <TelemetryProvider telemetry={telemetry}>
+        <ThemeProvider>
+          <I18nProvider>
+            <RootNavigator />
+          </I18nProvider>
+        </ThemeProvider>
+      </TelemetryProvider>
     </Providers>
   );
 }

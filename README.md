@@ -61,6 +61,58 @@ Two accessibility specs follow [`docs/design/enforcement.md`](docs/design/enforc
 
 `testing:clearAll` deletes every row of the deployment it runs on. Never run it from `packages/backend`, where the CLI targets the shared dev deployment.
 
+## Release and environment
+
+Web, mobile and the backend each expose their build's `release` and `environment` through one accessor: `webBuildInfo` (`apps/web/src/lib/buildInfo.ts`), `mobileBuildInfo` (`apps/mobile/src/buildInfo.ts`, plus the build number and app version) and `backendBuildInfo()` (`packages/backend/convex/buildInfo.ts`). The rules are `buildInfo` in `packages/domain/src/release.ts`.
+
+`release` is the first 12 characters of the commit, or `local` for any build CI didn't make:
+
+- **Web**: `bun run build` bakes in `RELEASE_SHA` when `CI` is set.
+- **Mobile**: `app.config.ts` takes `EAS_BUILD_GIT_COMMIT_HASH`, which EAS sets on its cloud builds.
+- **Backend**: `bun run --filter @urban-legends/backend deploy` writes `RELEASE_SHA` into `convex/release.ts`, then runs `convex deploy`. In CI it fails without a valid `RELEASE_SHA`. Don't commit a stamped `convex/release.ts`.
+
+`environment` is `prod` when the build points at the deployment named by `PRODUCTION_DEPLOYMENT` in `packages/domain/src/release.ts`, and `dev` otherwise. The constant is `null` until the production deployment exists, so **set it to that deployment's name before the first production deploy**: the deploy command refuses a production deploy key for any other name. Builds must use the deployment's `*.convex.cloud` URL, since a custom domain doesn't contain the name.
+
+## Web telemetry
+
+The web app reports errors to Sentry EU, and page views and product events to PostHog EU, each only when its key is set: `VITE_SENTRY_DSN` and `VITE_POSTHOG_KEY` in `apps/web/.env.example`. Leave both empty locally. Vite bakes them in, so a deployed build needs them set when it runs `bun run build`.
+
+App code reaches both through the `Telemetry` port (`packages/domain/src/telemetry.ts`), in the router's context: `useRouter().options.context.telemetry`. The real one is `apps/web/src/lib/telemetry.ts`; screen tests get a recording one back from `renderAt`.
+
+Convex mutations and actions go through `useMutation` and `useAction` from `~/lib/calls`, not `convex/react`: they send the PostHog session with each call and report a failed one before rethrowing it. The file POST of an Evidence upload is no Convex call, so `uploadEvidence` (`packages/domain/src/uploads.ts`) reports that one. oxlint refuses the Convex ones, and `useConvex`, whose client skips both (`.oxlintrc.json`). The part both apps share is `observedCall` (`packages/domain/src/observability/observedCall.ts`).
+
+The person is only ever their Clerk user id. Two project settings finish the job and can't be set from code: turn on "Prevent Storing of IP Addresses" in Sentry and "Discard client IP data" in PostHog.
+
+## Mobile telemetry
+
+The mobile app reports errors to Sentry EU, and screen views and product events to PostHog EU (`apps/mobile/src/telemetry`). Each starts only when its key in `apps/mobile/.env.example` is set. App code reaches both through `useTelemetry()`; screen tests get a recording one back from `renderAt`. `SelectedCompetitionProvider` tells it the selected Competition, which every event and error then names until sign-out.
+
+Convex mutations and actions go through `useMutation` and `useAction` from `apps/mobile/src/lib/calls.ts`, which do what the web ones above do, under the same oxlint rule.
+
+Native crash capture needs a **development or release build**: Expo Go doesn't contain Sentry's native SDK, so it reports JavaScript errors only. After changing `app.json`'s plugins, rebuild the dev build.
+
+A native crash skips the JavaScript filters (`beforeSend`), so what must stay out of it is kept out at the source: `enableNetworkBreadcrumbs: false` stops iOS from recording requests, whose queries can hold an upload URL's token, and `beforeBreadcrumb` cleans the JavaScript breadcrumbs both platforms receive. Its `competition_id` and `posthog_session_id` tags come from the native scope; the session is the one at the app's last event or call. None of this has been checked on a device yet.
+
+## Source maps and hosting
+
+Only trusted builds upload to Sentry, and only when they have both `SENTRY_AUTH_TOKEN` and `SENTRY_ORG`. Every other build skips the upload and still succeeds, so local release builds need no setting. Never put the token in a `.env` file.
+
+| Name                | Kind                                     | GitHub (Settings → Secrets and variables → Actions) | EAS (`preview` and `production` environments) |
+| ------------------- | ---------------------------------------- | --------------------------------------------------- | --------------------------------------------- |
+| `SENTRY_AUTH_TOKEN` | Sentry organization auth token           | Repository secret                                   | Environment variable, visibility Secret       |
+| `SENTRY_ORG`        | The organization's slug in Sentry's URLs | Repository variable                                 | Environment variable, plain text              |
+
+The Sentry projects must be named `web` and `mobile`. EAS also needs the `EXPO_PUBLIC_*` values from `apps/mobile/.env.example` in both environments.
+
+- **Web**: CI builds emit source maps. `bun run --filter @urban-legends/web source-maps` uploads them under the 12-character release, then deletes them from `apps/web/dist`. CI runs it on every build, but only pushes to `main` get the token, and then fails if a `.map` file is left.
+- **Mobile**: `apps/mobile/eas.json` has the `preview` and `production` profiles. On EAS cloud builds with both variables, `app.config.ts` adds `@sentry/react-native/expo`, which uploads JavaScript source maps, iOS dSYMs and Android mapping files. The post-install hook sets the release and `dist` (the build number) to what the app reports. Android writes a mapping file only once R8 minification is on, which it isn't today.
+
+The web host is not chosen yet. Whichever it is, its deploy must:
+
+- **Expose the release id**: set `CI` and `RELEASE_SHA` (the full commit) when it runs `bun run build`.
+- **Never serve `.map` files**: run the `source-maps` command and CI's "No source maps" check between the build and the deploy.
+- **Deploy the files it uploaded maps for.** The upload stamps an id into each script, so maps uploaded for another build, even of the same commit, don't match. CI's own build uses placeholder settings and is never deployed, so its maps don't cover a deployed build.
+
 ## Commands
 
 ```sh
@@ -75,6 +127,12 @@ bun run e2e                # Playwright against a local backend (see E2E)
 ```
 
 Generated Convex types (`packages/backend/convex/_generated/`) are committed; `bun run codegen` refreshes them.
+
+Convex functions are made with the builders in `packages/backend/convex/functions.ts`, not the generated ones; lint refuses an import of a generated builder anywhere else. Every mutation, action and HTTP action then prints one wide event as a JSON console line, whatever its outcome; queries print nothing. With `POSTHOG_PROJECT_TOKEN` set on the deployment, the event also goes to PostHog EU, sampled by `POSTHOG_SUCCESS_SAMPLE_RATE` (both in `packages/backend/.env.example`); a mutation that is refused or fails sends nothing, because its rollback cancels the send. A cron passes `{ _trigger: "cron" }` in its arguments, and an HTTP action passes `_trigger: "http"` to each function it runs, because Convex does not tell either apart from a client call. `requireUser`, `require` and `callerGrants` fill in the caller and scope, and a handler adds its own fields with `ctx.event.set({...})`. `ctx.event.queue("entry_created", {...})` adds a product event from the catalogue in `packages/domain/src/observability/events.ts`, sent unsampled along with the wide event. Its `release` is always the backend's, while its `platform` is the client's that made the call, or `backend` when none did.
+
+A scheduled run has a `request_id` of its own. To trace it, find the call whose `scheduled_job_ids` contains the run's `scheduled_job_id`: that call's `request_id` leads on to the client. The console line always has it; the PostHog event may have been sampled out.
+
+Send ids, enums, numbers and instants only, never a name, an email or anything a User typed.
 
 The convex-test module map for Jest (`packages/backend/testing/modules.jest.ts`) is committed too. `bun run codegen` regenerates it after `convex codegen`. If you add or remove a Convex file, rerun that, or run `bun run codegen:jest-modules` in `packages/backend` when there is no deployment access. Otherwise `testing/modules.test.ts` fails because the map no longer matches the Vite glob.
 

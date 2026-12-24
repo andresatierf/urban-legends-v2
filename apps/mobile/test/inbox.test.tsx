@@ -174,6 +174,43 @@ test("tapping a row marks it read and opens its target", async () => {
   expect((await t.run((ctx) => ctx.db.get(row._id)))?.readAt).toBeDefined();
 });
 
+test("a row that cannot be marked read still opens its target, and only telemetry hears of it", async () => {
+  const { screen, mutation, telemetry } = await renderAt("/inbox", {
+    as: "user_2026_captain",
+    seed: (t) => seedSeason(t, "2026"),
+  });
+
+  const row = await screen.findByText("Entry approved");
+  mutation.mockRejectedValueOnce(new Error("offline"));
+  fireEvent.press(row);
+
+  expect(await screen.findByRole("heading", { name: "Regular" })).toBeTruthy();
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(telemetry.exceptions).toMatchObject([
+    {
+      user: "user_2026_captain",
+      error: { message: "offline" },
+      context: { tags: { convex_function: "notifications:markRead" } },
+    },
+  ]);
+  expect(telemetry.sent("function_failed")).toMatchObject([
+    { properties: { function: "notifications:markRead", outcome: "error" } },
+  ]);
+});
+
+test("a row opens its target while markRead is still pending, as it is offline", async () => {
+  const { screen, mutation } = await renderAt("/inbox", {
+    as: "user_2026_captain",
+    seed: (t) => seedSeason(t, "2026"),
+  });
+  const row = await screen.findByText("Entry approved");
+  mutation.mockImplementation(() => new Promise(() => {}));
+
+  fireEvent.press(row);
+
+  expect(await screen.findByRole("heading", { name: "Regular" })).toBeTruthy();
+});
+
 test("a participation request opens Confirm my part for its Entry", async () => {
   let entryId: Id<"entries"> | undefined;
   const { screen } = await renderAt("/inbox", {

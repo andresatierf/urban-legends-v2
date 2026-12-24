@@ -98,12 +98,15 @@ export function evidenceCountError(count: number, { min, max }: { min: number; m
 export function EvidencePicker({
   images,
   onChange,
+  onAttached,
   max,
   error,
   ref,
 }: {
   images: PickedImage[];
   onChange: (images: PickedImage[]) => void;
+  /** Told how many images a photo or a pick added, when it added any. */
+  onAttached?: (count: number) => void;
   max: number;
   error?: string;
   ref?: Ref<View>;
@@ -113,7 +116,11 @@ export function EvidencePicker({
   const [cameraDenied, setCameraDenied] = useState(false);
   const remaining = max - images.length;
 
-  const add = (more: PickedImage[]) => onChange([...images, ...more.slice(0, remaining)]);
+  const add = (more: PickedImage[]) => {
+    const added = more.slice(0, remaining);
+    onChange([...images, ...added]);
+    if (added.length > 0) onAttached?.(added.length);
+  };
 
   const takePhoto = async () => {
     setOpen(false);

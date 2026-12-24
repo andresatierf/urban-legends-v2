@@ -2,10 +2,10 @@ import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
 import { entryRefusalText } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
-import { useMutation, useQuery } from "convex/react";
+import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { Redirect, useRouter } from "expo-router";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { TextInput, View } from "react-native";
 import {
   type CompetitionRow,
@@ -25,7 +25,9 @@ import { EvidencePicker, evidenceCountError } from "../../../entries/EvidencePic
 import { FormActions, FormScreen, FormSection, focusFirstInvalid } from "../../../forms/Form";
 import { uploadAll } from "../../../entries/uploadAll";
 import { type PickedImage, useUploadImage } from "../../../entries/uploadImage";
+import { useMutation } from "../../../lib/calls";
 import { useSession } from "../../../session/session";
+import { useTelemetry } from "../../../telemetry/TelemetryProvider";
 
 type Options = FunctionReturnType<typeof api.entries.formOptions>;
 type Team = FunctionReturnType<typeof api.teams.get>;
@@ -85,6 +87,7 @@ function RecordEntryForm({
   viewerId: Id<"users">;
 }) {
   const router = useRouter();
+  const telemetry = useTelemetry();
   const create = useMutation(api.entries.create);
   const uploadImage = useUploadImage(competition._id);
   const [draft, setDraft] = useState<EntryDraft>(() => ({
@@ -100,6 +103,8 @@ function RecordEntryForm({
   const descriptionRef = useRef<TextInput>(null);
   const evidenceRef = useRef<View>(null);
   const { min, max } = options.evidencePerParticipation;
+  const { teamId } = team;
+  useEffect(() => telemetry.capture("entry_form_opened", { team_id: teamId }), [telemetry, teamId]);
 
   // A per-person Cap's sentence names the member from the Team's roster.
   const memberName = (userId: string) => {
@@ -157,6 +162,7 @@ function RecordEntryForm({
           ref={evidenceRef}
           images={images}
           onChange={setImages}
+          onAttached={(count) => telemetry.capture("evidence_attached", { count })}
           max={max}
           error={errors.evidence}
         />

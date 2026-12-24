@@ -2,15 +2,15 @@ import { type DeletedUser, displayName, isTimezone, membershipOf } from "@urban-
 import { type Infer, v } from "convex/values";
 
 import type { Doc, Id } from "./_generated/dataModel";
-import {
-  type DatabaseReader,
-  internalMutation,
-  mutation,
-  type MutationCtx,
-  query,
-  type QueryCtx,
-} from "./_generated/server";
+import type { DatabaseReader, MutationCtx, QueryCtx } from "./_generated/server";
 import { loadGrants } from "./authority";
+import {
+  internalMutation,
+  type MaybeEvent,
+  mutation,
+  type ObservedMutationCtx,
+  query,
+} from "./functions";
 import { deleteNotificationData } from "./notifications";
 import { refuse } from "./refusals";
 import { leaveEntriesOnDeletion } from "./entries";
@@ -130,10 +130,11 @@ export async function getSession(ctx: QueryCtx): Promise<Session> {
     : { kind: "deleted", user: { ...user, deletedAt } };
 }
 
-// Resolves the caller's live row or refuses. Never inserts: provisioning is
-// `ensureCurrent`'s job.
-export async function requireUser(ctx: QueryCtx): Promise<Doc<"users">> {
+// Resolves the caller's live row or refuses, and names them on the call's wide
+// event. Never inserts: provisioning is `ensureCurrent`'s job.
+export async function requireUser(ctx: QueryCtx & MaybeEvent): Promise<Doc<"users">> {
   const session = await getSession(ctx);
+  if ("user" in session) ctx.event?.set({ user_id: session.user.clerkUserId });
   switch (session.kind) {
     case "signedOut":
       return refuse("unauthenticated");
@@ -156,6 +157,7 @@ export const ensureCurrent = mutation({
     if (identity === null) return refuse("unauthenticated");
 
     const { subject, email, givenName, familyName, pictureUrl } = identity;
+    ctx.event.set({ user_id: subject });
     return upsertClerkUser(ctx, {
       clerkUserId: subject,
       ...(email !== undefined && { email }),
@@ -201,7 +203,7 @@ async function revokeRoles(ctx: MutationCtx, userId: Id<"users">, at: number) {
 // JoinRequest cancellation), Entries (open Participations dropped, open Entries
 // they created deleted, `pendingUploads` purged), then Notifications (delivery
 // log, push token, preferences).
-export async function onUserDeleted(ctx: MutationCtx, userId: Id<"users">, at: number) {
+export async function onUserDeleted(ctx: ObservedMutationCtx, userId: Id<"users">, at: number) {
   await revokeRoles(ctx, userId, at);
   await leaveTeamsOnDeletion(ctx, userId, at);
   await leaveEntriesOnDeletion(ctx, userId);

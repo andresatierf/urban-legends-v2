@@ -6,6 +6,7 @@ import { getFunctionName } from "convex/server";
 import { ConvexError } from "convex/values";
 import { act, fireEvent, waitFor } from "expo-router/testing-library";
 import { renderAt } from "./renderAt";
+import { sentClient } from "./recordingTelemetry";
 import { seedUser } from "./seed";
 
 // Its own file: Paraglide's locale global outlives a test.
@@ -98,12 +99,14 @@ test("a first sign-in on an en device stores en as the User's locale, once", asy
   });
 
   expect(await screen.findByText("No competition open")).toBeTruthy();
-  await waitFor(() => expect(updateProfileArgs(mutation)).toEqual([{ locale: "en" }]));
+  await waitFor(() =>
+    expect(updateProfileArgs(mutation)).toEqual([{ locale: "en", _client: sentClient }]),
+  );
   await waitFor(async () => expect(await storedLocale(t)).toBe("en"));
 
   // The viewer now carries the locale; its re-render must not write again.
   await act(() => t.run((ctx) => ctx.db.query("users").collect()));
-  expect(updateProfileArgs(mutation)).toEqual([{ locale: "en" }]);
+  expect(updateProfileArgs(mutation)).toEqual([{ locale: "en", _client: sentClient }]);
 });
 
 test("a first sign-in stores the mirrored pt, never the device's en, however late the mirror is read", async () => {
@@ -123,7 +126,7 @@ test("a first sign-in stores the mirrored pt, never the device's en, however lat
 
   expect(await screen.findByText("Nenhuma competição aberta")).toBeTruthy();
   await waitFor(async () => expect(await storedLocale(t)).toBe("pt"));
-  expect(updateProfileArgs(mutation)).toEqual([{ locale: "pt" }]);
+  expect(updateProfileArgs(mutation)).toEqual([{ locale: "pt", _client: sentClient }]);
   getItem.mockImplementation(read);
 });
 

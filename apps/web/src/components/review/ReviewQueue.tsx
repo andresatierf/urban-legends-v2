@@ -1,5 +1,15 @@
+import { useRouter } from "@tanstack/react-router";
+import type { ClientEvents } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
-import { Fragment, type ReactNode, type RefObject, useEffect, useRef, useState } from "react";
+import {
+  Fragment,
+  type ReactNode,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { PageHeader } from "~/components/PageHeader";
 import type { Decision, Undo } from "~/components/review/ReviewButtons";
 import { ShowMore } from "~/components/ShowMore";
@@ -26,6 +36,8 @@ export type Decided = (decision: Decision) => void;
 type Page<Row> = { rows: Row[]; hasMore: boolean };
 
 type ReviewQueueProps<Row> = {
+  /** What is reviewed here, as analytics name it. */
+  kind: ClientEvents["review_undone"]["kind"];
   title: string;
   /** More of the PageHeader's meta line, after the waiting count. */
   meta?: ReactNode;
@@ -59,9 +71,10 @@ export function ReviewQueue<Row>(props: ReviewQueueProps<Row>) {
   const { title, meta, page } = props;
   const [last, setLast] = useState<Last | null>(null);
   const root = useRef<HTMLDivElement>(null);
+  const onShortcut = useShortcuts(root);
   const count = page?.rows.length;
   const decided = (next: Omit<Last, "n">) => setLast((was) => ({ ...next, n: (was?.n ?? 0) + 1 }));
-  const line = last === null ? null : <LastDecision key={last.n} last={last} />;
+  const line = last === null ? null : <LastDecision key={last.n} last={last} kind={props.kind} />;
   return (
     // Focusable, so a click anywhere on the page keeps its shortcuts in reach.
     <div
@@ -86,7 +99,7 @@ export function ReviewQueue<Row>(props: ReviewQueueProps<Row>) {
           <EmptyQueue sentence={props.empty} />
         </>
       ) : (
-        <Queue {...props} page={page} root={root} line={line} onDecided={decided} />
+        <Queue {...props} page={page} onShortcut={onShortcut} line={line} onDecided={decided} />
       )}
     </div>
   );
@@ -94,7 +107,8 @@ export function ReviewQueue<Row>(props: ReviewQueueProps<Row>) {
 
 type QueueProps<Row> = ReviewQueueProps<Row> & {
   page: Page<Row>;
-  root: RefObject<HTMLElement | null>;
+  /** Where the Queue puts what the shortcuts do while it is on screen. */
+  onShortcut: ShortcutHandler;
   /** The last decision's line, at the top of whatever is shown. */
   line: ReactNode;
   onDecided: (last: Omit<Last, "n">) => void;
@@ -102,6 +116,7 @@ type QueueProps<Row> = ReviewQueueProps<Row> & {
 
 function Queue<Row>(props: QueueProps<Row>) {
   const { page, idOf, selected, line } = props;
+  const { telemetry } = useRouter().options.context;
   const wide = useWide();
   const shown = useShownIndex(page.rows, idOf, selected);
   const decided = useDecided(props, shown);
@@ -111,10 +126,16 @@ function Queue<Row>(props: QueueProps<Row>) {
   const showList = wide || selected === undefined;
   const showItem = wide || selected !== undefined;
   useKeptFocus(showItem ? idOf(row) : undefined, selected, wide);
-  useShortcuts(props.root, (action) => {
+  useOnShortcut(props.onShortcut, (action) => {
     if (!showItem) return;
     if (action === "approve" || action === "reject") {
-      pane.current?.querySelector<HTMLElement>(`[data-review-action="${action}"]`)?.click();
+      const button = pane.current?.querySelector<HTMLButtonElement>(
+        `[data-review-action="${action}"]`,
+      );
+      // Still loading, not offered, or already in flight: the key does nothing.
+      if (button == null || button.disabled) return;
+      telemetry.capture("review_shortcut_used", { action });
+      button.click();
       return;
     }
     const next = page.rows[shown + (action === "next" ? 1 : -1)];
@@ -212,7 +233,8 @@ type Last = { n: number; text: string; subject: string; undo?: Undo };
  * line then says so and takes focus from the gone button. A refused Undo is an
  * InlineAlert under it.
  */
-function LastDecision({ last }: { last: Last }) {
+function LastDecision({ last, kind }: { last: Last; kind: ReviewQueueProps<never>["kind"] }) {
+  const { telemetry } = useRouter().options.context;
   const announce = useAnnounce();
   const [undone, setUndone] = useState(false);
   const { pending, refused, run } = useWrite(last.undo?.refusalText);
@@ -237,6 +259,7 @@ function LastDecision({ last }: { last: Last }) {
               run(undo.run, {
                 done: () => {
                   setUndone(true);
+                  telemetry.capture("review_undone", { kind });
                   announce(m["review.undone"]({ subject }));
                 },
               })
@@ -252,6 +275,7 @@ function LastDecision({ last }: { last: Last }) {
 }
 
 type Shortcut = "next" | "previous" | "approve" | "reject";
+type ShortcutHandler = RefObject<((action: Shortcut) => void) | null>;
 const SHORTCUTS: Record<string, Shortcut> = { j: "next", k: "previous", a: "approve", r: "reject" };
 /** Where a letter is typed, never a shortcut. */
 const TYPING = "input, textarea, select, [contenteditable], [role=combobox], [role=textbox]";
@@ -260,26 +284,37 @@ const TYPING = "input, textarea, select, [contenteditable], [role=combobox], [ro
  * docs/design/accessibility-web.md#review-queue-shortcuts: J and K move to the
  * next and previous item, A approves and R opens Reject, while focus is inside
  * `root` (dialogs portal out of it). Not with a modifier, not held down, and
- * never while typing in a field.
+ * never while typing in a field. What they do is the returned ref's, set by
+ * `useOnShortcut`. Both are layout effects, so a key works from the moment the
+ * queue is on screen: a passive effect may run later, and drop the first press.
  */
-function useShortcuts(root: RefObject<HTMLElement | null>, act: (action: Shortcut) => void) {
-  const latest = useRef(act);
-  useEffect(() => {
-    latest.current = act;
-  });
-  useEffect(() => {
+function useShortcuts(root: RefObject<HTMLElement | null>): ShortcutHandler {
+  const handler: ShortcutHandler = useRef(null);
+  useLayoutEffect(() => {
     const element = root.current;
     if (element === null) return;
     const onKey = (event: KeyboardEvent) => {
       const action = SHORTCUTS[event.key.toLowerCase()];
-      if (action === undefined || event.altKey || event.ctrlKey || event.metaKey) return;
-      if (event.repeat || (event.target as Element).closest(TYPING) !== null) return;
+      if (handler.current === null || action === undefined) return;
+      if (event.altKey || event.ctrlKey || event.metaKey || event.repeat) return;
+      if ((event.target as Element).closest(TYPING) !== null) return;
       event.preventDefault();
-      latest.current(action);
+      handler.current(action);
     };
     element.addEventListener("keydown", onKey);
     return () => element.removeEventListener("keydown", onKey);
   }, [root]);
+  return handler;
+}
+
+/** Makes the shortcuts do `act` while the caller is mounted. */
+function useOnShortcut(handlerRef: ShortcutHandler, act: (action: Shortcut) => void) {
+  useLayoutEffect(() => {
+    handlerRef.current = act;
+    return () => {
+      handlerRef.current = null;
+    };
+  });
 }
 
 /** The shortcuts, under the queue where a keyboard is likely. */

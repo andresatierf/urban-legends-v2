@@ -14,7 +14,7 @@
     "dev": "convex dev",
     "codegen": "convex codegen && bun run codegen:jest-modules",
     "codegen:jest-modules": "bun scripts/generate-jest-modules.ts",
-    "deploy": "convex deploy",
+    "deploy": "bun scripts/write-release.ts && convex deploy",
     "seed": "convex run devTools:seed",
     "typecheck": "tsc --noEmit -p convex && tsc --noEmit -p testing",
     "test": "vitest run"
@@ -23,8 +23,10 @@
     "@clerk/backend": "^3",
     "@convex-dev/aggregate": "0.3.1",
     "@convex-dev/expo-push-notifications": "0.3.1",
+    "@posthog/convex": "3.1.0",
     "@urban-legends/domain": "workspace:*",
-    "convex": "catalog:"
+    "convex": "catalog:",
+    "convex-helpers": "0.1.136"
   },
   "devDependencies": {
     "@edge-runtime/vm": "^5.0.0",

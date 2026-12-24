@@ -1,13 +1,13 @@
 import { api } from "@urban-legends/backend/api";
 import { type DeletedUser, entryRefusalText } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
-import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useRouter } from "expo-router";
 import { type RefObject, useRef, useState } from "react";
 import { View } from "react-native";
 import { Button, ButtonLink } from "../components/Button";
 import { ConfirmSheet } from "../components/ConfirmSheet";
+import { useMutation } from "../lib/calls";
 
 export type Entry = FunctionReturnType<typeof api.entries.get>;
 

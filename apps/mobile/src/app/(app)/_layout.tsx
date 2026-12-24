@@ -1,6 +1,5 @@
 import { api } from "@urban-legends/backend/api";
 import { isLocale, m } from "@urban-legends/i18n";
-import { useMutation } from "convex/react";
 import { type ErrorBoundaryProps, Stack } from "expo-router";
 import { useEffect, useRef, useState } from "react";
 import { ScrollView } from "react-native";
@@ -13,11 +12,13 @@ import { InlineAlert } from "../../components/InlineAlert";
 import { HeaderCancel } from "../../forms/Form";
 import { Loading } from "../../components/Loading";
 import { useLocale } from "../../i18n/I18nProvider";
+import { useMutation } from "../../lib/calls";
 import { usePushBridge, usePushRegistration } from "../../notifications/push";
 import { refusalMessage } from "../../session/refusal";
 import { useMarkAccountDeleted } from "../../session/RootLayout";
 import { useSession, useSessionAuth } from "../../session/session";
 import { useHeaderOptions } from "../../shell/headerOptions";
+import { useTelemetry } from "../../telemetry/TelemetryProvider";
 
 // Every screen under here needs a live User. The root guard has already checked
 // Clerk; this gate waits for Convex and handles the User row.
@@ -38,7 +39,11 @@ export default function SignedInGate() {
 }
 
 // A render error anywhere under (app): expo-router shows this in place of the layout.
+// Every one goes to telemetry, which turns away the refusals the app expects.
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  const telemetry = useTelemetry();
+  useEffect(() => void telemetry.captureException(error), [telemetry, error]);
+
   return (
     <ScrollView className="bg-background" contentContainerClassName="grow justify-center gap-4 p-6">
       <InlineAlert message={refusalMessage(error)} />
@@ -57,7 +62,7 @@ function Provisioning() {
   useEffect(() => {
     if (called.current) return;
     called.current = true;
-    ensureCurrent().catch((error: unknown) => setError(error));
+    ensureCurrent({}).catch((error: unknown) => setError(error));
   }, [ensureCurrent]);
 
   return (

@@ -1,10 +1,11 @@
 import { api } from "@urban-legends/backend/api";
 import { m } from "@urban-legends/i18n";
-import { useMutation, useQuery } from "convex/react";
+import { useQuery } from "convex/react";
 import { useRouter } from "expo-router";
 import { useCompetition } from "../../../competition/SelectedCompetitionProvider";
 import { teamIdIn } from "../../../competition/standing";
 import { Loading } from "../../../components/Loading";
+import { useMutation } from "../../../lib/calls";
 import { TeamFormSheet } from "../../../teams/TeamFormSheet";
 
 // Edit Team: the Captain renames the viewer's Team or changes its JoinPolicy.

@@ -1,7 +1,7 @@
 import { api } from "@urban-legends/backend/api";
 import { notificationText } from "@urban-legends/domain";
 import { getLocale, m } from "@urban-legends/i18n";
-import { useMutation, useQuery } from "convex/react";
+import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { type Ref, useState } from "react";
 import { ScrollView, View } from "react-native";
@@ -12,6 +12,7 @@ import { InlineAlert, useInlineRefusal } from "../../components/InlineAlert";
 import { ListEmpty, ListRow, RowList, RowMeta } from "../../components/ListRow";
 import { Loading } from "../../components/Loading";
 import { ShowMore, useShownRows } from "../../components/ShowMore";
+import { useMutation } from "../../lib/calls";
 import { notificationHref } from "../../notifications/href";
 import { relativeTime } from "../../notifications/relativeTime";
 import { useNotificationNavigation } from "../../notifications/useNotificationNavigation";
@@ -40,9 +41,9 @@ export default function Inbox() {
 
   const { timezone } = session.viewer.user;
 
-  // A refused markRead still navigates, as a push tap does: a tap always lands.
-  const open = async (item: Item) => {
-    await markRead({ notificationId: item._id }).catch(() => {});
+  // A tap always lands, as a push tap does: it never waits for markRead, which stays pending while offline.
+  const open = (item: Item) => {
+    markRead({ notificationId: item._id }).catch(() => {});
     navigate(notificationHref({ ...item.event, competitionId: item.competitionId }));
   };
 
@@ -60,7 +61,7 @@ export default function Inbox() {
                 ref={rows.rowRef(index)}
                 item={item}
                 when={relativeTime(item._creationTime, now, timezone)}
-                onPress={() => void open(item)}
+                onPress={() => open(item)}
               />
             ))}
           </RowList>

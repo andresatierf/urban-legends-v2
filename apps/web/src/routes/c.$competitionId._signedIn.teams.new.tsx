@@ -1,11 +1,11 @@
 import { createFileRoute, Navigate, useNavigate } from "@tanstack/react-router";
 import { api } from "@urban-legends/backend/api";
 import { m } from "@urban-legends/i18n";
-import { useMutation } from "convex/react";
 import { type FormEvent, useState } from "react";
 import { FormActions, FormSection } from "~/components/FormSection";
 import { PageHeader } from "~/components/PageHeader";
 import { type JoinPolicy, TeamFields, teamNameIssue } from "~/components/TeamFields";
+import { useMutation } from "~/lib/calls";
 import { type ScopedCompetition, useCompetitionScope } from "~/lib/competitionScope";
 import { useFieldRefusal } from "~/lib/invalidFocus";
 import { useRefusal } from "~/lib/refusal";

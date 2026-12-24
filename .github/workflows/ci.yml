@@ -80,11 +80,40 @@ jobs:
       - run: bun run test:screens --shard=${{ matrix.shard }}/${{ strategy.job-total }}
         working-directory: apps/web
 
+  web-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # The commit under test, not a pull request's temporary merge commit. Builds report its first 12
+      # characters as their release (README, Release and environment).
+      RELEASE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+      # Stamped with RELEASE_SHA. A deploy workflow runs this same build with the real deployment's URL,
+      # and `bun run --filter @urban-legends/backend deploy` for the backend.
+      - name: Web build
+        run: bunx turbo run build --only
+        # The same public placeholders as test-web-unit: the build prerenders the shell.
+        env:
+          VITE_CONVEX_URL: https://ci-placeholder.convex.cloud
+          VITE_CLERK_PUBLISHABLE_KEY: pk_test_Y2ktcGxhY2Vob2xkZXIuY2xlcmsuYWNjb3VudHMuZGV2JA==
+      # Uploads from pushes to main only: a pull request never gets the token. Without the token or the
+      # SENTRY_ORG variable it just deletes the maps. A deploy workflow runs this step and the check below
+      # between its own build and the deploy.
+      - name: Upload and delete source maps
+        run: bun run --filter @urban-legends/web source-maps
+        env:
+          SENTRY_AUTH_TOKEN: ${{ github.event_name == 'push' && secrets.SENTRY_AUTH_TOKEN || '' }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+      - name: No source maps in the web output
+        run: test -f apps/web/dist/client/_shell.html && ! find apps/web/dist -name '*.map' | grep .
+
   # The one status check the "main: CI must pass" ruleset requires, by this name. List every job in
   # `needs`. It always runs: GitHub counts a skipped required check as passed.
   check:
     if: always()
-    needs: [static, test-packages, test-mobile, test-web-unit, test-web-screens]
+    needs: [static, test-packages, test-mobile, test-web-unit, test-web-screens, web-build]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

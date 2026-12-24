@@ -10,14 +10,9 @@ import { v } from "convex/values";
 
 import { components, internal } from "./_generated/api";
 import type { DataModel, Doc, Id } from "./_generated/dataModel";
-import {
-  internalMutation,
-  mutation,
-  type MutationCtx,
-  query,
-  type QueryCtx,
-} from "./_generated/server";
+import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { require } from "./authority";
+import { internalMutation, type MaybeEvent, mutation, query } from "./functions";
 import { visibleTeam } from "./visibleTeam";
 import { notify } from "./notifications";
 import { refuse } from "./refusals";
@@ -64,13 +59,14 @@ type LedgerSource =
 
 type Author = { createdBy: Id<"users"> };
 
-async function insertRow(ctx: MutationCtx, row: WithoutSystemFields<Doc<"ledger">>) {
+async function insertRow(ctx: MutationCtx & MaybeEvent, row: WithoutSystemFields<Doc<"ledger">>) {
   if (!Number.isInteger(row.amount) || row.amount === 0) {
     throw new Error(`a ledger amount must be a non-zero integer, not ${row.amount}`);
   }
   const id = await ctx.db.insert("ledger", row);
   const doc = (await ctx.db.get("ledger", id))!;
   await ledgerAggregate.insert(ctx, doc);
+  ctx.event?.add({ ledger_rows_written: 1, net_points: row.amount });
 
   return doc;
 }
@@ -375,10 +371,16 @@ export const postAdjustment = mutation({
     reason: v.string(),
   },
   handler: async (ctx, { teamId, ...adjustment }): Promise<Id<"ledger">> => {
+    ctx.event.set({
+      team_id: teamId,
+      adjustment_scope: adjustment.userId === undefined ? "team" : "user",
+    });
     const team = await ctx.db.get("teams", teamId);
     if (team === null) return refuse("notFound");
     const actor = await require(ctx, "manageCompetition", { competitionId: team.competitionId });
-    return postAdjustmentAs(ctx, actor._id, { team, ...adjustment });
+    const ledgerId = await postAdjustmentAs(ctx, actor._id, { team, ...adjustment });
+    ctx.event.set({ ledger_id: ledgerId });
+    return ledgerId;
   },
 });
 
@@ -386,10 +388,14 @@ export const postAdjustment = mutation({
 export const reverseAdjustment = mutation({
   args: { ledgerId: v.id("ledger"), reason: v.string() },
   handler: async (ctx, { ledgerId, reason }): Promise<Id<"ledger">> => {
+    ctx.event.set({ reversal_of: ledgerId });
     const row = await ctx.db.get("ledger", ledgerId);
     if (row === null) return refuse("notFound");
+    ctx.event.set({ team_id: row.teamId });
     const actor = await require(ctx, "manageCompetition", { competitionId: row.competitionId });
-    return reverseAdjustmentAs(ctx, actor._id, { row, reason });
+    const reversalId = await reverseAdjustmentAs(ctx, actor._id, { row, reason });
+    ctx.event.set({ ledger_id: reversalId });
+    return reversalId;
   },
 });
 

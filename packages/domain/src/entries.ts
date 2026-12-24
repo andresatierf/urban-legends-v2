@@ -12,7 +12,7 @@ export const ENTRY_DESCRIPTION_MAX = 280;
 export const EVIDENCE_CONTENT_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 export const EVIDENCE_MAX_BYTES = 10 * 1024 * 1024;
 
-type EvidenceContentType = (typeof EVIDENCE_CONTENT_TYPES)[number];
+export type EvidenceContentType = (typeof EVIDENCE_CONTENT_TYPES)[number];
 
 export function isEvidenceContentType(type: string): type is EvidenceContentType {
   return (EVIDENCE_CONTENT_TYPES as readonly string[]).includes(type);
@@ -167,6 +167,41 @@ export function capWindow(
   };
 }
 
+// How full a Cap is for a candidate: the Entries that already count in its
+// window, the candidate left out, for its Team or for one roster member.
+type CapUsage = CapBreach & { count: number };
+
+type CapCheck = {
+  caps: readonly Cap[];
+  timeZone: string;
+  candidate: CapEntry;
+  counted: readonly CapEntry[];
+};
+
+// Every Cap that applies to `candidate`, in configured order and, for a
+// user-scope Cap, once per member in roster order.
+function capUsages({ caps, timeZone, candidate, counted }: CapCheck): CapUsage[] {
+  return caps.flatMap((cap) => {
+    if (cap.counts === "group" && !candidate.groupQualified) return [];
+
+    const { start, end } = capWindow(cap.window, candidate.occurredAt, timeZone);
+    const inBucket = counted.filter(
+      (e) =>
+        e.occurredAt >= start && e.occurredAt < end && (cap.counts === "all" || e.groupQualified),
+    );
+    if (cap.scope === "team") {
+      const count = inBucket.filter((e) => e.teamId === candidate.teamId).length;
+      return [{ cap, windowStart: start, count }];
+    }
+    return candidate.roster.map((userId) => ({
+      cap,
+      userId,
+      windowStart: start,
+      count: inBucket.filter((e) => e.roster.includes(userId)).length,
+    }));
+  });
+}
+
 /**
  * The first Cap `candidate` would break, or null. Caps are taken in configured
  * order and, for a user-scope Cap, the roster in roster order. `counted` holds
@@ -175,38 +210,20 @@ export function capWindow(
  * `counts: "group"` Cap, are ignored here. A candidate that isn't group never
  * breaks a `counts: "group"` Cap.
  */
-export function capBreach({
-  caps,
-  timeZone,
-  candidate,
-  counted,
-}: {
-  caps: readonly Cap[];
-  timeZone: string;
-  candidate: CapEntry;
-  counted: readonly CapEntry[];
-}): CapBreach | null {
-  for (const cap of caps) {
-    if (cap.counts === "group" && !candidate.groupQualified) continue;
+export function capBreach(check: CapCheck): CapUsage | null {
+  return capUsages(check).find(({ cap, count }) => count >= cap.max) ?? null;
+}
 
-    const { start, end } = capWindow(cap.window, candidate.occurredAt, timeZone);
-    const inBucket = counted.filter(
-      (e) =>
-        e.occurredAt >= start && e.occurredAt < end && (cap.counts === "all" || e.groupQualified),
-    );
-
-    if (cap.scope === "team") {
-      const count = inBucket.filter((e) => e.teamId === candidate.teamId).length;
-      if (count >= cap.max) return { cap, windowStart: start };
-      continue;
-    }
-
-    for (const userId of candidate.roster) {
-      const count = inBucket.filter((e) => e.roster.includes(userId)).length;
-      if (count >= cap.max) return { cap, userId, windowStart: start };
-    }
-  }
-  return null;
+/**
+ * The Cap with the least room left for `candidate`, the first of them when
+ * several are level, or null when none applies.
+ */
+export function tightestCap(check: CapCheck): CapUsage | null {
+  const room = ({ cap, count }: CapUsage) => cap.max - count;
+  return capUsages(check).reduce<CapUsage | null>(
+    (tightest, usage) => (tightest === null || room(usage) < room(tightest) ? usage : tightest),
+    null,
+  );
 }
 
 const CAP_SENTENCE = {

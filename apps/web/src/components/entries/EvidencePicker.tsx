@@ -24,9 +24,12 @@ let nextKey = 0;
 export function EvidencePicker({
   value,
   onChange,
+  onAttached,
 }: {
   value: PickedImage[];
   onChange: (update: (current: PickedImage[]) => PickedImage[]) => void;
+  /** Told how many images a pick added, when it added any. */
+  onAttached?: (count: number) => void;
 }) {
   const [refused, setRefused] = useState<string[]>([]);
 
@@ -37,6 +40,7 @@ export function EvidencePicker({
     );
     setRefused(picked.filter((file) => !accepted.includes(file)).map((file) => file.name));
     onChange((current) => [...current, ...accepted.map((file) => ({ key: nextKey++, file }))]);
+    if (accepted.length > 0) onAttached?.(accepted.length);
   };
 
   return (

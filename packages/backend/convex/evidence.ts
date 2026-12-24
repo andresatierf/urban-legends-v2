@@ -3,8 +3,9 @@ import { v } from "convex/values";
 
 import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import { action, internalMutation, mutation, type MutationCtx, query } from "./_generated/server";
-import { loadGrants, require } from "./authority";
+import type { MutationCtx } from "./_generated/server";
+import { callerGrants, require } from "./authority";
+import { action, internalMutation, type MaybeEvent, mutation, query } from "./functions";
 import { refuse } from "./refusals";
 import { requireUser } from "./users";
 
@@ -16,10 +17,11 @@ import { requireUser } from "./users";
 // The caller's live Team in a Competition and the Competition, for a write a
 // TeamMember makes: `forbidden` without a live stint, `notFound` for a
 // soft-deleted Team.
-export async function callerTeam(ctx: MutationCtx, competitionId: Id<"competitions">) {
+export async function callerTeam(ctx: MutationCtx & MaybeEvent, competitionId: Id<"competitions">) {
   const user = await requireUser(ctx);
-  const { teamMember } = await loadGrants(ctx.db, user._id, competitionId);
+  const { teamMember } = await callerGrants(ctx, user._id, competitionId);
   if (teamMember === undefined) return refuse("forbidden");
+  ctx.event?.set({ team_id: teamMember.teamId });
   const team = await ctx.db.get("teams", teamMember.teamId);
   const competition = await ctx.db.get("competitions", competitionId);
   if (team === null || team.deletedAt !== undefined || competition === null)
@@ -51,6 +53,9 @@ export const generateUploadUrl = mutation({
 export const registerUpload = action({
   args: { storageId: v.id("_storage") },
   handler: async (ctx, { storageId }): Promise<null> => {
+    // Only `admitUpload` can resolve the User; the session already names them.
+    const identity = await ctx.auth.getUserIdentity();
+    ctx.event.set({ user_id: identity?.subject });
     const admitted = await ctx.runMutation(internal.evidence.admitUpload, { storageId });
     if (!admitted) refuse("invalidUpload");
     return null;

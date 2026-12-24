@@ -35,6 +35,13 @@
     "@babel/runtime",
     // Loaded by path from packages/i18n/project.inlang/settings.json `modules`, never imported.
     "@inlang/plugin-message-format",
+    // The native build steps of @sentry/react-native resolve it from apps/mobile, where Bun's isolated
+    // installs put only direct dependencies.
+    "@sentry/cli",
+  ],
+  "ignoreBinaries": [
+    // On the PATH of EAS build workers (apps/mobile/scripts/eas-sentry-env.ts).
+    "set-env",
   ],
   "ignoreExports": [
     // The Jest stand-in for src/entries/uploadImage.ts, swapped in by `jest.mock(..., () =>
@@ -72,6 +79,9 @@
       "dup:58c23c04:2", // useSessionAuth context, apps/{mobile/src/session,web/src/lib}/session.ts
       "dup:5116bcb8:2", // useSession wiring, same files
       "dup:c2b5b810:2", // SessionProviders, apps/mobile/src/session/SessionProviders.tsx and apps/web/src/convex.tsx
+      // The call hooks' signatures over convex/react, for the same reason: what they do is shared
+      // (`observedCall` in packages/domain), and each app finds its telemetry and platform its own way.
+      "dup:b115c796:2", // useMutation and useAction, apps/{mobile,web}/src/lib/calls.ts
       // The Jest stand-in must keep the real hook's signature and mutations so `jest.mock` can swap
       // it in (the same reason as its ignoreExports entry above).
       "dup:ee40ec8d:2", // useUploadImage, apps/mobile/{src/entries/uploadImage,test/fakeUploadImage}.ts

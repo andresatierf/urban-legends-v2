@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { api } from "@urban-legends/backend/api";
 import { m } from "@urban-legends/i18n";
 import { useQuery } from "convex/react";
@@ -49,6 +49,7 @@ function StandingsBody({
   competitionId: string;
   teamId: string | undefined;
 }) {
+  const { telemetry } = useRouter().options.context;
   return (
     <>
       <StandingsLead rows={rows} teamId={teamId} />
@@ -68,6 +69,10 @@ function StandingsBody({
                     to="/c/$competitionId/teams/$teamId"
                     params={{ competitionId, teamId: row.teamId }}
                     className={rowTitleLink}
+                    // The Team page breaks its total down.
+                    onClick={() =>
+                      telemetry.capture("standings_breakdown_opened", { scope: "team" })
+                    }
                   >
                     {row.name}
                   </Link>

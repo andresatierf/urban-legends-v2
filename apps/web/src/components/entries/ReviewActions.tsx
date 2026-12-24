@@ -1,7 +1,6 @@
 import { api } from "@urban-legends/backend/api";
 import { entryRefusalText, refusalCode } from "@urban-legends/domain";
 import { m } from "@urban-legends/i18n";
-import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { type FormEvent, useState } from "react";
 import { toast } from "sonner";
@@ -14,6 +13,7 @@ import {
 } from "~/components/review/ReviewButtons";
 import { Dialog, DialogActions } from "~/components/ui/dialog";
 import { InlineAlert } from "~/components/ui/inline-alert";
+import { useMutation } from "~/lib/calls";
 import { useFieldRefusal } from "~/lib/invalidFocus";
 import { useWrite } from "~/lib/refusal";
 import { userName } from "~/components/UserIdentity";

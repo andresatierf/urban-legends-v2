@@ -33,10 +33,18 @@ export * from "./entries";
 export * from "./ledger";
 export * from "./ledgerDays";
 export * from "./missions";
+export * from "./observability/events";
+export * from "./observability/observedCall";
+export * from "./observability/postHogFilter";
+export * from "./observability/routeView";
+export * from "./observability/sampling";
+export * from "./observability/sentryFilter";
 export * from "./refusals";
+export * from "./release";
 export * from "./standings";
 export * from "./statuses";
 export * from "./teams";
+export * from "./telemetry";
 export * from "./timezones";
 
 export const UNNAMED_USER_NAME = "Unnamed user";

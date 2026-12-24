@@ -6,6 +6,7 @@ import { type FunctionReference, getFunctionName } from "convex/server";
 import { toast } from "sonner";
 import { afterEach, describe, expect, test } from "vitest";
 import { chooseOption, expectInvalidFocus } from "./controls";
+import { sentClient } from "./recordingTelemetry";
 import { renderAt } from "./renderAt";
 import { expectPageForm } from "./forms";
 import { seedFixtures, seedReviewer, setStatus } from "./seed";
@@ -327,7 +328,7 @@ describe("a Mission's page", () => {
     await dialogClosed();
     await waitFor(async () => expect((await mission(t, seeded.missionId))!.status).toBe("open"));
     expect(argsTo(mutation, "missions:open")).toEqual([
-      { missionId: seeded.missionId, from: "draft" },
+      { _client: sentClient, missionId: seeded.missionId, from: "draft" },
     ]);
     expect(await main().findByRole("button", { name: "Close" })).toBeTruthy();
     expect(main().queryByRole("button", { name: "Delete draft" })).toBeNull();
@@ -377,7 +378,7 @@ describe("a Mission's page", () => {
 
     await waitFor(async () => expect((await mission(t, seeded.missionId))!.status).toBe("open"));
     expect(argsTo(mutation, "missions:reopen")).toEqual([
-      { missionId: seeded.missionId, from: "closed" },
+      { _client: sentClient, missionId: seeded.missionId, from: "closed" },
     ]);
   });
 

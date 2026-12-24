@@ -1,7 +1,7 @@
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
 import { m } from "@urban-legends/i18n";
-import { useMutation, useQuery } from "convex/react";
+import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { type ReactNode, type RefObject, useRef, useState } from "react";
 import { Pressable, Text, View } from "react-native";
@@ -12,6 +12,7 @@ import { InlineAlert, useInlineRefusal } from "../components/InlineAlert";
 import { Sheet } from "../components/Sheet";
 import { UserIdentity } from "../components/UserIdentity";
 import { displayName } from "../entries/EntryFields";
+import { useMutation } from "../lib/calls";
 import { MessageInput } from "./JoinActions";
 
 // A Team's side of its JoinRequests, as its Captain sees them on My Team: the

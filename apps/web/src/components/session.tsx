@@ -1,8 +1,8 @@
 import { Outlet, useLocation, useNavigate } from "@tanstack/react-router";
 import { api } from "@urban-legends/backend/api";
 import { m } from "@urban-legends/i18n";
-import { useMutation } from "convex/react";
 import { type ReactNode, useEffect, useRef } from "react";
+import { useMutation } from "~/lib/calls";
 import { useSession, useSessionAuth } from "~/lib/session";
 
 // The full-page screens for the Session states that render no shell: the
@@ -61,7 +61,7 @@ export function Provisioning() {
   useEffect(() => {
     if (called.current) return;
     called.current = true;
-    ensureCurrent().catch((error: unknown) => console.error("ensureCurrent failed", error));
+    ensureCurrent({}).catch((error: unknown) => console.error("ensureCurrent failed", error));
   }, [ensureCurrent]);
 
   return <FullPageStatus>{m["session.settingUp"]()}</FullPageStatus>;

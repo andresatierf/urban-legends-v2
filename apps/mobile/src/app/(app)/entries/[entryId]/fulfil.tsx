@@ -1,7 +1,7 @@
 import { api } from "@urban-legends/backend/api";
 import type { Id } from "@urban-legends/backend/dataModel";
 import { m } from "@urban-legends/i18n";
-import { useMutation, useQuery } from "convex/react";
+import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useRef, useState } from "react";
@@ -14,6 +14,7 @@ import { uploadAll } from "../../../../entries/uploadAll";
 import { type PickedImage, useUploadImage } from "../../../../entries/uploadImage";
 import { entryRefusalText } from "@urban-legends/domain";
 import { FormActions, FormScreen, FormSection, focusFirstInvalid } from "../../../../forms/Form";
+import { useMutation } from "../../../../lib/calls";
 import { useSession } from "../../../../session/session";
 
 type Entry = FunctionReturnType<typeof api.entries.get>;
